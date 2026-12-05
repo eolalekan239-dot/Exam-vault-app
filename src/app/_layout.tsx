@@ -1,18 +1,120 @@
 import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
+import { Stack } from 'expo-router/stack';
 import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import * as SystemUI from 'expo-system-ui';
+import { useEffect, useState } from 'react';
+import { Appearance, Platform, StyleSheet, useColorScheme } from 'react-native';
+import Animated, { FadeOut, useReducedMotion } from 'react-native-reanimated';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
+import { SplashOverlay } from '@/components/splash-overlay';
+import { Palettes, type Scheme } from '@/constants/theme';
+import { AppStoreProvider, useStore } from '@/store/app-store';
+import { MotionProvider, resolveMotion, SchemeProvider, useColors, useMotion } from '@/theme';
 
-SplashScreen.preventAutoHideAsync();
+SplashScreen.preventAutoHideAsync().catch(() => {});
 
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
+function navigationTheme(scheme: Scheme) {
+  const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
+  const c = Palettes[scheme];
+  return {
+    ...base,
+    colors: {
+      ...base.colors,
+      primary: c.gold,
+      background: c.background,
+      card: c.background,
+      text: c.text,
+      border: c.border,
+      notification: c.notification,
+    },
+  };
+}
+
+export default function RootLayout() {
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
-    </ThemeProvider>
+    <AppStoreProvider>
+      <ThemedApp />
+    </AppStoreProvider>
+  );
+}
+
+/** Follows the phone's light/dark setting unless one is chosen in Settings, and picks how much to animate. */
+function ThemedApp() {
+  const { data, ready } = useStore();
+  const system = useColorScheme();
+  const systemReducedMotion = useReducedMotion();
+  const scheme: Scheme = data.appearance === 'system' ? (system === 'light' ? 'light' : 'dark') : data.appearance;
+
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    // Native pieces (keyboard, alerts, date pickers) follow the same choice.
+    Appearance.setColorScheme(data.appearance === 'system' ? 'auto' : data.appearance);
+  }, [data.appearance]);
+
+  useEffect(() => {
+    // The window behind the app shows during transitions: keep it the page colour.
+    SystemUI.setBackgroundColorAsync(Palettes[scheme].background).catch(() => {});
+  }, [scheme]);
+
+  return (
+    <SchemeProvider scheme={scheme}>
+      <MotionProvider level={resolveMotion(data.motion, systemReducedMotion)}>
+        <ThemeProvider value={navigationTheme(scheme)}>
+          <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+          <RootStack />
+          <SchemeFade scheme={scheme} />
+          <SplashOverlay ready={ready} />
+        </ThemeProvider>
+      </MotionProvider>
+    </SchemeProvider>
+  );
+}
+
+function RootStack() {
+  const colors = useColors();
+  return (
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        contentStyle: { backgroundColor: colors.background },
+        animation: 'slide_from_right',
+      }}>
+      <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="portal" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="onboarding" options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }} />
+      <Stack.Screen name="quiz/[id]" options={{ gestureEnabled: false }} />
+      <Stack.Screen name="page/create" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="page/join" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="post/create" options={{ presentation: 'modal' }} />
+    </Stack>
+  );
+}
+
+/**
+ * When light/dark changes, the old page colour covers the screen for a moment and fades
+ * away, so the switch reads as a soft fade instead of a flash.
+ */
+function SchemeFade({ scheme }: { scheme: Scheme }) {
+  const level = useMotion();
+  const [shown, setShown] = useState(scheme);
+  const [cover, setCover] = useState<Scheme | null>(null);
+  if (shown !== scheme) {
+    setShown(scheme);
+    setCover(shown);
+  }
+  useEffect(() => {
+    if (!cover) return;
+    const frame = requestAnimationFrame(() => setCover(null));
+    return () => cancelAnimationFrame(frame);
+  }, [cover]);
+
+  if (!cover || level === 'reduced') return null;
+  return (
+    <Animated.View
+      exiting={FadeOut.duration(320)}
+      pointerEvents="none"
+      style={[StyleSheet.absoluteFill, { backgroundColor: Palettes[cover].background }]}
+    />
   );
 }

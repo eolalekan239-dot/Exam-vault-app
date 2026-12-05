@@ -1,0 +1,166 @@
+import { LinearGradient } from 'expo-linear-gradient';
+import { router } from 'expo-router';
+import type { ReactNode } from 'react';
+import { ScrollView, View, type ScrollViewProps } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { BrandBadge, Wordmark } from '@/components/brand';
+import { PressableScale } from '@/components/pressable-scale';
+import { AppText } from '@/components/text';
+import { IconButton } from '@/components/ui';
+import { MaxContentWidth, Spacing, TAB_BAR_HEIGHT } from '@/constants/theme';
+import { createStyles, useGradients } from '@/theme';
+
+/** Navy gradient backdrop used behind every screen. */
+export function Backdrop({ children }: { children: ReactNode }) {
+  const gradients = useGradients();
+  const styles = useStyles();
+  return (
+    <LinearGradient colors={gradients.screen} style={styles.flex}>
+      {children}
+    </LinearGradient>
+  );
+}
+
+/**
+ * Scrollable screen. Tab screens leave room for the floating tab bar;
+ * stack screens get a back button header.
+ */
+export function Screen({
+  children,
+  header,
+  tab,
+  scroll = true,
+  contentStyle,
+  ...scrollProps
+}: {
+  children: ReactNode;
+  header?: ReactNode;
+  tab?: boolean;
+  scroll?: boolean;
+  contentStyle?: ScrollViewProps['contentContainerStyle'];
+} & Omit<ScrollViewProps, 'children' | 'contentContainerStyle'>) {
+  const styles = useStyles();
+  const insets = useSafeAreaInsets();
+  const bottom = (tab ? TAB_BAR_HEIGHT + Spacing.xl : Spacing.xl) + insets.bottom;
+  return (
+    <Backdrop>
+      <View style={[styles.flex, { paddingTop: insets.top }]}>
+        {header}
+        {scroll ? (
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            showsVerticalScrollIndicator={false}
+            {...scrollProps}
+            contentContainerStyle={[styles.content, { paddingBottom: bottom }, contentStyle]}>
+            {children}
+          </ScrollView>
+        ) : (
+          <View style={[styles.flex, styles.contentNoScroll, { paddingBottom: tab ? bottom : insets.bottom }]}>
+            {children}
+          </View>
+        )}
+      </View>
+    </Backdrop>
+  );
+}
+
+/** Tab header from the mockup: shield with update dot, gold wordmark, bell. */
+export function AppHeader({ unread, onBell }: { unread?: boolean; onBell?: () => void }) {
+  const styles = useStyles();
+  return (
+    <View style={styles.appHeader}>
+      <PressableScale
+        scaleTo={0.9}
+        onPress={() => router.push('/settings')}
+        accessibilityLabel="Profile and settings"
+        hitSlop={8}>
+        <BrandBadge size={34} dot={unread} />
+      </PressableScale>
+      <View style={styles.wordmarkWrap}>
+        <Wordmark size={20} />
+        <View style={styles.wordmarkAccent} />
+      </View>
+      <IconButton icon="bell" label="Updates" onPress={onBell ?? (() => router.navigate('/feed'))} size={38} />
+    </View>
+  );
+}
+
+/** Header for pushed screens: back button, title, optional right action. */
+export function StackHeader({
+  title,
+  subtitle,
+  right,
+  onBack,
+  backIcon = 'back',
+}: {
+  title?: string;
+  subtitle?: string;
+  right?: ReactNode;
+  onBack?: () => void;
+  backIcon?: 'back' | 'close';
+}) {
+  const styles = useStyles();
+  return (
+    <View style={styles.stackHeader}>
+      <IconButton
+        icon={backIcon}
+        label={backIcon === 'close' ? 'Close' : 'Back'}
+        onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/')))}
+        size={38}
+      />
+      <View style={styles.stackTitle}>
+        {title ? (
+          <AppText variant="heading" numberOfLines={1} style={styles.centerText}>
+            {title}
+          </AppText>
+        ) : null}
+        {subtitle ? (
+          <AppText variant="caption" numberOfLines={1} style={styles.centerText}>
+            {subtitle}
+          </AppText>
+        ) : null}
+      </View>
+      <View style={styles.stackRight}>{right}</View>
+    </View>
+  );
+}
+
+const useStyles = createStyles((c) => ({
+  flex: { flex: 1 },
+  content: {
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.sm,
+    gap: Spacing.lg,
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    alignSelf: 'center',
+  },
+  contentNoScroll: { paddingHorizontal: Spacing.lg, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
+  appHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.sm,
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    alignSelf: 'center',
+  },
+  wordmarkWrap: { alignItems: 'center', gap: 6 },
+  wordmarkAccent: { width: 26, height: 3, borderRadius: 2, backgroundColor: c.goldFill },
+  stackHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.sm,
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    alignSelf: 'center',
+  },
+  stackTitle: { flex: 1, alignItems: 'center', gap: 2 },
+  stackRight: { minWidth: 38, alignItems: 'flex-end' },
+  centerText: { textAlign: 'center' },
+}));
