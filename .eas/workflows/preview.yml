@@ -1,0 +1,38 @@
+# Publishes an EAS Update preview you can open in Expo Go:
+# - on every pull request (each push to it publishes again and refreshes the QR code comment), and
+# - on every push to main.
+# One-time setup is in README.md ("Phone previews").
+
+name: Preview in Expo Go
+
+on:
+  push:
+    branches: ['main']
+  pull_request: {}
+
+concurrency:
+  group: preview-${{ github.event.pull_request.number || github.ref_name }}
+  cancel_in_progress: true
+
+jobs:
+  publish_preview:
+    name: Publish preview update
+    type: update
+    environment: preview
+    params:
+      branch: ${{ github.event.pull_request.head.ref || github.ref_name || 'preview' }}
+      message: ${{ github.event.pull_request.title || github.commit_message || 'Preview' }}
+
+  comment_on_pr:
+    name: Post QR code on the pull request
+    needs: [publish_preview]
+    if: ${{ github.event_name == 'pull_request' }}
+    type: github-comment
+    params:
+      message: |
+        ### ExamVault preview is ready
+        Open **Expo Go** (SDK 58) on your phone and scan this code. On iPhone you can also scan it with the Camera app.
+
+        <img src="https://qr.expo.dev/eas-update?projectId=${{ app.id }}&groupId=${{ needs.publish_preview.outputs.first_update_group_id }}" width="200" alt="QR code that opens this preview in Expo Go" />
+
+        [Update details on expo.dev](https://expo.dev/accounts/${{ account.name }}/projects/${{ app.slug }}/updates/${{ needs.publish_preview.outputs.first_update_group_id }})
