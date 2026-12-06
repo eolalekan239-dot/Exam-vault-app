@@ -2,10 +2,13 @@
   "expo": {
     "name": "Exam Vault",
     "slug": "exam-vault-app",
-    "owner": "ejayleycon",
+    "owner": "ejayleycons-team",
     "version": "1.0.0",
     "runtimeVersion": {
       "policy": "sdkVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/4ff97942-6878-4b5a-9197-3294ddf1d988"
     },
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -46,6 +49,11 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "4ff97942-6878-4b5a-9197-3294ddf1d988"
+      }
     }
   }
 }

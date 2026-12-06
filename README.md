@@ -23,20 +23,21 @@ npm run typecheck
 
 Screens live in `src/app/` (each file is a route). Shared components are in `src/components`, app data in `src/data`, and on-device storage in `src/store`.
 
-## Phone previews (no computer needed after setup)
+## Phone previews (no computer needed)
 
-`.eas/workflows/preview.yml` publishes an EAS Update preview:
-- on every pull request, then posts a QR code on the PR; each push to the PR publishes again.
-- on every push to `main`.
+The app is linked to the Expo project [@ejayleycons-team/exam-vault-app](https://expo.dev/accounts/ejayleycons-team/projects/exam-vault-app). `app.json` holds its `owner`, `extra.eas.projectId` and `updates.url`, and this GitHub repository is connected to the project on expo.dev.
 
-Open Expo Go on your phone and scan the code.
+`.eas/workflows/preview.yml` publishes an EAS Update that Expo Go can open:
+- **On every pull request.** Each push publishes again and posts a QR code on the PR. If publishing fails, the comment links to the run log.
+- **On every push to `main`**, to the update branch `main`.
 
-One-time setup, because the project has to be linked to Expo first:
+To open a preview, install the SDK 58 version of Expo Go, then:
+- Scan the QR code in the PR comment with Expo Go (Android) or the Camera app (iPhone).
+- Or open the project's **Updates** page on expo.dev. Each update has a **Preview** button that shows its QR code.
 
-1. **Create the Expo project.** On a computer, run `npx eas-cli@latest init`. It adds `extra.eas.projectId` to `app.json`. Without a computer, create the project on expo.dev and copy its project ID into `app.json` under `expo.extra.eas.projectId`.
-2. **Configure EAS Update.** Run `npx eas-cli@latest update:configure`. It adds `updates.url` (`https://u.expo.dev/<project-id>`) and a `runtimeVersion` to `app.json`. Without a computer, add `"updates": { "url": "https://u.expo.dev/<project-id>" }` yourself, then do step 3.
-3. **Let Expo Go open the previews.** Set `"runtimeVersion": { "policy": "sdkVersion" }` in `app.json`. Expo Go only loads updates made for its own SDK (`exposdk:58.0.0`). Release builds would normally use the `appVersion` or `fingerprint` policy; switch when you start making store builds.
-4. **Connect the GitHub repository.** In the project's settings on expo.dev, connect this GitHub repository. Workflows then run on pushes and pull requests.
+Previews use the `sdkVersion` runtime policy (`exposdk:58.0.0`), because Expo Go only loads updates made for its own SDK. When you start making store builds, switch `runtimeVersion` to the `appVersion` or `fingerprint` policy and publish to those builds' channels.
+
+To skip the preview for a commit, put `[eas skip]` in its message.
 
 ## Light and dark mode, animations
 

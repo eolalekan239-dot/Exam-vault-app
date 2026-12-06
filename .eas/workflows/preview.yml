@@ -1,7 +1,7 @@
 # Publishes an EAS Update preview you can open in Expo Go:
 # - on every pull request (each push to it publishes again and posts a new QR code), and
 # - on every push to main.
-# One-time setup is in README.md ("Phone previews").
+# How to open the previews is in README.md ("Phone previews").
 
 name: Preview in Expo Go
 
@@ -35,8 +35,6 @@ jobs:
 
         <img src="https://qr.expo.dev/eas-update?projectId=${{ app.id }}&groupId=${{ needs.publish_preview.outputs.first_update_group_id }}" width="200" alt="QR code that opens this preview in Expo Go" />
 
-        On the same phone, open Expo Go signed in as **${{ account.name }}**, then pick **${{ app.slug }}** and the branch **${{ github.event.pull_request.head.ref }}**.
-
         [Update details on expo.dev](https://expo.dev/accounts/${{ account.name }}/projects/${{ app.slug }}/updates/${{ needs.publish_preview.outputs.first_update_group_id }})
 
   comment_on_failure:
@@ -47,6 +45,4 @@ jobs:
     params:
       payload: |
         ### ExamVault preview failed
-        No update was published for this push. [Open the run log](${{ workflow.url }}).
-
-        Expo project `@${{ account.name }}/${{ app.slug }}` has the ID `${{ app.id }}`. If `app.json` has no project ID yet, set `expo.extra.eas.projectId` to that ID and `expo.updates.url` to `https://u.expo.dev/${{ app.id }}`.
+        No update was published for this push. [Open the run log](${{ workflow.url }}) to see why.
