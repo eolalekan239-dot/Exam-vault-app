@@ -17,6 +17,33 @@ export function hostOf(url: string) {
   return match ? match[1].replace(/^www\./, '') : url;
 }
 
+/**
+ * Why a page didn't load, in plain words, from the web view's error text
+ * (Android gives codes like net::ERR_NAME_NOT_RESOLVED, iOS gives sentences).
+ */
+export function describeLoadError(description: string, url: string): string {
+  const host = hostOf(url);
+  if (/INTERNET_DISCONNECTED|appears to be offline|not connected to the internet/i.test(description)) {
+    return "Your phone isn't connected to the internet.";
+  }
+  if (/NAME_NOT_RESOLVED|hostname could not be found/i.test(description)) {
+    return `${host} couldn't be found. The site may be down, or its address may have changed.`;
+  }
+  if (/TIMED_OUT|timed out/i.test(description)) {
+    return `${host} took too long to answer. The school's server may be busy or down.`;
+  }
+  if (/CLEARTEXT_NOT_PERMITTED/i.test(description)) {
+    return `${host} isn't a secure (https) site, so it can only open in your browser.`;
+  }
+  if (/SSL|certificate|CERT_/i.test(description)) {
+    return `${host} has a problem with its security certificate. Your browser can still open it and show you the warning.`;
+  }
+  if (/CONNECTION_REFUSED|CONNECTION_RESET|CONNECTION_CLOSED|ADDRESS_UNREACHABLE|could not connect/i.test(description)) {
+    return `${host} isn't accepting connections right now. The site may be down.`;
+  }
+  return `${host} didn't load.`;
+}
+
 /** Open a page in the in-app portal browser. */
 export function openPortal(url: string, title?: string) {
   router.push({ pathname: '/portal', params: { url, title: title ?? '' } });

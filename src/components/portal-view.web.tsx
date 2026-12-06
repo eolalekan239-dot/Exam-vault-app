@@ -15,8 +15,9 @@ type Props = {
   dataSaver: boolean;
   onProgress: (progress: number) => void;
   onNavState: (state: PortalNavState) => void;
+  onReady: () => void;
   onLoadEnd: () => void;
-  onError: (message: string) => void;
+  onError: (description: string) => void;
 };
 
 /**
