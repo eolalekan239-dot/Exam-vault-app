@@ -1,0 +1,50 @@
+import { forwardRef, useEffect, useImperativeHandle } from 'react';
+import { View } from 'react-native';
+
+import { AppText } from '@/components/text';
+import { Card, GoldButton } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
+import { createStyles } from '@/theme';
+import { hostOf } from '@/utils/portal';
+
+export type PortalNavState = { url: string; title: string; canGoBack: boolean; canGoForward: boolean; loading: boolean };
+export type PortalViewHandle = { goBack: () => void; goForward: () => void; reload: () => void };
+
+type Props = {
+  url: string;
+  dataSaver: boolean;
+  onProgress: (progress: number) => void;
+  onNavState: (state: PortalNavState) => void;
+  onLoadEnd: () => void;
+  onError: (message: string) => void;
+};
+
+/**
+ * On the web most school sites refuse to be shown inside another page, so the
+ * web build opens them in a new tab instead of an embedded browser.
+ */
+export const PortalView = forwardRef<PortalViewHandle, Props>(function PortalView({ url, onLoadEnd, onNavState }, ref) {
+  const styles = useStyles();
+  useImperativeHandle(ref, () => ({ goBack: () => {}, goForward: () => {}, reload: () => {} }));
+  useEffect(() => {
+    onNavState({ url, title: hostOf(url), canGoBack: false, canGoForward: false, loading: false });
+    onLoadEnd();
+  }, [url, onLoadEnd, onNavState]);
+
+  return (
+    <View style={styles.wrap}>
+      <Card style={styles.card}>
+        <AppText variant="heading">{hostOf(url)}</AppText>
+        <AppText variant="small">
+          On the phone app this page opens right here. In a web browser it opens in a new tab.
+        </AppText>
+        <GoldButton label="Open in a new tab" icon="openExternal" onPress={() => window.open(url, '_blank', 'noopener')} />
+      </Card>
+    </View>
+  );
+});
+
+const useStyles = createStyles((c) => ({
+  wrap: { flex: 1, padding: Spacing.lg, justifyContent: 'center', backgroundColor: c.background },
+  card: { gap: Spacing.md, maxWidth: 520, alignSelf: 'center', width: '100%' },
+}));

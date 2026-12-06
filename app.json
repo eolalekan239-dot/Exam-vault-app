@@ -2,17 +2,25 @@
   "expo": {
     "name": "Exam Vault",
     "slug": "exam-vault-app",
+    "owner": "ejayleycons-team",
     "version": "1.0.0",
+    "runtimeVersion": {
+      "policy": "sdkVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/4ff97942-6878-4b5a-9197-3294ddf1d988"
+    },
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "examvault",
     "userInterfaceStyle": "automatic",
+    "primaryColor": "#15284A",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/app.icon"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#15284A",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -20,7 +28,7 @@
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "output": "server",
+      "output": "single",
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
@@ -28,15 +36,24 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
+          "backgroundColor": "#F3F5F9",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 110,
+          "dark": {
+            "backgroundColor": "#0A1426",
+            "image": "./assets/images/splash-icon.png"
+          }
         }
       ]
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "4ff97942-6878-4b5a-9197-3294ddf1d988"
+      }
     }
   }
 }

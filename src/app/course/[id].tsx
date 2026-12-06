@@ -1,0 +1,230 @@
+import { LinearGradient } from 'expo-linear-gradient';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Icon } from '@/components/icon';
+import { KeyPointsList } from '@/components/key-points';
+import { AmbientRipples, Reveal, usePop } from '@/components/motion';
+import { Screen, StackHeader } from '@/components/screen';
+import { AppText } from '@/components/text';
+import { Badge, EmptyState, GhostButton, GoldButton, IconButton, ListRow, Tile } from '@/components/ui';
+import { Motion, Radius, Spacing } from '@/constants/theme';
+import { getCourse, getKeyPoints, getTrack, levelLabel, semesterLabel } from '@/data/catalog';
+import { useStore } from '@/store/app-store';
+import { openPortal } from '@/utils/portal';
+import { CODE_PRICE_NAIRA, CODE_USES, Website } from '@/utils/website';
+import { createStyles, SchemeProvider, useColors, useGradients } from '@/theme';
+
+type Section = 'syllabus' | 'questions' | 'solutions';
+
+export default function CourseScreen() {
+  const colors = useColors();
+  const gradients = useGradients();
+  const styles = useStyles();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const course = getCourse(id);
+  const { data, dispatch } = useStore();
+  const insets = useSafeAreaInsets();
+  const [section, setSection] = useState<Section>(course?.topics ? 'syllabus' : 'questions');
+  const bookmark = usePop();
+
+  useEffect(() => {
+    if (course) dispatch({ type: 'visit', courseId: course.id });
+  }, [course, dispatch]);
+
+  if (!course) {
+    return (
+      <Screen header={<StackHeader title="Course" />}>
+        <EmptyState icon="questions" title="Course not found" body="It may have been renamed on ExamVault." />
+      </Screen>
+    );
+  }
+
+  const track = getTrack(course.track);
+  const topics = getKeyPoints(course.id);
+  const saved = data.savedCourses.includes(course.id);
+  const stat = data.quiz[course.id];
+  const meta = [course.department, levelLabel(course.level), semesterLabel(course.semester)].filter(Boolean).join(' · ');
+  const openOnSite = () => openPortal(Website.course(course.slug), course.code);
+  const schemes = course.papers.filter((p) => p.scheme);
+
+  return (
+    <View style={styles.flex}>
+      <Screen
+        header={
+          <StackHeader
+            title={course.code}
+            subtitle={track?.short}
+            right={
+              <Animated.View style={bookmark.style}>
+                <IconButton
+                  icon={saved ? 'bookmarkFill' : 'bookmark'}
+                  label={saved ? 'Remove from My Vault' : 'Save to My Vault'}
+                  color={saved ? colors.gold : colors.text}
+                  size={38}
+                  onPress={() => {
+                    bookmark.pop();
+                    dispatch({ type: 'toggleSaved', courseId: course.id });
+                  }}
+                />
+              </Animated.View>
+            }
+          />
+        }
+        contentStyle={{ paddingBottom: 120 + insets.bottom }}>
+        <Reveal>
+          {/* Brand card: navy in light and dark mode */}
+          <SchemeProvider scheme="dark">
+            <View style={styles.hero}>
+              <LinearGradient colors={gradients.hero} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+              <AmbientRipples size={240} />
+              <View style={styles.badges}>
+                {course.free ? <Badge label="Free course" tone="success" /> : <Badge label="Key points free" />}
+                {stat ? <Badge label={`Best ${stat.best}/${stat.total}`} tone="muted" /> : null}
+              </View>
+              <AppText variant="title">{course.title}</AppText>
+              <AppText variant="small">{meta}</AppText>
+              <AppText variant="small" style={styles.heroMuted}>
+                {course.faculty} · {track?.curriculum}
+              </AppText>
+            </View>
+          </SchemeProvider>
+        </Reveal>
+
+        <Reveal index={1} style={styles.tiles}>
+          <Tile icon="syllabus" label="Syllabus" selected={section === 'syllabus'} onPress={() => setSection('syllabus')} />
+          <Tile icon="paper" label="Questions" selected={section === 'questions'} onPress={() => setSection('questions')} />
+          <Tile icon="solutions" label="Solutions" selected={section === 'solutions'} onPress={() => setSection('solutions')} />
+        </Reveal>
+
+        <Animated.View key={section} entering={FadeIn.duration(Motion.base)} style={styles.section}>
+          {section === 'syllabus' ? (
+            topics.length ? (
+              <>
+                <AppText variant="small">
+                  Key points from the {track?.curriculum ?? 'official'} syllabus. Free for everyone.
+                </AppText>
+                <KeyPointsList topics={topics} />
+              </>
+            ) : (
+              <EmptyState
+                icon="syllabus"
+                title="Key points coming soon"
+                body="ExamVault hasn't published key points for this course yet."
+                action="Open course on ExamVault"
+                onAction={openOnSite}
+              />
+            )
+          ) : null}
+
+          {section === 'questions' ? (
+            <>
+              <AppText variant="small">
+                {course.free
+                  ? 'This course is free: open any paper with a free ExamVault account.'
+                  : `Papers open in ExamVault's secure reader. ₦${CODE_PRICE_NAIRA} opens ${CODE_USES} papers.`}
+              </AppText>
+              {course.papers.length ? (
+                course.papers.map((paper, i) => (
+                  <Reveal key={paper.label} index={i}>
+                    <ListRow
+                      icon="paper"
+                      title={capitalise(paper.label)}
+                      subtitle={paper.scheme ? 'Question paper and marking scheme' : 'Question paper'}
+                      onPress={openOnSite}
+                      right={<Icon name={course.free ? 'lockOpen' : 'lock'} size={16} color={course.free ? colors.success : colors.gold} />}
+                    />
+                  </Reveal>
+                ))
+              ) : (
+                <EmptyState
+                  icon="paper"
+                  title="No papers yet"
+                  body="ExamVault adds papers as they are uploaded. Check the course page for the latest."
+                  action="Open course on ExamVault"
+                  onAction={openOnSite}
+                />
+              )}
+            </>
+          ) : null}
+
+          {section === 'solutions' ? (
+            <>
+              <AppText variant="small">
+                Every ExamVault paper comes with a worked marking scheme, checked before it is published.
+              </AppText>
+              {schemes.map((paper, i) => (
+                <Reveal key={paper.label} index={i}>
+                  <ListRow
+                    icon="solutions"
+                    title={`${capitalise(paper.label)} marking scheme`}
+                    subtitle="Step-by-step worked solutions"
+                    onPress={openOnSite}
+                    right={<Icon name={course.free ? 'lockOpen' : 'lock'} size={16} color={course.free ? colors.success : colors.gold} />}
+                  />
+                </Reveal>
+              ))}
+              {course.quiz ? (
+                <ListRow
+                  icon="quiz"
+                  title="Worked solutions in Quiz Mode"
+                  subtitle={`${course.quiz} practice questions, each with its full working.`}
+                  onPress={() => router.push({ pathname: '/quiz/[id]', params: { id: course.id } })}
+                />
+              ) : null}
+              {!schemes.length && !course.quiz ? (
+                <EmptyState icon="solutions" title="No solutions yet" action="Open course on ExamVault" onAction={openOnSite} />
+              ) : null}
+            </>
+          ) : null}
+        </Animated.View>
+      </Screen>
+
+      <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, Spacing.lg) }]}>
+        {course.quiz ? (
+          <GoldButton
+            label={`Start Quiz Mode · ${course.quiz} questions`}
+            icon="quiz"
+            onPress={() => router.push({ pathname: '/quiz/[id]', params: { id: course.id } })}
+          />
+        ) : (
+          <GhostButton label="Open course on ExamVault" icon="globe" onPress={openOnSite} />
+        )}
+      </View>
+    </View>
+  );
+}
+
+function capitalise(text: string) {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+const useStyles = createStyles((c) => ({
+  heroMuted: { opacity: 0.7 },
+  flex: { flex: 1, backgroundColor: c.background },
+  hero: {
+    borderRadius: Radius.xl,
+    padding: Spacing.lg,
+    gap: 6,
+    overflow: 'hidden',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: c.borderStrong,
+  },
+  badges: { flexDirection: 'row', gap: Spacing.sm, marginBottom: 4 },
+  tiles: { flexDirection: 'row', gap: Spacing.md },
+  section: { gap: Spacing.md },
+  footer: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.md,
+    backgroundColor: c.bar,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: c.border,
+  },
+}));

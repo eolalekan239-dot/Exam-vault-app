@@ -1,0 +1,199 @@
+import { router } from 'expo-router';
+import { View } from 'react-native';
+
+import { CourseRow } from '@/components/course-card';
+import { Icon } from '@/components/icon';
+import { ProgressBar, Reveal } from '@/components/motion';
+import { PressableScale } from '@/components/pressable-scale';
+import { AppHeader, Screen } from '@/components/screen';
+import { AppText } from '@/components/text';
+import { Card, EmptyState, IconBadge, ListRow, SectionHeader, Tile } from '@/components/ui';
+import { Radius, Spacing } from '@/constants/theme';
+import { getCourse, type Course } from '@/data/catalog';
+import { useStore } from '@/store/app-store';
+import { createStyles, useColors } from '@/theme';
+import { classOf, cumulative, formatGpa } from '@/utils/grades';
+import { openPortal } from '@/utils/portal';
+import { timeAgo } from '@/utils/time';
+import { Website } from '@/utils/website';
+
+export default function VaultScreen() {
+  const styles = useStyles();
+  const colors = useColors();
+  const { data } = useStore();
+
+  const saved = data.savedCourses.map((id) => getCourse(id)).filter((c): c is Course => !!c);
+  const history = Object.entries(data.quiz)
+    .map(([id, stat]) => ({ course: getCourse(id), stat }))
+    .filter((h): h is { course: Course; stat: (typeof data.quiz)[string] } => !!h.course)
+    .sort((a, b) => b.stat.at - a.stat.at);
+  const attempts = history.reduce((sum, h) => sum + h.stat.attempts, 0);
+  const average = history.length
+    ? Math.round((history.reduce((sum, h) => sum + h.stat.best / Math.max(1, h.stat.total), 0) / history.length) * 100)
+    : 0;
+  const { cgpa, units } = cumulative(data.cgpa.scale, data.cgpa.semesters);
+
+  return (
+    <Screen tab header={<AppHeader />}>
+      <Reveal>
+        <View style={styles.title}>
+          <AppText variant="display">My Vault</AppText>
+          <AppText variant="small">Your progress, saved courses and study tools.</AppText>
+        </View>
+      </Reveal>
+
+      <Reveal index={1} style={styles.stats}>
+        <Stat icon="quiz" value={String(attempts)} label="Quizzes" />
+        <Stat icon="trophy" value={history.length ? `${average}%` : '–'} label="Avg score" />
+        <Stat icon="bookmarkFill" value={String(saved.length)} label="Saved" />
+      </Reveal>
+
+      <Reveal index={2} style={styles.tiles}>
+        <Tile icon="chart" label="CGPA" onPress={() => router.push('/cgpa')} />
+        <Tile icon="calendar" label="Timetable" onPress={() => router.push('/timetable')} />
+        <Tile icon="people" label="My pages" onPress={() => router.navigate({ pathname: '/feed', params: { tab: 'pages' } })} />
+      </Reveal>
+
+      <Reveal index={3}>
+        <PressableScale highlight onPress={() => router.push('/cgpa')} accessibilityLabel="Open CGPA calculator" style={styles.cgpa}>
+          <IconBadge name="chart" size={48} />
+          <View style={styles.flex}>
+            <AppText variant="caption">CGPA</AppText>
+            {units ? (
+              <>
+                <AppText variant="title">
+                  {formatGpa(cgpa)} <AppText variant="small">/ {data.cgpa.scale}.00</AppText>
+                </AppText>
+                <AppText variant="small">
+                  {classOf(data.cgpa.scale, cgpa)} · {units} units
+                </AppText>
+              </>
+            ) : (
+              <AppText variant="small">Add your results to see your CGPA and what you need for your target class.</AppText>
+            )}
+          </View>
+          <Icon name="chevronRight" size={16} color={colors.textMuted} />
+        </PressableScale>
+      </Reveal>
+
+      <Reveal index={4}>
+        <SectionHeader title="Saved courses" action={saved.length ? 'Find more' : undefined} onAction={() => router.navigate('/questions')} />
+      </Reveal>
+      {saved.length ? (
+        saved.map((course, i) => (
+          <Reveal key={course.id} index={5 + i}>
+            <CourseRow course={course} />
+          </Reveal>
+        ))
+      ) : (
+        <Reveal index={5}>
+          <EmptyState
+            icon="bookmark"
+            title="Nothing saved yet"
+            body="Tap the bookmark on a course to keep it here."
+            action="Browse past questions"
+            onAction={() => router.navigate('/questions')}
+          />
+        </Reveal>
+      )}
+
+      <Reveal index={6 + saved.length}>
+        <SectionHeader title="Quiz history" />
+      </Reveal>
+      {history.length ? (
+        history.slice(0, 8).map(({ course, stat }, i) => (
+          <Reveal key={course.id} index={7 + saved.length + i}>
+            <PressableScale
+              highlight
+              onPress={() => router.push({ pathname: '/quiz/[id]', params: { id: course.id } })}
+              accessibilityLabel={`Practise ${course.code} again`}
+              style={styles.historyRow}>
+              <View style={styles.historyHead}>
+                <AppText variant="bodyStrong" numberOfLines={1} style={styles.flex}>
+                  {course.code} · {course.title}
+                </AppText>
+                <AppText variant="smallStrong">
+                  {stat.best}/{stat.total}
+                </AppText>
+              </View>
+              <ProgressBar value={stat.best / Math.max(1, stat.total)} />
+              <AppText variant="small">
+                Best {Math.round((stat.best / Math.max(1, stat.total)) * 100)}% · {stat.attempts}{' '}
+                {stat.attempts === 1 ? 'attempt' : 'attempts'} · {timeAgo(stat.at)}
+              </AppText>
+            </PressableScale>
+          </Reveal>
+        ))
+      ) : (
+        <Reveal index={7 + saved.length}>
+          <Card>
+            <AppText variant="small">
+              Your quiz scores appear here. Open any course with Quiz Mode and test yourself.
+            </AppText>
+          </Card>
+        </Reveal>
+      )}
+
+      <Reveal index={9 + saved.length + Math.min(history.length, 8)} style={styles.list}>
+        <SectionHeader title="Your ExamVault account" />
+        <ListRow icon="key" title="My access" subtitle="Unlocked papers and payments on the website" onPress={() => openPortal(Website.myAccess, 'My access')} />
+        <ListRow icon="settings" title="Profile and settings" subtitle="School, appearance, animations and data saver" onPress={() => router.push('/settings')} />
+      </Reveal>
+    </Screen>
+  );
+}
+
+function Stat({ icon, value, label }: { icon: 'quiz' | 'trophy' | 'bookmarkFill'; value: string; label: string }) {
+  const styles = useStyles();
+  const colors = useColors();
+  return (
+    <View style={styles.stat}>
+      <Icon name={icon} size={16} color={colors.gold} />
+      <AppText variant="title" numberOfLines={1}>
+        {value}
+      </AppText>
+      <AppText variant="small" color={colors.textMuted} numberOfLines={1}>
+        {label}
+      </AppText>
+    </View>
+  );
+}
+
+const useStyles = createStyles((c) => ({
+  flex: { flex: 1 },
+  title: { gap: 4, marginTop: Spacing.sm },
+  stats: { flexDirection: 'row', gap: Spacing.md },
+  stat: {
+    flex: 1,
+    gap: 2,
+    padding: Spacing.md,
+    borderRadius: Radius.md,
+    backgroundColor: c.surface,
+    borderWidth: 1,
+    borderColor: c.border,
+    boxShadow: c.shadowCard,
+  },
+  tiles: { flexDirection: 'row', gap: Spacing.md },
+  cgpa: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    padding: Spacing.lg,
+    borderRadius: Radius.lg,
+    backgroundColor: c.surface,
+    borderWidth: 1,
+    borderColor: c.border,
+    boxShadow: c.shadowCard,
+  },
+  historyRow: {
+    gap: Spacing.sm,
+    padding: Spacing.md,
+    borderRadius: Radius.lg,
+    backgroundColor: c.surface,
+    borderWidth: 1,
+    borderColor: c.border,
+    boxShadow: c.shadowCard,
+  },
+  historyHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  list: { gap: Spacing.md },
+}));
