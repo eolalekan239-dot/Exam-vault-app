@@ -1,5 +1,5 @@
 # Publishes an EAS Update preview you can open in Expo Go:
-# - on every pull request (each push to it publishes again and refreshes the QR code comment), and
+# - on every pull request (each push to it publishes again and posts a new QR code), and
 # - on every push to main.
 # One-time setup is in README.md ("Phone previews").
 
@@ -29,10 +29,24 @@ jobs:
     if: ${{ github.event_name == 'pull_request' }}
     type: github-comment
     params:
-      message: |
+      payload: |
         ### ExamVault preview is ready
-        Open **Expo Go** (SDK 58) on your phone and scan this code. On iPhone you can also scan it with the Camera app.
+        Scan this code with **Expo Go** (SDK 58) on Android, or with the Camera app on iPhone.
 
         <img src="https://qr.expo.dev/eas-update?projectId=${{ app.id }}&groupId=${{ needs.publish_preview.outputs.first_update_group_id }}" width="200" alt="QR code that opens this preview in Expo Go" />
 
+        On the same phone, open Expo Go signed in as **${{ account.name }}**, then pick **${{ app.slug }}** and the branch **${{ github.event.pull_request.head.ref }}**.
+
         [Update details on expo.dev](https://expo.dev/accounts/${{ account.name }}/projects/${{ app.slug }}/updates/${{ needs.publish_preview.outputs.first_update_group_id }})
+
+  comment_on_failure:
+    name: Report a failed preview on the pull request
+    after: [publish_preview]
+    if: ${{ github.event_name == 'pull_request' && after.publish_preview.status == 'failure' }}
+    type: github-comment
+    params:
+      payload: |
+        ### ExamVault preview failed
+        No update was published for this push. [Open the run log](${{ workflow.url }}).
+
+        Expo project `@${{ account.name }}/${{ app.slug }}` has the ID `${{ app.id }}`. If `app.json` has no project ID yet, set `expo.extra.eas.projectId` to that ID and `expo.updates.url` to `https://u.expo.dev/${{ app.id }}`.

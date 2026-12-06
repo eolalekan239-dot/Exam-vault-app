@@ -2,7 +2,11 @@
   "expo": {
     "name": "Exam Vault",
     "slug": "exam-vault-app",
+    "owner": "ejayleycon",
     "version": "1.0.0",
+    "runtimeVersion": {
+      "policy": "sdkVersion"
+    },
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "examvault",
