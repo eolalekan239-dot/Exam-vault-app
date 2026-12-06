@@ -46,13 +46,15 @@ export const INSTITUTIONS = list as Institution[];
 const BY_ID = new Map(INSTITUTIONS.map((school) => [school.id, school]));
 
 /**
- * Schools whose id changed. Adeniran Ogunsanya College of Education is now LASUED, and the
- * Federal Government renamed AUST the National University of Science and Technology (NAUST),
- * which the list already had.
+ * Schools whose id changed. Adeniran Ogunsanya College of Education is now LASUED. The list had
+ * two lines for two schools that are now one: the Federal Government renamed AUST the National
+ * University of Science and Technology (NAUST), and the campus of the state College of Education,
+ * Ekiadolor (closed in 2015) became the Federal College of Education (Technical), Ekiadolor.
  */
 const MOVED_IDS: Record<string, string> = {
   aocoed: 'lagos-state-university-of-education-ijanikin',
   'african-university-of-science-and-technology-abuja': 'national-university-of-science-and-technology-abuja',
+  'college-of-education-ekiadolor': 'federal-college-of-education-edo',
 };
 
 /** The id a school has now, for an id saved on the phone before it changed. */
