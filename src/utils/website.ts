@@ -30,3 +30,29 @@ export const Website = {
   profile: url('/accounts/profile/'),
   help: url('/help/'),
 };
+
+/** ExamVault pages the in-app browser can switch between with one tap. */
+export const WEBSITE_SECTIONS: { key: string; label: string; url: string }[] = [
+  { key: 'browse', label: 'Browse', url: Website.browse },
+  { key: 'free', label: 'Free papers', url: Website.free },
+  { key: 'redeem', label: 'Redeem code', url: Website.redeem },
+  { key: 'buy', label: 'Buy codes', url: Website.buyCodes },
+  { key: 'mine', label: 'My access', url: Website.myAccess },
+  { key: 'help', label: 'Help', url: Website.help },
+];
+
+export function isWebsiteUrl(url: string) {
+  return /^https?:\/\/(www\.)?examvault\.com\.ng(\/|$|\?|#)/i.test(url);
+}
+
+/** The section a website page belongs to (the longest matching path), if any. */
+export function websiteSectionOf(url: string) {
+  if (!isWebsiteUrl(url)) return undefined;
+  const path = url.replace(/^https?:\/\/[^/]+/i, '').split(/[?#]/)[0] || '/';
+  let best: (typeof WEBSITE_SECTIONS)[number] | undefined;
+  for (const section of WEBSITE_SECTIONS) {
+    const sectionPath = section.url.replace(SITE_URL, '');
+    if (path.startsWith(sectionPath) && (!best || sectionPath.length > best.url.replace(SITE_URL, '').length)) best = section;
+  }
+  return best;
+}

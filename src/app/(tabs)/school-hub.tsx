@@ -1,267 +1,461 @@
-import { useState } from 'react';
-import { Linking, StyleSheet, Switch, View } from 'react-native';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import { router } from 'expo-router';
+import { useCallback, useDeferredValue, useMemo, useRef, useState, type Ref } from 'react';
+import { FlatList, Keyboard, Linking, ScrollView, Switch, View, type TextInputInstance } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Icon, type IconName } from '@/components/icon';
-import { AmbientRipples, expandLayout, Reveal, revealEntering } from '@/components/motion';
+import { Icon } from '@/components/icon';
+import { AmbientRipples, Reveal } from '@/components/motion';
 import { PressableScale } from '@/components/pressable-scale';
-import { AppHeader, Screen } from '@/components/screen';
+import { SchoolQuickActions, SchoolRow } from '@/components/school';
+import { AppHeader, Backdrop } from '@/components/screen';
 import { AppText } from '@/components/text';
-import { Card, GoldButton, IconBadge, ListRow, SectionHeader, TextField } from '@/components/ui';
-import { Motion, Radius, Spacing } from '@/constants/theme';
-import { getInstitution, INSTITUTION_TYPE_LABEL, INSTITUTIONS, type Institution } from '@/data/institutions';
+import { Card, Chip, GoldButton, IconBadge, ListRow, TextField } from '@/components/ui';
+import { MaxContentWidth, Radius, Spacing, TAB_BAR_HEIGHT } from '@/constants/theme';
+import {
+  CATEGORY_COUNTS,
+  CATEGORY_FILTERS,
+  getInstitution,
+  INSTITUTIONS,
+  kindOf,
+  placeOf,
+  schoolForUrl,
+  type CategoryFilter,
+  type Institution,
+  type InstitutionCategory,
+} from '@/data/institutions';
 import { useStore } from '@/store/app-store';
 import { haptic } from '@/utils/haptics';
-import { normalizeUrl, openPortal } from '@/utils/portal';
+import { hostOf, normalizeUrl, openPortal, parseLink } from '@/utils/portal';
+import type { SavedLinks } from '@/utils/portalResolver';
+import { searchSchools } from '@/utils/schoolSearch';
 import { SUPPORT_EMAIL, Website } from '@/utils/website';
-import { createStyles, SchemeProvider, useColors, useMotion } from '@/theme';
+import { createStyles, SchemeProvider, useColors } from '@/theme';
 
+/** What the directory list shows, top to bottom. The search box is the first item and sticks to the top. */
+type Item =
+  | { kind: 'search' }
+  | { kind: 'address'; url: string }
+  | { kind: 'school'; school: Institution }
+  | { kind: 'empty'; query: string }
+  | { kind: 'web'; query: string };
+
+const SEARCH_ITEM: Item = { kind: 'search' };
+/** The header above the list is child 0 of the scroll view, so the search box is child 1. */
+const STICKY = [1];
+
+const keyOf = (item: Item) => (item.kind === 'school' ? `school:${item.school.id}` : item.kind);
+
+const CATEGORY_PLURAL: Record<InstitutionCategory, string> = {
+  University: 'universities',
+  Polytechnic: 'polytechnics',
+  'College of Education': 'colleges of education',
+};
+
+function countByCategory(schools: Institution[]) {
+  const counts: Record<InstitutionCategory, number> = { University: 0, Polytechnic: 0, 'College of Education': 0 };
+  for (const school of schools) counts[school.category] += 1;
+  return counts;
+}
+
+/** Schools matching the search. A typed web address finds the school it belongs to. */
+function findSchools(search: string, address: string | undefined) {
+  const found = searchSchools(search);
+  const owner = address ? schoolForUrl(address) : undefined;
+  return owner && !found.includes(owner) ? [owner, ...found] : found;
+}
+
+function buildItems(search: string, address: string | undefined, category: CategoryFilter, matches: Institution[]): Item[] {
+  const text = search.trim();
+  const items: Item[] = [SEARCH_ITEM];
+  const shown = category === 'all' ? matches : matches.filter((school) => school.category === category);
+  // A typed web address can be opened directly.
+  if (address) items.push({ kind: 'address', url: address });
+  for (const school of shown) items.push({ kind: 'school', school });
+  if (text && !address) {
+    if (!shown.length) items.push({ kind: 'empty', query: text });
+    items.push({ kind: 'web', query: text });
+  }
+  return items;
+}
+
+/**
+ * School Hub: the student's own school one tap from each portal page, and a searchable
+ * directory of every Nigerian university, polytechnic and college of education.
+ * The directory is a virtualized list, so hundreds of schools scroll smoothly.
+ */
 export default function SchoolHubScreen() {
-  const colors = useColors();
   const styles = useStyles();
+  const insets = useSafeAreaInsets();
   const { data, dispatch } = useStore();
   const school = getInstitution(data.profile.schoolId);
-  const [picking, setPicking] = useState(false);
-  const [address, setAddress] = useState('');
+  const list = useRef<FlatList<Item>>(null);
+  const input = useRef<TextInputInstance>(null);
+  const offset = useRef(0);
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState<CategoryFilter>('all');
+  const [headerHeight, setHeaderHeight] = useState(0);
+  const [viewport, setViewport] = useState(0);
+  // Typing stays instant on slow phones: the results catch up a moment later.
+  const search = useDeferredValue(query);
 
-  const go = () => {
-    const url = normalizeUrl(address);
-    if (url) {
-      openPortal(url);
-      setAddress('');
+  const address = parseLink(search) || undefined;
+  const matches = useMemo(() => findSchools(search, address), [search, address]);
+  const counts = useMemo(() => countByCategory(matches), [matches]);
+  const items = useMemo(() => buildItems(search, address, category, matches), [search, address, category, matches]);
+  const extra = useMemo(() => ({ query, category, counts, mine: school?.id }), [query, category, counts, school?.id]);
+
+  /** New results start at the top of the list, just under the search box. */
+  const showTopOfResults = () => {
+    if (offset.current > headerHeight + 1) list.current?.scrollToOffset({ offset: headerHeight, animated: false });
+  };
+  const changeQuery = (text: string) => {
+    setQuery(text);
+    showTopOfResults();
+  };
+  const pickCategory = (value: CategoryFilter) => {
+    setCategory(value);
+    showTopOfResults();
+  };
+  /** Moves the search box to the top so the results have the whole screen. */
+  const raiseSearch = () => {
+    if (offset.current < headerHeight - 1) list.current?.scrollToOffset({ offset: headerHeight, animated: true });
+  };
+  const findSchool = () => {
+    list.current?.scrollToOffset({ offset: headerHeight, animated: true });
+    input.current?.focus();
+  };
+  const submit = () => {
+    const address = parseLink(query);
+    if (address) openPortal(address);
+    else Keyboard.dismiss();
+  };
+  const openSchool = useCallback((picked: Institution) => {
+    router.push({ pathname: '/school/[id]', params: { id: picked.id } });
+  }, []);
+  const reportLink = () =>
+    Linking.openURL(
+      `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('School Hub link')}&body=${encodeURIComponent(
+        `School: ${school ? `${school.name} (${school.acronym})` : ''}\nWhich button or link: \nThe right link: \n`,
+      )}`,
+    ).catch(() => {});
+
+  const renderItem = ({ item }: { item: Item }) => {
+    switch (item.kind) {
+      case 'search':
+        return (
+          <SearchBar
+            inputRef={input}
+            query={query}
+            onChangeQuery={changeQuery}
+            onFocus={raiseSearch}
+            onSubmit={submit}
+            category={category}
+            onCategory={pickCategory}
+            total={matches.length}
+            counts={counts}
+          />
+        );
+      case 'school':
+        return (
+          <View style={styles.cell}>
+            <SchoolRow school={item.school} mine={item.school.id === school?.id} onPress={openSchool} />
+          </View>
+        );
+      case 'address':
+        return (
+          <View style={styles.cell}>
+            <ListRow icon="globe" title={`Open ${hostOf(item.url)}`} subtitle="In ExamVault's browser" onPress={() => openPortal(item.url)} />
+          </View>
+        );
+      case 'empty':
+        return (
+          <View style={[styles.cell, styles.empty]}>
+            <AppText variant="bodyStrong">
+              No {category === 'all' ? 'schools' : CATEGORY_PLURAL[category]} match “{item.query}”
+            </AppText>
+            <AppText variant="small">
+              {category !== 'all' && matches.length
+                ? `${matches.length} other ${matches.length === 1 ? 'school matches' : 'schools match'}: tap All to see ${matches.length === 1 ? 'it' : 'them'}.`
+                : 'Try the acronym (like UNILAG or YABATECH), a former name, the town or the state.'}
+            </AppText>
+          </View>
+        );
+      case 'web':
+        return (
+          <View style={styles.cell}>
+            <ListRow
+              icon="search"
+              title={`Search the web for “${item.query}”`}
+              subtitle="Opens in ExamVault's browser"
+              onPress={() => openPortal(normalizeUrl(item.query) ?? Website.home)}
+            />
+          </View>
+        );
     }
   };
 
-  return (
-    <Screen tab header={<AppHeader />}>
-      <Reveal>
-        <View style={styles.title}>
-          <AppText variant="display">School Hub</AppText>
-          <AppText variant="small">Your school&apos;s portals, right inside ExamVault.</AppText>
-        </View>
+  const header = (
+    <View style={styles.header} onLayout={(e) => setHeaderHeight(Math.round(e.nativeEvent.layout.height))}>
+      <Reveal style={styles.title}>
+        <AppText variant="display">School Hub</AppText>
+        <AppText variant="small">Your school&apos;s portal, course registration, results and news, one tap each.</AppText>
       </Reveal>
-
-      <Reveal index={1} style={styles.urlRow}>
-        <TextField
-          icon="globe"
-          placeholder="Enter a school website or search"
-          value={address}
-          onChangeText={setAddress}
-          onSubmitEditing={go}
-          autoCapitalize="none"
-          autoCorrect={false}
-          keyboardType="url"
-          returnKeyType="go"
-          style={styles.url}
-          accessibilityLabel="Website address"
-        />
-        <PressableScale onPress={go} accessibilityLabel="Open website" style={styles.goButton}>
-          <Icon name="arrowRight" size={20} color={colors.onGold} />
-        </PressableScale>
+      <Reveal index={1}>
+        {school ? <MySchoolCard school={school} saved={data.portalLinks} onChange={findSchool} /> : <PickSchoolCard onFind={findSchool} />}
       </Reveal>
-
-      {school && !picking ? (
-        <Animated.View key={school.id} entering={FadeIn.duration(Motion.base)} style={styles.section}>
-          <SchoolCard school={school} onChange={() => setPicking(true)} />
-          <View style={styles.grid}>
-            <QuickCard icon="login" title="Student login" subtitle="Portal sign-in" onPress={() => openPortal(school.portal ?? school.website, `${school.shortName} portal`)} />
-            <QuickCard
-              icon="registration"
-              title="Course registration"
-              subtitle="Register courses"
-              onPress={() => openPortal(school.portal ?? school.website, `${school.shortName} course registration`)}
-            />
-            <QuickCard icon="results" title="Results" subtitle="Check your results" onPress={() => openPortal(school.portal ?? school.website, `${school.shortName} results`)} />
-            <QuickCard icon="globe" title="School website" subtitle="News and calendar" onPress={() => openPortal(school.website, school.name)} />
-          </View>
-          {!school.portal ? (
-            <AppText variant="small">
-              Course registration and results open on {school.shortName}&apos;s main site; follow its student portal link.
-            </AppText>
-          ) : null}
-        </Animated.View>
-      ) : (
-        <SchoolPicker
-          current={school?.id}
-          onPick={(id) => {
-            dispatch({ type: 'profile', patch: { schoolId: id } });
-            setPicking(false);
-          }}
-          onCancel={school ? () => setPicking(false) : undefined}
-        />
-      )}
-
-      <Reveal index={3}>
-        <SectionHeader title="ExamVault on the web" />
-      </Reveal>
-      <Reveal index={4} style={styles.list}>
-        <ListRow icon="search" title="Browse ExamVault" subtitle="Every course, paper and marking scheme" onPress={() => openPortal(Website.browse, 'ExamVault')} />
-        <ListRow icon="ticket" title="Redeem an access code" subtitle="Codes from vendors open papers instantly" onPress={() => openPortal(Website.redeem, 'Redeem code')} />
-        <ListRow icon="key" title="My access" subtitle="Active access, payments and references" onPress={() => openPortal(Website.myAccess, 'My access')} />
-      </Reveal>
-
-      <Reveal index={5}>
-        <Card>
-          <View style={styles.saverRow}>
-            <IconBadge name="dataSaver" size={36} />
-            <View style={styles.flex}>
-              <AppText variant="bodyStrong">Data saver</AppText>
-              <AppText variant="small">Hide pictures and videos on school sites to save data.</AppText>
-            </View>
-            <Switch
-              value={data.dataSaver}
-              onValueChange={(value) => {
-                haptic.select();
-                dispatch({ type: 'dataSaver', value });
-              }}
-              trackColor={{ true: colors.goldFill, false: colors.surfaceRaised }}
-              thumbColor="#FFFFFF"
-              accessibilityLabel="Data saver"
-            />
-          </View>
-        </Card>
-      </Reveal>
-
-      <Reveal index={6}>
+      <Reveal index={2} style={styles.stack}>
         <ListRow
-          icon="mail"
-          title="Fix a link"
-          subtitle="Report a broken portal link or suggest your school"
-          onPress={() =>
-            Linking.openURL(
-              `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('School Hub link')}&body=${encodeURIComponent(
-                `School: ${school?.name ?? ''}\nLink that needs fixing:\n`,
-              )}`,
-            ).catch(() => {})
-          }
+          icon="vault"
+          title="ExamVault website"
+          subtitle="Browse papers, redeem or buy codes, and My access"
+          onPress={() => openPortal(Website.browse, 'ExamVault')}
         />
+        <DataSaverRow value={data.dataSaver} onChange={(value) => dispatch({ type: 'dataSaver', value })} />
       </Reveal>
-    </Screen>
+      <Reveal index={3} style={styles.directoryTitle}>
+        <AppText variant="heading">All schools</AppText>
+        <AppText variant="small">
+          {INSTITUTIONS.length} schools: {CATEGORY_COUNTS.University} universities, {CATEGORY_COUNTS.Polytechnic} polytechnics and{' '}
+          {CATEGORY_COUNTS['College of Education']} colleges of education.
+        </AppText>
+      </Reveal>
+    </View>
+  );
+
+  const footer = (
+    <View style={styles.footer}>
+      <ListRow icon="mail" title="Fix a link" subtitle="Report a wrong link or a missing school" onPress={reportLink} />
+      <AppText variant="small" style={styles.sources}>
+        Universities come from the NUC list. Polytechnics and colleges of education come from public lists, so a few may be missing:
+        tell us and we&apos;ll add them.
+      </AppText>
+    </View>
+  );
+
+  return (
+    <Backdrop>
+      <View style={[styles.flex, { paddingTop: insets.top }]}>
+        <AppHeader />
+        <FlatList
+          ref={list}
+          data={items}
+          extraData={extra}
+          keyExtractor={keyOf}
+          renderItem={renderItem}
+          ListHeaderComponent={header}
+          ListFooterComponent={footer}
+          stickyHeaderIndices={STICKY}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          automaticallyAdjustKeyboardInsets
+          showsVerticalScrollIndicator={false}
+          onScroll={(e) => {
+            offset.current = e.nativeEvent.contentOffset.y;
+          }}
+          scrollEventThrottle={32}
+          onLayout={(e) => setViewport(Math.round(e.nativeEvent.layout.height))}
+          // Tall enough that the search box can always scroll to the top, however few results there are.
+          contentContainerStyle={[
+            styles.content,
+            { paddingBottom: TAB_BAR_HEIGHT + Spacing.xl + insets.bottom, minHeight: headerHeight + viewport },
+          ]}
+          initialNumToRender={14}
+          maxToRenderPerBatch={16}
+          windowSize={9}
+        />
+      </View>
+    </Backdrop>
+  );
+}
+
+function SearchBar({
+  inputRef,
+  query,
+  onChangeQuery,
+  onFocus,
+  onSubmit,
+  category,
+  onCategory,
+  total,
+  counts,
+}: {
+  inputRef: Ref<TextInputInstance>;
+  query: string;
+  onChangeQuery: (text: string) => void;
+  onFocus: () => void;
+  onSubmit: () => void;
+  category: CategoryFilter;
+  onCategory: (value: CategoryFilter) => void;
+  total: number;
+  counts: Record<InstitutionCategory, number>;
+}) {
+  const styles = useStyles();
+  const colors = useColors();
+  return (
+    <View style={styles.searchBar}>
+      <TextField
+        ref={inputRef}
+        icon="search"
+        placeholder="Search schools, or type a web address"
+        value={query}
+        onChangeText={onChangeQuery}
+        onFocus={onFocus}
+        onSubmitEditing={onSubmit}
+        returnKeyType="search"
+        autoCapitalize="none"
+        autoCorrect={false}
+        accessibilityLabel="Search schools by name, acronym, town or state, or type a web address"
+        right={
+          query ? (
+            <PressableScale onPress={() => onChangeQuery('')} hitSlop={12} accessibilityLabel="Clear search" style={styles.clear}>
+              <Icon name="close" size={14} color={colors.textSecondary} />
+            </PressableScale>
+          ) : null
+        }
+      />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.chips}>
+        {CATEGORY_FILTERS.map((filter) => (
+          <Chip
+            key={filter.value}
+            label={filter.label}
+            count={filter.value === 'all' ? total : counts[filter.value]}
+            selected={category === filter.value}
+            onPress={() => onCategory(filter.value)}
+          />
+        ))}
+      </ScrollView>
+    </View>
   );
 }
 
 /** Brand card: navy in light and dark mode. */
-function SchoolCard(props: { school: Institution; onChange: () => void }) {
+function MySchoolCard(props: { school: Institution; saved: SavedLinks; onChange: () => void }) {
   return (
     <SchemeProvider scheme="dark">
-      <SchoolCardBody {...props} />
+      <MySchoolCardBody {...props} />
     </SchemeProvider>
   );
 }
 
-function SchoolCardBody({ school, onChange }: { school: Institution; onChange: () => void }) {
+function MySchoolCardBody({ school, saved, onChange }: { school: Institution; saved: SavedLinks; onChange: () => void }) {
   const colors = useColors();
   const styles = useStyles();
   return (
     <Card gradient style={styles.schoolCard}>
-      <AmbientRipples size={200} />
-      <AppText variant="caption">{INSTITUTION_TYPE_LABEL[school.type]}</AppText>
-      <AppText variant="title">{school.name}</AppText>
-      <View style={styles.schoolMeta}>
-        <Icon name="location" size={14} color={colors.textSecondary} />
-        <AppText variant="small">{school.city}</AppText>
-        <View style={styles.flex} />
-        <PressableScale onPress={onChange} accessibilityLabel="Change school" hitSlop={8}>
+      <AmbientRipples size={220} />
+      <View style={styles.schoolHead}>
+        <PressableScale
+          onPress={() => router.push({ pathname: '/school/[id]', params: { id: school.id } })}
+          accessibilityLabel={`${school.name}: where each button goes`}
+          style={styles.flex}>
+          <AppText variant="caption">{kindOf(school)}</AppText>
+          <AppText variant="title" numberOfLines={1} adjustsFontSizeToFit>
+            {school.acronym}
+          </AppText>
+          <AppText variant="small" numberOfLines={2}>
+            {school.name}
+          </AppText>
+        </PressableScale>
+        <PressableScale onPress={onChange} accessibilityLabel="Change school" hitSlop={10} style={styles.change}>
           <AppText variant="smallStrong" color={colors.gold}>
             Change
           </AppText>
         </PressableScale>
       </View>
+      <View style={styles.schoolMeta}>
+        <Icon name="location" size={14} color={colors.textSecondary} />
+        <AppText variant="small" numberOfLines={1} style={styles.shrink}>
+          {placeOf(school)}
+          {school.baseDomain ? ` · ${school.baseDomain}` : ''}
+        </AppText>
+      </View>
+      <SchoolQuickActions school={school} saved={saved} />
     </Card>
   );
 }
 
-function QuickCard({ icon, title, subtitle, onPress }: { icon: IconName; title: string; subtitle: string; onPress: () => void }) {
+function PickSchoolCard({ onFind }: { onFind: () => void }) {
   const styles = useStyles();
   return (
-    <PressableScale
-      onPress={() => {
-        haptic.tap();
-        onPress();
-      }}
-      accessibilityLabel={title}
-      style={styles.quick}>
-      <IconBadge name={icon} size={40} />
-      <AppText variant="bodyStrong" numberOfLines={1}>
-        {title}
+    <Card style={styles.pick}>
+      <IconBadge name="school" size={44} />
+      <AppText variant="heading">Find your school</AppText>
+      <AppText variant="small">
+        Search for it below and tap it. Its portal, course registration, results and news then open right here, one tap each.
       </AppText>
-      <AppText variant="small" numberOfLines={1}>
-        {subtitle}
-      </AppText>
-    </PressableScale>
+      <GoldButton label="Find my school" icon="search" onPress={onFind} />
+    </Card>
   );
 }
 
-function SchoolPicker({
-  current,
-  onPick,
-  onCancel,
-}: {
-  current?: string;
-  onPick: (id: string) => void;
-  onCancel?: () => void;
-}) {
+function DataSaverRow({ value, onChange }: { value: boolean; onChange: (value: boolean) => void }) {
   const colors = useColors();
   const styles = useStyles();
-  const level = useMotion();
-  const [query, setQuery] = useState('');
-  const q = query.trim().toLowerCase();
-  const list = INSTITUTIONS.filter(
-    (s) => !q || s.name.toLowerCase().includes(q) || s.shortName.toLowerCase().includes(q) || s.city.toLowerCase().includes(q),
-  );
   return (
-    <Animated.View entering={revealEntering(level)} layout={expandLayout(level)} style={styles.section}>
-      <SectionHeader title="Pick your school" action={onCancel ? 'Cancel' : undefined} onAction={onCancel} />
-      <TextField icon="search" placeholder="Search schools" value={query} onChangeText={setQuery} autoCorrect={false} />
-      {list.map((s) => (
-        <ListRow
-          key={s.id}
-          icon="school"
-          title={s.name}
-          subtitle={`${s.shortName} · ${s.city}`}
-          onPress={() => onPick(s.id)}
-          right={current === s.id ? <Icon name="checkCircle" size={20} color={colors.gold} /> : undefined}
-        />
-      ))}
-      {!list.length ? (
-        <Card>
-          <AppText variant="small">
-            Not listed yet? Type your school&apos;s website in the address bar above, and send us the link with &quot;Fix a link&quot;.
-          </AppText>
-          <GoldButton label="Open ExamVault" onPress={() => openPortal(Website.home, 'ExamVault')} />
-        </Card>
-      ) : null}
-    </Animated.View>
+    <View style={styles.saverRow}>
+      <IconBadge name="dataSaver" size={36} />
+      <View style={styles.flex}>
+        <AppText variant="bodyStrong">Data saver</AppText>
+        <AppText variant="small">Hide pictures and videos on school sites.</AppText>
+      </View>
+      <Switch
+        value={value}
+        onValueChange={(next) => {
+          haptic.select();
+          onChange(next);
+        }}
+        trackColor={{ true: colors.goldFill, false: colors.surfaceRaised }}
+        thumbColor="#FFFFFF"
+        accessibilityLabel="Data saver"
+      />
+    </View>
   );
 }
 
 const useStyles = createStyles((c) => ({
   flex: { flex: 1 },
-  title: { gap: 4, marginTop: Spacing.sm },
-  urlRow: { flexDirection: 'row', gap: Spacing.sm, alignItems: 'center' },
-  url: { flex: 1 },
-  goButton: {
-    width: 48,
-    height: 48,
-    borderRadius: Radius.md,
-    backgroundColor: c.goldFill,
+  shrink: { flexShrink: 1 },
+  content: { width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
+  header: { gap: Spacing.lg, paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm, paddingBottom: Spacing.sm },
+  title: { gap: 4 },
+  stack: { gap: Spacing.sm },
+  directoryTitle: { gap: 2, marginTop: Spacing.xs },
+  schoolCard: { gap: Spacing.md },
+  schoolHead: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.md },
+  change: { paddingVertical: 2 },
+  schoolMeta: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: -Spacing.xs },
+  pick: { gap: Spacing.sm, alignItems: 'flex-start' },
+  saverRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-  },
-  section: { gap: Spacing.md },
-  schoolCard: { gap: 6, minHeight: 130 },
-  schoolMeta: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md },
-  quick: {
-    flexBasis: '46%',
-    flexGrow: 1,
-    gap: 6,
-    padding: Spacing.lg,
-    borderRadius: Radius.lg,
+    gap: Spacing.md,
+    padding: Spacing.md,
     backgroundColor: c.surface,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: Radius.lg,
+    borderWidth: 1,
     borderColor: c.border,
   },
-  list: { gap: Spacing.md },
-  saverRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
+  searchBar: {
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.md,
+    marginBottom: Spacing.sm,
+    backgroundColor: c.background,
+    borderBottomWidth: 1,
+    borderBottomColor: c.border,
+  },
+  clear: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: c.surfaceRaised,
+  },
+  chips: { gap: Spacing.sm },
+  cell: { paddingHorizontal: Spacing.lg, paddingBottom: Spacing.sm },
+  empty: { gap: 4, paddingVertical: Spacing.md },
+  footer: { gap: Spacing.md, paddingHorizontal: Spacing.lg, paddingTop: Spacing.md },
+  sources: { textAlign: 'center', paddingHorizontal: Spacing.md },
 }));

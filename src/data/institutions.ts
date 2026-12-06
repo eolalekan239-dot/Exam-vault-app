@@ -1,101 +1,126 @@
 /**
- * Schools in the School Hub. The app stores only links, never the sites themselves,
- * and opens them in the in-app browser.
+ * Every Nigerian university, polytechnic and college of education the School Hub knows.
  *
- * Only main websites are listed unless a school's student portal address is well known.
- * School links change often: check them against each school's official site and update
- * them here. Students can report a broken link from the School Hub ("Fix a link").
+ * The list lives in nigerianInstitutions.json, one school per line. It was built from
+ * NUC's lists of universities (names, websites) and Wikipedia's lists of polytechnics
+ * and colleges of education (names, states, websites), checked against the email domains
+ * schools give their students. Some newer schools and most colleges have no domain in
+ * those sources, and none was guessed: a wrong domain could send a student's password to
+ * someone else's site. For those, the app searches for the school by name instead.
+ *
+ * Direct links (loginUrl, courseRegUrl, resultsUrl, newsUrl) are only set when they are
+ * known to be right. Everything else is worked out by utils/portalResolver.ts.
+ * Students can report a wrong link from the School Hub ("Fix a link").
  */
-export type InstitutionType = 'university' | 'polytechnic' | 'college-of-education';
+import list from './nigerianInstitutions.json';
+
+export type InstitutionCategory = 'University' | 'Polytechnic' | 'College of Education';
+export type InstitutionOwnership = 'Federal' | 'State' | 'Private';
 
 export type Institution = {
+  /** Stable id, saved in the user's profile. Never change one that has shipped. */
   id: string;
-  shortName: string;
   name: string;
-  city: string;
-  type: InstitutionType;
-  website: string;
-  /** Student portal (login, course registration and results usually live here). */
-  portal?: string;
+  acronym: string;
+  category: InstitutionCategory;
+  ownership: InstitutionOwnership;
+  /** One of the 36 states, or FCT. */
+  state: string;
+  city?: string;
+  /** The school's registered domain, like unilag.edu.ng. Empty when no source gives one. */
+  baseDomain: string;
+  /** Homepage, when it isn't simply https://<baseDomain> (for example a www. or new. address). */
+  websiteUrl?: string;
+  loginUrl?: string;
+  courseRegUrl?: string;
+  resultsUrl?: string;
+  newsUrl?: string;
+  /** Former names, so students who still use them find their school. */
+  aliases?: string[];
 };
 
-const u = (
-  id: string,
-  shortName: string,
-  name: string,
-  city: string,
-  website: string,
-  portal?: string,
-): Institution => ({ id, shortName, name, city, type: 'university', website, portal });
+export const INSTITUTIONS = list as Institution[];
 
-export const INSTITUTIONS: Institution[] = [
-  u('unilag', 'UNILAG', 'University of Lagos', 'Lagos', 'https://unilag.edu.ng', 'https://studentportal.unilag.edu.ng'),
-  u('ui', 'UI', 'University of Ibadan', 'Ibadan', 'https://ui.edu.ng'),
-  u('oau', 'OAU', 'Obafemi Awolowo University', 'Ile-Ife', 'https://oauife.edu.ng', 'https://eportal.oauife.edu.ng'),
-  u('unn', 'UNN', 'University of Nigeria, Nsukka', 'Nsukka', 'https://unn.edu.ng', 'https://unnportal.unn.edu.ng'),
-  u('abu', 'ABU', 'Ahmadu Bello University', 'Zaria', 'https://abu.edu.ng'),
-  u('unilorin', 'UNILORIN', 'University of Ilorin', 'Ilorin', 'https://unilorin.edu.ng', 'https://uilugportal.unilorin.edu.ng'),
-  u('uniben', 'UNIBEN', 'University of Benin', 'Benin City', 'https://uniben.edu'),
-  u('lasu', 'LASU', 'Lagos State University', 'Ojo, Lagos', 'https://lasu.edu.ng'),
-  u('futa', 'FUTA', 'Federal University of Technology, Akure', 'Akure', 'https://futa.edu.ng'),
-  u('unizik', 'UNIZIK', 'Nnamdi Azikiwe University', 'Awka', 'https://unizik.edu.ng'),
-  u('uniport', 'UNIPORT', 'University of Port Harcourt', 'Port Harcourt', 'https://uniport.edu.ng'),
-  u('unical', 'UNICAL', 'University of Calabar', 'Calabar', 'https://unical.edu.ng'),
-  u('buk', 'BUK', 'Bayero University Kano', 'Kano', 'https://buk.edu.ng'),
-  u('unijos', 'UNIJOS', 'University of Jos', 'Jos', 'https://unijos.edu.ng'),
-  u('futminna', 'FUTMINNA', 'Federal University of Technology, Minna', 'Minna', 'https://futminna.edu.ng'),
-  u('funaab', 'FUNAAB', 'Federal University of Agriculture, Abeokuta', 'Abeokuta', 'https://funaab.edu.ng'),
-  u('lautech', 'LAUTECH', 'Ladoke Akintola University of Technology', 'Ogbomoso', 'https://lautech.edu.ng'),
-  u('covenant', 'CU', 'Covenant University', 'Ota', 'https://covenantuniversity.edu.ng'),
-  u('fulokoja', 'FUL', 'Federal University Lokoja', 'Lokoja', 'https://fulokoja.edu.ng'),
-  {
-    id: 'yabatech',
-    shortName: 'YABATECH',
-    name: 'Yaba College of Technology',
-    city: 'Lagos',
-    type: 'polytechnic',
-    website: 'https://yabatech.edu.ng',
-  },
-  {
-    id: 'auchi',
-    shortName: 'AUCHI POLY',
-    name: 'Auchi Polytechnic',
-    city: 'Auchi',
-    type: 'polytechnic',
-    website: 'https://auchipoly.edu.ng',
-  },
-  {
-    id: 'polyibadan',
-    shortName: 'POLY IBADAN',
-    name: 'The Polytechnic, Ibadan',
-    city: 'Ibadan',
-    type: 'polytechnic',
-    website: 'https://polyibadan.edu.ng',
-  },
-  {
-    id: 'fpi',
-    shortName: 'FED POLY ILARO',
-    name: 'Federal Polytechnic, Ilaro',
-    city: 'Ilaro',
-    type: 'polytechnic',
-    website: 'https://federalpolyilaro.edu.ng',
-  },
-  {
-    id: 'aocoed',
-    shortName: 'AOCOED',
-    name: 'Adeniran Ogunsanya College of Education',
-    city: 'Otto/Ijanikin, Lagos',
-    type: 'college-of-education',
-    website: 'https://aocoed.edu.ng',
-  },
-];
+const BY_ID = new Map(INSTITUTIONS.map((school) => [school.id, school]));
+
+/** Schools whose id changed: Adeniran Ogunsanya College of Education is now LASUED. */
+const MOVED_IDS: Record<string, string> = {
+  aocoed: 'lagos-state-university-of-education-ijanikin',
+};
 
 export function getInstitution(id: string | undefined) {
-  return INSTITUTIONS.find((school) => school.id === id);
+  if (!id) return undefined;
+  return BY_ID.get(id) ?? BY_ID.get(MOVED_IDS[id] ?? '');
 }
 
-export const INSTITUTION_TYPE_LABEL: Record<InstitutionType, string> = {
+const BY_DOMAIN = new Map(INSTITUTIONS.filter((school) => school.baseDomain).map((school) => [school.baseDomain, school]));
+
+/** The school a web address belongs to, if any: studentportal.unilag.edu.ng → UNILAG. */
+export function schoolForUrl(url: string) {
+  const host = /^https?:\/\/([^/?#:]+)/i.exec(url)?.[1]?.toLowerCase();
+  if (!host) return undefined;
+  const labels = host.split('.');
+  for (let i = 0; i < labels.length - 1; i++) {
+    const school = BY_DOMAIN.get(labels.slice(i).join('.'));
+    if (school) return school;
+  }
+  return undefined;
+}
+
+/** The school's homepage, or '' when its domain isn't known. */
+export function websiteOf(school: Institution) {
+  return school.websiteUrl ?? (school.baseDomain ? `https://${school.baseDomain}` : '');
+}
+
+/** "Federal university", "Private polytechnic", "State college of education". */
+export function kindOf(school: Institution) {
+  return `${school.ownership} ${school.category.toLowerCase()}`;
+}
+
+/** "Akoka, Lagos", or "Bauchi State" when the town and the state share a name. */
+export function placeOf(school: Institution) {
+  const state = school.state === 'FCT' ? 'Abuja (FCT)' : `${school.state} State`;
+  if (!school.city || school.city === school.state) return state;
+  return `${school.city}, ${school.state === 'FCT' ? 'FCT' : school.state}`;
+}
+
+/** Like placeOf, but leaves out a town the school's name already says: "Osun State" for OAU, Ile-Ife. */
+export function placeAfterName(school: Institution) {
+  if (school.city && school.name.toLowerCase().includes(school.city.toLowerCase())) {
+    return school.state === 'FCT' ? 'Abuja (FCT)' : `${school.state} State`;
+  }
+  return placeOf(school);
+}
+
+export type CategoryFilter = 'all' | InstitutionCategory;
+
+export const CATEGORY_FILTERS: { value: CategoryFilter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'University', label: 'Universities' },
+  { value: 'Polytechnic', label: 'Polytechnics' },
+  { value: 'College of Education', label: 'Colleges' },
+];
+
+/** The website's track slugs (profile.track) for each kind of school. */
+const TRACK_CATEGORY: Record<string, InstitutionCategory> = {
   university: 'University',
   polytechnic: 'Polytechnic',
   'college-of-education': 'College of Education',
 };
+
+export function categoryForTrack(track: string | undefined): InstitutionCategory | undefined {
+  return track ? TRACK_CATEGORY[track] : undefined;
+}
+
+/** The website's track slug for a kind of school: University → university. */
+export function trackForCategory(category: InstitutionCategory) {
+  return Object.keys(TRACK_CATEGORY).find((track) => TRACK_CATEGORY[track] === category);
+}
+
+export const CATEGORY_COUNTS = INSTITUTIONS.reduce(
+  (counts, school) => {
+    counts[school.category] += 1;
+    return counts;
+  },
+  { University: 0, Polytechnic: 0, 'College of Education': 0 } as Record<InstitutionCategory, number>,
+);

@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Linking, Share, StyleSheet, View } from 'react-native';
+import { BackHandler, Linking, ScrollView, Share, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -9,45 +9,102 @@ import { revealEntering, VaultLoader } from '@/components/motion';
 import { PortalView, type PortalNavState, type PortalViewHandle } from '@/components/portal-view';
 import { PressableScale } from '@/components/pressable-scale';
 import { AppText } from '@/components/text';
-import { GhostButton, GoldButton, IconButton } from '@/components/ui';
+import { Chip, GhostButton, GoldButton, IconButton } from '@/components/ui';
 import { Motion, Radius, Spacing } from '@/constants/theme';
+import { getInstitution, schoolForUrl, type Institution } from '@/data/institutions';
 import { useStore } from '@/store/app-store';
 import { haptic } from '@/utils/haptics';
-import { describeLoadError, hostOf } from '@/utils/portal';
+import { describeLoadError, hostOf, isOfflineError } from '@/utils/portal';
+import {
+  ACTION_INFO,
+  isPortalAction,
+  isSearchPage,
+  PORTAL_ACTIONS,
+  resolvePortal,
+  sameUrl,
+  savedLinkKey,
+  type PortalAction,
+  type PortalCandidate,
+  type SavedLinks,
+} from '@/utils/portalResolver';
+import { isWebsiteUrl, SITE_URL, WEBSITE_SECTIONS, websiteSectionOf } from '@/utils/website';
 import { createStyles, useColors, useMotion } from '@/theme';
 
 /** How long the opening screen waits before saying the site is slow and offering a way out. */
 const SLOW_AFTER_MS = 12_000;
 /** Load progress at which a page has something to show, in case the page-ready signal never comes. */
 const SHOW_AT_PROGRESS = 0.5;
+/** How long a short note like "Saved" stays up. */
+const TOAST_MS = 2600;
 
-/** In-app browser for school portals and ExamVault pages. */
+/**
+ * One go at showing a page: the links to try in order and which one is open. A school
+ * action (Login, Course reg, …) gets the list from the portal resolver; any other page is
+ * a single link. Changing `attempt` starts over with a fresh web view.
+ */
+type Run = { action?: PortalAction; candidates: PortalCandidate[]; index: number; attempt: number };
+
+const schoolRun = (school: Institution, action: PortalAction, saved: SavedLinks, attempt: number): Run => ({
+  action,
+  candidates: resolvePortal(school, action, saved),
+  index: 0,
+  attempt,
+});
+
+const urlRun = (url: string, attempt: number): Run => ({ candidates: [{ url, kind: 'official' }], index: 0, attempt });
+
+function titleOf(run: Run, school: Institution | undefined, fallback?: string) {
+  if (school && run.action) return `${school.acronym} · ${ACTION_INFO[run.action].label}`;
+  return fallback || hostOf(run.candidates[run.index].url);
+}
+
+/**
+ * In-app browser for school portals and ExamVault pages.
+ *
+ * For a school it opens the page the student asked for (login, course registration,
+ * results, news, website) and a bar at the top switches between them with one tap. When a
+ * guessed address doesn't exist it moves on to the next one by itself, ending at a search
+ * of the school's site, and the student can save the right page so it opens directly
+ * next time. ExamVault pages get the same bar for the website's main sections.
+ */
 export default function PortalScreen() {
   const colors = useColors();
   const styles = useStyles();
   const motion = useMotion();
-  const params = useLocalSearchParams<{ url: string; title?: string }>();
-  const startUrl = params.url ?? 'https://examvault.com.ng';
-  const { data } = useStore();
+  const params = useLocalSearchParams<{ url?: string; title?: string; school?: string; action?: string }>();
+  const { data, dispatch } = useStore();
   const insets = useSafeAreaInsets();
   const view = useRef<PortalViewHandle>(null);
-  const [nav, setNav] = useState<PortalNavState>({
-    url: startUrl,
-    title: params.title || hostOf(startUrl),
+  const bar = useRef<ScrollViewInstance>(null);
+
+  // The school these pages belong to: named by the link, or worked out from the address.
+  const [school] = useState(() => getInstitution(params.school) ?? (params.url ? schoolForUrl(params.url) : undefined));
+  const [run, setRun] = useState<Run>(() =>
+    school && isPortalAction(params.action) ? schoolRun(school, params.action, data.portalLinks, 0) : urlRun(params.url || SITE_URL, 0),
+  );
+  const candidate = run.candidates[run.index];
+  const [nav, setNav] = useState<PortalNavState>(() => ({
+    url: candidate.url,
+    title: titleOf(run, school, params.title),
     canGoBack: false,
     canGoForward: false,
     loading: true,
-  });
+  }));
   const [progress, setProgress] = useState(0.05);
   // The opening screen covers the page until it has something to show. Slow school
   // sites can take minutes to finish loading every file, so this doesn't wait for that.
   const [opening, setOpening] = useState(true);
   const [slow, setSlow] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [attempt, setAttempt] = useState(0);
+  const [hint, setHint] = useState(true);
+  const [toast, setToast] = useState<string | null>(null);
   const [trackWidth, setTrackWidth] = useState(0);
+  /** The run on screen. Events from a web view that has just been replaced are ignored. */
+  const live = useRef(run);
+  /** Pages shown so far in this run: only the very first can be skipped as "not found". */
+  const pages = useRef(0);
 
-  const bar = useAnimatedStyle(() => ({
+  const progressStyle = useAnimatedStyle(() => ({
     width: withTiming(Math.max(progress, 0.05) * trackWidth, { duration: Motion.base }),
     opacity: withTiming(progress >= 1 && !nav.loading ? 0 : 1, { duration: Motion.slow }),
   }));
@@ -56,32 +113,136 @@ export default function PortalScreen() {
     if (!opening || error) return;
     const timer = setTimeout(() => setSlow(true), SLOW_AFTER_MS);
     return () => clearTimeout(timer);
-  }, [opening, error, attempt]);
+  }, [opening, error, run]);
 
-  const onNavState = useCallback((state: PortalNavState) => {
-    setNav((old) => ({ ...state, title: state.title && !/^https?:/.test(state.title) ? state.title : old.title }));
-  }, []);
-  const onReady = useCallback(() => setOpening(false), []);
-  const onProgress = useCallback((value: number) => {
-    setProgress(value);
-    if (value >= SHOW_AT_PROGRESS) setOpening(false);
-  }, []);
-  const onLoadEnd = useCallback(() => {
-    setOpening(false);
-    setProgress(1);
-  }, []);
+  // Android's back button goes back a page inside the site first, like a browser, then closes.
+  useEffect(() => {
+    if (!nav.canGoBack || error !== null) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      view.current?.goBack();
+      return true;
+    });
+    return () => subscription.remove();
+  }, [nav.canGoBack, error]);
 
-  const retry = () => {
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), TOAST_MS);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  const begin = (next: Run, title?: string) => {
+    live.current = next;
+    pages.current = 0;
+    setRun(next);
     setError(null);
     setOpening(true);
     setSlow(false);
+    setHint(true);
     setProgress(0.05);
-    setAttempt((n) => n + 1);
+    setNav({ url: next.candidates[next.index].url, title: titleOf(next, school, title), canGoBack: false, canGoForward: false, loading: true });
+  };
+
+  const hasNext = run.index < run.candidates.length - 1;
+  // Saved and guessed links may have moved or never existed; the school's own links are shown as they are.
+  const skippable = candidate.kind === 'guess' || candidate.kind === 'saved';
+  const tryNext = () => {
+    if (hasNext) begin({ ...run, index: run.index + 1 });
+  };
+  const searchInstead = () => begin({ ...run, index: run.candidates.length - 1 });
+  /** Loads the page that failed again, in a fresh web view. */
+  const tryAgain = () => {
+    const url = /^https?:/i.test(nav.url) ? nav.url : candidate.url;
+    begin({ ...run, candidates: run.candidates.map((c, i) => (i === run.index ? { ...c, url } : c)), attempt: run.attempt + 1 });
+  };
+  const switchAction = (action: PortalAction) => {
+    if (!school) return;
+    haptic.select();
+    begin(schoolRun(school, action, data.portalLinks, run.attempt + 1));
+  };
+  const openSection = (url: string, label: string) => {
+    haptic.select();
+    begin(urlRun(url, run.attempt + 1), label);
   };
   const openInBrowser = () => Linking.openURL(nav.url).catch(() => {});
 
+  const onNavState = useCallback(
+    (state: PortalNavState) => {
+      if (live.current !== run) return;
+      setNav((old) => ({ ...state, title: state.title && !/^https?:/.test(state.title) ? state.title : old.title }));
+    },
+    [run],
+  );
+  const onLoadEnd = useCallback(() => {
+    if (live.current !== run) return;
+    setOpening(false);
+    setProgress(1);
+  }, [run]);
+  const onReady = () => {
+    if (live.current !== run) return;
+    pages.current += 1;
+    setOpening(false);
+  };
+  const onNotFound = () => {
+    if (live.current !== run) return;
+    if (skippable && hasNext && pages.current === 0) tryNext();
+    else onReady();
+  };
+  const onProgress = (value: number) => {
+    if (live.current !== run) return;
+    setProgress(value);
+    // A guessed address stays covered until it shows it exists, so "not found" pages never flash up.
+    if (value >= SHOW_AT_PROGRESS && candidate.kind !== 'guess') setOpening(false);
+  };
+  const onError = (description: string) => {
+    if (live.current !== run) return;
+    if (skippable && hasNext && !isOfflineError(description)) tryNext();
+    else setError(description);
+  };
+  const onHttpError = (status: number) => {
+    if (live.current !== run) return;
+    if ((status === 404 || status === 410) && skippable && hasNext && pages.current === 0) tryNext();
+  };
+
+  // Saving: the page on screen becomes this school's link for the chosen action.
+  const savedKey = school && run.action ? savedLinkKey(school.id, run.action) : undefined;
+  const savedUrl = savedKey ? data.portalLinks[savedKey] : undefined;
+  const isSaved = !!savedUrl && sameUrl(savedUrl, nav.url);
+  const canSave = !!savedKey && /^https?:/i.test(nav.url) && !isSearchPage(nav.url) && error === null;
+  const toggleSave = () => {
+    if (!savedKey || !school || !run.action) return;
+    const name = `${school.acronym} ${ACTION_INFO[run.action].short}`;
+    if (isSaved) {
+      dispatch({ type: 'forgetPortalLink', key: savedKey });
+      setToast(`Removed. ${name} opens the usual way again.`);
+    } else {
+      dispatch({ type: 'savePortalLink', key: savedKey, url: nav.url });
+      haptic.success();
+      setToast(`Saved. ${name} opens this page next time.`);
+    }
+  };
+  const toggleDataSaver = () => {
+    const value = !data.dataSaver;
+    dispatch({ type: 'dataSaver', value });
+    setToast(value ? 'Data saver on: pictures and videos are hidden.' : 'Data saver off: pictures show again.');
+    view.current?.reload();
+  };
+
   const secure = nav.url.startsWith('https://');
   const host = hostOf(nav.url);
+  const tryingHost = hostOf(candidate.url);
+  const onWebsite = !school && (isWebsiteUrl(candidate.url) || isWebsiteUrl(nav.url));
+  const section = onWebsite ? websiteSectionOf(nav.url) : undefined;
+  const loaderLabel =
+    candidate.kind === 'search'
+      ? `Searching ${school?.baseDomain || 'the web'}…`
+      : `${slow ? 'Still opening' : candidate.kind === 'guess' ? 'Trying' : 'Opening'} ${tryingHost}…`;
+  const showHint = hint && !opening && error === null && !!school && !!run.action && (candidate.kind === 'guess' || candidate.kind === 'search');
+
+  /** Keeps the chip that is on at the start in view when the bar opens. */
+  const revealChip = (selected: boolean) => (x: number) => {
+    if (selected && x > 200) bar.current?.scrollTo({ x: x - Spacing.lg, animated: false });
+  };
 
   return (
     <View style={[styles.flex, { paddingTop: insets.top }]}>
@@ -111,8 +272,46 @@ export default function PortalScreen() {
         </View>
         <IconButton icon="share" label="Share link" size={36} onPress={() => Share.share({ message: nav.url, url: nav.url }).catch(() => {})} />
       </View>
+
+      {school || onWebsite ? (
+        <ScrollView
+          ref={bar}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.switchBar}
+          contentContainerStyle={styles.switchContent}
+          accessibilityLabel={school ? `${school.acronym} pages` : 'ExamVault pages'}>
+          {school ? (
+            <>
+              <View style={styles.switchLabel}>
+                <AppText variant="caption" numberOfLines={1}>
+                  {school.acronym}
+                </AppText>
+              </View>
+              {PORTAL_ACTIONS.map((action) => {
+                const selected = run.action === action;
+                return (
+                  <View key={action} onLayout={(e) => revealChip(selected)(e.nativeEvent.layout.x)}>
+                    <Chip label={ACTION_INFO[action].short} icon={ACTION_INFO[action].icon} selected={selected} onPress={() => switchAction(action)} />
+                  </View>
+                );
+              })}
+            </>
+          ) : (
+            WEBSITE_SECTIONS.map((item) => {
+              const selected = section?.key === item.key;
+              return (
+                <View key={item.key} onLayout={(e) => revealChip(selected)(e.nativeEvent.layout.x)}>
+                  <Chip label={item.label} selected={selected} onPress={() => openSection(item.url, item.label)} />
+                </View>
+              );
+            })
+          )}
+        </ScrollView>
+      ) : null}
+
       <View style={styles.progressTrack} onLayout={(e) => setTrackWidth(e.nativeEvent.layout.width)}>
-        <Animated.View style={[styles.progress, bar]} />
+        <Animated.View style={[styles.progress, progressStyle]} />
       </View>
 
       <View style={styles.flex}>
@@ -121,41 +320,86 @@ export default function PortalScreen() {
             <Icon name="info" size={36} color={colors.gold} />
             <AppText variant="heading">This page didn&apos;t load</AppText>
             <AppText variant="small" style={styles.center}>
-              {describeLoadError(error, nav.url)} You can try again, or open it in your browser.
+              {describeLoadError(error, nav.url)}{' '}
+              {isOfflineError(error) ? 'Check your data or Wi-Fi, then try again.' : 'You can try again, or open it in your browser.'}
             </AppText>
             <View style={styles.actions}>
-              <GoldButton label="Try again" icon="refresh" onPress={retry} />
+              <GoldButton label="Try again" icon="refresh" onPress={tryAgain} />
+              {hasNext && !isOfflineError(error) ? <GhostButton label="Try another way" icon="arrowRight" onPress={tryNext} /> : null}
               <GhostButton label="Open in browser" icon="openExternal" onPress={openInBrowser} />
             </View>
           </View>
         ) : (
           <PortalView
-            key={attempt}
+            key={`${run.attempt}:${run.index}`}
             ref={view}
-            url={startUrl}
+            url={candidate.url}
             dataSaver={data.dataSaver}
             onProgress={onProgress}
             onNavState={onNavState}
             onReady={onReady}
+            onNotFound={onNotFound}
             onLoadEnd={onLoadEnd}
-            onError={setError}
+            onError={onError}
+            onHttpError={onHttpError}
           />
         )}
+
         {opening && error === null ? (
           // Covers the page while it opens, so taps can't reach a page the user can't see yet.
           <Animated.View entering={FadeIn.duration(Motion.fast)} exiting={FadeOut.duration(Motion.base)} style={styles.loader}>
-            <VaultLoader label={slow ? `Still opening ${host}…` : `Opening ${host}…`} />
+            <VaultLoader label={loaderLabel} />
             {slow ? (
               <Animated.View entering={revealEntering(motion)} style={styles.slow}>
                 <AppText variant="small" style={styles.center}>
-                  School sites are often slow or busy. Keep waiting here, or open it in your browser.
+                  {hasNext
+                    ? `${tryingHost} is slow to answer. Keep waiting here, or try the next way in.`
+                    : 'School sites are often slow or busy. Keep waiting here, or open it in your browser.'}
                 </AppText>
                 <View style={styles.actions}>
-                  <GoldButton label="Open in browser" icon="openExternal" onPress={openInBrowser} />
-                  <GhostButton label="Try again" icon="refresh" onPress={retry} />
+                  {hasNext ? (
+                    <>
+                      <GoldButton label="Try another way" icon="arrowRight" onPress={tryNext} />
+                      <GhostButton label="Open in browser" icon="openExternal" onPress={openInBrowser} />
+                    </>
+                  ) : (
+                    <>
+                      <GoldButton label="Open in browser" icon="openExternal" onPress={openInBrowser} />
+                      <GhostButton label="Try again" icon="refresh" onPress={tryAgain} />
+                    </>
+                  )}
                 </View>
               </Animated.View>
             ) : null}
+          </Animated.View>
+        ) : null}
+
+        {showHint && school && run.action ? (
+          <Animated.View entering={FadeIn.duration(Motion.base)} exiting={FadeOut.duration(Motion.fast)} style={styles.hint}>
+            <Icon name={candidate.kind === 'search' ? 'search' : 'lightbulb'} size={16} color={colors.gold} />
+            <AppText variant="small" color={colors.text} style={styles.flexText}>
+              {candidate.kind === 'search'
+                ? `Pick ${school.acronym}'s ${ACTION_INFO[run.action].short.toLowerCase()} page, then tap the bookmark below so it opens straight away next time.`
+                : `Our best guess for ${school.acronym} ${ACTION_INFO[run.action].short.toLowerCase()}. Not the right page?`}
+            </AppText>
+            {candidate.kind === 'guess' && run.candidates[run.candidates.length - 1].kind === 'search' ? (
+              <PressableScale onPress={searchInstead} accessibilityLabel="Search the school's site instead" hitSlop={6} style={styles.hintAction}>
+                <AppText variant="smallStrong" color={colors.onGold}>
+                  Search
+                </AppText>
+              </PressableScale>
+            ) : null}
+            <PressableScale onPress={() => setHint(false)} accessibilityLabel="Hide this tip" hitSlop={10}>
+              <Icon name="close" size={14} color={colors.textMuted} />
+            </PressableScale>
+          </Animated.View>
+        ) : null}
+
+        {toast ? (
+          <Animated.View entering={FadeIn.duration(Motion.fast)} exiting={FadeOut.duration(Motion.base)} style={styles.toast} pointerEvents="none">
+            <AppText variant="smallStrong" color={colors.text} style={styles.center}>
+              {toast}
+            </AppText>
           </Animated.View>
         ) : null}
       </View>
@@ -165,24 +409,31 @@ export default function PortalScreen() {
         <IconButton icon="forward" label="Forward" disabled={!nav.canGoForward} onPress={() => view.current?.goForward()} />
         <IconButton
           icon="refresh"
-          label="Refresh"
+          label="Reload"
           onPress={() => {
             if (error !== null) {
-              retry();
+              tryAgain();
               return;
             }
             setProgress(0.05);
             view.current?.reload();
           }}
         />
-        {data.dataSaver ? (
-          <View style={styles.saver} accessibilityLabel="Data saver is on">
-            <Icon name="dataSaver" size={14} color={colors.success} />
-            <AppText variant="small" color={colors.success}>
-              Lite
-            </AppText>
-          </View>
+        {savedKey ? (
+          <IconButton
+            icon={isSaved ? 'bookmarkFill' : 'bookmark'}
+            label={isSaved ? 'Remove saved page' : 'Save this page for next time'}
+            color={isSaved ? colors.gold : undefined}
+            disabled={!canSave && !isSaved}
+            onPress={toggleSave}
+          />
         ) : null}
+        <IconButton
+          icon="dataSaver"
+          label={data.dataSaver ? 'Data saver is on. Turn it off' : 'Data saver is off. Turn it on'}
+          color={data.dataSaver ? colors.success : colors.textMuted}
+          onPress={toggleDataSaver}
+        />
         <IconButton icon="openExternal" label="Open in browser" onPress={openInBrowser} />
       </View>
     </View>
@@ -191,6 +442,7 @@ export default function PortalScreen() {
 
 const useStyles = createStyles((c) => ({
   flex: { flex: 1, backgroundColor: c.background },
+  flexText: { flex: 1 },
   top: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -210,6 +462,15 @@ const useStyles = createStyles((c) => ({
   address: { flex: 1, gap: 1 },
   host: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   hostText: { flexShrink: 1, fontSize: 12 },
+  switchBar: { flexGrow: 0 },
+  switchContent: { gap: Spacing.sm, paddingHorizontal: Spacing.md, paddingBottom: Spacing.sm, alignItems: 'center' },
+  switchLabel: {
+    paddingHorizontal: 10,
+    height: 30,
+    justifyContent: 'center',
+    borderRadius: Radius.sm,
+    backgroundColor: c.goldSoft,
+  },
   progressTrack: { height: 2.5, backgroundColor: c.surface },
   progress: { height: '100%', backgroundColor: c.goldFill, borderTopRightRadius: 2, borderBottomRightRadius: 2 },
   loader: {
@@ -228,6 +489,35 @@ const useStyles = createStyles((c) => ({
   message: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.md, padding: Spacing.xl },
   actions: { alignSelf: 'stretch', gap: Spacing.sm },
   center: { textAlign: 'center' },
+  hint: {
+    position: 'absolute',
+    left: Spacing.md,
+    right: Spacing.md,
+    bottom: Spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    padding: Spacing.md,
+    borderRadius: Radius.md,
+    backgroundColor: c.surfaceRaised,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: c.borderStrong,
+    boxShadow: c.shadowRaised,
+  },
+  hintAction: { paddingHorizontal: 12, height: 30, justifyContent: 'center', borderRadius: Radius.pill, backgroundColor: c.goldFill },
+  toast: {
+    position: 'absolute',
+    alignSelf: 'center',
+    bottom: Spacing.xl * 3,
+    maxWidth: 340,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.sm,
+    borderRadius: Radius.pill,
+    backgroundColor: c.surfaceRaised,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: c.borderStrong,
+    boxShadow: c.shadowRaised,
+  },
   toolbar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -237,5 +527,4 @@ const useStyles = createStyles((c) => ({
     borderTopColor: c.border,
     backgroundColor: c.background,
   },
-  saver: { flexDirection: 'row', alignItems: 'center', gap: 4 },
 }));

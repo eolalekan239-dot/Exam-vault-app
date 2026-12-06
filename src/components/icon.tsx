@@ -11,6 +11,8 @@ export const ICONS = {
   questions: s('doc.text.fill', 'description'),
   vault: s('shield.lefthalf.filled', 'shield'),
   school: s('building.columns.fill', 'account_balance'),
+  polytechnic: s('wrench.and.screwdriver.fill', 'construction'),
+  college: s('graduationcap.fill', 'school'),
   feed: s('bubble.left.and.bubble.right.fill', 'forum'),
   bell: s('bell', 'notifications'),
   chevronRight: s('chevron.right', 'chevron_right'),

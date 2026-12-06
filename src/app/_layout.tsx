@@ -8,11 +8,14 @@ import { Appearance, Platform, StyleSheet, useColorScheme } from 'react-native';
 import Animated, { FadeOut, useReducedMotion } from 'react-native-reanimated';
 
 import { SplashOverlay } from '@/components/splash-overlay';
-import { Palettes, type Scheme } from '@/constants/theme';
+import { Palettes, Radius, type Scheme } from '@/constants/theme';
 import { AppStoreProvider, useStore } from '@/store/app-store';
 import { MotionProvider, resolveMotion, SchemeProvider, useColors, useMotion } from '@/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+
+/** Screens opened from a link (a school sheet, a portal page) keep the tabs underneath them. */
+export const unstable_settings = { anchor: '(tabs)' };
 
 function navigationTheme(scheme: Scheme) {
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
@@ -82,6 +85,17 @@ function RootStack() {
       }}>
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="portal" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
+      <Stack.Screen
+        name="school/[id]"
+        options={{
+          presentation: 'formSheet',
+          animation: 'slide_from_bottom',
+          sheetAllowedDetents: 'fitToContents',
+          sheetGrabberVisible: true,
+          sheetCornerRadius: Radius.xl,
+          contentStyle: { backgroundColor: colors.background },
+        }}
+      />
       <Stack.Screen name="onboarding" options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }} />
       <Stack.Screen name="quiz/[id]" options={{ gestureEnabled: false }} />
       <Stack.Screen name="page/create" options={{ presentation: 'modal' }} />

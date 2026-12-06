@@ -1,11 +1,12 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { useState, type ReactNode } from 'react';
+import { useState, type ReactNode, type Ref } from 'react';
 import {
   ActivityIndicator,
   StyleSheet,
   TextInput,
   View,
   type StyleProp,
+  type TextInputInstance,
   type TextInputProps,
   type TextStyle,
   type ViewStyle,
@@ -329,11 +330,14 @@ export function Chip({
   selected,
   onPress,
   icon,
+  count,
 }: {
   label: string;
   selected?: boolean;
   onPress: () => void;
   icon?: IconName;
+  /** A number shown after the label, like how many results the filter has. */
+  count?: number;
 }) {
   const colors = useColors();
   const styles = useStyles();
@@ -344,13 +348,18 @@ export function Chip({
         haptic.select();
         onPress();
       }}
-      accessibilityLabel={label}
+      accessibilityLabel={count === undefined ? label : `${label}, ${count}`}
       accessibilityState={{ selected }}
       style={[styles.chip, selected && styles.chipSelected]}>
       {icon ? <Icon name={icon} size={14} color={selected ? colors.onGold : colors.gold} /> : null}
       <AppText variant="smallStrong" color={selected ? colors.onGold : colors.text}>
         {label}
       </AppText>
+      {count !== undefined ? (
+        <AppText variant="small" color={selected ? colors.onGold : colors.textMuted} style={styles.chipCount}>
+          {count}
+        </AppText>
+      ) : null}
     </PressableScale>
   );
 }
@@ -361,8 +370,17 @@ export function TextField({
   inputStyle,
   onFocus,
   onBlur,
+  right,
+  ref,
   ...rest
-}: TextInputProps & { icon?: IconName; style?: StyleProp<ViewStyle>; inputStyle?: StyleProp<TextStyle> }) {
+}: TextInputProps & {
+  icon?: IconName;
+  style?: StyleProp<ViewStyle>;
+  inputStyle?: StyleProp<TextStyle>;
+  /** Shown at the end of the field, like a clear button. */
+  right?: ReactNode;
+  ref?: Ref<TextInputInstance>;
+}) {
   const colors = useColors();
   const styles = useStyles();
   const scheme = useScheme();
@@ -371,6 +389,7 @@ export function TextField({
     <View style={[styles.field, focused && styles.fieldFocused, style]}>
       {icon ? <Icon name={icon} size={18} color={focused ? colors.gold : colors.textMuted} /> : null}
       <TextInput
+        ref={ref}
         placeholderTextColor={colors.textMuted}
         selectionColor={colors.gold}
         style={[styles.input, inputStyle]}
@@ -385,6 +404,7 @@ export function TextField({
         }}
         {...rest}
       />
+      {right}
     </View>
   );
 }
@@ -486,6 +506,7 @@ const useStyles = createStyles((c) => ({
     borderColor: c.border,
   },
   chipSelected: { backgroundColor: c.goldFill, borderColor: c.goldFill },
+  chipCount: { fontVariant: ['tabular-nums'] },
   field: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -498,6 +519,7 @@ const useStyles = createStyles((c) => ({
     backgroundColor: c.surface,
   },
   fieldFocused: { borderColor: c.goldFill },
-  input: { flex: 1, color: c.text, fontSize: 15, paddingVertical: 12 },
+  // No focus outline: the field's own border turns gold instead (the web draws one otherwise).
+  input: { flex: 1, color: c.text, fontSize: 15, paddingVertical: 12, outlineWidth: 0 },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: c.border },
 }));

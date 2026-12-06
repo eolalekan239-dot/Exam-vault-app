@@ -35,6 +35,7 @@ export const INITIAL_DATA: AppData = {
   joinedPages: [],
   posts: [],
   likedPosts: [],
+  portalLinks: {},
 };
 
 type Action =
@@ -60,6 +61,8 @@ type Action =
   | { type: 'addPost'; post: Post }
   | { type: 'deletePost'; postId: string }
   | { type: 'toggleLike'; postId: string }
+  | { type: 'savePortalLink'; key: string; url: string }
+  | { type: 'forgetPortalLink'; key: string }
   | { type: 'reset' };
 
 function toggle(list: string[], id: string) {
@@ -159,6 +162,12 @@ function reducer(state: AppData, action: Action): AppData {
       return { ...state, posts: state.posts.filter((p) => p.id !== action.postId) };
     case 'toggleLike':
       return { ...state, likedPosts: toggle(state.likedPosts, action.postId) };
+    case 'savePortalLink':
+      return { ...state, portalLinks: { ...state.portalLinks, [action.key]: action.url } };
+    case 'forgetPortalLink': {
+      const { [action.key]: _removed, ...rest } = state.portalLinks;
+      return { ...state, portalLinks: rest };
+    }
     case 'reset':
       return { ...INITIAL_DATA };
   }

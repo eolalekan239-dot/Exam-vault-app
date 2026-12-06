@@ -11,7 +11,7 @@ import { AppText } from '@/components/text';
 import { Badge, Card, Chip, GhostButton, IconBadge, ListRow, SectionHeader, TextField } from '@/components/ui';
 import { Palettes, Radius, Spacing, type Scheme } from '@/constants/theme';
 import { getTrack, TRACKS } from '@/data/catalog';
-import { getInstitution } from '@/data/institutions';
+import { getInstitution, placeOf } from '@/data/institutions';
 import { useStore } from '@/store/app-store';
 import type { AppearancePreference, MotionPreference, Role } from '@/store/types';
 import { createStyles, LOW_END_DEVICE, useColors, useScheme } from '@/theme';
@@ -43,7 +43,7 @@ export default function SettingsScreen() {
   const levels = levelOptions(profile.track);
 
   const patch = (p: Partial<typeof profile>) => dispatch({ type: 'profile', patch: p });
-  const summary = [school?.shortName ?? track?.short, levelText(profile.level)].filter(Boolean).join(' · ');
+  const summary = [school?.acronym ?? track?.short, levelText(profile.level)].filter(Boolean).join(' · ');
 
   return (
     <Screen header={<StackHeader title="Profile and settings" />}>
@@ -109,7 +109,7 @@ export default function SettingsScreen() {
           <ListRow
             icon="school"
             title={school ? school.name : 'Choose your school'}
-            subtitle="Change it in School Hub"
+            subtitle={school ? `${school.acronym} · ${placeOf(school)} · change it in School Hub` : 'Search every Nigerian school in School Hub'}
             onPress={() => router.navigate('/school-hub')}
           />
         ) : null}

@@ -8,16 +8,19 @@ import { VaultShield } from '@/components/brand';
 import { CourseCarousel, CourseRow } from '@/components/course-card';
 import { Icon } from '@/components/icon';
 import { AmbientRipples, Reveal, TouchRippleCard } from '@/components/motion';
+import { PressableScale } from '@/components/pressable-scale';
 import { QuestionOfTheDay } from '@/components/question-of-day';
+import { SchoolQuickActions } from '@/components/school';
 import { AppHeader, Screen } from '@/components/screen';
 import { Segmented } from '@/components/segmented';
 import { AppText } from '@/components/text';
 import { Card, ListRow, SectionHeader, Tile } from '@/components/ui';
 import { Motion, Radius, Spacing } from '@/constants/theme';
 import { getCourse, getTrack, QUIZ_COURSES, STATS, suggestedCourses, type Course } from '@/data/catalog';
-import { getInstitution } from '@/data/institutions';
+import { getInstitution, type Institution } from '@/data/institutions';
 import { useStore } from '@/store/app-store';
 import { openPortal } from '@/utils/portal';
+import type { SavedLinks } from '@/utils/portalResolver';
 import { levelText } from '@/utils/profile';
 import { DAY_NAMES, formatTime, greeting, nextClass } from '@/utils/time';
 import { CODE_PRICE_NAIRA, CODE_USES, Website } from '@/utils/website';
@@ -33,7 +36,7 @@ export default function HomeScreen() {
   const incomplete = !data.profile.schoolId || !data.profile.track;
 
   const subtitle =
-    [school?.shortName, data.profile.department, data.profile.level ? levelText(data.profile.level) : track?.short]
+    [school?.acronym, data.profile.department, data.profile.level ? levelText(data.profile.level) : track?.short]
       .filter(Boolean)
       .join(' · ') || `${greeting()}. Let's get you exam-ready.`;
 
@@ -74,6 +77,7 @@ function Overview() {
   const recent = data.recentCourses.map((id) => getCourse(id)).filter((c): c is Course => !!c);
   const continueList = recent.length ? recent : suggestedCourses(data.profile.track, 8);
   const upcoming = nextClass(data.timetable);
+  const school = getInstitution(data.profile.schoolId);
 
   return (
     <>
@@ -110,7 +114,13 @@ function Overview() {
         <Tile icon="chart" label="CGPA" onPress={() => router.push('/cgpa')} />
       </Reveal>
 
-      <Reveal index={5}>
+      {school ? (
+        <Reveal index={5}>
+          <SchoolShortcuts school={school} saved={data.portalLinks} />
+        </Reveal>
+      ) : null}
+
+      <Reveal index={6}>
         {upcoming ? (
           <Card>
             <View style={styles.classHead}>
@@ -135,7 +145,7 @@ function Overview() {
         )}
       </Reveal>
 
-      <Reveal index={6} style={styles.list}>
+      <Reveal index={7} style={styles.list}>
         <ListRow
           icon="free"
           title="Free courses"
@@ -148,14 +158,35 @@ function Overview() {
           subtitle={`₦${CODE_PRICE_NAIRA} opens ${CODE_USES} papers, marking schemes included.`}
           onPress={() => openPortal(Website.plans, 'Unlock papers')}
         />
-        <ListRow
-          icon="school"
-          title="My school portal"
-          subtitle="Login, course registration and results without leaving the app."
-          onPress={() => router.navigate('/school-hub')}
-        />
+        {!school ? (
+          <ListRow
+            icon="school"
+            title="My school portal"
+            subtitle="Find your school, then open its login, course registration, results and news in one tap."
+            onPress={() => router.navigate('/school-hub')}
+          />
+        ) : null}
       </Reveal>
     </>
+  );
+}
+
+/** The student's school portal, one tap per page, right on Home. */
+function SchoolShortcuts({ school, saved }: { school: Institution; saved: SavedLinks }) {
+  const colors = useColors();
+  const styles = useStyles();
+  return (
+    <Card style={styles.school}>
+      <View style={styles.classHead}>
+        <AppText variant="caption">{school.acronym} portal</AppText>
+        <PressableScale onPress={() => router.navigate('/school-hub')} hitSlop={10} accessibilityLabel="Open School Hub">
+          <AppText variant="smallStrong" color={colors.gold}>
+            School Hub
+          </AppText>
+        </PressableScale>
+      </View>
+      <SchoolQuickActions school={school} saved={saved} />
+    </Card>
   );
 }
 
@@ -204,4 +235,5 @@ const useStyles = createStyles((c) => ({
   tiles: { flexDirection: 'row', gap: Spacing.md },
   classHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   list: { gap: Spacing.md },
+  school: { gap: Spacing.md },
 }));

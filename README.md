@@ -3,7 +3,7 @@
 The mobile app for [examvault.com.ng](https://www.examvault.com.ng/), built with [Expo](https://expo.dev) SDK 58 and Expo Router.
 
 - **Past Questions**: browse every course on ExamVault by institution, faculty, department and level. Free key points and practice quizzes are bundled in the app. Papers and marking schemes open on the website, where payments and access codes already work.
-- **School Hub**: quick links to your school's portals (login, course registration, results, website) in an in-app browser with a loading bar, back and forward, refresh and Close Portal.
+- **School Hub**: every Nigerian university, polytechnic and college of education (604 schools), with instant search by acronym, name, town or state, and filters for each kind of school. Your school's student login, course registration, results, news and website each open with one tap in the in-app browser, which has a bar to switch between them, a loading bar, back and forward, reload, data saver, save-this-page and Open in browser.
 - **Campus Feed**: lecturer, course and class pages with 6-character invite codes, posts and online-class links.
 - **My Vault**: quiz history, saved courses, a CGPA calculator (5-point and 4-point) and a timetable.
 
@@ -63,6 +63,19 @@ To regenerate it:
 ```bash
 python3 -I scripts/generate-catalog.py <website-source> <bank-manifest.json> src/data/generated
 ```
+
+## School directory and portal links
+
+`src/data/nigerianInstitutions.json` lists the schools, one per line. Universities come from the NUC list; polytechnics and colleges of education come from Wikipedia's lists, checked against the email domains schools give their students. Each line has `id`, `name`, `acronym`, `category`, `ownership`, `state` and `baseDomain`, and may have `city`, `websiteUrl`, `aliases` (former names and acronyms, which search also matches) and direct links: `loginUrl`, `courseRegUrl`, `resultsUrl`, `newsUrl`.
+
+- **Never guess a domain or a link.** A wrong address could send a student's password to someone else's site. Leave `baseDomain` empty when no source gives one: the app then searches for the school by name.
+- **Never change a shipped `id`**: it is saved in students' profiles. If a school is renamed, keep the id and add the old name to `aliases`. `MOVED_IDS` in `src/data/institutions.ts` maps ids that had to change.
+
+`src/utils/portalResolver.ts` decides where each button opens. The browser tries these in order and moves on when a page doesn't exist:
+1. a page the student saved for that button (the bookmark in the browser's toolbar),
+2. the school's direct link (course registration and results also try the student portal),
+3. common addresses on the school's own domain: `portal.`, `eportal.` and `studentportal.<domain>`, or `<website>/news`,
+4. a Google search of the school's site (`site:<domain> …`).
 
 ## Not built yet
 

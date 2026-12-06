@@ -44,6 +44,11 @@ export function describeLoadError(description: string, url: string): string {
   return `${host} didn't load.`;
 }
 
+/** True when a page failed because the phone has no internet, not because of the site. */
+export function isOfflineError(description: string) {
+  return /INTERNET_DISCONNECTED|NETWORK_CHANGED|appears to be offline|not connected to the internet|-1009\b/i.test(description);
+}
+
 /** Open a page in the in-app portal browser. */
 export function openPortal(url: string, title?: string) {
   router.push({ pathname: '/portal', params: { url, title: title ?? '' } });

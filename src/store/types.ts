@@ -78,4 +78,6 @@ export type AppData = {
   joinedPages: string[];
   posts: Post[];
   likedPosts: string[];
+  /** School Hub pages the student saved, keyed "<schoolId>:<action>" (see utils/portalResolver). */
+  portalLinks: Record<string, string>;
 };

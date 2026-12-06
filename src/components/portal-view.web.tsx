@@ -16,8 +16,10 @@ type Props = {
   onProgress: (progress: number) => void;
   onNavState: (state: PortalNavState) => void;
   onReady: () => void;
+  onNotFound?: () => void;
   onLoadEnd: () => void;
   onError: (description: string) => void;
+  onHttpError?: (status: number) => void;
 };
 
 /**
@@ -28,7 +30,8 @@ export const PortalView = forwardRef<PortalViewHandle, Props>(function PortalVie
   const styles = useStyles();
   useImperativeHandle(ref, () => ({ goBack: () => {}, goForward: () => {}, reload: () => {} }));
   useEffect(() => {
-    onNavState({ url, title: hostOf(url), canGoBack: false, canGoForward: false, loading: false });
+    // No page title on the web: the browser keeps the one it opened with.
+    onNavState({ url, title: '', canGoBack: false, canGoForward: false, loading: false });
     onLoadEnd();
   }, [url, onLoadEnd, onNavState]);
 

@@ -1,0 +1,146 @@
+/**
+ * School pieces shared by the School Hub, the school sheet and Home: a directory row,
+ * and the row of one-tap actions (Login, Course reg, Results, News, Website).
+ */
+import { memo } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import { Icon, type IconName } from '@/components/icon';
+import { PressableScale } from '@/components/pressable-scale';
+import { AppText } from '@/components/text';
+import { IconBadge } from '@/components/ui';
+import { Radius, Spacing } from '@/constants/theme';
+import { placeOf, type Institution, type InstitutionCategory } from '@/data/institutions';
+import { createStyles, useColors } from '@/theme';
+import { haptic } from '@/utils/haptics';
+import { ACTION_INFO, openSchoolAction, PORTAL_ACTIONS, savedLinkKey, type SavedLinks } from '@/utils/portalResolver';
+
+export const CATEGORY_ICON: Record<InstitutionCategory, IconName> = {
+  University: 'school',
+  Polytechnic: 'polytechnic',
+  'College of Education': 'college',
+};
+
+/**
+ * One school in the directory: its name, then its acronym, place and ownership.
+ * Memoised, so typing in the search box only redraws rows that change.
+ */
+export const SchoolRow = memo(function SchoolRow({
+  school,
+  mine,
+  onPress,
+}: {
+  school: Institution;
+  mine: boolean;
+  onPress: (school: Institution) => void;
+}) {
+  const colors = useColors();
+  const styles = useStyles();
+  return (
+    <PressableScale
+      highlight
+      scaleTo={0.98}
+      onPress={() => {
+        haptic.tap();
+        onPress(school);
+      }}
+      accessibilityLabel={`${school.name}, ${school.acronym}, ${placeOf(school)}${mine ? ', your school' : ''}`}
+      accessibilityHint="Shows the school's portal links"
+      style={[styles.row, mine && styles.rowMine]}>
+      <IconBadge name={CATEGORY_ICON[school.category]} size={40} tone={mine ? 'gold' : 'muted'} />
+      <View style={styles.rowText}>
+        <AppText variant="bodyStrong" numberOfLines={2}>
+          {school.name}
+        </AppText>
+        <AppText variant="small" numberOfLines={1}>
+          <AppText variant="smallStrong" color={colors.gold}>
+            {school.acronym}
+          </AppText>
+          {`  ·  ${placeOf(school)} · ${school.ownership}`}
+        </AppText>
+      </View>
+      {mine ? (
+        <Icon name="checkCircle" size={20} color={colors.gold} />
+      ) : (
+        <Icon name="chevronRight" size={16} color={colors.textMuted} />
+      )}
+    </PressableScale>
+  );
+});
+
+/**
+ * The school's five actions as round buttons in one row. Each opens the in-app browser
+ * on that page; a gold dot marks an action with a page the student saved.
+ */
+export function SchoolQuickActions({ school, saved }: { school: Institution; saved: SavedLinks }) {
+  const colors = useColors();
+  const styles = useStyles();
+  return (
+    <View style={styles.quickRow}>
+      {PORTAL_ACTIONS.map((action) => {
+        const info = ACTION_INFO[action];
+        const hasSaved = !!saved[savedLinkKey(school.id, action)];
+        return (
+          <PressableScale
+            key={action}
+            scaleTo={0.92}
+            onPress={() => {
+              haptic.tap();
+              openSchoolAction(school, action);
+            }}
+            accessibilityLabel={`${school.acronym} ${info.label}${hasSaved ? ', saved page' : ''}`}
+            style={styles.quick}>
+            <View style={styles.quickIcon}>
+              <Icon name={info.icon} size={20} color={colors.gold} />
+              {hasSaved ? <View style={styles.savedDot} /> : null}
+            </View>
+            <AppText variant="small" color={colors.text} numberOfLines={2} maxFontSizeMultiplier={1.3} style={styles.quickLabel}>
+              {info.short}
+            </AppText>
+          </PressableScale>
+        );
+      })}
+    </View>
+  );
+}
+
+const useStyles = createStyles((c) => ({
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 10,
+    minHeight: 64,
+    backgroundColor: c.surface,
+    borderRadius: Radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: c.border,
+  },
+  rowMine: { borderColor: c.goldFill, borderWidth: 1 },
+  rowText: { flex: 1, gap: 2 },
+  quickRow: { flexDirection: 'row', justifyContent: 'space-between', gap: Spacing.xs },
+  quick: { flex: 1, alignItems: 'center', gap: 6, paddingVertical: Spacing.xs },
+  quickIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: c.goldSoft,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: c.borderStrong,
+  },
+  savedDot: {
+    position: 'absolute',
+    top: 2,
+    right: 2,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: c.goldFill,
+    borderWidth: 2,
+    borderColor: c.surface,
+  },
+  quickLabel: { textAlign: 'center', fontSize: 12, lineHeight: 15, fontWeight: 600 },
+}));

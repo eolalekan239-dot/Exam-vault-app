@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useDeferredValue, useMemo, useState, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,12 +13,13 @@ import { AppText } from '@/components/text';
 import { Chip, GoldButton, TextField, Tile } from '@/components/ui';
 import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { STATS, TRACKS } from '@/data/catalog';
-import { INSTITUTIONS } from '@/data/institutions';
+import { categoryForTrack, getInstitution, placeAfterName, placeOf } from '@/data/institutions';
 import { useStore } from '@/store/app-store';
 import type { Profile, Role } from '@/store/types';
 import { createStyles, useColors, useMotion } from '@/theme';
 import { haptic } from '@/utils/haptics';
 import { levelOptions } from '@/utils/profile';
+import { searchSchools } from '@/utils/schoolSearch';
 
 type Step = 'welcome' | 'you' | 'track' | 'school';
 
@@ -223,20 +224,27 @@ function TrackStep({
   );
 }
 
+/** Schools listed at once while choosing; typing narrows the list down. */
+const SCHOOL_LIMIT = 30;
+
 function SchoolStep({ draft, onChange, onNext }: { draft: Profile; onChange: (p: Partial<Profile>) => void; onNext: () => void }) {
   const styles = useStyles();
   const colors = useColors();
   const [query, setQuery] = useState('');
-  const q = query.trim().toLowerCase();
-  const schools = INSTITUTIONS.filter((s) => s.type === draft.track).filter(
-    (s) => !q || s.name.toLowerCase().includes(q) || s.shortName.toLowerCase().includes(q) || s.city.toLowerCase().includes(q),
-  );
+  // Typing stays instant on slow phones: the list catches up a moment later.
+  const search = useDeferredValue(query);
+  const category = categoryForTrack(draft.track) ?? 'all';
+  const found = useMemo(() => searchSchools(search, category), [search, category]);
+  const chosen = getInstitution(draft.schoolId);
+  const shown = found.slice(0, SCHOOL_LIMIT);
+  // The chosen school stays at the top, even when the search no longer matches it.
+  const schools = chosen && !shown.includes(chosen) ? [chosen, ...shown] : shown;
   const levels = levelOptions(draft.track);
 
   return (
     <StepShell
       title="Your school"
-      body="School Hub opens your portal, course registration and results inside the app."
+      body="School Hub opens your portal, course registration, results and news inside the app."
       footer={<GoldButton label="Finish" icon="check" onPress={onNext} />}>
       {levels.length ? (
         <Reveal index={1} style={styles.group}>
@@ -250,39 +258,54 @@ function SchoolStep({ draft, onChange, onNext }: { draft: Profile; onChange: (p:
       ) : null}
       <Reveal index={2} style={styles.group}>
         <AppText variant="smallStrong">School</AppText>
-        <TextField icon="search" placeholder="Search schools" value={query} onChangeText={setQuery} autoCorrect={false} accessibilityLabel="Search schools" />
+        <TextField
+          icon="search"
+          placeholder="Name, acronym, town or state"
+          value={query}
+          onChangeText={setQuery}
+          autoCorrect={false}
+          autoCapitalize="none"
+          returnKeyType="search"
+          accessibilityLabel="Search schools by name, acronym, town or state"
+        />
       </Reveal>
-      {schools.map((s, i) => {
-        const selected = draft.schoolId === s.id;
-        return (
-          <Reveal key={s.id} index={3 + i}>
+      <Reveal index={3} style={styles.list}>
+        {schools.map((s) => {
+          const selected = draft.schoolId === s.id || chosen?.id === s.id;
+          return (
             <PressableScale
+              key={s.id}
               highlight
               onPress={() => {
                 haptic.select();
                 onChange({ schoolId: selected ? undefined : s.id });
               }}
-              accessibilityLabel={s.name}
+              accessibilityLabel={`${s.name}, ${s.acronym}, ${placeOf(s)}`}
               accessibilityState={{ selected }}
               style={[styles.option, selected && styles.optionSelected]}>
               <View style={styles.flex}>
-                <AppText variant="bodyStrong">{s.shortName}</AppText>
-                <AppText variant="small" numberOfLines={1}>
-                  {s.name} · {s.city}
+                <AppText variant="bodyStrong">{s.acronym}</AppText>
+                <AppText variant="small" numberOfLines={2}>
+                  {s.name} · {placeAfterName(s)}
                 </AppText>
               </View>
               <View style={[styles.radio, selected && styles.radioOn]}>
                 {selected ? <Icon name="check" size={12} color={colors.onGold} /> : null}
               </View>
             </PressableScale>
-          </Reveal>
-        );
-      })}
-      {!schools.length ? (
-        <AppText variant="small" style={styles.center}>
-          Not listed yet. You can add your school&apos;s website from School Hub.
-        </AppText>
-      ) : null}
+          );
+        })}
+        {found.length > SCHOOL_LIMIT ? (
+          <AppText variant="small" style={styles.center}>
+            Showing {SCHOOL_LIMIT} of {found.length}. Type part of your school&apos;s name to find it faster.
+          </AppText>
+        ) : null}
+        {!found.length ? (
+          <AppText variant="small" style={styles.center}>
+            No school matches “{search.trim()}”. Try its acronym or town, or skip this: you can choose it any time in School Hub.
+          </AppText>
+        ) : null}
+      </Reveal>
     </StepShell>
   );
 }
@@ -342,6 +365,7 @@ const useStyles = createStyles((c) => ({
   row: { flexDirection: 'row', gap: Spacing.md },
   group: { gap: Spacing.sm, marginTop: Spacing.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
+  list: { gap: Spacing.md },
   option: {
     flexDirection: 'row',
     alignItems: 'center',
