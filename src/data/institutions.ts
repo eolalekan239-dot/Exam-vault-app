@@ -1,16 +1,18 @@
 /**
  * Every Nigerian university, polytechnic and college of education the School Hub knows.
  *
- * The list lives in nigerianInstitutions.json, one school per line. It was built from
- * NUC's lists of universities (names, websites) and Wikipedia's lists of polytechnics
- * and colleges of education (names, states, websites), checked against the email domains
- * schools give their students. Some newer schools and most colleges have no domain in
- * those sources, and none was guessed: a wrong domain could send a student's password to
- * someone else's site. For those, the app searches for the school by name instead.
+ * The list lives in nigerianInstitutions.json, one school per line. Universities come from
+ * NUC's lists, polytechnics from NBTE's register of approved institutions, and colleges of
+ * education from NCCE's list of accredited colleges. A website is only added once its homepage
+ * has been opened and names the school; addresses came from those lists, Wikidata and the
+ * usual patterns schools use (like fce<town>.edu.ng). A few addresses from the first version of
+ * the list stay although their sites wouldn't open for the check (down, or blocking automated
+ * visits). Schools whose website nobody could confirm have none: a wrong domain could send a
+ * student's password to someone else's site. For those, the app searches for the school by name.
  *
- * Direct links (loginUrl, courseRegUrl, resultsUrl, newsUrl) are only set when they are
- * known to be right. Everything else is worked out by utils/portalResolver.ts.
- * Students can report a wrong link from the School Hub ("Fix a link").
+ * Direct links (loginUrl, courseRegUrl, resultsUrl, newsUrl) are the school's own links,
+ * taken from its homepage and opened to check they work. Everything else is worked out by
+ * utils/portalResolver.ts. Students can report a wrong link from the School Hub ("Fix a link").
  */
 import list from './nigerianInstitutions.json';
 

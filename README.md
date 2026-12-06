@@ -3,7 +3,7 @@
 The mobile app for [examvault.com.ng](https://www.examvault.com.ng/), built with [Expo](https://expo.dev) SDK 58 and Expo Router.
 
 - **Past Questions**: browse every course on ExamVault by institution, faculty, department and level. Free key points and practice quizzes are bundled in the app. Papers and marking schemes open on the website, where payments and access codes already work.
-- **School Hub**: every Nigerian university, polytechnic and college of education (604 schools), with instant search by acronym, name, town or state, and filters for each kind of school. Your school's student login, course registration, results, news and website each open with one tap in the in-app browser, which has a bar to switch between them, a loading bar, back and forward, reload, data saver, save-this-page and Open in browser.
+- **School Hub**: every Nigerian university, polytechnic and college of education (801 schools), with instant search by acronym, name, town or state, and filters for each kind of school. Your school's student login, course registration, results, news and website each open with one tap in the in-app browser, which has a bar to switch between them, a loading bar, back and forward, reload, data saver, save-this-page and Open in browser.
 - **Campus Feed**: lecturer, course and class pages with 6-character invite codes, posts and online-class links.
 - **My Vault**: quiz history, saved courses, a CGPA calculator (5-point and 4-point) and a timetable.
 
@@ -66,9 +66,15 @@ python3 -I scripts/generate-catalog.py <website-source> <bank-manifest.json> src
 
 ## School directory and portal links
 
-`src/data/nigerianInstitutions.json` lists the schools, one per line. Universities come from the NUC list; polytechnics and colleges of education come from Wikipedia's lists, checked against the email domains schools give their students. Each line has `id`, `name`, `acronym`, `category`, `ownership`, `state` and `baseDomain`, and may have `city`, `websiteUrl`, `aliases` (former names and acronyms, which search also matches) and direct links: `loginUrl`, `courseRegUrl`, `resultsUrl`, `newsUrl`.
+`src/data/nigerianInstitutions.json` lists the schools, one per line:
+- universities from NUC's lists,
+- polytechnics from NBTE's register of approved institutions,
+- colleges of education from NCCE's list of accredited colleges.
 
-- **Never guess a domain or a link.** A wrong address could send a student's password to someone else's site. Leave `baseDomain` empty when no source gives one: the app then searches for the school by name.
+Each line has `id`, `name`, `acronym`, `category`, `ownership`, `state` and `baseDomain`, and may have `city`, `websiteUrl`, `aliases` (former names and acronyms, which search also matches) and direct links: `loginUrl`, `courseRegUrl`, `resultsUrl`, `newsUrl`.
+
+- **Only add a website you have opened.** Keep a domain only when its homepage loads and names the school. An address can come from the official lists, Wikidata or a school's usual pattern (like `fce<town>.edu.ng`), but it doesn't count until the homepage checks out. A wrong address could send a student's password to someone else's site. If nobody can confirm a school's website, leave `baseDomain` empty: the app then searches for the school by name. A few addresses from the first version of the list stay although their sites wouldn't open for the check (they were down or blocked automated visits).
+- **Take direct links from the school's own homepage** and open each one first. Leave a link out when it is the homepage again, a news story, a page for applicants or staff, or a page of placeholder text or spam.
 - **Never change a shipped `id`**: it is saved in students' profiles. If a school is renamed, keep the id and add the old name to `aliases`. `MOVED_IDS` in `src/data/institutions.ts` maps ids that had to change.
 
 `src/utils/portalResolver.ts` decides where each button opens. The browser tries these in order and moves on when a page doesn't exist:
@@ -81,4 +87,4 @@ python3 -I scripts/generate-catalog.py <website-source> <bank-manifest.json> src
 
 - **Campus network server.** Pages, posts and invite codes are saved on the phone for now, and the app says so. Sharing them between phones needs a backend, for example an API on the website.
 - **App sign-in.** Unlocking papers, payments and access codes stay on the website, inside the in-app browser.
-- **Store builds.** Before running `eas build`, choose the app's `ios.bundleIdentifier` and `android.package` (for example `ng.com.examvault.app`).
+- **Store builds.** Before running `eas build`, choose the app's `ios.bundleIdentifier` and `android.package` (for example `ng.com.examvault.app`). A few school sites only work over plain `http`. Expo Go opens them, but store builds block plain `http` unless the app allows it. Until then, those pages show an error with **Open in browser**.
