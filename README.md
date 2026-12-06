@@ -3,7 +3,7 @@
 The mobile app for [examvault.com.ng](https://www.examvault.com.ng/), built with [Expo](https://expo.dev) SDK 58 and Expo Router.
 
 - **Past Questions**: browse every course on ExamVault by institution, faculty, department and level. Free key points and practice quizzes are bundled in the app. Papers and marking schemes open on the website, where payments and access codes already work.
-- **School Hub**: every Nigerian university, polytechnic and college of education (801 schools), with instant search by acronym, name, town or state, and filters for each kind of school. Your school's student login, course registration, results, news and website each open with one tap in the in-app browser, which has a bar to switch between them, a loading bar, back and forward, reload, data saver, save-this-page and Open in browser.
+- **School Hub**: every Nigerian university, polytechnic and college of education (800 schools), with instant search by acronym, name, town or state, and filters for each kind of school. Your school's student login, course registration, results, news and website each open with one tap in the in-app browser, which has a bar to switch between them, a loading bar, back and forward, reload, data saver, save-this-page and Open in browser.
 - **Campus Feed**: lecturer, course and class pages with 6-character invite codes, posts and online-class links.
 - **My Vault**: quiz history, saved courses, a CGPA calculator (5-point and 4-point) and a timetable.
 
@@ -75,7 +75,7 @@ Each line has `id`, `name`, `acronym`, `category`, `ownership`, `state` and `bas
 
 - **Only add a website you have opened.** Keep a domain only when its homepage loads and names the school. An address can come from the official lists, Wikidata or a school's usual pattern (like `fce<town>.edu.ng`), but it doesn't count until the homepage checks out. A wrong address could send a student's password to someone else's site. If nobody can confirm a school's website, leave `baseDomain` empty: the app then searches for the school by name. A few addresses from the first version of the list stay although their sites wouldn't open for the check (they were down or blocked automated visits).
 - **Take direct links from the school's own homepage** and open each one first. Leave a link out when it is the homepage again, a news story, a page for applicants or staff, or a page of placeholder text or spam.
-- **Never change a shipped `id`**: it is saved in students' profiles. If a school is renamed, keep the id and add the old name to `aliases`. `MOVED_IDS` in `src/data/institutions.ts` maps ids that had to change.
+- **Never change a shipped `id`**: it is saved in students' profiles. If a school is renamed, keep the id and add the old name to `aliases`. If an id has to go (for example when two lines turn out to be one school), add it to `MOVED_IDS` in `src/data/institutions.ts`. The app then moves the student's school and saved pages to the new id when it starts.
 
 `src/utils/portalResolver.ts` decides where each button opens. The browser tries these in order and moves on when a page doesn't exist:
 1. a page the student saved for that button (the bookmark in the browser's toolbar),

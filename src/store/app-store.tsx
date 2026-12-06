@@ -7,6 +7,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useContext, useEffect, useReducer, type ReactNode } from 'react';
 
+import { currentSchoolId } from '@/data/institutions';
+
 import type {
   AppData,
   AppearancePreference,
@@ -200,6 +202,22 @@ function rootReducer(state: State, action: Action | { type: 'ready' }): State {
   return { ...state, data: reducer(state.data, action) };
 }
 
+/**
+ * Points data saved under a school's old id at its current id (see MOVED_IDS in data/institutions),
+ * so the student keeps their school and the School Hub pages they saved.
+ */
+function withCurrentSchoolIds(data: AppData): AppData {
+  const portalLinks: Record<string, string> = {};
+  for (const [key, url] of Object.entries(data.portalLinks)) {
+    const at = key.lastIndexOf(':');
+    const current = at > 0 ? currentSchoolId(key.slice(0, at)) + key.slice(at) : key;
+    // A page saved under the current id wins over one saved under the old id.
+    if (current === key || !(current in portalLinks)) portalLinks[current] = url;
+  }
+  const { schoolId } = data.profile;
+  return { ...data, profile: { ...data.profile, schoolId: schoolId && currentSchoolId(schoolId) }, portalLinks };
+}
+
 export function AppStoreProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(rootReducer, { data: INITIAL_DATA, ready: false });
 
@@ -210,7 +228,10 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         if (cancelled) return;
         if (raw) {
           const saved = JSON.parse(raw) as Partial<AppData>;
-          dispatch({ type: 'load', data: { ...INITIAL_DATA, ...saved, profile: { ...INITIAL_DATA.profile, ...saved.profile } } });
+          dispatch({
+            type: 'load',
+            data: withCurrentSchoolIds({ ...INITIAL_DATA, ...saved, profile: { ...INITIAL_DATA.profile, ...saved.profile } }),
+          });
         }
       })
       .catch(() => {})

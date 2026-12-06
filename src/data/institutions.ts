@@ -45,14 +45,24 @@ export const INSTITUTIONS = list as Institution[];
 
 const BY_ID = new Map(INSTITUTIONS.map((school) => [school.id, school]));
 
-/** Schools whose id changed: Adeniran Ogunsanya College of Education is now LASUED. */
+/**
+ * Schools whose id changed. Adeniran Ogunsanya College of Education is now LASUED, and the
+ * Federal Government renamed AUST the National University of Science and Technology (NAUST),
+ * which the list already had.
+ */
 const MOVED_IDS: Record<string, string> = {
   aocoed: 'lagos-state-university-of-education-ijanikin',
+  'african-university-of-science-and-technology-abuja': 'national-university-of-science-and-technology-abuja',
 };
+
+/** The id a school has now, for an id saved on the phone before it changed. */
+export function currentSchoolId(id: string) {
+  return MOVED_IDS[id] ?? id;
+}
 
 export function getInstitution(id: string | undefined) {
   if (!id) return undefined;
-  return BY_ID.get(id) ?? BY_ID.get(MOVED_IDS[id] ?? '');
+  return BY_ID.get(id) ?? BY_ID.get(currentSchoolId(id));
 }
 
 const BY_DOMAIN = new Map(INSTITUTIONS.filter((school) => school.baseDomain).map((school) => [school.baseDomain, school]));
