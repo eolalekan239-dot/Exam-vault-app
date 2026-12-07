@@ -41,9 +41,15 @@ export function gradeRange(scale: GradeScale, grade: string) {
   return (scale === 5 ? five : four)[grade] ?? '';
 }
 
+/** True when the grade is on this scale. Courses without one (added from the portal before results) don't count yet. */
+export function isGraded(scale: GradeScale, grade: string) {
+  return Object.prototype.hasOwnProperty.call(scale === 5 ? FIVE_POINT : FOUR_POINT, grade);
+}
+
 export function semesterTotals(scale: GradeScale, semester: Semester) {
-  const units = semester.courses.reduce((sum, c) => sum + c.units, 0);
-  const points = semester.courses.reduce((sum, c) => sum + c.units * gradePoint(scale, c.grade), 0);
+  const graded = semester.courses.filter((c) => isGraded(scale, c.grade));
+  const units = graded.reduce((sum, c) => sum + c.units, 0);
+  const points = graded.reduce((sum, c) => sum + c.units * gradePoint(scale, c.grade), 0);
   return { units, points, gpa: units ? points / units : 0 };
 }
 

@@ -62,6 +62,11 @@ export function currentSchoolId(id: string) {
   return MOVED_IDS[id] ?? id;
 }
 
+/** Ids the school had before, so something stored under an old id can still be found. */
+export function formerSchoolIds(id: string) {
+  return Object.keys(MOVED_IDS).filter((old) => MOVED_IDS[old] === id);
+}
+
 export function getInstitution(id: string | undefined) {
   if (!id) return undefined;
   return BY_ID.get(id) ?? BY_ID.get(currentSchoolId(id));

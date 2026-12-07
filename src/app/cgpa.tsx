@@ -10,6 +10,8 @@ import { Segmented } from '@/components/segmented';
 import { AppText } from '@/components/text';
 import { Badge, Card, Chip, EmptyState, GhostButton, GoldButton, SectionHeader, TextField } from '@/components/ui';
 import { Motion, Radius, Spacing } from '@/constants/theme';
+import { getInstitution } from '@/data/institutions';
+import { activeSchoolIdOf } from '@/hooks/use-active-school';
 import { makeId, useStore } from '@/store/app-store';
 import type { CgpaCourse, GradeScale, Semester } from '@/store/types';
 import { createStyles, useColors, useMotion } from '@/theme';
@@ -25,6 +27,7 @@ import {
   semesterTotals,
 } from '@/utils/grades';
 import { haptic } from '@/utils/haptics';
+import { semesterLabel, syncPortal } from '@/utils/portalData';
 
 const TARGETS: Record<GradeScale, { label: string; value: number }[]> = {
   5: [
@@ -45,11 +48,16 @@ function semesterName(n: number) {
 
 export default function CgpaScreen() {
   const styles = useStyles();
+  const colors = useColors();
   const level = useMotion();
   const { data, dispatch } = useStore();
   const { scale, semesters } = data.cgpa;
   const total = cumulative(scale, semesters);
   const [openId, setOpenId] = useState<string | null>(null);
+  const school = getInstitution(activeSchoolIdOf(data));
+  const snapshot = school ? data.portal[school.id] : undefined;
+  const portalName = snapshot ? semesterLabel(snapshot) : '';
+  const canImport = !!snapshot?.courses.length && !semesters.some((s) => s.name === portalName);
 
   return (
     <Screen header={<StackHeader title="CGPA calculator" />}>
@@ -113,6 +121,37 @@ export default function CgpaScreen() {
         />
       </Animated.View>
 
+      {school && (canImport || !snapshot) ? (
+        <Animated.View layout={expandLayout(level)}>
+          <Card>
+            <View style={styles.semesterHead}>
+              <Icon name="sync" size={20} color={colors.gold} />
+              <View style={styles.flex}>
+                <AppText variant="bodyStrong">{canImport ? `${snapshot?.courses.length} courses from your ${school.acronym} portal` : `Fill this in from your ${school.acronym} portal`}</AppText>
+                <AppText variant="small">
+                  {canImport
+                    ? `Add ${portalName} with its courses and units, then set each grade when results are out.`
+                    : 'Sync your registered courses, and their codes and units are added for you.'}
+                </AppText>
+              </View>
+            </View>
+            <GhostButton
+              label={canImport ? 'Add portal courses' : 'Sync portal courses'}
+              icon={canImport ? 'download' : 'sync'}
+              onPress={() => {
+                if (!canImport || !snapshot) return syncPortal(school.id);
+                dispatch({
+                  type: 'importSemester',
+                  name: portalName,
+                  courses: snapshot.courses.map((c) => ({ id: makeId(), code: c.code, units: c.units ?? 0, grade: '' })),
+                });
+                haptic.success();
+              }}
+            />
+          </Card>
+        </Animated.View>
+      ) : null}
+
       <Animated.View layout={expandLayout(level)}>
         <TargetCard scale={scale} current={total} />
       </Animated.View>
@@ -137,6 +176,8 @@ function SemesterCard({
   const { dispatch } = useStore();
   const totals = semesterTotals(scale, semester);
   const valid = gradesFor(scale);
+  const [grading, setGrading] = useState<string | null>(null);
+  const ungraded = semester.courses.filter((c) => !c.grade).length;
 
   return (
     <Card>
@@ -168,13 +209,17 @@ function SemesterCard({
           <AppText variant="small" style={styles.units}>
             {course.units} {course.units === 1 ? 'unit' : 'units'}
           </AppText>
-          <View style={[styles.gradePill, !valid.includes(course.grade) && styles.gradeInvalid]}>
-            <AppText variant="smallStrong" color={valid.includes(course.grade) ? colors.gold : colors.danger}>
-              {course.grade}
+          <PressableScale
+            onPress={() => setGrading(grading === course.id ? null : course.id)}
+            accessibilityLabel={course.grade ? `${course.code} grade ${course.grade}. Change grade` : `Set a grade for ${course.code}`}
+            hitSlop={6}
+            style={[styles.gradePill, !course.grade ? styles.gradeEmpty : !valid.includes(course.grade) && styles.gradeInvalid]}>
+            <AppText variant="smallStrong" color={!course.grade ? colors.textMuted : valid.includes(course.grade) ? colors.gold : colors.danger}>
+              {course.grade || 'Grade'}
             </AppText>
-          </View>
+          </PressableScale>
           <AppText variant="small" style={styles.points}>
-            {course.units * gradePoint(scale, course.grade)} pts
+            {course.grade ? `${course.units * gradePoint(scale, course.grade)} pts` : '—'}
           </AppText>
           <PressableScale
             hitSlop={8}
@@ -184,9 +229,32 @@ function SemesterCard({
           </PressableScale>
         </Animated.View>
       ))}
-      {semester.courses.some((c) => !valid.includes(c.grade)) ? (
+      {grading && semester.courses.some((c) => c.id === grading) ? (
+        <Animated.View entering={FadeIn.duration(Motion.base)} layout={expandLayout(level)} style={styles.gradePicker}>
+          <AppText variant="smallStrong">Grade for {semester.courses.find((c) => c.id === grading)?.code}</AppText>
+          <View style={styles.chips}>
+            {valid.map((g) => (
+              <Chip
+                key={g}
+                label={g}
+                selected={semester.courses.find((c) => c.id === grading)?.grade === g}
+                onPress={() => {
+                  dispatch({ type: 'cgpaGrade', semesterId: semester.id, courseId: grading, grade: g });
+                  setGrading(null);
+                }}
+              />
+            ))}
+          </View>
+        </Animated.View>
+      ) : null}
+      {ungraded ? (
+        <AppText variant="small">
+          {ungraded} {ungraded === 1 ? 'course has' : 'courses have'} no grade yet and {ungraded === 1 ? "doesn't" : "don't"} count. Tap Grade to set one.
+        </AppText>
+      ) : null}
+      {semester.courses.some((c) => c.grade && !valid.includes(c.grade)) ? (
         <AppText variant="small" color={colors.danger}>
-          Grades in red aren&apos;t on the {scale}-point scale. Remove and add them again.
+          Grades in red aren&apos;t on the {scale}-point scale. Tap one to change it.
         </AppText>
       ) : null}
 
@@ -351,6 +419,8 @@ const useStyles = createStyles((c) => ({
     alignItems: 'center',
   },
   gradeInvalid: { backgroundColor: c.dangerSoft },
+  gradeEmpty: { backgroundColor: c.surfaceRaised },
+  gradePicker: { gap: Spacing.sm, paddingVertical: Spacing.sm },
   points: { width: 48, textAlign: 'right' },
   addRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs, paddingTop: Spacing.sm },
   form: {

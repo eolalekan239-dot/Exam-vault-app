@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, Linking, ScrollView, Share, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,6 +12,9 @@ import { AppText } from '@/components/text';
 import { Chip, GhostButton, GoldButton, IconButton } from '@/components/ui';
 import { Motion, Radius, Spacing } from '@/constants/theme';
 import { getInstitution, schoolForUrl, type Institution } from '@/data/institutions';
+import { allowedHostsFor, buildFillScript, describeAutofill, isAllowedUrl, parseAutofillMessage } from '@/services/autofill';
+import { buildSyncScript, describeSync, hasSyncData, mergeSnapshot, parseSyncMessage } from '@/services/portalSync';
+import { getLogin, type PortalLogin } from '@/services/vault';
 import { useStore } from '@/store/app-store';
 import { haptic } from '@/utils/haptics';
 import { describeLoadError, hostOf, isOfflineError } from '@/utils/portal';
@@ -36,6 +39,10 @@ const SLOW_AFTER_MS = 12_000;
 const SHOW_AT_PROGRESS = 0.5;
 /** How long a short note like "Saved" stays up. */
 const TOAST_MS = 2600;
+/** How long after the student taps Sync a page's answer is accepted. */
+const SYNC_WINDOW_MS = 15_000;
+/** Pages that look like a sign-in page get the saved login even outside Login, Course reg and Results. */
+const SIGN_IN_PAGE = /log-?in|sign-?in|auth|account/i;
 
 /**
  * One go at showing a page: the links to try in order and which one is open. A school
@@ -71,7 +78,7 @@ export default function PortalScreen() {
   const colors = useColors();
   const styles = useStyles();
   const motion = useMotion();
-  const params = useLocalSearchParams<{ url?: string; title?: string; school?: string; action?: string }>();
+  const params = useLocalSearchParams<{ url?: string; title?: string; school?: string; action?: string; sync?: string }>();
   const { data, dispatch } = useStore();
   const insets = useSafeAreaInsets();
   const view = useRef<PortalViewHandle>(null);
@@ -103,6 +110,33 @@ export default function PortalScreen() {
   const live = useRef(run);
   /** Pages shown so far in this run: only the very first can be skipped as "not found". */
   const pages = useRef(0);
+  /** The address on screen, kept current for page scripts that answer later. */
+  const navUrl = useRef(nav.url);
+
+  // Saved portal login (from the phone's secure storage), only for this school.
+  const [loaded, setLoaded] = useState<{ schoolId: string; login: PortalLogin | null } | null>(null);
+  const hasLogin = !!school && data.savedLogins.includes(school.id);
+  useEffect(() => {
+    if (!school || !hasLogin) return;
+    let current = true;
+    getLogin(school.id).then((value) => {
+      if (current) setLoaded({ schoolId: school.id, login: value });
+    });
+    return () => {
+      current = false;
+    };
+  }, [school, hasLogin]);
+  const login = school && hasLogin && loaded?.schoolId === school.id ? loaded.login : null;
+  const hosts = useMemo(() => (school ? allowedHostsFor(school, login?.extraHost) : []), [school, login?.extraHost]);
+  /** Hosts where Sign in was already pressed for the student: never twice, so a wrong password can't loop. */
+  const submittedOn = useRef(new Set<string>());
+  /** Whether the last auto-fill was the student's tap (they hear every result) or automatic (only successes). */
+  const fillByTap = useRef(false);
+  const syncMode = params.sync === '1' && !!school;
+  /** Set while a sync the student asked for is waiting for the page's answer. */
+  const syncArmed = useRef(false);
+  const syncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastSync = useRef('');
 
   const progressStyle = useAnimatedStyle(() => ({
     width: withTiming(Math.max(progress, 0.05) * trackWidth, { duration: Motion.base }),
@@ -169,6 +203,7 @@ export default function PortalScreen() {
   const onNavState = useCallback(
     (state: PortalNavState) => {
       if (live.current !== run) return;
+      navUrl.current = state.url;
       setNav((old) => ({ ...state, title: state.title && !/^https?:/.test(state.title) ? state.title : old.title }));
     },
     [run],
@@ -182,6 +217,66 @@ export default function PortalScreen() {
     if (live.current !== run) return;
     pages.current += 1;
     setOpening(false);
+    const portalPage = run.action === 'login' || run.action === 'courseReg' || run.action === 'results' || SIGN_IN_PAGE.test(navUrl.current);
+    if (data.autofill.enabled && login && portalPage) runAutofill(false);
+    if (syncMode) runSync(false);
+  };
+
+  /** Types the saved login into the page. Automatic runs may press Sign in once, if the student allows it. */
+  const runAutofill = (byTap: boolean) => {
+    if (!school || !login) return;
+    const url = navUrl.current;
+    if (!isAllowedUrl(url, hosts)) {
+      if (byTap) setToast(`Auto-fill only works on ${school.acronym}'s own website.`);
+      return;
+    }
+    fillByTap.current = byTap;
+    const submit = !byTap && data.autofill.autoSubmit && !submittedOn.current.has(hostOf(url));
+    view.current?.inject(buildFillScript({ username: login.username, password: login.password, hosts, submit, wait: !byTap }));
+  };
+
+  /** Reads profile details and registered courses from the page on screen. */
+  const runSync = (byTap: boolean) => {
+    if (!school) return;
+    if (!isAllowedUrl(navUrl.current, hosts)) {
+      if (byTap) setToast(`Sync reads ${school.acronym}'s own portal pages. Open the portal first.`);
+      return;
+    }
+    syncArmed.current = true;
+    if (syncTimer.current) clearTimeout(syncTimer.current);
+    syncTimer.current = setTimeout(() => {
+      syncArmed.current = false;
+    }, SYNC_WINDOW_MS);
+    lastSync.current = byTap ? '' : lastSync.current;
+    view.current?.inject(buildSyncScript());
+  };
+
+  const onPageMessage = (message: string) => {
+    if (live.current !== run || !school) return;
+    const fill = parseAutofillMessage(message);
+    if (fill) {
+      if (fill.status === 'submitted') submittedOn.current.add(hostOf(navUrl.current));
+      const note = describeAutofill(fill, school.acronym);
+      if (note && (fillByTap.current || fill.status === 'submitted' || fill.status === 'filled')) setToast(note);
+      if (fill.status === 'submitted' || fill.status === 'filled') haptic.success();
+      return;
+    }
+    const synced = parseSyncMessage(message);
+    if (!synced) return;
+    // Only an answer the student asked for, from a page on the school's own site, is kept.
+    if (!syncArmed.current || !isAllowedUrl(navUrl.current, hosts)) return;
+    if (synced.host && !isAllowedUrl(`https://${synced.host}/`, hosts)) return;
+    if (!hasSyncData(synced)) {
+      if (!syncMode) setToast('Nothing to sync on this page. Open your registered courses or profile page, then tap Sync.');
+      return;
+    }
+    const found = describeSync(synced);
+    const signature = `${navUrl.current}|${found}`;
+    if (syncMode && signature === lastSync.current) return;
+    lastSync.current = signature;
+    dispatch({ type: 'portalSnapshot', snapshot: mergeSnapshot(school.id, data.portal[school.id], synced) });
+    haptic.success();
+    setToast(`Synced ${found}. Courses, CGPA and ExamVault AI now use it.`);
   };
   const onNotFound = () => {
     if (live.current !== run) return;
@@ -229,6 +324,7 @@ export default function PortalScreen() {
   };
 
   const secure = nav.url.startsWith('https://');
+  const onSchoolSite = !!school && isAllowedUrl(nav.url, hosts);
   const host = hostOf(nav.url);
   const tryingHost = hostOf(candidate.url);
   const onWebsite = !school && (isWebsiteUrl(candidate.url) || isWebsiteUrl(nav.url));
@@ -342,6 +438,7 @@ export default function PortalScreen() {
             onLoadEnd={onLoadEnd}
             onError={onError}
             onHttpError={onHttpError}
+            onPageMessage={onPageMessage}
           />
         )}
 
@@ -395,6 +492,37 @@ export default function PortalScreen() {
           </Animated.View>
         ) : null}
 
+        {login && onSchoolSite && error === null && !opening ? (
+          <Animated.View entering={FadeIn.duration(Motion.base)} style={[styles.fillPill, showHint && styles.fillPillRaised]}>
+            <PressableScale
+              onPress={() => {
+                haptic.tap();
+                runAutofill(true);
+              }}
+              accessibilityLabel={`Auto-fill your saved ${school?.acronym ?? ''} login on this page`}
+              style={styles.fillPillInner}>
+              <Icon name="autofill" size={16} color={colors.onGold} />
+              <AppText variant="smallStrong" color={colors.onGold}>
+                Auto-Fill
+              </AppText>
+            </PressableScale>
+          </Animated.View>
+        ) : null}
+
+        {syncMode && error === null && !opening ? (
+          <View style={styles.syncBanner}>
+            <Icon name="sync" size={16} color={colors.gold} />
+            <AppText variant="small" color={colors.text} style={styles.flexText}>
+              Sign in, then open your registered courses or profile page. ExamVault copies them when they appear.
+            </AppText>
+            <PressableScale onPress={() => router.back()} accessibilityLabel="Finish syncing" hitSlop={6} style={styles.hintAction}>
+              <AppText variant="smallStrong" color={colors.onGold}>
+                Done
+              </AppText>
+            </PressableScale>
+          </View>
+        ) : null}
+
         {toast ? (
           <Animated.View entering={FadeIn.duration(Motion.fast)} exiting={FadeOut.duration(Motion.base)} style={styles.toast} pointerEvents="none">
             <AppText variant="smallStrong" color={colors.text} style={styles.center}>
@@ -426,6 +554,14 @@ export default function PortalScreen() {
             color={isSaved ? colors.gold : undefined}
             disabled={!canSave && !isSaved}
             onPress={toggleSave}
+          />
+        ) : null}
+        {school ? (
+          <IconButton
+            icon="sync"
+            label={`Sync your ${school.acronym} portal data from this page`}
+            disabled={!onSchoolSite || error !== null}
+            onPress={() => runSync(true)}
           />
         ) : null}
         <IconButton
@@ -513,6 +649,33 @@ const useStyles = createStyles((c) => ({
     paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.sm,
     borderRadius: Radius.pill,
+    backgroundColor: c.surfaceRaised,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: c.borderStrong,
+    boxShadow: c.shadowRaised,
+  },
+  fillPill: { position: 'absolute', right: Spacing.md, bottom: Spacing.md },
+  fillPillRaised: { bottom: Spacing.md + 76 },
+  fillPillInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    height: 40,
+    borderRadius: Radius.pill,
+    backgroundColor: c.goldFill,
+    boxShadow: c.shadowRaised,
+  },
+  syncBanner: {
+    position: 'absolute',
+    top: Spacing.sm,
+    left: Spacing.md,
+    right: Spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    padding: Spacing.md,
+    borderRadius: Radius.md,
     backgroundColor: c.surfaceRaised,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: c.borderStrong,

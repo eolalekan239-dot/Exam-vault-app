@@ -12,12 +12,15 @@ import { Badge, Card, Chip, GhostButton, IconBadge, ListRow, SectionHeader, Text
 import { Palettes, Radius, Spacing, type Scheme } from '@/constants/theme';
 import { getTrack, TRACKS } from '@/data/catalog';
 import { getInstitution, placeOf } from '@/data/institutions';
+import { activeSchoolIdOf } from '@/hooks/use-active-school';
+import { deleteLogin, VAULT_AVAILABLE } from '@/services/vault';
 import { useStore } from '@/store/app-store';
 import type { AppearancePreference, MotionPreference, Role } from '@/store/types';
 import { createStyles, LOW_END_DEVICE, useColors, useScheme } from '@/theme';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 import { openPortal } from '@/utils/portal';
+import { whenSynced } from '@/utils/portalData';
 import { levelOptions, levelText } from '@/utils/profile';
 import { SUPPORT_EMAIL, Website } from '@/utils/website';
 
@@ -44,6 +47,9 @@ export default function SettingsScreen() {
 
   const patch = (p: Partial<typeof profile>) => dispatch({ type: 'profile', patch: p });
   const summary = [school?.acronym ?? track?.short, levelText(profile.level)].filter(Boolean).join(' · ');
+  const active = getInstitution(activeSchoolIdOf(data));
+  const snapshot = active ? data.portal[active.id] : undefined;
+  const hasLogin = !!active && data.savedLogins.includes(active.id);
 
   return (
     <Screen header={<StackHeader title="Profile and settings" />}>
@@ -116,6 +122,60 @@ export default function SettingsScreen() {
       </Reveal>
 
       <Reveal index={2} style={styles.group}>
+        <SectionHeader title="School portal" />
+        <ListRow
+          icon="school"
+          title={active ? `Active school · ${active.acronym}` : 'Active school'}
+          subtitle={
+            active
+              ? active.id === profile.schoolId
+                ? 'Courses, news, campus map and alerts follow this school'
+                : `Browsing ${active.acronym}. Your own school is ${school?.acronym ?? 'not set'}.`
+              : 'Choose a school in School Hub'
+          }
+          onPress={() => (active ? router.push({ pathname: '/school/[id]', params: { id: active.id } }) : router.navigate('/school-hub'))}
+        />
+        {active && data.activeSchoolId && data.activeSchoolId !== profile.schoolId ? (
+          <GhostButton
+            label={school ? `Switch back to ${school.acronym}` : 'Clear active school'}
+            icon="retry"
+            onPress={() => dispatch({ type: 'activeSchool', schoolId: undefined })}
+          />
+        ) : null}
+        <Card>
+          <View style={styles.switchRow}>
+            <IconBadge name="lock" size={36} />
+            <View style={styles.flex}>
+              <AppText variant="bodyStrong">Saved Portal Login</AppText>
+              <AppText variant="small">
+                {!VAULT_AVAILABLE
+                  ? 'Available in the phone app.'
+                  : hasLogin
+                    ? `Saved for ${active?.acronym}. Filled in on its sign-in pages.`
+                    : 'Your Matric/Reg No and portal password, kept in secure storage on this phone only. Never sent anywhere.'}
+              </AppText>
+            </View>
+            {hasLogin ? <Badge label="Saved" tone="success" /> : null}
+          </View>
+          <GhostButton
+            label={hasLogin ? 'Manage saved login' : 'Save portal login'}
+            icon="key"
+            onPress={() => router.push({ pathname: '/portal-login', params: active ? { school: active.id } : {} })}
+          />
+        </Card>
+        <ListRow
+          icon="sync"
+          title="My portal data"
+          subtitle={
+            snapshot
+              ? `${snapshot.courses.length} courses · synced ${whenSynced(snapshot.syncedAt)}`
+              : 'Sync your registered courses and details into the app'
+          }
+          onPress={() => router.push({ pathname: '/portal-data', params: active ? { school: active.id } : {} })}
+        />
+      </Reveal>
+
+      <Reveal index={3} style={styles.group}>
         <SectionHeader title="Appearance" />
         <View style={styles.appearances}>
           {APPEARANCES.map((a) => (
@@ -134,7 +194,7 @@ export default function SettingsScreen() {
         <AppText variant="small">System follows your phone&apos;s light or dark mode, including automatic switching at night.</AppText>
       </Reveal>
 
-      <Reveal index={3} style={styles.group}>
+      <Reveal index={4} style={styles.group}>
         <SectionHeader title="Animations" />
         <View style={styles.chips}>
           {MOTIONS.map((m) => (
@@ -148,7 +208,7 @@ export default function SettingsScreen() {
         </AppText>
       </Reveal>
 
-      <Reveal index={4}>
+      <Reveal index={5}>
         <Card>
           <View style={styles.switchRow}>
             <IconBadge name="dataSaver" size={36} />
@@ -170,7 +230,7 @@ export default function SettingsScreen() {
         </Card>
       </Reveal>
 
-      <Reveal index={5} style={styles.group}>
+      <Reveal index={6} style={styles.group}>
         <SectionHeader title="ExamVault account" />
         <ListRow icon="login" title="Sign in on the website" subtitle="Your unlocked papers follow your account" onPress={() => openPortal(Website.login, 'Sign in')} />
         <ListRow icon="person" title="Create an account" onPress={() => openPortal(Website.signup, 'Create account')} />
@@ -178,7 +238,7 @@ export default function SettingsScreen() {
         <ListRow icon="ticket" title="Redeem an access code" onPress={() => openPortal(Website.redeem, 'Redeem code')} />
       </Reveal>
 
-      <Reveal index={6} style={styles.group}>
+      <Reveal index={7} style={styles.group}>
         <SectionHeader title="Help" />
         <ListRow icon="info" title="Help centre" onPress={() => openPortal(Website.help, 'Help')} />
         <ListRow
@@ -189,7 +249,7 @@ export default function SettingsScreen() {
         />
       </Reveal>
 
-      <Reveal index={7} style={styles.group}>
+      <Reveal index={8} style={styles.group}>
         <GhostButton
           label="Reset app data"
           icon="trash"
@@ -197,10 +257,11 @@ export default function SettingsScreen() {
           onPress={() =>
             confirmAction(
               'Reset ExamVault on this phone?',
-              'Your profile, saved courses, quiz scores, CGPA, timetable and pages will be deleted. Your website account is not affected.',
+              'Your profile, saved courses, quiz scores, CGPA, timetable, notes, saved portal logins and pages will be deleted. Your website account is not affected.',
               'Reset',
-            ).then((ok) => {
+            ).then(async (ok) => {
               if (!ok) return;
+              await Promise.all(data.savedLogins.map((id) => deleteLogin(id)));
               dispatch({ type: 'reset' });
               router.replace('/onboarding');
             })

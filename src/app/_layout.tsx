@@ -101,6 +101,7 @@ function RootStack() {
       <Stack.Screen name="page/create" options={{ presentation: 'modal' }} />
       <Stack.Screen name="page/join" options={{ presentation: 'modal' }} />
       <Stack.Screen name="post/create" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="portal-login" options={{ presentation: 'modal' }} />
     </Stack>
   );
 }

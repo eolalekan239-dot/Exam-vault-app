@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { CourseRow } from '@/components/course-card';
 import { Icon } from '@/components/icon';
 import { ProgressBar, Reveal } from '@/components/motion';
+import { PortalCoursesCard } from '@/components/portal-courses';
 import { PressableScale } from '@/components/pressable-scale';
 import { AppHeader, Screen } from '@/components/screen';
 import { AppText } from '@/components/text';
@@ -74,6 +75,10 @@ export default function VaultScreen() {
           </View>
           <Icon name="chevronRight" size={16} color={colors.textMuted} />
         </PressableScale>
+      </Reveal>
+
+      <Reveal index={4}>
+        <PortalCoursesCard />
       </Reveal>
 
       <Reveal index={4}>

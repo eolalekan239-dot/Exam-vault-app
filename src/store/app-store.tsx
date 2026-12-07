@@ -12,16 +12,27 @@ import { currentSchoolId } from '@/data/institutions';
 import type {
   AppData,
   AppearancePreference,
+  AutofillPrefs,
+  CalendarEvent,
+  CampusPin,
+  CbtAttempt,
   ClassEntry,
   CgpaCourse,
   GradeScale,
   MotionPreference,
+  Note,
+  NotificationPrefs,
+  PackMeta,
   Page,
+  PortalSnapshot,
   Post,
   Profile,
+  ReadingSession,
+  StoreItem,
 } from './types';
 
-const STORAGE_KEY = 'examvault:data:v1';
+/** Also read by the background news check (services/newsAlerts), which runs without the app's screens. */
+export const STORAGE_KEY = 'examvault:data:v1';
 
 export const INITIAL_DATA: AppData = {
   profile: { name: '', role: 'student', onboarded: false },
@@ -38,6 +49,17 @@ export const INITIAL_DATA: AppData = {
   posts: [],
   likedPosts: [],
   portalLinks: {},
+  portal: {},
+  savedLogins: [],
+  autofill: { enabled: true, autoSubmit: false },
+  notes: [],
+  calendar: [],
+  reading: { sessions: [], dailyGoal: 60 },
+  cbt: { attempts: [], bookmarks: [] },
+  packs: [],
+  storefront: [],
+  campusPins: {},
+  notifications: { study: true, classLead: 15, readingAlarms: true, calendarReminders: true, news: true },
 };
 
 type Action =
@@ -54,6 +76,7 @@ type Action =
   | { type: 'removeSemester'; semesterId: string }
   | { type: 'addCgpaCourse'; semesterId: string; course: CgpaCourse }
   | { type: 'removeCgpaCourse'; semesterId: string; courseId: string }
+  | { type: 'cgpaGrade'; semesterId: string; courseId: string; grade: string }
   | { type: 'addClass'; entry: ClassEntry }
   | { type: 'removeClass'; id: string }
   | { type: 'createPage'; page: Page }
@@ -65,6 +88,28 @@ type Action =
   | { type: 'toggleLike'; postId: string }
   | { type: 'savePortalLink'; key: string; url: string }
   | { type: 'forgetPortalLink'; key: string }
+  | { type: 'activeSchool'; schoolId: string | undefined }
+  | { type: 'portalSnapshot'; snapshot: PortalSnapshot }
+  | { type: 'forgetPortal'; schoolId: string }
+  | { type: 'savedLogin'; schoolId: string; saved: boolean }
+  | { type: 'autofill'; patch: Partial<AutofillPrefs> }
+  | { type: 'saveNote'; note: Note }
+  | { type: 'deleteNote'; id: string }
+  | { type: 'saveEvent'; event: CalendarEvent }
+  | { type: 'deleteEvent'; id: string }
+  | { type: 'addReading'; session: ReadingSession }
+  | { type: 'readingGoal'; minutes: number }
+  | { type: 'addCbtAttempt'; attempt: CbtAttempt }
+  | { type: 'toggleQuestionBookmark'; id: string }
+  | { type: 'savePack'; pack: PackMeta }
+  | { type: 'removePack'; id: string }
+  | { type: 'saveStoreItem'; item: StoreItem }
+  | { type: 'deleteStoreItem'; id: string }
+  | { type: 'addCampusPin'; schoolId: string; pin: CampusPin }
+  | { type: 'removeCampusPin'; schoolId: string; id: string }
+  | { type: 'notifications'; patch: Partial<NotificationPrefs> }
+  | { type: 'targetCgpa'; value: number | undefined }
+  | { type: 'importSemester'; name: string; courses: CgpaCourse[] }
   | { type: 'reset' };
 
 function toggle(list: string[], id: string) {
@@ -141,6 +186,18 @@ function reducer(state: AppData, action: Action): AppData {
           ),
         },
       };
+    case 'cgpaGrade':
+      return {
+        ...state,
+        cgpa: {
+          ...state.cgpa,
+          semesters: state.cgpa.semesters.map((s) =>
+            s.id === action.semesterId
+              ? { ...s, courses: s.courses.map((c) => (c.id === action.courseId ? { ...c, grade: action.grade } : c)) }
+              : s,
+          ),
+        },
+      };
     case 'addClass':
       return { ...state, timetable: [...state.timetable, action.entry] };
     case 'removeClass':
@@ -170,9 +227,83 @@ function reducer(state: AppData, action: Action): AppData {
       const { [action.key]: _removed, ...rest } = state.portalLinks;
       return { ...state, portalLinks: rest };
     }
+    case 'activeSchool':
+      return { ...state, activeSchoolId: action.schoolId };
+    case 'portalSnapshot':
+      return { ...state, portal: { ...state.portal, [action.snapshot.schoolId]: action.snapshot } };
+    case 'forgetPortal': {
+      const { [action.schoolId]: _removed, ...rest } = state.portal;
+      return { ...state, portal: rest };
+    }
+    case 'savedLogin':
+      return {
+        ...state,
+        savedLogins: action.saved ? toggleOn(state.savedLogins, action.schoolId) : state.savedLogins.filter((id) => id !== action.schoolId),
+      };
+    case 'autofill':
+      return { ...state, autofill: { ...state.autofill, ...action.patch } };
+    case 'saveNote':
+      return { ...state, notes: upsert(state.notes, action.note) };
+    case 'deleteNote':
+      return { ...state, notes: state.notes.filter((n) => n.id !== action.id) };
+    case 'saveEvent':
+      return { ...state, calendar: upsert(state.calendar, action.event) };
+    case 'deleteEvent':
+      return { ...state, calendar: state.calendar.filter((e) => e.id !== action.id) };
+    case 'addReading':
+      // The last 500 sessions are plenty for streaks and weekly totals.
+      return { ...state, reading: { ...state.reading, sessions: [action.session, ...state.reading.sessions].slice(0, 500) } };
+    case 'readingGoal':
+      return { ...state, reading: { ...state.reading, dailyGoal: action.minutes } };
+    case 'addCbtAttempt':
+      return { ...state, cbt: { ...state.cbt, attempts: [action.attempt, ...state.cbt.attempts].slice(0, 100) } };
+    case 'toggleQuestionBookmark':
+      return { ...state, cbt: { ...state.cbt, bookmarks: toggle(state.cbt.bookmarks, action.id) } };
+    case 'savePack':
+      return { ...state, packs: upsert(state.packs, action.pack) };
+    case 'removePack':
+      return {
+        ...state,
+        packs: state.packs.filter((p) => p.id !== action.id),
+        storefront: state.storefront.filter((item) => item.packId !== action.id),
+      };
+    case 'saveStoreItem':
+      return { ...state, storefront: upsert(state.storefront, action.item) };
+    case 'deleteStoreItem':
+      return { ...state, storefront: state.storefront.filter((item) => item.id !== action.id) };
+    case 'addCampusPin':
+      return {
+        ...state,
+        campusPins: { ...state.campusPins, [action.schoolId]: [...(state.campusPins[action.schoolId] ?? []), action.pin] },
+      };
+    case 'removeCampusPin':
+      return {
+        ...state,
+        campusPins: {
+          ...state.campusPins,
+          [action.schoolId]: (state.campusPins[action.schoolId] ?? []).filter((pin) => pin.id !== action.id),
+        },
+      };
+    case 'notifications':
+      return { ...state, notifications: { ...state.notifications, ...action.patch } };
+    case 'targetCgpa':
+      return { ...state, targetCgpa: action.value };
+    case 'importSemester':
+      return {
+        ...state,
+        cgpa: {
+          ...state.cgpa,
+          semesters: [...state.cgpa.semesters, { id: makeId(), name: action.name, courses: action.courses }],
+        },
+      };
     case 'reset':
       return { ...INITIAL_DATA };
   }
+}
+
+/** Replaces the item with the same id, or adds it at the top. */
+function upsert<T extends { id: string }>(list: T[], item: T): T[] {
+  return list.some((x) => x.id === item.id) ? list.map((x) => (x.id === item.id ? item : x)) : [item, ...list];
 }
 
 function toggleOn(list: string[], id: string) {
@@ -203,6 +334,22 @@ function rootReducer(state: State, action: Action | { type: 'ready' }): State {
 }
 
 /**
+ * Data saved by an older version of the app lacks the newer settings: they start at their defaults,
+ * including any setting added to a group the phone already has.
+ */
+export function withDefaults(saved: Partial<AppData>): AppData {
+  return {
+    ...INITIAL_DATA,
+    ...saved,
+    profile: { ...INITIAL_DATA.profile, ...saved.profile },
+    autofill: { ...INITIAL_DATA.autofill, ...saved.autofill },
+    reading: { ...INITIAL_DATA.reading, ...saved.reading },
+    cbt: { ...INITIAL_DATA.cbt, ...saved.cbt },
+    notifications: { ...INITIAL_DATA.notifications, ...saved.notifications },
+  };
+}
+
+/**
  * Points data saved under a school's old id at its current id (see MOVED_IDS in data/institutions),
  * so the student keeps their school and the School Hub pages they saved.
  */
@@ -215,7 +362,23 @@ function withCurrentSchoolIds(data: AppData): AppData {
     if (current === key || !(current in portalLinks)) portalLinks[current] = url;
   }
   const { schoolId } = data.profile;
-  return { ...data, profile: { ...data.profile, schoolId: schoolId && currentSchoolId(schoolId) }, portalLinks };
+  const byCurrentId = <T,>(record: Record<string, T>) => {
+    const out: Record<string, T> = {};
+    for (const [id, value] of Object.entries(record)) {
+      const current = currentSchoolId(id);
+      if (current === id || !(current in out)) out[current] = value;
+    }
+    return out;
+  };
+  return {
+    ...data,
+    profile: { ...data.profile, schoolId: schoolId && currentSchoolId(schoolId) },
+    activeSchoolId: data.activeSchoolId && currentSchoolId(data.activeSchoolId),
+    portalLinks,
+    portal: Object.fromEntries(Object.entries(byCurrentId(data.portal)).map(([id, snap]) => [id, { ...snap, schoolId: id }])),
+    savedLogins: [...new Set(data.savedLogins.map(currentSchoolId))],
+    campusPins: byCurrentId(data.campusPins),
+  };
 }
 
 export function AppStoreProvider({ children }: { children: ReactNode }) {
@@ -228,10 +391,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         if (cancelled) return;
         if (raw) {
           const saved = JSON.parse(raw) as Partial<AppData>;
-          dispatch({
-            type: 'load',
-            data: withCurrentSchoolIds({ ...INITIAL_DATA, ...saved, profile: { ...INITIAL_DATA.profile, ...saved.profile } }),
-          });
+          dispatch({ type: 'load', data: withCurrentSchoolIds(withDefaults(saved)) });
         }
       })
       .catch(() => {})

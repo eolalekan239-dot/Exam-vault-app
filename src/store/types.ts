@@ -80,4 +80,141 @@ export type AppData = {
   likedPosts: string[];
   /** School Hub pages the student saved, keyed "<schoolId>:<action>" (see utils/portalResolver). */
   portalLinks: Record<string, string>;
+  /**
+   * The school the app is focused on: its news, campus map, portal data and alerts. Unset means
+   * the student's own school (profile.schoolId).
+   */
+  activeSchoolId?: string;
+  /** What the student's portal showed at the last sync, per school (see services/portalSync). */
+  portal: Record<string, PortalSnapshot>;
+  /** Schools with a portal login saved in the phone's secure storage. The login itself never leaves it. */
+  savedLogins: string[];
+  autofill: AutofillPrefs;
+  notes: Note[];
+  calendar: CalendarEvent[];
+  reading: { sessions: ReadingSession[]; dailyGoal: number };
+  cbt: { attempts: CbtAttempt[]; bookmarks: string[] };
+  /** Question packs on this phone (their questions are stored in files, see services/questionBank). */
+  packs: PackMeta[];
+  storefront: StoreItem[];
+  /** Places the student added to their campus map, per school. */
+  campusPins: Record<string, CampusPin[]>;
+  notifications: NotificationPrefs;
+  /** The CGPA the student is aiming for, used by the CGPA calculator and ExamVault AI. */
+  targetCgpa?: number;
+};
+
+/* ------------------------------------------------------------ portal sync */
+
+export type PortalField = 'name' | 'matric' | 'department' | 'faculty' | 'programme' | 'level' | 'session' | 'semester' | 'email';
+
+export type PortalCourse = { code: string; title: string; units?: number };
+
+/** Profile details and registered courses read from the school portal's pages. */
+export type PortalSnapshot = {
+  schoolId: string;
+  profile: Partial<Record<PortalField, string>>;
+  courses: PortalCourse[];
+  /** The portal page the details came from. */
+  sourceHost: string;
+  syncedAt: number;
+};
+
+export type AutofillPrefs = {
+  /** Fill the saved login on the school's own sign-in page. */
+  enabled: boolean;
+  /** Also press Sign in, on simple forms with no captcha. */
+  autoSubmit: boolean;
+};
+
+/* ------------------------------------------------------------ study tools */
+
+export type Note = {
+  id: string;
+  title: string;
+  body: string;
+  courseCode?: string;
+  pinned?: boolean;
+  createdAt: number;
+  updatedAt: number;
+};
+
+export type CalendarKind = 'exam' | 'test' | 'assignment' | 'class' | 'reading' | 'other';
+
+export type CalendarEvent = {
+  id: string;
+  title: string;
+  /** YYYY-MM-DD, in the phone's time zone. */
+  date: string;
+  /** HH:MM, 24-hour. */
+  time?: string;
+  kind: CalendarKind;
+  note?: string;
+  /** Minutes before the event to remind, when it has a time. */
+  remind?: number;
+  done?: boolean;
+};
+
+export type ReadingSession = { id: string; minutes: number; courseCode?: string; mode: 'focus' | 'marathon'; at: number };
+
+export type CbtAttempt = {
+  id: string;
+  title: string;
+  subjects: { subject: string; correct: number; total: number }[];
+  seconds: number;
+  at: number;
+};
+
+export type PackSource = 'bundled' | 'aloc' | 'url' | 'file' | 'store';
+
+export type PackMeta = {
+  id: string;
+  title: string;
+  subjects: string[];
+  examType?: string;
+  count: number;
+  source: PackSource;
+  /** Where it was imported from, for a link or ALOC pack. */
+  origin?: string;
+  addedAt: number;
+};
+
+export type StoreKind = 'course' | 'notes' | 'guide' | 'pack';
+
+/** A course page, lecture notes, study guide or question pack published to the storefront. */
+export type StoreItem = {
+  id: string;
+  kind: StoreKind;
+  title: string;
+  courseCode?: string;
+  description: string;
+  /** The page itself (plain text with simple markdown-style headings), or empty for a pack. */
+  body: string;
+  /** For a pack: the question pack it shares. */
+  packId?: string;
+  author: string;
+  authorRole: Role;
+  schoolId?: string;
+  createdAt: number;
+  /** Imported from a classmate's file rather than written on this phone. */
+  imported?: boolean;
+};
+
+export type CampusCategory = 'faculty' | 'department' | 'exam' | 'library' | 'hostel' | 'admin' | 'other';
+
+export type CampusPin = { id: string; name: string; category: CampusCategory; lat: number; lon: number; note?: string };
+
+/**
+ * Notifications come in two groups with their own switches: the student's own study
+ * reminders, and alerts for new posts on their school's website.
+ */
+export type NotificationPrefs = {
+  study: boolean;
+  /** Minutes before each timetable class; 0 turns class reminders off. */
+  classLead: number;
+  readingAlarms: boolean;
+  calendarReminders: boolean;
+  /** A daily nudge to study, HH:MM, or undefined for none. */
+  dailyStudy?: string;
+  news: boolean;
 };

@@ -6,7 +6,13 @@ import { createStyles } from '@/theme';
 
 export type PortalNavState = { url: string; title: string; canGoBack: boolean; canGoForward: boolean; loading: boolean };
 
-export type PortalViewHandle = { goBack: () => void; goForward: () => void; reload: () => void };
+export type PortalViewHandle = {
+  goBack: () => void;
+  goForward: () => void;
+  reload: () => void;
+  /** Runs a script in the page that's open now (auto-fill, portal sync). */
+  inject: (script: string) => void;
+};
 
 type Props = {
   url: string;
@@ -22,6 +28,8 @@ type Props = {
   onError: (description: string) => void;
   /** The server answered the page itself with an error status, like 404. */
   onHttpError?: (status: number) => void;
+  /** Any other message a page script posted (auto-fill and portal sync results). */
+  onPageMessage?: (message: string) => void;
 };
 
 /** Hides images, video and background pictures to save mobile data on heavy school sites. */
@@ -63,7 +71,7 @@ const READY_JS = `(function(){function send(){try{if(!/^https?:/.test(location.p
 
 /** The in-app browser page itself (iOS and Android). */
 export const PortalView = forwardRef<PortalViewHandle, Props>(function PortalView(
-  { url, dataSaver, onProgress, onNavState, onReady, onNotFound, onLoadEnd, onError, onHttpError },
+  { url, dataSaver, onProgress, onNavState, onReady, onNotFound, onLoadEnd, onError, onHttpError, onPageMessage },
   ref,
 ) {
   const styles = useStyles();
@@ -73,6 +81,7 @@ export const PortalView = forwardRef<PortalViewHandle, Props>(function PortalVie
     goBack: () => web.current?.goBack(),
     goForward: () => web.current?.goForward(),
     reload: () => web.current?.reload(),
+    inject: (script: string) => web.current?.injectJavaScript(script),
   }));
 
   return (
@@ -105,6 +114,7 @@ export const PortalView = forwardRef<PortalViewHandle, Props>(function PortalVie
         const message = e.nativeEvent.data;
         if (message === READY_MESSAGE) onReady();
         else if (message === NOT_FOUND_MESSAGE) (onNotFound ?? onReady)();
+        else onPageMessage?.(message);
       }}
       onLoadProgress={(e) => onProgress(e.nativeEvent.progress)}
       onLoadEnd={onLoadEnd}
