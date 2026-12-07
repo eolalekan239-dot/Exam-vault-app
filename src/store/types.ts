@@ -99,6 +99,8 @@ export type AppData = {
   storefront: StoreItem[];
   /** Places the student added to their campus map, per school. */
   campusPins: Record<string, CampusPin[]>;
+  /** Where each campus is, found once from the school's name so its map opens there. */
+  campusCenters: Record<string, { lat: number; lon: number }>;
   notifications: NotificationPrefs;
   /** The CGPA the student is aiming for, used by the CGPA calculator and ExamVault AI. */
   targetCgpa?: number;

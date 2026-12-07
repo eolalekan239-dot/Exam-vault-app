@@ -181,6 +181,14 @@ function Overview() {
           subtitle="Entrance prep, thesis templates, topic and citation helpers."
           onPress={() => router.push('/pg')}
         />
+        {school ? (
+          <ListRow
+            icon="map"
+            title={`${school.acronym || 'Campus'} campus map`}
+            subtitle="Faculties, exam halls, the library and hostels, with walking directions."
+            onPress={() => router.push('/campus')}
+          />
+        ) : null}
         {!school ? (
           <ListRow
             icon="school"

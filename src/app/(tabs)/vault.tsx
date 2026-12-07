@@ -97,6 +97,7 @@ export default function VaultScreen() {
           onPress={() => router.push('/cbt')}
         />
         <ListRow icon="graduation" title="PG & research" subtitle="Entrance prep, thesis templates, topics and citations" onPress={() => router.push('/pg')} />
+        <ListRow icon="map" title="Campus map" subtitle="Faculties, exam halls, library and hostels, with walking directions" onPress={() => router.push('/campus')} />
         <ListRow icon="bell" title="Notifications" subtitle="Study reminders and school news alerts" onPress={() => router.push('/notifications')} />
       </Reveal>
 

@@ -47,7 +47,13 @@
       ],
       "expo-secure-store",
       "expo-sharing",
-      "expo-background-task"
+      "expo-background-task",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "ExamVault uses your location to show where you are on your campus map and how far you are from each place."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

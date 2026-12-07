@@ -60,6 +60,7 @@ export const INITIAL_DATA: AppData = {
   packs: [],
   storefront: [],
   campusPins: {},
+  campusCenters: {},
   notifications: { study: true, classLead: 15, readingAlarms: true, calendarReminders: true, news: true },
 };
 
@@ -107,8 +108,9 @@ type Action =
   | { type: 'removePack'; id: string }
   | { type: 'saveStoreItem'; item: StoreItem }
   | { type: 'deleteStoreItem'; id: string }
-  | { type: 'addCampusPin'; schoolId: string; pin: CampusPin }
+  | { type: 'saveCampusPin'; schoolId: string; pin: CampusPin }
   | { type: 'removeCampusPin'; schoolId: string; id: string }
+  | { type: 'campusCenter'; schoolId: string; point: { lat: number; lon: number } }
   | { type: 'notifications'; patch: Partial<NotificationPrefs> }
   | { type: 'targetCgpa'; value: number | undefined }
   | { type: 'importSemester'; name: string; courses: CgpaCourse[] }
@@ -277,11 +279,8 @@ function reducer(state: AppData, action: Action): AppData {
       return { ...state, storefront: upsert(state.storefront, action.item) };
     case 'deleteStoreItem':
       return { ...state, storefront: state.storefront.filter((item) => item.id !== action.id) };
-    case 'addCampusPin':
-      return {
-        ...state,
-        campusPins: { ...state.campusPins, [action.schoolId]: [...(state.campusPins[action.schoolId] ?? []), action.pin] },
-      };
+    case 'saveCampusPin':
+      return { ...state, campusPins: { ...state.campusPins, [action.schoolId]: upsert(state.campusPins[action.schoolId] ?? [], action.pin) } };
     case 'removeCampusPin':
       return {
         ...state,
@@ -290,6 +289,8 @@ function reducer(state: AppData, action: Action): AppData {
           [action.schoolId]: (state.campusPins[action.schoolId] ?? []).filter((pin) => pin.id !== action.id),
         },
       };
+    case 'campusCenter':
+      return { ...state, campusCenters: { ...state.campusCenters, [action.schoolId]: action.point } };
     case 'notifications':
       return { ...state, notifications: { ...state.notifications, ...action.patch } };
     case 'targetCgpa':
@@ -384,6 +385,7 @@ function withCurrentSchoolIds(data: AppData): AppData {
     portal: Object.fromEntries(Object.entries(byCurrentId(data.portal)).map(([id, snap]) => [id, { ...snap, schoolId: id }])),
     savedLogins: [...new Set(data.savedLogins.map(currentSchoolId))],
     campusPins: byCurrentId(data.campusPins),
+    campusCenters: byCurrentId(data.campusCenters),
   };
 }
 

@@ -10,12 +10,12 @@
  * Every importer turns what it reads into the same BankQuestion shape and checks each one.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as DocumentPicker from 'expo-document-picker';
 import { Directory, File, Paths } from 'expo-file-system';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
 import starter from '@/data/jambQuestions.json';
+import { pickTextFile } from '@/services/sharing';
 import type { PackMeta, PackSource } from '@/store/types';
 
 export type BankQuestion = {
@@ -444,20 +444,14 @@ export async function fetchPackFromUrl(url: string): Promise<ParsedPack & { erro
 
 /** Questions from a JSON file the student picks. */
 export async function pickPackFile(): Promise<(ParsedPack & { name: string; error?: string }) | null> {
-  const result = await DocumentPicker.getDocumentAsync({ type: ['application/json', 'text/plain', '*/*'], copyToCacheDirectory: true, multiple: false });
-  if (result.canceled || !result.assets?.length) return null;
-  const asset = result.assets[0];
+  const picked = await pickTextFile();
+  if (!picked) return null;
   try {
-    let text: string;
-    if (Platform.OS === 'web') {
-      text = asset.file ? await asset.file.text() : await (await fetch(asset.uri)).text();
-    } else {
-      text = await new File(asset.uri).text();
-    }
-    const parsed = parsePackJson(text);
-    return { ...parsed, name: asset.name, error: parsed.questions.length ? undefined : "That file has no questions ExamVault can read." };
+    if (picked.text === undefined) throw new Error('unreadable');
+    const parsed = parsePackJson(picked.text);
+    return { ...parsed, name: picked.name, error: parsed.questions.length ? undefined : "That file has no questions ExamVault can read." };
   } catch {
-    return { subjects: [], questions: [], skipped: 0, name: asset.name, error: "That file couldn't be opened." };
+    return { subjects: [], questions: [], skipped: 0, name: picked.name, error: "That file couldn't be opened." };
   }
 }
 

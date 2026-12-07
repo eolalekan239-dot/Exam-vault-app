@@ -83,6 +83,16 @@ Each line has `id`, `name`, `acronym`, `category`, `ownership`, `state` and `bas
 3. common addresses on the school's own domain: `portal.`, `eportal.` and `studentportal.<domain>`, or `<website>/news`,
 4. a Google search of the school's site (`site:<domain> …`).
 
+## Campus map
+
+The campus map (`src/app/campus.tsx`) follows the active school. Students pin the places they use (faculties, departments, exam halls and ICT/CBT centres, libraries, hostels, admin offices), and the pins are saved on the phone with the rest of the app's data, so search, filters, distances and walking directions work offline. Only the map's background (streets, satellite) needs data.
+
+- **Expo Go:** works as it is. iOS uses Apple Maps; Android uses Google Maps with Expo Go's own key.
+- **App builds (`eas build`) on Android need your own Google Maps key.** Create an Android key for the Maps SDK for Android in Google Cloud, restrict it to the app's package name and signing certificate, and save it as an EAS environment variable named `GOOGLE_MAPS_API_KEY` (in every environment you build or publish updates from). `app.config.js` passes it to the `react-native-maps` config plugin at build time. Never commit the key. Without it, Android builds show the offline plan of the campus instead of the map, so nothing crashes.
+- **Location** is asked for only when the student taps **Allow**. It is used on the phone only: the app shows the student's position, the straight-line distance, the compass direction and the walking time (at about 4.7 km/h), and buzzes on arrival.
+- **Empty maps** open in the school's town: the phone's own place search looks up the school's name once (Android asks for location first) and the result is saved in `campusCenters`.
+- **Sharing:** **Share this map** sends an `examvault-campus/1` JSON file (school id, school name and places) through the share sheet; **Import** adds a classmate's places, skipping any with the same name within 25 m.
+
 ## Not built yet
 
 - **Campus network server.** Pages, posts and invite codes are saved on the phone for now, and the app says so. Sharing them between phones needs a backend, for example an API on the website.

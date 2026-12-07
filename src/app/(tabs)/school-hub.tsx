@@ -24,6 +24,7 @@ import {
   type Institution,
   type InstitutionCategory,
 } from '@/data/institutions';
+import { useActiveSchool } from '@/hooks/use-active-school';
 import { useStore } from '@/store/app-store';
 import { haptic } from '@/utils/haptics';
 import { hostOf, normalizeUrl, openPortal, parseLink } from '@/utils/portal';
@@ -90,6 +91,7 @@ export default function SchoolHubScreen() {
   const insets = useSafeAreaInsets();
   const { data, dispatch } = useStore();
   const school = getInstitution(data.profile.schoolId);
+  const active = useActiveSchool();
   const list = useRef<FlatList<Item>>(null);
   const input = useRef<TextInputInstance>(null);
   const offset = useRef(0);
@@ -208,6 +210,14 @@ export default function SchoolHubScreen() {
         {school ? <MySchoolCard school={school} saved={data.portalLinks} onChange={findSchool} /> : <PickSchoolCard onFind={findSchool} />}
       </Reveal>
       <Reveal index={2} style={styles.stack}>
+        {active ? (
+          <ListRow
+            icon="map"
+            title={`${active.acronym || active.name} campus map`}
+            subtitle="Faculties, exam halls, library and hostels, with walking directions"
+            onPress={() => router.push('/campus')}
+          />
+        ) : null}
         <ListRow
           icon="vault"
           title="ExamVault website"
