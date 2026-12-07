@@ -162,7 +162,7 @@ export default function PortalDataScreen() {
 
       <View style={styles.footer}>
         <Icon name="info" size={14} color={colors.textMuted} />
-        <AppText variant="caption" style={styles.flex}>
+        <AppText variant="small" color={colors.textMuted} style={styles.flex}>
           ExamVault only reads the pages you open, only on {school.baseDomain || "your school's portal"}, and keeps what it reads on this phone. Fees and payments stay on the portal.
         </AppText>
       </View>

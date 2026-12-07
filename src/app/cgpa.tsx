@@ -348,8 +348,10 @@ function AddCourseForm({
 function TargetCard({ scale, current }: { scale: GradeScale; current: { units: number; points: number; cgpa: number } }) {
   const styles = useStyles();
   const colors = useColors();
+  const { data, dispatch } = useStore();
   const targets = TARGETS[scale];
-  const [picked, setPicked] = useState(targets[0].value);
+  // Saved with the app's data, so the target follows the student (ExamVault AI reads it too).
+  const picked = data.targetCgpa ?? targets[0].value;
   const [remaining, setRemaining] = useState('');
   const target = targets.some((t) => t.value === picked) ? picked : targets[0].value;
   const units = Number.parseInt(remaining, 10);
@@ -375,7 +377,7 @@ function TargetCard({ scale, current }: { scale: GradeScale; current: { units: n
       <AppText variant="caption">What do I need?</AppText>
       <View style={styles.chips}>
         {targets.map((t) => (
-          <Chip key={t.value} label={t.label} selected={target === t.value} onPress={() => setPicked(t.value)} />
+          <Chip key={t.value} label={t.label} selected={target === t.value} onPress={() => dispatch({ type: 'targetCgpa', value: t.value })} />
         ))}
       </View>
       <TextField

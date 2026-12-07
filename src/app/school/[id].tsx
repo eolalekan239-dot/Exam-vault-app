@@ -6,9 +6,10 @@ import { Icon, type IconName } from '@/components/icon';
 import { PressableScale } from '@/components/pressable-scale';
 import { CATEGORY_ICON } from '@/components/school';
 import { AppText } from '@/components/text';
-import { GoldButton, IconBadge, IconButton } from '@/components/ui';
+import { GhostButton, GoldButton, IconBadge, IconButton } from '@/components/ui';
 import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { getInstitution, kindOf, placeOf, trackForCategory } from '@/data/institutions';
+import { activeSchoolIdOf } from '@/hooks/use-active-school';
 import { useStore } from '@/store/app-store';
 import { createStyles, useColors } from '@/theme';
 import { haptic } from '@/utils/haptics';
@@ -41,6 +42,7 @@ export default function SchoolSheet() {
       );
     }
     const mine = getInstitution(data.profile.schoolId)?.id === school.id;
+    const active = activeSchoolIdOf(data) === school.id;
     const noAddress = !school.baseDomain && !school.loginUrl;
     const portalOnly = !school.courseRegUrl && !school.resultsUrl;
     const setMine = () => {
@@ -48,6 +50,12 @@ export default function SchoolSheet() {
       // Students who skipped the "studying for" step get the matching kind of school.
       const track = data.profile.track ? undefined : trackForCategory(school.category);
       dispatch({ type: 'profile', patch: { schoolId: school.id, ...(track ? { track } : null) } });
+      // The active school follows your own school again.
+      dispatch({ type: 'activeSchool', schoolId: undefined });
+    };
+    const setActive = () => {
+      haptic.success();
+      dispatch({ type: 'activeSchool', schoolId: mine ? undefined : school.id });
     };
     const report = () =>
       Linking.openURL(
@@ -103,11 +111,23 @@ export default function SchoolSheet() {
         {mine ? (
           <View style={styles.mine} accessibilityLabel={`${school.acronym} is your school`}>
             <Icon name="checkCircle" size={18} color={colors.gold} />
-            <AppText variant="bodyStrong">Your school</AppText>
+            <AppText variant="bodyStrong">Your school{active ? '' : ` · now browsing ${getInstitution(activeSchoolIdOf(data))?.acronym ?? 'another school'}`}</AppText>
           </View>
         ) : (
           <GoldButton label="Set as my school" icon="check" onPress={setMine} />
         )}
+        {active && !mine ? (
+          <View style={styles.mine} accessibilityLabel={`${school.acronym} is your active school`}>
+            <Icon name="layers" size={18} color={colors.gold} />
+            <AppText variant="bodyStrong">Active school: news, map and courses follow {school.acronym}</AppText>
+          </View>
+        ) : !active ? (
+          <GhostButton
+            label={mine ? `Switch back to ${school.acronym}` : `Browse as ${school.acronym} (active school)`}
+            icon="layers"
+            onPress={setActive}
+          />
+        ) : null}
         <PressableScale onPress={report} accessibilityLabel="Report a wrong link" hitSlop={8} style={styles.report}>
           <Icon name="mail" size={14} color={colors.gold} />
           <AppText variant="smallStrong" color={colors.gold}>

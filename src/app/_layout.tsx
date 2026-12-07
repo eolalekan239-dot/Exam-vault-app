@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { Appearance, Platform, StyleSheet, useColorScheme } from 'react-native';
 import Animated, { FadeOut, useReducedMotion } from 'react-native-reanimated';
 
+import { BackgroundServices } from '@/components/background-services';
 import { SplashOverlay } from '@/components/splash-overlay';
 import { Palettes, Radius, type Scheme } from '@/constants/theme';
 import { AppStoreProvider, useStore } from '@/store/app-store';
@@ -66,6 +67,7 @@ function ThemedApp() {
         <ThemeProvider value={navigationTheme(scheme)}>
           <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
           <RootStack />
+          <BackgroundServices />
           <SchemeFade scheme={scheme} />
           <SplashOverlay ready={ready} />
         </ThemeProvider>
@@ -98,10 +100,12 @@ function RootStack() {
       />
       <Stack.Screen name="onboarding" options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }} />
       <Stack.Screen name="quiz/[id]" options={{ gestureEnabled: false }} />
+      <Stack.Screen name="cbt/exam" options={{ gestureEnabled: false }} />
       <Stack.Screen name="page/create" options={{ presentation: 'modal' }} />
       <Stack.Screen name="page/join" options={{ presentation: 'modal' }} />
       <Stack.Screen name="post/create" options={{ presentation: 'modal' }} />
       <Stack.Screen name="portal-login" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="article" options={{ presentation: 'modal' }} />
     </Stack>
   );
 }

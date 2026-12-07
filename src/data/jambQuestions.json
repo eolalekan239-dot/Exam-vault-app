@@ -1,0 +1,2547 @@
+{
+ "format": "examvault-pack/1",
+ "title": "ExamVault UTME practice (starter pack)",
+ "note": "Original practice questions written for ExamVault in the style of the UTME. They are not real JAMB past papers.",
+ "questions": [
+  {
+   "id": "eng-01",
+   "subject": "english",
+   "topic": "Synonyms",
+   "q": "Choose the option nearest in meaning to the word in capitals.\nThe manager was ADAMANT about the new rules.",
+   "o": [
+    "uncertain",
+    "unyielding",
+    "careless",
+    "cheerful"
+   ],
+   "k": 1,
+   "s": [
+    "'Adamant' means refusing to change your mind.",
+    "'Unyielding' means the same: firm and not giving way."
+   ]
+  },
+  {
+   "id": "eng-02",
+   "subject": "english",
+   "topic": "Synonyms",
+   "q": "Choose the option nearest in meaning to the word in capitals.\nHer CANDID remarks surprised the panel.",
+   "o": [
+    "frank",
+    "rude",
+    "hidden",
+    "timid"
+   ],
+   "k": 0,
+   "s": [
+    "'Candid' means honest and direct.",
+    "'Frank' carries the same meaning."
+   ]
+  },
+  {
+   "id": "eng-03",
+   "subject": "english",
+   "topic": "Synonyms",
+   "q": "Choose the option nearest in meaning to the word in capitals.\nThe town has grown into a BUSTLING commercial centre.",
+   "o": [
+    "quiet",
+    "busy",
+    "ancient",
+    "dirty"
+   ],
+   "k": 1,
+   "s": [
+    "'Bustling' describes a place full of activity.",
+    "So the nearest meaning is 'busy'."
+   ]
+  },
+  {
+   "id": "eng-04",
+   "subject": "english",
+   "topic": "Synonyms",
+   "q": "Choose the option nearest in meaning to the word in capitals.\nThe minister gave an AMBIGUOUS reply.",
+   "o": [
+    "clear",
+    "brief",
+    "open to more than one meaning",
+    "angry"
+   ],
+   "k": 2,
+   "s": [
+    "Something 'ambiguous' can be understood in more than one way."
+   ]
+  },
+  {
+   "id": "eng-05",
+   "subject": "english",
+   "topic": "Antonyms",
+   "q": "Choose the option opposite in meaning to the word in capitals.\nThe new policy met with WIDESPREAD approval.",
+   "o": [
+    "general",
+    "limited",
+    "sudden",
+    "official"
+   ],
+   "k": 1,
+   "s": [
+    "'Widespread' means found over a large area or among many people.",
+    "Its opposite is 'limited'."
+   ]
+  },
+  {
+   "id": "eng-06",
+   "subject": "english",
+   "topic": "Antonyms",
+   "q": "Choose the option opposite in meaning to the word in capitals.\nHe is known for his FRUGAL lifestyle.",
+   "o": [
+    "thrifty",
+    "modest",
+    "extravagant",
+    "simple"
+   ],
+   "k": 2,
+   "s": [
+    "'Frugal' means careful with money and spending little.",
+    "The opposite is 'extravagant': spending too much."
+   ]
+  },
+  {
+   "id": "eng-07",
+   "subject": "english",
+   "topic": "Antonyms",
+   "q": "Choose the option opposite in meaning to the word in capitals.\nThe evidence against the accused was SCANTY.",
+   "o": [
+    "abundant",
+    "weak",
+    "false",
+    "recent"
+   ],
+   "k": 0,
+   "s": [
+    "'Scanty' means too little.",
+    "Its opposite is 'abundant': plentiful."
+   ]
+  },
+  {
+   "id": "eng-08",
+   "subject": "english",
+   "topic": "Antonyms",
+   "q": "Choose the option opposite in meaning to the word in capitals.\nThe athlete remained HUMBLE after the victory.",
+   "o": [
+    "modest",
+    "arrogant",
+    "tired",
+    "grateful"
+   ],
+   "k": 1,
+   "s": [
+    "'Humble' means not proud.",
+    "The opposite is 'arrogant'. 'Modest' is a synonym, not an antonym."
+   ]
+  },
+  {
+   "id": "eng-09",
+   "subject": "english",
+   "topic": "Lexis and structure",
+   "q": "Choose the option that best completes the gap.\nNeither the teacher nor the students ____ aware of the change.",
+   "o": [
+    "was",
+    "were",
+    "is",
+    "has been"
+   ],
+   "k": 1,
+   "s": [
+    "With 'neither … nor', the verb agrees with the subject nearer to it.",
+    "The nearer subject is 'the students' (plural), so 'were'."
+   ]
+  },
+  {
+   "id": "eng-10",
+   "subject": "english",
+   "topic": "Lexis and structure",
+   "q": "Choose the option that best completes the gap.\nShe has been living in Kano ____ 2015.",
+   "o": [
+    "for",
+    "since",
+    "from",
+    "by"
+   ],
+   "k": 1,
+   "s": [
+    "Use 'since' with a point in time (2015) and the present perfect.",
+    "Use 'for' with a length of time, such as 'for ten years'."
+   ]
+  },
+  {
+   "id": "eng-11",
+   "subject": "english",
+   "topic": "Lexis and structure",
+   "q": "Choose the option that best completes the gap.\nIf I ____ you, I would accept the offer.",
+   "o": [
+    "am",
+    "was",
+    "were",
+    "be"
+   ],
+   "k": 2,
+   "s": [
+    "This is an imaginary condition (I am not you).",
+    "Formal English uses the subjunctive 'were' for every person: 'If I were you'."
+   ]
+  },
+  {
+   "id": "eng-12",
+   "subject": "english",
+   "topic": "Lexis and structure",
+   "q": "Choose the option that best completes the gap.\nEach of the boys ____ a bicycle.",
+   "o": [
+    "have",
+    "has",
+    "are having",
+    "were having"
+   ],
+   "k": 1,
+   "s": [
+    "'Each' is singular, even when followed by 'of the boys'.",
+    "So it takes the singular verb 'has'."
+   ]
+  },
+  {
+   "id": "eng-13",
+   "subject": "english",
+   "topic": "Lexis and structure",
+   "q": "Choose the option that best completes the gap.\nThe students were asked to hand ____ their assignments before noon.",
+   "o": [
+    "on",
+    "up",
+    "in",
+    "off"
+   ],
+   "k": 2,
+   "s": [
+    "'Hand in' means to submit work to someone in authority."
+   ]
+  },
+  {
+   "id": "eng-14",
+   "subject": "english",
+   "topic": "Lexis and structure",
+   "q": "Choose the option that best completes the gap.\nHardly had we arrived ____ it started to rain.",
+   "o": [
+    "than",
+    "when",
+    "then",
+    "before"
+   ],
+   "k": 1,
+   "s": [
+    "'Hardly … when' is the fixed pattern.",
+    "'No sooner … than' is the other pattern; 'hardly' does not go with 'than'."
+   ]
+  },
+  {
+   "id": "eng-15",
+   "subject": "english",
+   "topic": "Idioms",
+   "q": "Choose the option that best completes the gap.\nThe thief was caught ____ the act.",
+   "o": [
+    "at",
+    "on",
+    "in",
+    "by"
+   ],
+   "k": 2,
+   "s": [
+    "The idiom is 'caught in the act': caught while doing something wrong."
+   ]
+  },
+  {
+   "id": "eng-16",
+   "subject": "english",
+   "topic": "Oral English",
+   "q": "Which word has a different vowel sound from the others?",
+   "o": [
+    "seat",
+    "meat",
+    "great",
+    "beat"
+   ],
+   "k": 2,
+   "s": [
+    "'seat', 'meat' and 'beat' have the long /iː/ sound.",
+    "'great' has the diphthong /eɪ/."
+   ]
+  },
+  {
+   "id": "eng-17",
+   "subject": "english",
+   "topic": "Oral English",
+   "q": "Which word is stressed on the second syllable?",
+   "o": [
+    "table",
+    "happy",
+    "begin",
+    "window"
+   ],
+   "k": 2,
+   "s": [
+    "be-GIN is stressed on the second syllable.",
+    "TA-ble, HAP-py and WIN-dow are stressed on the first."
+   ]
+  },
+  {
+   "id": "eng-18",
+   "subject": "english",
+   "topic": "Oral English",
+   "q": "Which word has the same first consonant sound as the 'ch' in 'machine'?",
+   "o": [
+    "chair",
+    "shoe",
+    "church",
+    "school"
+   ],
+   "k": 1,
+   "s": [
+    "The 'ch' in 'machine' is pronounced /ʃ/, as in 'shoe'.",
+    "'chair' and 'church' begin with /tʃ/; 'school' begins with /sk/."
+   ]
+  },
+  {
+   "id": "eng-19",
+   "subject": "english",
+   "topic": "Idioms",
+   "q": "To 'bury the hatchet' means to",
+   "o": [
+    "hide a weapon",
+    "make peace",
+    "start a quarrel",
+    "dig a grave"
+   ],
+   "k": 1,
+   "s": [
+    "The idiom means to end a quarrel and become friends again."
+   ]
+  },
+  {
+   "id": "eng-20",
+   "subject": "english",
+   "topic": "Idioms",
+   "q": "Someone who 'let the cat out of the bag'",
+   "o": [
+    "released an animal",
+    "revealed a secret",
+    "made a mistake",
+    "told a lie"
+   ],
+   "k": 1,
+   "s": [
+    "To 'let the cat out of the bag' is to reveal a secret, often by accident."
+   ]
+  },
+  {
+   "id": "eng-21",
+   "subject": "english",
+   "topic": "Comprehension",
+   "q": "According to the passage, rainwater harvesting helps families to",
+   "o": [
+    "stop buying water entirely",
+    "spend less on water vendors",
+    "drink untreated water safely",
+    "avoid the wet season"
+   ],
+   "k": 1,
+   "s": [
+    "The passage says families that store rainwater 'spend less on water vendors in the dry months'.",
+    "It does not say they stop buying water entirely."
+   ],
+   "passage": "Rainwater harvesting is one of the simplest ways a household can secure water. A clean roof, a gutter and a covered tank are all that is needed. In many towns where pipe-borne water is irregular, families that store rainwater during the wet season spend less on water vendors in the dry months. The water, however, must be kept covered and treated before drinking, because open tanks quickly become breeding grounds for mosquitoes."
+  },
+  {
+   "id": "eng-22",
+   "subject": "english",
+   "topic": "Comprehension",
+   "q": "Why must stored rainwater be kept covered?",
+   "o": [
+    "to keep it cool",
+    "to stop it evaporating",
+    "because open tanks breed mosquitoes",
+    "to hide it from vendors"
+   ],
+   "k": 2,
+   "s": [
+    "The last sentence gives the reason: 'open tanks quickly become breeding grounds for mosquitoes'."
+   ],
+   "passage": "Rainwater harvesting is one of the simplest ways a household can secure water. A clean roof, a gutter and a covered tank are all that is needed. In many towns where pipe-borne water is irregular, families that store rainwater during the wet season spend less on water vendors in the dry months. The water, however, must be kept covered and treated before drinking, because open tanks quickly become breeding grounds for mosquitoes."
+  },
+  {
+   "id": "eng-23",
+   "subject": "english",
+   "topic": "Comprehension",
+   "q": "As used in the passage, 'irregular' means",
+   "o": [
+    "not reliable",
+    "very expensive",
+    "unclean",
+    "illegal"
+   ],
+   "k": 0,
+   "s": [
+    "Pipe-borne water that is 'irregular' does not flow at steady, dependable times.",
+    "So it means 'not reliable'."
+   ],
+   "passage": "Rainwater harvesting is one of the simplest ways a household can secure water. A clean roof, a gutter and a covered tank are all that is needed. In many towns where pipe-borne water is irregular, families that store rainwater during the wet season spend less on water vendors in the dry months. The water, however, must be kept covered and treated before drinking, because open tanks quickly become breeding grounds for mosquitoes."
+  },
+  {
+   "id": "mat-01",
+   "subject": "mathematics",
+   "topic": "Number bases",
+   "q": "Convert 1011₂ to a base-ten number.",
+   "o": [
+    "9",
+    "11",
+    "13",
+    "22"
+   ],
+   "k": 1,
+   "s": [
+    "1011₂ = 1×2³ + 0×2² + 1×2¹ + 1×2⁰",
+    "= 8 + 0 + 2 + 1 = 11"
+   ]
+  },
+  {
+   "id": "mat-02",
+   "subject": "mathematics",
+   "topic": "Indices and logarithms",
+   "q": "Evaluate 27^(2/3).",
+   "o": [
+    "6",
+    "9",
+    "18",
+    "81"
+   ],
+   "k": 1,
+   "s": [
+    "27^(2/3) = (∛27)²",
+    "∛27 = 3, and 3² = 9"
+   ]
+  },
+  {
+   "id": "mat-03",
+   "subject": "mathematics",
+   "topic": "Algebra",
+   "q": "Solve 3x − 7 = 11.",
+   "o": [
+    "4",
+    "6",
+    "18",
+    "3"
+   ],
+   "k": 1,
+   "s": [
+    "Add 7 to both sides: 3x = 18",
+    "Divide by 3: x = 6"
+   ]
+  },
+  {
+   "id": "mat-04",
+   "subject": "mathematics",
+   "topic": "Algebra",
+   "q": "Find the roots of x² − 5x + 6 = 0.",
+   "o": [
+    "2 and 3",
+    "−2 and −3",
+    "1 and 6",
+    "−1 and 6"
+   ],
+   "k": 0,
+   "s": [
+    "Find two numbers that multiply to 6 and add to −5: −2 and −3.",
+    "x² − 5x + 6 = (x − 2)(x − 3) = 0",
+    "So x = 2 or x = 3"
+   ]
+  },
+  {
+   "id": "mat-05",
+   "subject": "mathematics",
+   "topic": "Indices and logarithms",
+   "q": "Evaluate log₁₀ 1000.",
+   "o": [
+    "2",
+    "3",
+    "10",
+    "100"
+   ],
+   "k": 1,
+   "s": [
+    "1000 = 10³",
+    "So log₁₀ 1000 = 3"
+   ]
+  },
+  {
+   "id": "mat-06",
+   "subject": "mathematics",
+   "topic": "Statistics and probability",
+   "q": "Find the mean of 4, 7, 9, 10 and 15.",
+   "o": [
+    "7",
+    "9",
+    "10",
+    "45"
+   ],
+   "k": 1,
+   "s": [
+    "Sum = 4 + 7 + 9 + 10 + 15 = 45",
+    "Mean = 45 ÷ 5 = 9"
+   ]
+  },
+  {
+   "id": "mat-07",
+   "subject": "mathematics",
+   "topic": "Statistics and probability",
+   "q": "A bag holds 3 red balls and 5 blue balls. One ball is picked at random. What is the probability that it is red?",
+   "o": [
+    "3/5",
+    "3/8",
+    "5/8",
+    "1/3"
+   ],
+   "k": 1,
+   "s": [
+    "Total balls = 3 + 5 = 8",
+    "P(red) = 3/8"
+   ]
+  },
+  {
+   "id": "mat-08",
+   "subject": "mathematics",
+   "topic": "Geometry and mensuration",
+   "q": "Find the sum of the interior angles of a hexagon.",
+   "o": [
+    "540°",
+    "720°",
+    "900°",
+    "1080°"
+   ],
+   "k": 1,
+   "s": [
+    "Sum of interior angles = (n − 2) × 180°",
+    "For a hexagon n = 6: (6 − 2) × 180° = 720°"
+   ]
+  },
+  {
+   "id": "mat-09",
+   "subject": "mathematics",
+   "topic": "Geometry and mensuration",
+   "q": "Find the area of a circle of radius 7 cm. (Take π = 22/7.)",
+   "o": [
+    "44 cm²",
+    "154 cm²",
+    "308 cm²",
+    "616 cm²"
+   ],
+   "k": 1,
+   "s": [
+    "Area = πr²",
+    "= 22/7 × 7 × 7 = 154 cm²"
+   ]
+  },
+  {
+   "id": "mat-10",
+   "subject": "mathematics",
+   "topic": "Trigonometry",
+   "q": "If sin θ = 3/5 and θ is acute, find cos θ.",
+   "o": [
+    "3/4",
+    "4/5",
+    "5/4",
+    "5/3"
+   ],
+   "k": 1,
+   "s": [
+    "In a right-angled triangle, opposite = 3 and hypotenuse = 5.",
+    "Adjacent = √(5² − 3²) = √16 = 4",
+    "cos θ = adjacent/hypotenuse = 4/5"
+   ]
+  },
+  {
+   "id": "mat-11",
+   "subject": "mathematics",
+   "topic": "Calculus",
+   "q": "Differentiate y = 3x² + 2x with respect to x.",
+   "o": [
+    "6x + 2",
+    "3x + 2",
+    "6x",
+    "3x² + 2"
+   ],
+   "k": 0,
+   "s": [
+    "d/dx(3x²) = 6x",
+    "d/dx(2x) = 2",
+    "dy/dx = 6x + 2"
+   ]
+  },
+  {
+   "id": "mat-12",
+   "subject": "mathematics",
+   "topic": "Sequences",
+   "q": "Find the 10th term of the arithmetic progression 5, 8, 11, …",
+   "o": [
+    "30",
+    "32",
+    "35",
+    "29"
+   ],
+   "k": 1,
+   "s": [
+    "a = 5, d = 3",
+    "Tₙ = a + (n − 1)d",
+    "T₁₀ = 5 + 9 × 3 = 32"
+   ]
+  },
+  {
+   "id": "mat-13",
+   "subject": "mathematics",
+   "topic": "Algebra",
+   "q": "Find the simple interest on ₦20,000 at 5% per annum for 3 years.",
+   "o": [
+    "₦1,000",
+    "₦3,000",
+    "₦3,150",
+    "₦23,000"
+   ],
+   "k": 1,
+   "s": [
+    "I = P × R × T / 100",
+    "= 20,000 × 5 × 3 / 100 = ₦3,000"
+   ]
+  },
+  {
+   "id": "mat-14",
+   "subject": "mathematics",
+   "topic": "Sets and logic",
+   "q": "If A = {1, 2, 3, 4} and B = {3, 4, 5}, find A ∩ B.",
+   "o": [
+    "{3, 4}",
+    "{1, 2, 3, 4, 5}",
+    "{1, 2}",
+    "{5}"
+   ],
+   "k": 0,
+   "s": [
+    "A ∩ B holds the elements in both A and B.",
+    "3 and 4 are in both."
+   ]
+  },
+  {
+   "id": "mat-15",
+   "subject": "mathematics",
+   "topic": "Algebra",
+   "q": "Solve the inequality 2x + 3 > 11.",
+   "o": [
+    "x > 4",
+    "x < 4",
+    "x > 7",
+    "x < 7"
+   ],
+   "k": 0,
+   "s": [
+    "Subtract 3: 2x > 8",
+    "Divide by 2 (positive, so the sign stays): x > 4"
+   ]
+  },
+  {
+   "id": "mat-16",
+   "subject": "mathematics",
+   "topic": "Algebra",
+   "q": "Make r the subject of the formula V = πr²h.",
+   "o": [
+    "r = √(V/πh)",
+    "r = V/πh",
+    "r = √(Vπh)",
+    "r = (V/πh)²"
+   ],
+   "k": 0,
+   "s": [
+    "Divide both sides by πh: r² = V/(πh)",
+    "Take the square root: r = √(V/πh)"
+   ]
+  },
+  {
+   "id": "phy-01",
+   "subject": "physics",
+   "topic": "Mechanics",
+   "q": "A car starts from rest and reaches 20 m/s in 5 s with uniform acceleration. Find its acceleration.",
+   "o": [
+    "4 m/s²",
+    "5 m/s²",
+    "20 m/s²",
+    "100 m/s²"
+   ],
+   "k": 0,
+   "s": [
+    "a = (v − u)/t",
+    "= (20 − 0)/5 = 4 m/s²"
+   ]
+  },
+  {
+   "id": "phy-02",
+   "subject": "physics",
+   "topic": "Mechanics",
+   "q": "Find the weight of a 10 kg mass where g = 10 m/s².",
+   "o": [
+    "1 N",
+    "10 N",
+    "100 N",
+    "1000 N"
+   ],
+   "k": 2,
+   "s": [
+    "W = mg",
+    "= 10 × 10 = 100 N"
+   ]
+  },
+  {
+   "id": "phy-03",
+   "subject": "physics",
+   "topic": "Mechanics",
+   "q": "A force of 50 N moves a box 4 m in the direction of the force. Find the work done.",
+   "o": [
+    "12.5 J",
+    "54 J",
+    "200 J",
+    "46 J"
+   ],
+   "k": 2,
+   "s": [
+    "W = F × d",
+    "= 50 × 4 = 200 J"
+   ]
+  },
+  {
+   "id": "phy-04",
+   "subject": "physics",
+   "topic": "Mechanics",
+   "q": "Find the kinetic energy of a 2 kg body moving at 3 m/s.",
+   "o": [
+    "3 J",
+    "6 J",
+    "9 J",
+    "18 J"
+   ],
+   "k": 2,
+   "s": [
+    "KE = ½mv²",
+    "= ½ × 2 × 3² = 9 J"
+   ]
+  },
+  {
+   "id": "phy-05",
+   "subject": "physics",
+   "topic": "Waves and sound",
+   "q": "A wave has a frequency of 50 Hz and a wavelength of 4 m. Find its speed.",
+   "o": [
+    "12.5 m/s",
+    "46 m/s",
+    "54 m/s",
+    "200 m/s"
+   ],
+   "k": 3,
+   "s": [
+    "v = fλ",
+    "= 50 × 4 = 200 m/s"
+   ]
+  },
+  {
+   "id": "phy-06",
+   "subject": "physics",
+   "topic": "Electricity",
+   "q": "Find the total resistance of a 4 Ω resistor and a 6 Ω resistor in series.",
+   "o": [
+    "2.4 Ω",
+    "10 Ω",
+    "24 Ω",
+    "1.5 Ω"
+   ],
+   "k": 1,
+   "s": [
+    "In series, R = R₁ + R₂",
+    "= 4 + 6 = 10 Ω"
+   ]
+  },
+  {
+   "id": "phy-07",
+   "subject": "physics",
+   "topic": "Electricity",
+   "q": "Find the total resistance of a 3 Ω resistor and a 6 Ω resistor in parallel.",
+   "o": [
+    "2 Ω",
+    "4.5 Ω",
+    "9 Ω",
+    "18 Ω"
+   ],
+   "k": 0,
+   "s": [
+    "1/R = 1/3 + 1/6 = 2/6 + 1/6 = 3/6",
+    "R = 6/3 = 2 Ω",
+    "(Or R = R₁R₂/(R₁ + R₂) = 18/9 = 2 Ω)"
+   ]
+  },
+  {
+   "id": "phy-08",
+   "subject": "physics",
+   "topic": "Electricity",
+   "q": "A p.d. of 20 V is applied across a 5 Ω resistor. Find the current.",
+   "o": [
+    "0.25 A",
+    "4 A",
+    "25 A",
+    "100 A"
+   ],
+   "k": 1,
+   "s": [
+    "Ohm's law: I = V/R",
+    "= 20/5 = 4 A"
+   ]
+  },
+  {
+   "id": "phy-09",
+   "subject": "physics",
+   "topic": "Light and optics",
+   "q": "A converging lens has a focal length of 10 cm. Find its power.",
+   "o": [
+    "0.1 D",
+    "1 D",
+    "10 D",
+    "100 D"
+   ],
+   "k": 2,
+   "s": [
+    "Power = 1/f, with f in metres",
+    "f = 10 cm = 0.1 m",
+    "P = 1/0.1 = +10 D"
+   ]
+  },
+  {
+   "id": "phy-10",
+   "subject": "physics",
+   "topic": "Mechanics",
+   "q": "Which of these is a scalar quantity?",
+   "o": [
+    "velocity",
+    "force",
+    "mass",
+    "momentum"
+   ],
+   "k": 2,
+   "s": [
+    "A scalar has size only; a vector has size and direction.",
+    "Velocity, force and momentum all have direction. Mass does not."
+   ]
+  },
+  {
+   "id": "phy-11",
+   "subject": "physics",
+   "topic": "Modern physics",
+   "q": "A radioactive sample has a half-life of 5 days. What fraction of it remains after 15 days?",
+   "o": [
+    "1/3",
+    "1/4",
+    "1/8",
+    "1/16"
+   ],
+   "k": 2,
+   "s": [
+    "15 days = 3 half-lives",
+    "Fraction left = (½)³ = 1/8"
+   ]
+  },
+  {
+   "id": "phy-12",
+   "subject": "physics",
+   "topic": "Heat",
+   "q": "How much heat raises the temperature of 2 kg of water by 10 °C? (Specific heat capacity of water = 4200 J/kg °C.)",
+   "o": [
+    "8,400 J",
+    "42,000 J",
+    "84,000 J",
+    "840,000 J"
+   ],
+   "k": 2,
+   "s": [
+    "Q = mcΔθ",
+    "= 2 × 4200 × 10 = 84,000 J"
+   ]
+  },
+  {
+   "id": "phy-13",
+   "subject": "physics",
+   "topic": "Mechanics",
+   "q": "What is the SI unit of power?",
+   "o": [
+    "joule",
+    "watt",
+    "newton",
+    "pascal"
+   ],
+   "k": 1,
+   "s": [
+    "Power is energy per second.",
+    "1 watt = 1 joule per second."
+   ]
+  },
+  {
+   "id": "che-01",
+   "subject": "chemistry",
+   "topic": "Atomic structure",
+   "q": "How many neutrons are in an atom of ²³₁₁Na?",
+   "o": [
+    "11",
+    "12",
+    "23",
+    "34"
+   ],
+   "k": 1,
+   "s": [
+    "Neutrons = mass number − atomic number",
+    "= 23 − 11 = 12"
+   ]
+  },
+  {
+   "id": "che-02",
+   "subject": "chemistry",
+   "topic": "Atomic structure",
+   "q": "What is the electron configuration of magnesium (atomic number 12)?",
+   "o": [
+    "2, 8, 2",
+    "2, 8, 1",
+    "2, 10",
+    "2, 8, 8"
+   ],
+   "k": 0,
+   "s": [
+    "Fill the shells in order: 2 in the first, 8 in the second.",
+    "12 − 10 = 2 electrons go in the third shell: 2, 8, 2"
+   ]
+  },
+  {
+   "id": "che-03",
+   "subject": "chemistry",
+   "topic": "Chemical bonding",
+   "q": "What type of bond holds sodium chloride together?",
+   "o": [
+    "covalent",
+    "ionic",
+    "metallic",
+    "hydrogen"
+   ],
+   "k": 1,
+   "s": [
+    "Sodium gives one electron to chlorine, forming Na⁺ and Cl⁻ ions.",
+    "The attraction between the ions is an ionic (electrovalent) bond."
+   ]
+  },
+  {
+   "id": "che-04",
+   "subject": "chemistry",
+   "topic": "Stoichiometry",
+   "q": "Find the molar mass of carbon(IV) oxide, CO₂. (C = 12, O = 16)",
+   "o": [
+    "28 g/mol",
+    "32 g/mol",
+    "44 g/mol",
+    "60 g/mol"
+   ],
+   "k": 2,
+   "s": [
+    "CO₂ = 12 + 2 × 16",
+    "= 44 g/mol"
+   ]
+  },
+  {
+   "id": "che-05",
+   "subject": "chemistry",
+   "topic": "Stoichiometry",
+   "q": "How many moles are in 9 g of water? (H = 1, O = 16)",
+   "o": [
+    "0.5 mol",
+    "1 mol",
+    "2 mol",
+    "18 mol"
+   ],
+   "k": 0,
+   "s": [
+    "Molar mass of H₂O = 2 × 1 + 16 = 18 g/mol",
+    "Moles = mass ÷ molar mass = 9 ÷ 18 = 0.5 mol"
+   ]
+  },
+  {
+   "id": "che-06",
+   "subject": "chemistry",
+   "topic": "Acids, bases and salts",
+   "q": "What is the pH of a neutral solution at 25 °C?",
+   "o": [
+    "0",
+    "1",
+    "7",
+    "14"
+   ],
+   "k": 2,
+   "s": [
+    "At 25 °C, pH 7 is neutral; below 7 is acidic and above 7 is alkaline."
+   ]
+  },
+  {
+   "id": "che-07",
+   "subject": "chemistry",
+   "topic": "Acids, bases and salts",
+   "q": "Which gas is given off when zinc reacts with dilute hydrochloric acid?",
+   "o": [
+    "oxygen",
+    "chlorine",
+    "hydrogen",
+    "carbon(IV) oxide"
+   ],
+   "k": 2,
+   "s": [
+    "Zn + 2HCl → ZnCl₂ + H₂",
+    "A reactive metal with a dilute acid gives a salt and hydrogen."
+   ]
+  },
+  {
+   "id": "che-08",
+   "subject": "chemistry",
+   "topic": "Organic chemistry",
+   "q": "What is the general formula of the alkanes?",
+   "o": [
+    "CₙH₂ₙ",
+    "CₙH₂ₙ₊₂",
+    "CₙH₂ₙ₋₂",
+    "CₙH₂ₙ₊₁OH"
+   ],
+   "k": 1,
+   "s": [
+    "Alkanes are saturated hydrocarbons: CₙH₂ₙ₊₂ (e.g. CH₄, C₂H₆).",
+    "CₙH₂ₙ is the alkenes, CₙH₂ₙ₋₂ the alkynes, CₙH₂ₙ₊₁OH the alkanols."
+   ]
+  },
+  {
+   "id": "che-09",
+   "subject": "chemistry",
+   "topic": "Redox and electrolysis",
+   "q": "In terms of electrons, oxidation is",
+   "o": [
+    "gain of electrons",
+    "loss of electrons",
+    "gain of protons",
+    "loss of neutrons"
+   ],
+   "k": 1,
+   "s": [
+    "Remember OIL RIG: Oxidation Is Loss, Reduction Is Gain (of electrons)."
+   ]
+  },
+  {
+   "id": "che-10",
+   "subject": "chemistry",
+   "topic": "Redox and electrolysis",
+   "q": "During electrolysis, positive ions (cations) move towards the",
+   "o": [
+    "anode",
+    "cathode",
+    "surface of the electrolyte",
+    "salt bridge"
+   ],
+   "k": 1,
+   "s": [
+    "The cathode is the negative electrode.",
+    "Opposite charges attract, so cations move to the cathode."
+   ]
+  },
+  {
+   "id": "che-11",
+   "subject": "chemistry",
+   "topic": "Rates and equilibrium",
+   "q": "A catalyst speeds up a reaction by",
+   "o": [
+    "raising the temperature",
+    "lowering the activation energy",
+    "increasing the concentration",
+    "shifting the equilibrium to the right"
+   ],
+   "k": 1,
+   "s": [
+    "A catalyst gives the reaction a pathway with a lower activation energy.",
+    "It does not change the position of equilibrium."
+   ]
+  },
+  {
+   "id": "che-12",
+   "subject": "chemistry",
+   "topic": "Organic chemistry",
+   "q": "Which functional group is present in ethanol?",
+   "o": [
+    "–COOH",
+    "–OH",
+    "–CHO",
+    "–NH₂"
+   ],
+   "k": 1,
+   "s": [
+    "Ethanol is C₂H₅OH, an alkanol.",
+    "Its functional group is the hydroxyl group, –OH."
+   ]
+  },
+  {
+   "id": "che-13",
+   "subject": "chemistry",
+   "topic": "Stoichiometry",
+   "q": "What volume do 2 moles of a gas occupy at s.t.p.? (Molar volume = 22.4 dm³)",
+   "o": [
+    "11.2 dm³",
+    "22.4 dm³",
+    "44.8 dm³",
+    "67.2 dm³"
+   ],
+   "k": 2,
+   "s": [
+    "Volume = moles × molar volume",
+    "= 2 × 22.4 = 44.8 dm³"
+   ]
+  },
+  {
+   "id": "bio-01",
+   "subject": "biology",
+   "topic": "Cell biology",
+   "q": "Which organelle releases most of the energy for the cell?",
+   "o": [
+    "nucleus",
+    "ribosome",
+    "mitochondrion",
+    "Golgi body"
+   ],
+   "k": 2,
+   "s": [
+    "Aerobic respiration happens in the mitochondria.",
+    "That is why they are called the powerhouse of the cell."
+   ]
+  },
+  {
+   "id": "bio-02",
+   "subject": "biology",
+   "topic": "Cell biology",
+   "q": "The movement of water molecules from a dilute solution to a concentrated solution through a semi-permeable membrane is",
+   "o": [
+    "diffusion",
+    "osmosis",
+    "active transport",
+    "plasmolysis"
+   ],
+   "k": 1,
+   "s": [
+    "Osmosis is the movement of water across a semi-permeable membrane from a region of high water concentration (dilute solution) to low water concentration."
+   ]
+  },
+  {
+   "id": "bio-03",
+   "subject": "biology",
+   "topic": "Genetics",
+   "q": "Two heterozygous tall pea plants (Tt × Tt) are crossed. What is the ratio of tall to short offspring?",
+   "o": [
+    "1 : 1",
+    "3 : 1",
+    "1 : 2 : 1",
+    "9 : 3 : 3 : 1"
+   ],
+   "k": 1,
+   "s": [
+    "Tt × Tt gives TT, Tt, Tt and tt.",
+    "TT and Tt are tall (T is dominant); tt is short.",
+    "Tall : short = 3 : 1"
+   ]
+  },
+  {
+   "id": "bio-04",
+   "subject": "biology",
+   "topic": "Human physiology",
+   "q": "Which blood vessels carry blood away from the heart?",
+   "o": [
+    "veins",
+    "arteries",
+    "capillaries",
+    "venules"
+   ],
+   "k": 1,
+   "s": [
+    "Arteries carry blood away from the heart; veins carry it back."
+   ]
+  },
+  {
+   "id": "bio-05",
+   "subject": "biology",
+   "topic": "Plant biology",
+   "q": "In which part of a plant cell does photosynthesis take place?",
+   "o": [
+    "mitochondrion",
+    "chloroplast",
+    "vacuole",
+    "nucleus"
+   ],
+   "k": 1,
+   "s": [
+    "Chloroplasts hold chlorophyll, which traps light energy for photosynthesis."
+   ]
+  },
+  {
+   "id": "bio-06",
+   "subject": "biology",
+   "topic": "Plant biology",
+   "q": "Which gas do green plants give off during photosynthesis?",
+   "o": [
+    "carbon(IV) oxide",
+    "nitrogen",
+    "oxygen",
+    "hydrogen"
+   ],
+   "k": 2,
+   "s": [
+    "6CO₂ + 6H₂O → C₆H₁₂O₆ + 6O₂ (with light and chlorophyll)",
+    "Oxygen is released as a by-product."
+   ]
+  },
+  {
+   "id": "bio-07",
+   "subject": "biology",
+   "topic": "Ecology",
+   "q": "In a food chain, green plants are",
+   "o": [
+    "consumers",
+    "producers",
+    "decomposers",
+    "predators"
+   ],
+   "k": 1,
+   "s": [
+    "Green plants make their own food by photosynthesis, so they are producers."
+   ]
+  },
+  {
+   "id": "bio-08",
+   "subject": "biology",
+   "topic": "Human physiology",
+   "q": "What is the functional unit of the kidney?",
+   "o": [
+    "neuron",
+    "nephron",
+    "alveolus",
+    "villus"
+   ],
+   "k": 1,
+   "s": [
+    "Each kidney has about a million nephrons, which filter the blood and form urine."
+   ]
+  },
+  {
+   "id": "bio-09",
+   "subject": "biology",
+   "topic": "Human physiology",
+   "q": "Which part of the blood helps it to clot?",
+   "o": [
+    "red blood cells",
+    "white blood cells",
+    "platelets",
+    "plasma proteins only"
+   ],
+   "k": 2,
+   "s": [
+    "Platelets gather at a wound and start the clotting process."
+   ]
+  },
+  {
+   "id": "bio-10",
+   "subject": "biology",
+   "topic": "Human physiology",
+   "q": "Which organ produces insulin?",
+   "o": [
+    "liver",
+    "pancreas",
+    "thyroid gland",
+    "adrenal gland"
+   ],
+   "k": 1,
+   "s": [
+    "The islets of Langerhans in the pancreas make insulin, which lowers blood sugar."
+   ]
+  },
+  {
+   "id": "bio-11",
+   "subject": "biology",
+   "topic": "Classification",
+   "q": "To which kingdom do mushrooms belong?",
+   "o": [
+    "Plantae",
+    "Fungi",
+    "Protista",
+    "Monera"
+   ],
+   "k": 1,
+   "s": [
+    "Mushrooms have no chlorophyll and feed on dead matter: they are fungi."
+   ]
+  },
+  {
+   "id": "bio-12",
+   "subject": "biology",
+   "topic": "Evolution",
+   "q": "Who proposed the theory of evolution by natural selection?",
+   "o": [
+    "Gregor Mendel",
+    "Charles Darwin",
+    "Louis Pasteur",
+    "Robert Hooke"
+   ],
+   "k": 1,
+   "s": [
+    "Charles Darwin set out natural selection in 'On the Origin of Species' (1859).",
+    "Mendel's work was on inheritance."
+   ]
+  },
+  {
+   "id": "bio-13",
+   "subject": "biology",
+   "topic": "Human physiology",
+   "q": "How many chambers does the human heart have?",
+   "o": [
+    "2",
+    "3",
+    "4",
+    "5"
+   ],
+   "k": 2,
+   "s": [
+    "Two atria (upper) and two ventricles (lower): four chambers."
+   ]
+  },
+  {
+   "id": "eco-01",
+   "subject": "economics",
+   "topic": "Demand and supply",
+   "q": "According to the law of demand, other things being equal, when the price of a good rises, the quantity demanded",
+   "o": [
+    "rises",
+    "falls",
+    "stays the same",
+    "doubles"
+   ],
+   "k": 1,
+   "s": [
+    "The law of demand: price and quantity demanded move in opposite directions."
+   ]
+  },
+  {
+   "id": "eco-02",
+   "subject": "economics",
+   "topic": "Production and costs",
+   "q": "Opportunity cost is",
+   "o": [
+    "the money cost of a good",
+    "the next best alternative forgone",
+    "the total cost of production",
+    "the price paid in the market"
+   ],
+   "k": 1,
+   "s": [
+    "Choosing one thing means giving up the next best alternative.",
+    "That alternative is the opportunity cost."
+   ]
+  },
+  {
+   "id": "eco-03",
+   "subject": "economics",
+   "topic": "Market structures",
+   "q": "A market with only one seller is called",
+   "o": [
+    "oligopoly",
+    "monopoly",
+    "duopoly",
+    "perfect competition"
+   ],
+   "k": 1,
+   "s": [
+    "'Mono' means one: a monopoly has a single seller."
+   ]
+  },
+  {
+   "id": "eco-04",
+   "subject": "economics",
+   "topic": "Demand and supply",
+   "q": "The price of a good falls from ₦10 to ₦8 and the quantity demanded rises from 100 to 150 units. Find the price elasticity of demand.",
+   "o": [
+    "0.4",
+    "1.0",
+    "2.5",
+    "5.0"
+   ],
+   "k": 2,
+   "s": [
+    "% change in quantity = (150 − 100)/100 × 100 = 50%",
+    "% change in price = (10 − 8)/10 × 100 = 20%",
+    "PED = 50 ÷ 20 = 2.5 (elastic)"
+   ]
+  },
+  {
+   "id": "eco-05",
+   "subject": "economics",
+   "topic": "Money and banking",
+   "q": "Inflation is best described as",
+   "o": [
+    "a fall in the value of exports",
+    "a persistent rise in the general price level",
+    "an increase in the money supply only",
+    "a rise in the price of one good"
+   ],
+   "k": 1,
+   "s": [
+    "Inflation is a sustained rise in the general level of prices, not the price of a single good."
+   ]
+  },
+  {
+   "id": "eco-06",
+   "subject": "economics",
+   "topic": "Money and banking",
+   "q": "Which institution issues Nigeria's currency?",
+   "o": [
+    "First Bank of Nigeria",
+    "Central Bank of Nigeria",
+    "Bank of Industry",
+    "Nigeria Deposit Insurance Corporation"
+   ],
+   "k": 1,
+   "s": [
+    "The Central Bank of Nigeria (CBN) is the sole issuer of the naira."
+   ]
+  },
+  {
+   "id": "eco-07",
+   "subject": "economics",
+   "topic": "National income",
+   "q": "Gross Domestic Product (GDP) is the total value of",
+   "o": [
+    "all goods imported in a year",
+    "final goods and services produced within a country in a period",
+    "government spending in a year",
+    "money in circulation"
+   ],
+   "k": 1,
+   "s": [
+    "GDP counts final goods and services produced inside the country's borders in a given period."
+   ]
+  },
+  {
+   "id": "eco-08",
+   "subject": "economics",
+   "topic": "Public finance",
+   "q": "A tax whose rate rises as income rises is",
+   "o": [
+    "proportional",
+    "regressive",
+    "progressive",
+    "indirect"
+   ],
+   "k": 2,
+   "s": [
+    "Progressive tax: higher incomes pay a higher rate.",
+    "Proportional: same rate. Regressive: the rate falls as income rises."
+   ]
+  },
+  {
+   "id": "eco-09",
+   "subject": "economics",
+   "topic": "Production and costs",
+   "q": "The reward for labour as a factor of production is",
+   "o": [
+    "rent",
+    "wages",
+    "interest",
+    "profit"
+   ],
+   "k": 1,
+   "s": [
+    "Land earns rent, labour earns wages, capital earns interest, and the entrepreneur earns profit."
+   ]
+  },
+  {
+   "id": "eco-10",
+   "subject": "economics",
+   "topic": "International trade",
+   "q": "A deficit in the balance of payments means that a country's",
+   "o": [
+    "exports exceed its imports",
+    "payments to other countries exceed its receipts from them",
+    "government spends more than it earns in taxes",
+    "currency has been revalued"
+   ],
+   "k": 1,
+   "s": [
+    "The balance of payments records all payments to and receipts from other countries.",
+    "A deficit means outflows are larger than inflows."
+   ]
+  },
+  {
+   "id": "gov-01",
+   "subject": "government",
+   "topic": "Arms of government",
+   "q": "Which arm of government makes laws?",
+   "o": [
+    "the executive",
+    "the legislature",
+    "the judiciary",
+    "the civil service"
+   ],
+   "k": 1,
+   "s": [
+    "The legislature makes laws, the executive carries them out, and the judiciary interprets them."
+   ]
+  },
+  {
+   "id": "gov-02",
+   "subject": "government",
+   "topic": "Arms of government",
+   "q": "The theory of separation of powers is most associated with",
+   "o": [
+    "John Locke",
+    "Baron de Montesquieu",
+    "Jean-Jacques Rousseau",
+    "Thomas Hobbes"
+   ],
+   "k": 1,
+   "s": [
+    "Montesquieu set out the separation of powers in 'The Spirit of the Laws' (1748)."
+   ]
+  },
+  {
+   "id": "gov-03",
+   "subject": "government",
+   "topic": "Constitution",
+   "q": "The concept of the rule of law is most associated with",
+   "o": [
+    "A. V. Dicey",
+    "Karl Marx",
+    "Niccolò Machiavelli",
+    "Plato"
+   ],
+   "k": 0,
+   "s": [
+    "A. V. Dicey popularised the rule of law in his work on the English constitution (1885)."
+   ]
+  },
+  {
+   "id": "gov-04",
+   "subject": "government",
+   "topic": "Constitution",
+   "q": "A constitution that needs a special, difficult procedure to amend is",
+   "o": [
+    "flexible",
+    "rigid",
+    "unwritten",
+    "unitary"
+   ],
+   "k": 1,
+   "s": [
+    "A rigid constitution can only be amended through a special procedure, unlike a flexible one."
+   ]
+  },
+  {
+   "id": "gov-05",
+   "subject": "government",
+   "topic": "Nigerian government",
+   "q": "In which year did Nigeria become a republic?",
+   "o": [
+    "1960",
+    "1963",
+    "1966",
+    "1979"
+   ],
+   "k": 1,
+   "s": [
+    "Nigeria became independent in 1960 and a republic on 1 October 1963."
+   ]
+  },
+  {
+   "id": "gov-06",
+   "subject": "government",
+   "topic": "Nigerian government",
+   "q": "Which system of government has Nigeria used at the federal level under civilian rule since 1979?",
+   "o": [
+    "parliamentary",
+    "presidential",
+    "monarchical",
+    "confederal"
+   ],
+   "k": 1,
+   "s": [
+    "The 1979 Constitution introduced the presidential system, kept in the 1999 Constitution.",
+    "The First Republic (1960–1966) was parliamentary."
+   ]
+  },
+  {
+   "id": "gov-07",
+   "subject": "government",
+   "topic": "Nigerian government",
+   "q": "How many states does Nigeria have?",
+   "o": [
+    "30",
+    "36",
+    "37",
+    "774"
+   ],
+   "k": 1,
+   "s": [
+    "Nigeria has 36 states plus the Federal Capital Territory, Abuja.",
+    "774 is the number of local government areas."
+   ]
+  },
+  {
+   "id": "gov-08",
+   "subject": "government",
+   "topic": "Democracy and elections",
+   "q": "Universal adult suffrage means",
+   "o": [
+    "only educated adults may vote",
+    "all qualified adult citizens may vote",
+    "only men may vote",
+    "only taxpayers may vote"
+   ],
+   "k": 1,
+   "s": [
+    "Suffrage is the right to vote; 'universal adult' extends it to every qualified adult citizen."
+   ]
+  },
+  {
+   "id": "gov-09",
+   "subject": "government",
+   "topic": "International relations",
+   "q": "ECOWAS was established in",
+   "o": [
+    "1963",
+    "1975",
+    "1981",
+    "2002"
+   ],
+   "k": 1,
+   "s": [
+    "The Treaty of Lagos set up ECOWAS on 28 May 1975."
+   ]
+  },
+  {
+   "id": "gov-10",
+   "subject": "government",
+   "topic": "International relations",
+   "q": "Where is the headquarters of the African Union?",
+   "o": [
+    "Abuja",
+    "Addis Ababa",
+    "Nairobi",
+    "Accra"
+   ],
+   "k": 1,
+   "s": [
+    "The African Union (and the OAU before it) has its headquarters in Addis Ababa, Ethiopia."
+   ]
+  },
+  {
+   "id": "com-01",
+   "subject": "commerce",
+   "topic": "Trade documents",
+   "q": "A document a seller sends to a buyer showing the goods supplied and the amount due is",
+   "o": [
+    "a receipt",
+    "an invoice",
+    "a credit note",
+    "a quotation"
+   ],
+   "k": 1,
+   "s": [
+    "An invoice states the goods sent, their prices and the total the buyer owes."
+   ]
+  },
+  {
+   "id": "com-02",
+   "subject": "commerce",
+   "topic": "Insurance",
+   "q": "The insurance principle that requires both parties to disclose every material fact is",
+   "o": [
+    "indemnity",
+    "utmost good faith",
+    "subrogation",
+    "contribution"
+   ],
+   "k": 1,
+   "s": [
+    "Utmost good faith (uberrimae fidei) requires full disclosure of all material facts."
+   ]
+  },
+  {
+   "id": "com-03",
+   "subject": "commerce",
+   "topic": "Channels of distribution",
+   "q": "A middleman who buys in bulk from manufacturers and sells in smaller quantities to retailers is",
+   "o": [
+    "an agent",
+    "a wholesaler",
+    "a broker",
+    "a consumer"
+   ],
+   "k": 1,
+   "s": [
+    "The wholesaler breaks bulk, linking manufacturers and retailers."
+   ]
+  },
+  {
+   "id": "com-04",
+   "subject": "commerce",
+   "topic": "Business units",
+   "q": "A business owned and controlled by one person is",
+   "o": [
+    "a partnership",
+    "a sole proprietorship",
+    "a public company",
+    "a cooperative"
+   ],
+   "k": 1,
+   "s": [
+    "A sole proprietor owns, runs and takes all the profit (and risk) of the business."
+   ]
+  },
+  {
+   "id": "com-05",
+   "subject": "commerce",
+   "topic": "Business finance",
+   "q": "Which shares receive dividends before ordinary shares?",
+   "o": [
+    "deferred shares",
+    "preference shares",
+    "founders' shares",
+    "bonus shares"
+   ],
+   "k": 1,
+   "s": [
+    "Preference shareholders are paid a fixed dividend before ordinary shareholders."
+   ]
+  },
+  {
+   "id": "com-06",
+   "subject": "commerce",
+   "topic": "Foreign trade",
+   "q": "Importing goods in order to re-export them is called",
+   "o": [
+    "entrepôt trade",
+    "barter",
+    "home trade",
+    "dumping"
+   ],
+   "k": 0,
+   "s": [
+    "Entrepôt (re-export) trade brings goods in only to send them on to other countries."
+   ]
+  },
+  {
+   "id": "com-07",
+   "subject": "commerce",
+   "topic": "Trade documents",
+   "q": "Which document is the title to goods shipped by sea?",
+   "o": [
+    "the bill of lading",
+    "the consular invoice",
+    "the certificate of origin",
+    "the indent"
+   ],
+   "k": 0,
+   "s": [
+    "The bill of lading is a receipt for the goods, evidence of the contract of carriage and a document of title."
+   ]
+  },
+  {
+   "id": "com-08",
+   "subject": "commerce",
+   "topic": "Banking",
+   "q": "A cheque with two parallel lines drawn across its face is",
+   "o": [
+    "an open cheque",
+    "a crossed cheque",
+    "a stale cheque",
+    "a dishonoured cheque"
+   ],
+   "k": 1,
+   "s": [
+    "A crossed cheque must be paid into a bank account; it cannot be cashed over the counter."
+   ]
+  },
+  {
+   "id": "acc-01",
+   "subject": "accounting",
+   "topic": "Accounting equation",
+   "q": "Which is the accounting equation?",
+   "o": [
+    "Assets = Capital + Liabilities",
+    "Assets = Capital − Liabilities",
+    "Capital = Assets + Liabilities",
+    "Liabilities = Assets + Capital"
+   ],
+   "k": 0,
+   "s": [
+    "Everything the business owns (assets) is financed by the owner (capital) or by outsiders (liabilities)."
+   ]
+  },
+  {
+   "id": "acc-02",
+   "subject": "accounting",
+   "topic": "Accounting equation",
+   "q": "A business has assets of ₦50,000 and liabilities of ₦20,000. What is its capital?",
+   "o": [
+    "₦20,000",
+    "₦30,000",
+    "₦50,000",
+    "₦70,000"
+   ],
+   "k": 1,
+   "s": [
+    "Capital = Assets − Liabilities",
+    "= 50,000 − 20,000 = ₦30,000"
+   ]
+  },
+  {
+   "id": "acc-03",
+   "subject": "accounting",
+   "topic": "Final accounts",
+   "q": "Which of these is a current asset?",
+   "o": [
+    "land",
+    "buildings",
+    "inventory (stock)",
+    "motor van"
+   ],
+   "k": 2,
+   "s": [
+    "Current assets are expected to be turned into cash within a year, like inventory.",
+    "Land, buildings and vans are non-current (fixed) assets."
+   ]
+  },
+  {
+   "id": "acc-04",
+   "subject": "accounting",
+   "topic": "Books of original entry",
+   "q": "Credit purchases of goods are first recorded in the",
+   "o": [
+    "sales day book",
+    "purchases day book",
+    "cash book",
+    "journal proper"
+   ],
+   "k": 1,
+   "s": [
+    "The purchases day book records goods bought on credit for resale."
+   ]
+  },
+  {
+   "id": "acc-05",
+   "subject": "accounting",
+   "topic": "Trial balance",
+   "q": "A trial balance is prepared mainly to",
+   "o": [
+    "show the profit for the year",
+    "check the arithmetical accuracy of the ledger",
+    "list the business's debtors",
+    "record cash sales"
+   ],
+   "k": 1,
+   "s": [
+    "If total debits equal total credits, the double entries are arithmetically correct (though some errors can still hide)."
+   ]
+  },
+  {
+   "id": "acc-06",
+   "subject": "accounting",
+   "topic": "Final accounts",
+   "q": "Sales are ₦80,000 and the cost of sales is ₦50,000. What is the gross profit?",
+   "o": [
+    "₦30,000",
+    "₦50,000",
+    "₦80,000",
+    "₦130,000"
+   ],
+   "k": 0,
+   "s": [
+    "Gross profit = Sales − Cost of sales",
+    "= 80,000 − 50,000 = ₦30,000"
+   ]
+  },
+  {
+   "id": "acc-07",
+   "subject": "accounting",
+   "topic": "Depreciation",
+   "q": "A machine costs ₦100,000, has a scrap value of ₦10,000 and a useful life of 5 years. Find the yearly depreciation by the straight-line method.",
+   "o": [
+    "₦18,000",
+    "₦20,000",
+    "₦22,000",
+    "₦10,000"
+   ],
+   "k": 0,
+   "s": [
+    "Depreciation = (Cost − Scrap value) ÷ Useful life",
+    "= (100,000 − 10,000) ÷ 5 = ₦18,000 a year"
+   ]
+  },
+  {
+   "id": "acc-08",
+   "subject": "accounting",
+   "topic": "Double entry",
+   "q": "Rent is paid in cash. Which entries record this?",
+   "o": [
+    "debit cash, credit rent",
+    "debit rent, credit cash",
+    "debit rent, credit capital",
+    "debit capital, credit cash"
+   ],
+   "k": 1,
+   "s": [
+    "The rent (expense) account receives value: debit rent.",
+    "The cash account gives value: credit cash."
+   ]
+  },
+  {
+   "id": "lit-01",
+   "subject": "literature",
+   "topic": "Figures of speech",
+   "q": "A comparison that uses 'like' or 'as' is",
+   "o": [
+    "a metaphor",
+    "a simile",
+    "personification",
+    "irony"
+   ],
+   "k": 1,
+   "s": [
+    "A simile compares two things with 'like' or 'as': 'brave as a lion'.",
+    "A metaphor compares without them."
+   ]
+  },
+  {
+   "id": "lit-02",
+   "subject": "literature",
+   "topic": "Poetry",
+   "q": "A poem of fourteen lines is",
+   "o": [
+    "an ode",
+    "a sonnet",
+    "an elegy",
+    "a ballad"
+   ],
+   "k": 1,
+   "s": [
+    "A sonnet has fourteen lines, usually in iambic pentameter."
+   ]
+  },
+  {
+   "id": "lit-03",
+   "subject": "literature",
+   "topic": "Figures of speech",
+   "q": "Giving human qualities to non-human things is",
+   "o": [
+    "hyperbole",
+    "personification",
+    "alliteration",
+    "onomatopoeia"
+   ],
+   "k": 1,
+   "s": [
+    "'The wind whispered through the trees' gives the wind a human action: personification."
+   ]
+  },
+  {
+   "id": "lit-04",
+   "subject": "literature",
+   "topic": "Drama and prose",
+   "q": "The main character in a play or novel is the",
+   "o": [
+    "antagonist",
+    "protagonist",
+    "narrator",
+    "foil"
+   ],
+   "k": 1,
+   "s": [
+    "The protagonist is the central character; the antagonist opposes them."
+   ]
+  },
+  {
+   "id": "lit-05",
+   "subject": "literature",
+   "topic": "Drama and prose",
+   "q": "A speech in which a character, alone on stage, speaks their thoughts aloud is",
+   "o": [
+    "a monologue to the audience",
+    "a soliloquy",
+    "an aside",
+    "a dialogue"
+   ],
+   "k": 1,
+   "s": [
+    "In a soliloquy a character alone on stage reveals their thoughts.",
+    "An aside is a brief remark the other characters are not meant to hear."
+   ]
+  },
+  {
+   "id": "lit-06",
+   "subject": "literature",
+   "topic": "Figures of speech",
+   "q": "The repetition of the same consonant sound at the start of nearby words is",
+   "o": [
+    "assonance",
+    "alliteration",
+    "rhyme",
+    "refrain"
+   ],
+   "k": 1,
+   "s": [
+    "'Peter Piper picked a peck' repeats the 'p' sound: alliteration.",
+    "Assonance repeats vowel sounds."
+   ]
+  },
+  {
+   "id": "lit-07",
+   "subject": "literature",
+   "topic": "Drama and prose",
+   "q": "A story in which characters and events stand for ideas or moral qualities is",
+   "o": [
+    "an allegory",
+    "a satire",
+    "a farce",
+    "an epic"
+   ],
+   "k": 0,
+   "s": [
+    "In an allegory the characters and events represent abstract ideas, as in 'Animal Farm'."
+   ]
+  },
+  {
+   "id": "lit-08",
+   "subject": "literature",
+   "topic": "Drama and prose",
+   "q": "The time and place in which a story happens is its",
+   "o": [
+    "plot",
+    "theme",
+    "setting",
+    "climax"
+   ],
+   "k": 2,
+   "s": [
+    "Setting is the when and where of a story."
+   ]
+  },
+  {
+   "id": "lit-09",
+   "subject": "literature",
+   "topic": "Figures of speech",
+   "q": "Exaggeration for emphasis or effect is",
+   "o": [
+    "litotes",
+    "hyperbole",
+    "euphemism",
+    "pun"
+   ],
+   "k": 1,
+   "s": [
+    "'I have told you a million times' is hyperbole: deliberate exaggeration."
+   ]
+  },
+  {
+   "id": "crs-01",
+   "subject": "crs",
+   "topic": "Old Testament",
+   "q": "Who led the Israelites out of Egypt?",
+   "o": [
+    "Joshua",
+    "Moses",
+    "Aaron",
+    "Abraham"
+   ],
+   "k": 1,
+   "s": [
+    "God called Moses to lead Israel out of Egypt (Exodus 3–14)."
+   ]
+  },
+  {
+   "id": "crs-02",
+   "subject": "crs",
+   "topic": "Old Testament",
+   "q": "Who was the first king of Israel?",
+   "o": [
+    "David",
+    "Saul",
+    "Solomon",
+    "Samuel"
+   ],
+   "k": 1,
+   "s": [
+    "Samuel anointed Saul as Israel's first king (1 Samuel 10)."
+   ]
+  },
+  {
+   "id": "crs-03",
+   "subject": "crs",
+   "topic": "Old Testament",
+   "q": "Who interpreted Pharaoh's dreams of the fat and thin cows?",
+   "o": [
+    "Daniel",
+    "Joseph",
+    "Moses",
+    "Elijah"
+   ],
+   "k": 1,
+   "s": [
+    "Joseph interpreted the dreams as seven years of plenty followed by seven of famine (Genesis 41)."
+   ]
+  },
+  {
+   "id": "crs-04",
+   "subject": "crs",
+   "topic": "New Testament",
+   "q": "Who baptised Jesus?",
+   "o": [
+    "Peter",
+    "John the Baptist",
+    "Andrew",
+    "Paul"
+   ],
+   "k": 1,
+   "s": [
+    "Jesus was baptised by John the Baptist in the River Jordan (Matthew 3:13–17)."
+   ]
+  },
+  {
+   "id": "crs-05",
+   "subject": "crs",
+   "topic": "Old Testament",
+   "q": "Which prophet was taken up to heaven in a whirlwind?",
+   "o": [
+    "Elisha",
+    "Elijah",
+    "Isaiah",
+    "Jeremiah"
+   ],
+   "k": 1,
+   "s": [
+    "Elijah went up to heaven in a whirlwind as Elisha watched (2 Kings 2:11)."
+   ]
+  },
+  {
+   "id": "crs-06",
+   "subject": "crs",
+   "topic": "New Testament",
+   "q": "Which disciple denied Jesus three times?",
+   "o": [
+    "Judas Iscariot",
+    "Peter",
+    "Thomas",
+    "John"
+   ],
+   "k": 1,
+   "s": [
+    "Jesus foretold it, and Peter denied him three times before the cock crowed (Luke 22:54–62)."
+   ]
+  },
+  {
+   "id": "crs-07",
+   "subject": "crs",
+   "topic": "New Testament",
+   "q": "Who was the first Christian martyr?",
+   "o": [
+    "James",
+    "Stephen",
+    "Peter",
+    "Philip"
+   ],
+   "k": 1,
+   "s": [
+    "Stephen was stoned to death after his speech to the Sanhedrin (Acts 7)."
+   ]
+  },
+  {
+   "id": "crs-08",
+   "subject": "crs",
+   "topic": "New Testament",
+   "q": "Who was converted on the road to Damascus?",
+   "o": [
+    "Barnabas",
+    "Saul (Paul)",
+    "Silas",
+    "Timothy"
+   ],
+   "k": 1,
+   "s": [
+    "Saul met the risen Jesus on the road to Damascus and became the apostle Paul (Acts 9)."
+   ]
+  },
+  {
+   "id": "geo-01",
+   "subject": "geography",
+   "topic": "Map work",
+   "q": "Which line of latitude is 0°?",
+   "o": [
+    "the Tropic of Cancer",
+    "the Equator",
+    "the Prime Meridian",
+    "the Tropic of Capricorn"
+   ],
+   "k": 1,
+   "s": [
+    "Latitude is measured north and south of the Equator, which is 0°.",
+    "The Prime Meridian is 0° longitude."
+   ]
+  },
+  {
+   "id": "geo-02",
+   "subject": "geography",
+   "topic": "Earth and time",
+   "q": "It is 12 noon at Greenwich (0°). What is the local time at a town 30°E?",
+   "o": [
+    "10:00 a.m.",
+    "12:30 p.m.",
+    "2:00 p.m.",
+    "6:00 p.m."
+   ],
+   "k": 2,
+   "s": [
+    "The Earth turns 15° every hour.",
+    "30° ÷ 15° = 2 hours",
+    "Places east are ahead: 12 noon + 2 hours = 2:00 p.m."
+   ]
+  },
+  {
+   "id": "geo-03",
+   "subject": "geography",
+   "topic": "Rocks",
+   "q": "Rocks formed when magma cools and hardens are",
+   "o": [
+    "sedimentary rocks",
+    "igneous rocks",
+    "metamorphic rocks",
+    "organic rocks"
+   ],
+   "k": 1,
+   "s": [
+    "Igneous rocks (like granite and basalt) form from cooled magma or lava."
+   ]
+  },
+  {
+   "id": "geo-04",
+   "subject": "geography",
+   "topic": "Africa",
+   "q": "Which is the longest river in Africa?",
+   "o": [
+    "the Congo",
+    "the Niger",
+    "the Nile",
+    "the Zambezi"
+   ],
+   "k": 2,
+   "s": [
+    "The Nile, about 6,650 km long, is Africa's longest river."
+   ]
+  },
+  {
+   "id": "geo-05",
+   "subject": "geography",
+   "topic": "Climate",
+   "q": "Which instrument measures rainfall?",
+   "o": [
+    "barometer",
+    "rain gauge",
+    "hygrometer",
+    "anemometer"
+   ],
+   "k": 1,
+   "s": [
+    "A rain gauge collects and measures rainfall.",
+    "A barometer measures air pressure; a hygrometer humidity; an anemometer wind speed."
+   ]
+  },
+  {
+   "id": "geo-06",
+   "subject": "geography",
+   "topic": "Nigeria",
+   "q": "Where do the Rivers Niger and Benue meet?",
+   "o": [
+    "Lokoja",
+    "Onitsha",
+    "Jebba",
+    "Makurdi"
+   ],
+   "k": 0,
+   "s": [
+    "The Niger and Benue meet at Lokoja in Kogi State."
+   ]
+  },
+  {
+   "id": "geo-07",
+   "subject": "geography",
+   "topic": "Map work",
+   "q": "On a map with a scale of 1 : 50,000, what distance does 1 cm represent on the ground?",
+   "o": [
+    "0.5 km",
+    "5 km",
+    "50 km",
+    "500 km"
+   ],
+   "k": 0,
+   "s": [
+    "1 cm on the map = 50,000 cm on the ground",
+    "50,000 cm = 500 m = 0.5 km"
+   ]
+  },
+  {
+   "id": "geo-08",
+   "subject": "geography",
+   "topic": "Nigeria",
+   "q": "Which vegetation belt covers most of northern Nigeria?",
+   "o": [
+    "rainforest",
+    "mangrove swamp",
+    "savanna",
+    "montane forest"
+   ],
+   "k": 2,
+   "s": [
+    "Most of northern Nigeria is savanna (Guinea, Sudan and Sahel), grassland with scattered trees."
+   ]
+  },
+  {
+   "id": "agr-01",
+   "subject": "agriculture",
+   "topic": "Crop production",
+   "q": "Removing some seedlings so the rest have room to grow is called",
+   "o": [
+    "pruning",
+    "thinning",
+    "weeding",
+    "mulching"
+   ],
+   "k": 1,
+   "s": [
+    "Thinning reduces the number of plants per stand so the remaining ones grow well."
+   ]
+  },
+  {
+   "id": "agr-02",
+   "subject": "agriculture",
+   "topic": "Crop production",
+   "q": "Which of these is a leguminous crop?",
+   "o": [
+    "maize",
+    "cowpea",
+    "yam",
+    "cassava"
+   ],
+   "k": 1,
+   "s": [
+    "Legumes such as cowpea have root nodules with bacteria that fix nitrogen."
+   ]
+  },
+  {
+   "id": "agr-03",
+   "subject": "agriculture",
+   "topic": "Soil science",
+   "q": "Which soil type is best for most crops?",
+   "o": [
+    "sandy soil",
+    "clay soil",
+    "loamy soil",
+    "gravelly soil"
+   ],
+   "k": 2,
+   "s": [
+    "Loam mixes sand, silt and clay: it drains well yet holds water and nutrients."
+   ]
+  },
+  {
+   "id": "agr-04",
+   "subject": "agriculture",
+   "topic": "Animal health",
+   "q": "Newcastle disease of poultry is caused by",
+   "o": [
+    "a bacterium",
+    "a virus",
+    "a fungus",
+    "a protozoan"
+   ],
+   "k": 1,
+   "s": [
+    "Newcastle disease is a viral disease; vaccination prevents it."
+   ]
+  },
+  {
+   "id": "agr-05",
+   "subject": "agriculture",
+   "topic": "Soil science",
+   "q": "NPK fertiliser supplies",
+   "o": [
+    "nitrogen, phosphorus and potassium",
+    "nitrogen, potassium and calcium",
+    "nitrogen, phosphorus and carbon",
+    "sodium, phosphorus and potassium"
+   ],
+   "k": 0,
+   "s": [
+    "N is nitrogen, P is phosphorus and K is potassium."
+   ]
+  },
+  {
+   "id": "agr-06",
+   "subject": "agriculture",
+   "topic": "Crop production",
+   "q": "Growing different crops one after another on the same land in a planned order is",
+   "o": [
+    "mixed cropping",
+    "crop rotation",
+    "shifting cultivation",
+    "monocropping"
+   ],
+   "k": 1,
+   "s": [
+    "Crop rotation keeps the soil fertile and breaks pest and disease cycles."
+   ]
+  },
+  {
+   "id": "agr-07",
+   "subject": "agriculture",
+   "topic": "Animal production",
+   "q": "Which of these animals is a ruminant?",
+   "o": [
+    "pig",
+    "rabbit",
+    "goat",
+    "chicken"
+   ],
+   "k": 2,
+   "s": [
+    "Ruminants (goats, sheep, cattle) have a four-chambered stomach and chew the cud."
+   ]
+  },
+  {
+   "id": "agr-08",
+   "subject": "agriculture",
+   "topic": "Animal production",
+   "q": "The gestation period of a cow is about",
+   "o": [
+    "3 months",
+    "5 months",
+    "9 months",
+    "12 months"
+   ],
+   "k": 2,
+   "s": [
+    "A cow carries her calf for about 280–285 days, roughly 9 months."
+   ]
+  },
+  {
+   "id": "his-01",
+   "subject": "history",
+   "topic": "Nigerian history",
+   "q": "On what date did Nigeria become independent?",
+   "o": [
+    "1 January 1914",
+    "1 October 1960",
+    "1 October 1963",
+    "29 May 1999"
+   ],
+   "k": 1,
+   "s": [
+    "Nigeria became independent from Britain on 1 October 1960."
+   ]
+  },
+  {
+   "id": "his-02",
+   "subject": "history",
+   "topic": "Nigerian history",
+   "q": "In which year were the Northern and Southern Protectorates amalgamated?",
+   "o": [
+    "1900",
+    "1914",
+    "1922",
+    "1954"
+   ],
+   "k": 1,
+   "s": [
+    "Lord Lugard amalgamated the two protectorates in 1914."
+   ]
+  },
+  {
+   "id": "his-03",
+   "subject": "history",
+   "topic": "Nigerian history",
+   "q": "Who was Nigeria's first President?",
+   "o": [
+    "Tafawa Balewa",
+    "Nnamdi Azikiwe",
+    "Obafemi Awolowo",
+    "Ahmadu Bello"
+   ],
+   "k": 1,
+   "s": [
+    "Nnamdi Azikiwe became President when Nigeria became a republic in 1963.",
+    "Tafawa Balewa was Prime Minister."
+   ]
+  },
+  {
+   "id": "his-04",
+   "subject": "history",
+   "topic": "Pre-colonial history",
+   "q": "Who founded the Sokoto Caliphate?",
+   "o": [
+    "Usman dan Fodio",
+    "Ahmadu Bello",
+    "Muhammadu Bello only",
+    "El-Kanemi"
+   ],
+   "k": 0,
+   "s": [
+    "Usman dan Fodio's jihad from 1804 founded the Sokoto Caliphate; his son Muhammad Bello later led it."
+   ]
+  },
+  {
+   "id": "his-05",
+   "subject": "history",
+   "topic": "Pre-colonial history",
+   "q": "The Benin Kingdom is especially famous for its works of",
+   "o": [
+    "bronze and brass",
+    "terracotta",
+    "glass beads",
+    "woven cloth"
+   ],
+   "k": 0,
+   "s": [
+    "Benin's guild of casters made the famous bronze and brass plaques and heads."
+   ]
+  },
+  {
+   "id": "his-06",
+   "subject": "history",
+   "topic": "Nigerian history",
+   "q": "The Nigerian Civil War took place from",
+   "o": [
+    "1960 to 1963",
+    "1966 to 1968",
+    "1967 to 1970",
+    "1970 to 1975"
+   ],
+   "k": 2,
+   "s": [
+    "The war began in July 1967 and ended in January 1970."
+   ]
+  }
+ ]
+}

@@ -175,6 +175,8 @@ export default function SettingsScreen() {
         />
       </Reveal>
 
+      <ListRow icon="bell" title="Notifications" subtitle="Study reminders and school news alerts" onPress={() => router.push('/notifications')} />
+
       <Reveal index={3} style={styles.group}>
         <SectionHeader title="Appearance" />
         <View style={styles.appearances}>

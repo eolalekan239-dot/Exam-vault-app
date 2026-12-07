@@ -18,7 +18,12 @@ import { Card, ListRow, SectionHeader, Tile } from '@/components/ui';
 import { Motion, Radius, Spacing } from '@/constants/theme';
 import { getCourse, getTrack, QUIZ_COURSES, STATS, suggestedCourses, type Course } from '@/data/catalog';
 import { getInstitution, type Institution } from '@/data/institutions';
+import { useActiveSchool } from '@/hooks/use-active-school';
+import { useNow } from '@/hooks/use-now';
+import { useReadingTimer } from '@/hooks/use-reading-timer';
 import { useStore } from '@/store/app-store';
+import { KIND_LABEL, relativeDay, upcoming as upcomingEvents, ymd } from '@/utils/calendar';
+import { clock } from '@/utils/cbtSession';
 import { openPortal } from '@/utils/portal';
 import type { SavedLinks } from '@/utils/portalResolver';
 import { levelText } from '@/utils/profile';
@@ -77,7 +82,8 @@ function Overview() {
   const recent = data.recentCourses.map((id) => getCourse(id)).filter((c): c is Course => !!c);
   const continueList = recent.length ? recent : suggestedCourses(data.profile.track, 8);
   const upcoming = nextClass(data.timetable);
-  const school = getInstitution(data.profile.schoolId);
+  // Active School Mode: the shortcuts follow the school picked in School Hub.
+  const school = useActiveSchool();
 
   return (
     <>
@@ -108,11 +114,22 @@ function Overview() {
         <CourseCarousel courses={continueList} />
       </Reveal>
 
-      <Reveal index={4} style={styles.tiles}>
-        <Tile icon="quiz" label="Quiz" onPress={() => router.navigate('/questions')} />
-        <Tile icon="calendar" label="Timetable" onPress={() => router.push('/timetable')} />
-        <Tile icon="chart" label="CGPA" onPress={() => router.push('/cgpa')} />
+      <ReadingPill />
+
+      <Reveal index={4} style={styles.tileGrid}>
+        <View style={styles.tiles}>
+          <Tile icon="grid" label="CBT" onPress={() => router.push('/cbt')} style={styles.tile} />
+          <Tile icon="clock" label="Timetable" onPress={() => router.push('/timetable')} style={styles.tile} />
+          <Tile icon="chart" label="CGPA" onPress={() => router.push('/cgpa')} style={styles.tile} />
+        </View>
+        <View style={styles.tiles}>
+          <Tile icon="calendar" label="Calendar" onPress={() => router.push('/calendar')} style={styles.tile} />
+          <Tile icon="timer" label="Reading" onPress={() => router.push('/reading')} style={styles.tile} />
+          <Tile icon="note" label="Notes" onPress={() => router.push('/notes')} style={styles.tile} />
+        </View>
       </Reveal>
+
+      <ComingUp />
 
       {school ? (
         <Reveal index={5}>
@@ -158,6 +175,12 @@ function Overview() {
           subtitle={`₦${CODE_PRICE_NAIRA} opens ${CODE_USES} papers, marking schemes included.`}
           onPress={() => openPortal(Website.plans, 'Unlock papers')}
         />
+        <ListRow
+          icon="graduation"
+          title="PG & research"
+          subtitle="Entrance prep, thesis templates, topic and citation helpers."
+          onPress={() => router.push('/pg')}
+        />
         {!school ? (
           <ListRow
             icon="school"
@@ -168,6 +191,70 @@ function Overview() {
         ) : null}
       </Reveal>
     </>
+  );
+}
+
+/** The reading session on the clock, if there is one. */
+function ReadingPill() {
+  const styles = useStyles();
+  const colors = useColors();
+  const { active, status } = useReadingTimer({ primary: false });
+  if (!active || !status) return null;
+  const running = !!active.runningSince;
+  return (
+    <PressableScale highlight onPress={() => router.push('/reading')} accessibilityLabel="Open the reading timer" style={styles.pill}>
+      <Icon name="timer" size={18} color={colors.gold} />
+      <View style={styles.flex}>
+        <AppText variant="bodyStrong">
+          {status.kind === 'break' ? 'Break' : active.courseCode || 'Reading'}
+          {status.rounds > 1 ? ` · Round ${status.round} of ${status.rounds}` : ''}
+        </AppText>
+        <AppText variant="small">{running ? 'On the clock' : 'Paused'}</AppText>
+      </View>
+      <AppText variant="heading" color={colors.gold} style={styles.digits}>
+        {clock(Math.ceil(status.remaining))}
+      </AppText>
+    </PressableScale>
+  );
+}
+
+/** The next things on the student's calendar. */
+function ComingUp() {
+  const styles = useStyles();
+  const colors = useColors();
+  const { data } = useStore();
+  const today = ymd(useNow());
+  const next = upcomingEvents(data.calendar, today, 2);
+  if (!next.length) return null;
+  return (
+    <Card style={styles.school}>
+      <View style={styles.classHead}>
+        <AppText variant="caption">Coming up</AppText>
+        <PressableScale onPress={() => router.push('/calendar')} hitSlop={10} accessibilityLabel="Open the calendar">
+          <AppText variant="smallStrong" color={colors.gold}>
+            Calendar
+          </AppText>
+        </PressableScale>
+      </View>
+      {next.map((event) => (
+        <PressableScale
+          key={event.id}
+          onPress={() => router.push({ pathname: '/calendar', params: { date: event.date } })}
+          accessibilityLabel={`${event.title}, ${relativeDay(event.date, today)}`}
+          style={styles.event}>
+          <View style={styles.flex}>
+            <AppText variant="bodyStrong" numberOfLines={1}>
+              {event.title}
+            </AppText>
+            <AppText variant="small">
+              {relativeDay(event.date, today)}
+              {event.time ? ` · ${formatTime(event.time)}` : ''} · {KIND_LABEL[event.kind]}
+            </AppText>
+          </View>
+          <Icon name="chevronRight" size={16} color={colors.textMuted} />
+        </PressableScale>
+      ))}
+    </Card>
   );
 }
 
@@ -232,7 +319,22 @@ const useStyles = createStyles((c) => ({
     borderColor: c.borderStrong,
   },
   heroText: { gap: 2 },
+  tileGrid: { gap: Spacing.md },
   tiles: { flexDirection: 'row', gap: Spacing.md },
+  tile: { flex: 1 },
+  flex: { flex: 1 },
+  pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    padding: Spacing.lg,
+    borderRadius: Radius.lg,
+    backgroundColor: c.goldSoft,
+    borderWidth: 1,
+    borderColor: c.goldFill,
+  },
+  digits: { fontVariant: ['tabular-nums'] },
+  event: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   classHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   list: { gap: Spacing.md },
   school: { gap: Spacing.md },

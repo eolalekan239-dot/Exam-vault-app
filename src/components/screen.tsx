@@ -1,7 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import type { ReactNode } from 'react';
-import { ScrollView, View, type ScrollViewProps } from 'react-native';
+import type { ReactNode, Ref } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, View, type ScrollViewInstance, type ScrollViewProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BrandBadge, Wordmark } from '@/components/brand';
@@ -32,6 +32,7 @@ export function Screen({
   tab,
   scroll = true,
   contentStyle,
+  ref,
   ...scrollProps
 }: {
   children: ReactNode;
@@ -39,6 +40,8 @@ export function Screen({
   tab?: boolean;
   scroll?: boolean;
   contentStyle?: ScrollViewProps['contentContainerStyle'];
+  /** The scroll view, to scroll it from code. */
+  ref?: Ref<ScrollViewInstance>;
 } & Omit<ScrollViewProps, 'children' | 'contentContainerStyle'>) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
@@ -48,14 +51,20 @@ export function Screen({
       <View style={[styles.flex, { paddingTop: insets.top }]}>
         {header}
         {scroll ? (
-          <ScrollView
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
-            showsVerticalScrollIndicator={false}
-            {...scrollProps}
-            contentContainerStyle={[styles.content, { paddingBottom: bottom }, contentStyle]}>
-            {children}
-          </ScrollView>
+          // Keeps the field being typed in above the keyboard: iOS moves the scroll view's insets,
+          // and on Android (edge-to-edge, so the window doesn't resize) the view makes room itself.
+          <KeyboardAvoidingView behavior="padding" enabled={Platform.OS === 'android'} style={styles.flex}>
+            <ScrollView
+              ref={ref}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
+              automaticallyAdjustKeyboardInsets
+              showsVerticalScrollIndicator={false}
+              {...scrollProps}
+              contentContainerStyle={[styles.content, { paddingBottom: bottom }, contentStyle]}>
+              {children}
+            </ScrollView>
+          </KeyboardAvoidingView>
         ) : (
           <View style={[styles.flex, styles.contentNoScroll, { paddingBottom: tab ? bottom : insets.bottom }]}>
             {children}

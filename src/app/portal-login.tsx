@@ -275,7 +275,7 @@ export default function PortalLoginScreen() {
 
       <View style={styles.footer}>
         <Icon name="info" size={14} color={colors.textMuted} />
-        <AppText variant="caption" style={styles.flex}>
+        <AppText variant="small" color={colors.textMuted} style={styles.flex}>
           ExamVault is not your school&apos;s portal. Change your password on the portal itself, then update it here.
         </AppText>
       </View>

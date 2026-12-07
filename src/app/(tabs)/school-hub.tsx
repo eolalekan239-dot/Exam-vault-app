@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useCallback, useDeferredValue, useMemo, useRef, useState, type Ref } from 'react';
 import { FlatList, Keyboard, Linking, ScrollView, Switch, View, type TextInputInstance } from 'react-native';
+import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
@@ -10,7 +11,7 @@ import { SchoolQuickActions, SchoolRow } from '@/components/school';
 import { AppHeader, Backdrop } from '@/components/screen';
 import { AppText } from '@/components/text';
 import { Card, Chip, GoldButton, IconBadge, ListRow, TextField } from '@/components/ui';
-import { MaxContentWidth, Radius, Spacing, TAB_BAR_HEIGHT } from '@/constants/theme';
+import { MaxContentWidth, Motion, Radius, Spacing, TAB_BAR_HEIGHT } from '@/constants/theme';
 import {
   CATEGORY_COUNTS,
   CATEGORY_FILTERS,
@@ -85,6 +86,7 @@ function buildItems(search: string, address: string | undefined, category: Categ
  */
 export default function SchoolHubScreen() {
   const styles = useStyles();
+  const colors = useColors();
   const insets = useSafeAreaInsets();
   const { data, dispatch } = useStore();
   const school = getInstitution(data.profile.schoolId);
@@ -95,6 +97,8 @@ export default function SchoolHubScreen() {
   const [category, setCategory] = useState<CategoryFilter>('all');
   const [headerHeight, setHeaderHeight] = useState(0);
   const [viewport, setViewport] = useState(0);
+  /** Shown once the student has scrolled well into the directory. */
+  const [showTop, setShowTop] = useState(false);
   // Typing stays instant on slow phones: the results catch up a moment later.
   const search = useDeferredValue(query);
 
@@ -251,6 +255,8 @@ export default function SchoolHubScreen() {
           showsVerticalScrollIndicator={false}
           onScroll={(e) => {
             offset.current = e.nativeEvent.contentOffset.y;
+            const far = offset.current > headerHeight + Math.max(600, viewport);
+            if (far !== showTop) setShowTop(far);
           }}
           scrollEventThrottle={32}
           onLayout={(e) => setViewport(Math.round(e.nativeEvent.layout.height))}
@@ -263,6 +269,23 @@ export default function SchoolHubScreen() {
           maxToRenderPerBatch={16}
           windowSize={9}
         />
+        {showTop ? (
+          <Animated.View
+            entering={FadeIn.duration(Motion.base)}
+            exiting={FadeOut.duration(Motion.fast)}
+            style={[styles.topWrap, { bottom: TAB_BAR_HEIGHT + Math.max(insets.bottom, 8) + Spacing.lg }]}>
+            <PressableScale
+              scaleTo={0.9}
+              onPress={() => {
+                haptic.tap();
+                list.current?.scrollToOffset({ offset: 0, animated: true });
+              }}
+              accessibilityLabel="Scroll to top"
+              style={styles.topButton}>
+              <Icon name="arrowUp" size={22} color={colors.onGold} />
+            </PressableScale>
+          </Animated.View>
+        ) : null}
       </View>
     </Backdrop>
   );
@@ -458,4 +481,14 @@ const useStyles = createStyles((c) => ({
   empty: { gap: 4, paddingVertical: Spacing.md },
   footer: { gap: Spacing.md, paddingHorizontal: Spacing.lg, paddingTop: Spacing.md },
   sources: { textAlign: 'center', paddingHorizontal: Spacing.md },
+  topWrap: { position: 'absolute', right: Spacing.lg },
+  topButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: c.goldFill,
+    boxShadow: c.shadowRaised,
+  },
 }));

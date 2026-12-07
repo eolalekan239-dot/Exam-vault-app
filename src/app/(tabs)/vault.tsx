@@ -49,10 +49,17 @@ export default function VaultScreen() {
         <Stat icon="bookmarkFill" value={String(saved.length)} label="Saved" />
       </Reveal>
 
-      <Reveal index={2} style={styles.tiles}>
-        <Tile icon="chart" label="CGPA" onPress={() => router.push('/cgpa')} />
-        <Tile icon="calendar" label="Timetable" onPress={() => router.push('/timetable')} />
-        <Tile icon="people" label="My pages" onPress={() => router.navigate({ pathname: '/feed', params: { tab: 'pages' } })} />
+      <Reveal index={2} style={styles.tileGrid}>
+        <View style={styles.tiles}>
+          <Tile icon="chart" label="CGPA" onPress={() => router.push('/cgpa')} style={styles.flex} />
+          <Tile icon="clock" label="Timetable" onPress={() => router.push('/timetable')} style={styles.flex} />
+          <Tile icon="people" label="My pages" onPress={() => router.navigate({ pathname: '/feed', params: { tab: 'pages' } })} style={styles.flex} />
+        </View>
+        <View style={styles.tiles}>
+          <Tile icon="calendar" label="Calendar" onPress={() => router.push('/calendar')} style={styles.flex} />
+          <Tile icon="timer" label="Reading" onPress={() => router.push('/reading')} style={styles.flex} />
+          <Tile icon="note" label="Notes" onPress={() => router.push('/notes')} style={styles.flex} />
+        </View>
       </Reveal>
 
       <Reveal index={3}>
@@ -79,6 +86,18 @@ export default function VaultScreen() {
 
       <Reveal index={4}>
         <PortalCoursesCard />
+      </Reveal>
+
+      <Reveal index={4} style={styles.group}>
+        <SectionHeader title="Study tools" />
+        <ListRow
+          icon="grid"
+          title="CBT practice and UTME simulator"
+          subtitle={data.cbt.attempts.length ? `${data.cbt.attempts.length} ${data.cbt.attempts.length === 1 ? 'attempt' : 'attempts'} so far` : 'Timed exams, calculator, solutions'}
+          onPress={() => router.push('/cbt')}
+        />
+        <ListRow icon="graduation" title="PG & research" subtitle="Entrance prep, thesis templates, topics and citations" onPress={() => router.push('/pg')} />
+        <ListRow icon="bell" title="Notifications" subtitle="Study reminders and school news alerts" onPress={() => router.push('/notifications')} />
       </Reveal>
 
       <Reveal index={4}>
@@ -178,7 +197,9 @@ const useStyles = createStyles((c) => ({
     borderColor: c.border,
     boxShadow: c.shadowCard,
   },
+  tileGrid: { gap: Spacing.md },
   tiles: { flexDirection: 'row', gap: Spacing.md },
+  group: { gap: Spacing.md },
   cgpa: {
     flexDirection: 'row',
     alignItems: 'center',

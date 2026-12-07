@@ -10,6 +10,7 @@ import { createContext, useContext, useEffect, useReducer, type ReactNode } from
 import { currentSchoolId } from '@/data/institutions';
 
 import type {
+  ActiveReading,
   AppData,
   AppearancePreference,
   AutofillPrefs,
@@ -99,6 +100,7 @@ type Action =
   | { type: 'deleteEvent'; id: string }
   | { type: 'addReading'; session: ReadingSession }
   | { type: 'readingGoal'; minutes: number }
+  | { type: 'readingActive'; value: ActiveReading | undefined }
   | { type: 'addCbtAttempt'; attempt: CbtAttempt }
   | { type: 'toggleQuestionBookmark'; id: string }
   | { type: 'savePack'; pack: PackMeta }
@@ -251,10 +253,14 @@ function reducer(state: AppData, action: Action): AppData {
     case 'deleteEvent':
       return { ...state, calendar: state.calendar.filter((e) => e.id !== action.id) };
     case 'addReading':
+      // The timer can be on two screens at once; a session is logged once.
+      if (state.reading.sessions.some((s) => s.id === action.session.id)) return state;
       // The last 500 sessions are plenty for streaks and weekly totals.
       return { ...state, reading: { ...state.reading, sessions: [action.session, ...state.reading.sessions].slice(0, 500) } };
     case 'readingGoal':
       return { ...state, reading: { ...state.reading, dailyGoal: action.minutes } };
+    case 'readingActive':
+      return { ...state, reading: { ...state.reading, active: action.value } };
     case 'addCbtAttempt':
       return { ...state, cbt: { ...state.cbt, attempts: [action.attempt, ...state.cbt.attempts].slice(0, 100) } };
     case 'toggleQuestionBookmark':

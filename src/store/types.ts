@@ -92,7 +92,7 @@ export type AppData = {
   autofill: AutofillPrefs;
   notes: Note[];
   calendar: CalendarEvent[];
-  reading: { sessions: ReadingSession[]; dailyGoal: number };
+  reading: { sessions: ReadingSession[]; dailyGoal: number; active?: ActiveReading };
   cbt: { attempts: CbtAttempt[]; bookmarks: string[] };
   /** Question packs on this phone (their questions are stored in files, see services/questionBank). */
   packs: PackMeta[];
@@ -156,6 +156,28 @@ export type CalendarEvent = {
 };
 
 export type ReadingSession = { id: string; minutes: number; courseCode?: string; mode: 'focus' | 'marathon'; at: number };
+
+/** A reading session or marathon: focus rounds of `focus` minutes with `rest`-minute breaks between them. */
+export type ReadingPlan = {
+  mode: 'focus' | 'marathon';
+  focus: number;
+  rest: number;
+  rounds: number;
+  courseCode?: string;
+};
+
+/**
+ * The session on the clock. Time is kept as timestamps, so it stays right while the phone
+ * is locked or the app is closed.
+ */
+export type ActiveReading = ReadingPlan & {
+  id: string;
+  startedAt: number;
+  /** When the clock was last started; unset while paused. */
+  runningSince?: number;
+  /** Seconds on the clock before `runningSince`. */
+  elapsedBefore: number;
+};
 
 export type CbtAttempt = {
   id: string;

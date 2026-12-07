@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import Animated, { FadeOut } from 'react-native-reanimated';
@@ -61,6 +61,15 @@ export default function PastQuestionsScreen() {
             {STATS.courses} courses · {STATS.papers} papers with marking schemes on ExamVault
           </AppText>
         </View>
+      </Reveal>
+
+      <Reveal index={1}>
+        <ListRow
+          icon="timer"
+          title="CBT practice and UTME simulator"
+          subtitle="Timed UTME, practice by subject, question search, aggregate and subject checkers. Works offline."
+          onPress={() => router.push('/cbt')}
+        />
       </Reveal>
 
       <Reveal index={1}>
