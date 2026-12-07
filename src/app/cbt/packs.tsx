@@ -42,6 +42,7 @@ const SOURCE_LABEL: Record<PackSource, string> = {
   url: 'From a link',
   file: 'From a file',
   store: 'From the storefront',
+  written: 'Written on this phone',
 };
 const EXAM_LABEL: Record<AlocExam, string> = { jamb: 'JAMB (UTME)', waec: 'WAEC', neco: 'NECO', post_utme: 'Post-UTME' };
 const ALOC_COUNTS = [15, 30, 45];
@@ -220,6 +221,18 @@ export default function PacksScreen() {
                   Share file
                 </AppText>
               </PressableScale>
+              {pack.source !== 'bundled' && pack.source !== 'store' ? (
+                <PressableScale
+                  onPress={() => router.push({ pathname: '/storefront/edit', params: { kind: 'pack', pack: pack.id } })}
+                  accessibilityLabel={`Publish ${pack.title} to the course storefront`}
+                  hitSlop={6}
+                  style={styles.action}>
+                  <Icon name="store" size={14} color={colors.gold} />
+                  <AppText variant="smallStrong" color={colors.gold}>
+                    Publish
+                  </AppText>
+                </PressableScale>
+              ) : null}
               <View style={styles.flex} />
               {pack.source !== 'bundled' ? <IconButton icon="trash" label={`Delete ${pack.title}`} onPress={() => removePack(pack)} size={34} color={colors.danger} /> : null}
             </View>

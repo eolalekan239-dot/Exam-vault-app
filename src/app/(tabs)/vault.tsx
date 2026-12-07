@@ -96,6 +96,12 @@ export default function VaultScreen() {
           subtitle={data.cbt.attempts.length ? `${data.cbt.attempts.length} ${data.cbt.attempts.length === 1 ? 'attempt' : 'attempts'} so far` : 'Timed exams, calculator, solutions'}
           onPress={() => router.push('/cbt')}
         />
+        <ListRow
+          icon="store"
+          title="Course storefront"
+          subtitle="Course pages, lecture notes, study guides and question packs from your class"
+          onPress={() => router.push('/storefront')}
+        />
         <ListRow icon="graduation" title="PG & research" subtitle="Entrance prep, thesis templates, topics and citations" onPress={() => router.push('/pg')} />
         <ListRow icon="map" title="Campus map" subtitle="Faculties, exam halls, library and hostels, with walking directions" onPress={() => router.push('/campus')} />
         <ListRow icon="bell" title="Notifications" subtitle="Study reminders and school news alerts" onPress={() => router.push('/notifications')} />

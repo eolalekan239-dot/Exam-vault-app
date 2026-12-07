@@ -189,7 +189,7 @@ export type CbtAttempt = {
   at: number;
 };
 
-export type PackSource = 'bundled' | 'aloc' | 'url' | 'file' | 'store';
+export type PackSource = 'bundled' | 'aloc' | 'url' | 'file' | 'store' | 'written';
 
 export type PackMeta = {
   id: string;

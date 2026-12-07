@@ -13,7 +13,7 @@ import { PressableScale } from '@/components/pressable-scale';
 import { AppHeader, Screen } from '@/components/screen';
 import { Segmented } from '@/components/segmented';
 import { AppText } from '@/components/text';
-import { Badge, Card, EmptyState, GhostButton, GoldButton, IconBadge, SectionHeader } from '@/components/ui';
+import { Badge, Card, EmptyState, GhostButton, GoldButton, IconBadge, ListRow, SectionHeader } from '@/components/ui';
 import { Motion, Radius, Spacing, TAB_BAR_HEIGHT } from '@/constants/theme';
 import { officialPosts, type FeedPost } from '@/data/official-feed';
 import { useActiveSchool } from '@/hooks/use-active-school';
@@ -112,6 +112,18 @@ export default function FeedScreen() {
                 </Reveal>
               ))
             )}
+            <Reveal index={3 + pagePosts.length}>
+              <ListRow
+                icon="store"
+                title="Course storefront"
+                subtitle={
+                  data.storefront.length
+                    ? `${data.storefront.length} ${data.storefront.length === 1 ? 'page' : 'pages'}: notes, study guides and question packs`
+                    : 'Lecture notes, study guides and question packs from your class'
+                }
+                onPress={() => router.push('/storefront')}
+              />
+            </Reveal>
             <Reveal index={3 + pagePosts.length}>
               <SectionHeader title="From ExamVault" />
             </Reveal>

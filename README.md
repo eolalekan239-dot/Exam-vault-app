@@ -93,8 +93,17 @@ The campus map (`src/app/campus.tsx`) follows the active school. Students pin th
 - **Empty maps** open in the school's town: the phone's own place search looks up the school's name once (Android asks for location first) and the result is saved in `campusCenters`.
 - **Sharing:** **Share this map** sends an `examvault-campus/1` JSON file (school id, school name and places) through the share sheet; **Import** adds a classmate's places, skipping any with the same name within 25 m.
 
+## Course storefront
+
+Lecturers and students publish course pages, lecture notes, study guides and question packs in the course storefront (`src/app/storefront/`). Everything is saved on the phone and read offline.
+
+- **Pages** are plain text with light formatting: `#` for a heading, `##` for a smaller one, `-` for a point and `1.` for steps. Course pages and study guides start from a template.
+- **Question packs** are one of the student's own packs, or questions typed or pasted into the form: each numbered, options as `A.` to `E.` (on separate lines or one line), then `Answer: B` or a `*` after the right option, and an optional `Explanation:` line (`src/utils/question-text.ts`). Written packs are saved with the other packs, so they work in CBT practice and the UTME simulator.
+- **Sharing** works without a server: **Share with classmates** sends an `examvault-share/1` JSON file through the share sheet (WhatsApp, Telegram, Bluetooth, email), and classmates add it with **Import a file**. A pack's file carries its questions. Importing a newer copy of the same page (same author, kind and publish time) replaces the old one. Pages from other people can be removed but not edited.
+- **Paid past papers** stay on examvault.com.ng: the storefront links to them in the in-app browser.
+
 ## Not built yet
 
-- **Campus network server.** Pages, posts and invite codes are saved on the phone for now, and the app says so. Sharing them between phones needs a backend, for example an API on the website.
+- **Campus network server.** Pages, posts and invite codes are saved on the phone for now, and the app says so. Sharing them between phones needs a backend, for example an API on the website. Until then, storefront pages and question packs travel as files.
 - **App sign-in.** Unlocking papers, payments and access codes stay on the website, inside the in-app browser.
 - **Store builds.** Before running `eas build`, choose the app's `ios.bundleIdentifier` and `android.package` (for example `ng.com.examvault.app`). A few school sites only work over plain `http`. Expo Go opens them, but store builds block plain `http` unless the app allows it. Until then, those pages show an error with **Open in browser**.
