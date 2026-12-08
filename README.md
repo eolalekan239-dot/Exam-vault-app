@@ -3,7 +3,7 @@
 The mobile app for [examvault.com.ng](https://www.examvault.com.ng/), built with [Expo](https://expo.dev) SDK 58 and Expo Router.
 
 - **Past Questions**: browse every course on ExamVault by institution, faculty, department and level. Free key points and practice quizzes are bundled in the app. Papers and marking schemes open on the website, where payments and access codes already work.
-- **School Hub**: every Nigerian university, polytechnic and college of education (799 schools), with instant search by acronym, name, town or state, and filters for each kind of school. Your school's student login, course registration, results, news and website each open with one tap in the in-app browser, which has a bar to switch between them, a loading bar, back and forward, reload, data saver, save-this-page and Open in browser.
+- **School Hub**: every Nigerian university, polytechnic and college of education (800 schools), with instant search by acronym, name, town or state, and filters for each kind of school. Your school's student login, course registration, results, news and website each open with one tap in the in-app browser, which has a bar to switch between them, a loading bar, back and forward, reload, data saver, save-this-page and Open in browser.
 - **Campus Feed**: lecturer, course and class pages with 6-character invite codes, posts and online-class links.
 - **My Vault**: quiz history, saved courses, a CGPA calculator (5-point and 4-point) and a timetable.
 - **ExamVault AI**: a study assistant on every screen, on Google Gemini's free tier or Pollinations. It knows what the student is looking at and what is saved in the app, explains and quizzes, and makes changes when asked, each with Undo.
@@ -70,7 +70,7 @@ python3 -I scripts/generate-catalog.py <website-source> <bank-manifest.json> src
 ## School directory and portal links
 
 `src/data/nigerianInstitutions.json` lists the schools, one per line:
-- universities from NUC's lists,
+- universities from NUC's lists, plus the Federal University of Agriculture and Entrepreneurship, Bama (created by law in 2025; in October 2026 the Federal Government took over the Bama college of education as its permanent campus), which those lists didn't have yet,
 - polytechnics from NBTE's register of approved institutions,
 - colleges of education from NCCE's list of accredited colleges.
 

@@ -2,13 +2,15 @@
  * Every Nigerian university, polytechnic and college of education the School Hub knows.
  *
  * The list lives in nigerianInstitutions.json, one school per line. Universities come from
- * NUC's lists, polytechnics from NBTE's register of approved institutions, and colleges of
- * education from NCCE's list of accredited colleges. A website is only added once its homepage
- * has been opened and names the school; addresses came from those lists, Wikidata and the
- * usual patterns schools use (like fce<town>.edu.ng). A few addresses from the first version of
- * the list stay although their sites wouldn't open for the check (down, or blocking automated
- * visits). Schools whose website nobody could confirm have none: a wrong domain could send a
- * student's password to someone else's site. For those, the app searches for the school by name.
+ * NUC's lists (plus the Federal University of Agriculture and Entrepreneurship, Bama, created by
+ * law in 2025, which they didn't have yet), polytechnics from NBTE's register of approved
+ * institutions, and colleges of education from NCCE's list of accredited colleges. A website is
+ * only added once its homepage has been opened and names the school; addresses came from those
+ * lists, Wikidata and the usual patterns schools use (like fce<town>.edu.ng). A few addresses from
+ * the first version of the list stay although their sites wouldn't open for the check (down, or
+ * blocking automated visits). Schools whose website nobody could confirm have none: a wrong domain
+ * could send a student's password to someone else's site. For those, the app searches for the
+ * school by name.
  *
  * Direct links (loginUrl, courseRegUrl, resultsUrl, newsUrl) are the school's own links,
  * taken from its homepage and opened to check they work. Everything else is worked out by
