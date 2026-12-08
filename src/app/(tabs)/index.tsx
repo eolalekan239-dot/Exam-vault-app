@@ -134,8 +134,20 @@ function Overview() {
         <ListRow
           icon="sparkles"
           title="Ask ExamVault AI"
-          subtitle="It knows your courses, timetable, calendar and notes. Ask it to explain, quiz you or plan your week."
+          subtitle="It knows your courses, timetable, calendar, notes and Study Notebook. Ask it to explain, quiz you or plan your week."
           onPress={() => openAssistant({ screen: 'Home' })}
+        />
+      </Reveal>
+      <Reveal index={4}>
+        <ListRow
+          icon="book"
+          title="Study Notebook"
+          subtitle={
+            data.notebook.sources.length
+              ? `${data.notebook.sources.length} ${data.notebook.sources.length === 1 ? 'source' : 'sources'}: breakdowns, key points and quizzes from your own materials.`
+              : 'Add PDFs, slides, photos of notes or web links, then get breakdowns, key points and quizzes.'
+          }
+          onPress={() => router.push('/notebook')}
         />
       </Reveal>
 

@@ -27,6 +27,8 @@ import type {
   Page,
   PortalSnapshot,
   Post,
+  NotebookOutput,
+  NotebookSource,
   Profile,
   ReadingSession,
   StoreItem,
@@ -62,6 +64,7 @@ export const INITIAL_DATA: AppData = {
   campusPins: {},
   campusCenters: {},
   notifications: { study: true, classLead: 15, readingAlarms: true, calendarReminders: true, news: true },
+  notebook: { sources: [], outputs: [], selected: [] },
 };
 
 /** Every change the app makes to its data. ExamVault AI's changes are these too, so each can be undone. */
@@ -115,6 +118,11 @@ export type StoreAction =
   | { type: 'notifications'; patch: Partial<NotificationPrefs> }
   | { type: 'targetCgpa'; value: number | undefined }
   | { type: 'importSemester'; name: string; courses: CgpaCourse[] }
+  | { type: 'saveNotebookSource'; source: NotebookSource }
+  | { type: 'removeNotebookSource'; id: string }
+  | { type: 'selectNotebookSources'; ids: string[] }
+  | { type: 'saveNotebookOutput'; output: NotebookOutput }
+  | { type: 'removeNotebookOutput'; id: string }
   | { type: 'reset' };
 
 function toggle(list: string[], id: string) {
@@ -305,6 +313,25 @@ export function reduceAppData(state: AppData, action: StoreAction): AppData {
           semesters: [...state.cgpa.semesters, { id: makeId(), name: action.name, courses: action.courses }],
         },
       };
+    case 'saveNotebookSource':
+      return { ...state, notebook: { ...state.notebook, sources: upsert(state.notebook.sources, action.source) } };
+    case 'removeNotebookSource':
+      return {
+        ...state,
+        notebook: {
+          ...state.notebook,
+          sources: state.notebook.sources.filter((s) => s.id !== action.id),
+          selected: state.notebook.selected.filter((id) => id !== action.id),
+        },
+      };
+    case 'selectNotebookSources': {
+      const known = new Set(state.notebook.sources.map((s) => s.id));
+      return { ...state, notebook: { ...state.notebook, selected: [...new Set(action.ids)].filter((id) => known.has(id)) } };
+    }
+    case 'saveNotebookOutput':
+      return { ...state, notebook: { ...state.notebook, outputs: upsert(state.notebook.outputs, action.output) } };
+    case 'removeNotebookOutput':
+      return { ...state, notebook: { ...state.notebook, outputs: state.notebook.outputs.filter((o) => o.id !== action.id) } };
     case 'reset':
       return { ...INITIAL_DATA };
   }
@@ -355,6 +382,7 @@ export function withDefaults(saved: Partial<AppData>): AppData {
     reading: { ...INITIAL_DATA.reading, ...saved.reading },
     cbt: { ...INITIAL_DATA.cbt, ...saved.cbt },
     notifications: { ...INITIAL_DATA.notifications, ...saved.notifications },
+    notebook: { ...INITIAL_DATA.notebook, ...saved.notebook },
   };
 }
 

@@ -4,26 +4,24 @@ import { ActivityIndicator, KeyboardAvoidingView, ScrollView, StyleSheet, View, 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChatText } from '@/components/ai';
+import { AiKeyCard } from '@/components/ai-setup';
 import { Icon } from '@/components/icon';
 import { Reveal, VaultLoader } from '@/components/motion';
 import { PressableScale } from '@/components/pressable-scale';
 import { Backdrop, StackHeader } from '@/components/screen';
-import { StatusNote, type Status } from '@/components/storefront';
 import { AppText } from '@/components/text';
-import { Card, Chip, GhostButton, GoldButton, IconBadge, IconButton, TextField } from '@/components/ui';
+import { Card, Chip, GoldButton, IconBadge, IconButton, TextField } from '@/components/ui';
 import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useAssistant } from '@/hooks/use-assistant';
 import { describeFocus, suggestionsFor, type FocusContent } from '@/services/ai/context';
-import { maskKey } from '@/services/ai/key';
 import { currentLaunch } from '@/services/ai/launch';
 import { linkTarget } from '@/services/ai/links';
+import { modelLabel } from '@/services/ai/providers';
 import type { AiAction, AiLink, ChatItem } from '@/services/ai/types';
 import { useStore } from '@/store/app-store';
 import { createStyles, useColors } from '@/theme';
 import { confirmAction } from '@/utils/confirm';
 import { openPortal } from '@/utils/portal';
-
-const CONSOLE_KEYS_URL = 'https://platform.claude.com/settings/keys';
 
 /**
  * ExamVault AI: a study assistant and agent that knows the screen it was opened from and
@@ -76,7 +74,7 @@ function Assistant() {
     const result = await assistant.send(question, launch.screen, withFocus);
     if (!result.sent) {
       if (withFocus) setFocusSent(false);
-      if (result.keyProblem) setKeyOpen(true);
+      if (result.fix === 'key') setKeyOpen(true);
       // The question goes back in the box, to send again or change.
       setInput((current) => current || question);
     }
@@ -84,7 +82,7 @@ function Assistant() {
 
   // A button like "Explain this question" opens the assistant with its question: ask it at once.
   const prompt = launch.prompt;
-  const canAsk = assistant.loaded && !!assistant.apiKey && focusState !== 'loading' && !assistant.busy;
+  const canAsk = assistant.loaded && !!assistant.setup && focusState !== 'loading' && !assistant.busy;
   useEffect(() => {
     if (!prompt || !canAsk) return;
     const timer = setTimeout(() => {
@@ -95,7 +93,8 @@ function Assistant() {
     return () => clearTimeout(timer);
   });
 
-  const showKey = assistant.loaded && (!assistant.apiKey || keyOpen);
+  const showKey = assistant.loaded && (!assistant.setup || keyOpen);
+  const answering = assistant.setup ? modelLabel(assistant.setup.provider, assistant.setup.model) : null;
   const empty = !assistant.items.length && !assistant.busy;
   const suggestions = suggestionsFor(launch.focus, launch.screen);
 
@@ -112,10 +111,17 @@ function Assistant() {
   };
 
   const newChat = async () => {
-    if (!(await confirmAction('Start a new chat?', 'This chat will be cleared. Changes ExamVault AI made in the app stay.', 'New chat', false))) return;
+    if (!(await confirmAction('Start a new chat?', 'This chat will be cleared. Changes ExamVault AI made in the app and answers you saved stay.', 'New chat', false))) return;
     assistant.newChat();
     setFocusSent(false);
   };
+
+  const fix = (what: 'key' | 'settings') => {
+    if (what === 'key') setKeyOpen(true);
+    else router.push('/ai-settings');
+  };
+
+  const openSaved = (id: string) => router.push({ pathname: '/notebook/output/[id]', params: { id } });
 
   return (
     <Backdrop>
@@ -127,12 +133,10 @@ function Assistant() {
             backIcon="close"
             ai={false}
             right={
-              assistant.apiKey ? (
-                <View style={styles.headerActions}>
-                  {assistant.items.length ? <IconButton icon="edit" label="New chat" onPress={newChat} size={36} /> : null}
-                  <IconButton icon="key" label="Claude API key" onPress={() => setKeyOpen((open) => !open)} size={36} />
-                </View>
-              ) : null
+              <View style={styles.headerActions}>
+                {assistant.setup && assistant.items.length ? <IconButton icon="edit" label="New chat" onPress={newChat} size={36} /> : null}
+                <IconButton icon="settings" label="AI settings" onPress={() => router.push('/ai-settings')} size={36} />
+              </View>
             }
           />
 
@@ -151,26 +155,29 @@ function Assistant() {
                 <VaultLoader label="Opening ExamVault AI…" />
               </View>
             ) : showKey ? (
-              <KeyCard
-                current={assistant.apiKey}
-                onSave={async (value) => {
-                  const result = await assistant.saveKey(value);
-                  if (!result.error) setKeyOpen(false);
-                  return result;
-                }}
-                onRemove={async () => {
-                  if (await confirmAction('Remove your key?', 'ExamVault AI stops working on this phone until you add a key again.', 'Remove')) {
-                    await assistant.removeKey();
-                  }
-                }}
-                onClose={assistant.apiKey ? () => setKeyOpen(false) : undefined}
+              <AiKeyCard
+                key={assistant.config.settings.provider}
+                provider={assistant.config.settings.provider}
+                choose={!assistant.setup}
+                onClose={assistant.setup ? () => setKeyOpen(false) : undefined}
               />
             ) : empty ? (
-              <Intro suggestions={suggestions} onAsk={submit} focus={focus} />
+              <Intro suggestions={suggestions} onAsk={submit} focus={focus} answering={answering} />
             ) : null}
 
             {assistant.items.map((item) => (
-              <ChatRow key={item.id} item={item} onUndo={() => assistant.undo(item.id)} onOpen={openLink} busy={assistant.busy} />
+              <ChatRow
+                key={item.id}
+                item={item}
+                onUndo={() => assistant.undo(item.id)}
+                onOpen={openLink}
+                onFix={fix}
+                onSave={async () => {
+                  if (item.type === 'assistant' && item.savedId) return openSaved(item.savedId);
+                  await assistant.saveAnswer(item.id);
+                }}
+                busy={assistant.busy}
+              />
             ))}
 
             {assistant.busy ? (
@@ -198,13 +205,13 @@ function Assistant() {
               <View style={styles.longNote}>
                 <Icon name="info" size={16} color={colors.textMuted} />
                 <AppText variant="small" style={styles.flex}>
-                  This chat is getting long, so answers are slower and use more credit. A new chat starts fresh.
+                  This chat is getting long, so answers are slower and use up your free limit sooner. A new chat starts fresh.
                 </AppText>
               </View>
             ) : null}
           </ScrollView>
 
-          {assistant.apiKey && !showKey ? (
+          {assistant.setup && !showKey ? (
             <View style={[styles.composer, { paddingBottom: Math.max(insets.bottom, Spacing.sm) }]}>
               {focus && launch.focus ? (
                 <View style={styles.contextChip}>
@@ -244,8 +251,9 @@ function Assistant() {
   );
 }
 
-function Intro({ suggestions, onAsk, focus }: { suggestions: string[]; onAsk: (text: string) => void; focus: FocusContent | null }) {
+function Intro({ suggestions, onAsk, focus, answering }: { suggestions: string[]; onAsk: (text: string) => void; focus: FocusContent | null; answering: string | null }) {
   const styles = useStyles();
+  const colors = useColors();
   return (
     <Reveal style={styles.intro}>
       <Card gradient>
@@ -254,11 +262,19 @@ function Intro({ suggestions, onAsk, focus }: { suggestions: string[]; onAsk: (t
           <View style={styles.flex}>
             <AppText variant="heading">Ask me anything you&apos;re studying</AppText>
             <AppText variant="small">
-              I can see {focus ? 'what you were looking at, ' : ''}your courses, timetable, calendar, CGPA, reading, notes and practice scores. I explain step by step, quiz
-              you, and add things for you: notes, exam dates, classes, results and practice questions.
+              I can see {focus ? 'what you were looking at, ' : ''}your courses, timetable, calendar, CGPA, reading, notes, Study Notebook and practice scores. I explain
+              step by step, quiz you, and add things for you: notes, exam dates, classes, results and practice questions.
             </AppText>
           </View>
         </View>
+        {answering ? (
+          <PressableScale onPress={() => router.push('/ai-settings')} accessibilityLabel={`Answering with ${answering}. Change in AI settings.`} style={styles.model}>
+            <Icon name="bolt" size={14} color={colors.gold} />
+            <AppText variant="caption" style={styles.flex}>
+              Answering with {answering}. Tap to change.
+            </AppText>
+          </PressableScale>
+        ) : null}
       </Card>
       <View style={styles.chips}>
         {suggestions.map((s) => (
@@ -269,7 +285,21 @@ function Intro({ suggestions, onAsk, focus }: { suggestions: string[]; onAsk: (t
   );
 }
 
-function ChatRow({ item, onUndo, onOpen, busy }: { item: ChatItem; onUndo: () => void; onOpen: (link: AiLink) => void; busy: boolean }) {
+function ChatRow({
+  item,
+  onUndo,
+  onOpen,
+  onFix,
+  onSave,
+  busy,
+}: {
+  item: ChatItem;
+  onUndo: () => void;
+  onOpen: (link: AiLink) => void;
+  onFix: (what: 'key' | 'settings') => void;
+  onSave: () => void;
+  busy: boolean;
+}) {
   const styles = useStyles();
   const colors = useColors();
   switch (item.type) {
@@ -297,6 +327,25 @@ function ChatRow({ item, onUndo, onOpen, busy }: { item: ChatItem; onUndo: () =>
               {item.status === 'cut' ? 'This answer was cut short. Ask me to continue.' : 'Stopped.'}
             </AppText>
           ) : null}
+          <View style={styles.answerFoot}>
+            {item.model ? (
+              <AppText variant="caption" numberOfLines={1} style={styles.flex}>
+                {item.model}
+              </AppText>
+            ) : (
+              <View style={styles.flex} />
+            )}
+            <PressableScale
+              onPress={onSave}
+              hitSlop={8}
+              accessibilityLabel={item.savedId ? 'Saved in your Study Notebook. Open it.' : 'Save this answer to your Study Notebook'}
+              style={styles.saveButton}>
+              <Icon name={item.savedId ? 'bookmarkFill' : 'bookmark'} size={14} color={colors.gold} />
+              <AppText variant="smallStrong" color={colors.gold}>
+                {item.savedId ? 'Saved' : 'Save'}
+              </AppText>
+            </PressableScale>
+          </View>
         </View>
       );
     case 'action':
@@ -305,11 +354,18 @@ function ChatRow({ item, onUndo, onOpen, busy }: { item: ChatItem; onUndo: () =>
       return <GoldButton label={item.link.label} icon="arrowRight" onPress={() => onOpen(item.link)} style={styles.linkButton} />;
     case 'notice':
       return (
-        <View style={styles.notice}>
-          <Icon name={item.tone === 'danger' ? 'wrong' : 'info'} size={16} color={item.tone === 'danger' ? colors.danger : colors.textMuted} />
-          <AppText variant="small" color={item.tone === 'danger' ? colors.danger : colors.textSecondary} style={styles.flex}>
-            {item.text}
-          </AppText>
+        <View style={styles.noticeWrap}>
+          <View style={styles.notice}>
+            <Icon name={item.tone === 'danger' ? 'wrong' : 'info'} size={16} color={item.tone === 'danger' ? colors.danger : colors.textMuted} />
+            <AppText variant="small" color={item.tone === 'danger' ? colors.danger : colors.textSecondary} style={styles.flex}>
+              {item.text}
+            </AppText>
+          </View>
+          {item.fix ? (
+            <PressableScale onPress={() => item.fix && onFix(item.fix)} accessibilityLabel={item.fix === 'key' ? 'Check your key' : 'Open AI settings'} style={styles.smallButton}>
+              <AppText variant="smallStrong">{item.fix === 'key' ? 'Check your key' : 'Open AI settings'}</AppText>
+            </PressableScale>
+          ) : null}
         </View>
       );
   }
@@ -344,73 +400,6 @@ function ActionCard({ action, onUndo, onOpen, busy }: { action: AiAction; onUndo
         </View>
       ) : null}
     </View>
-  );
-}
-
-function KeyCard({
-  current,
-  onSave,
-  onRemove,
-  onClose,
-}: {
-  current: string | null;
-  onSave: (value: string) => Promise<{ error?: string; note?: string }>;
-  onRemove: () => void;
-  onClose?: () => void;
-}) {
-  const styles = useStyles();
-  const [value, setValue] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [status, setStatus] = useState<Status>(null);
-
-  const save = async () => {
-    setSaving(true);
-    setStatus(null);
-    const result = await onSave(value);
-    setSaving(false);
-    if (result.error) setStatus({ tone: 'danger', text: result.error });
-    else {
-      setValue('');
-      if (result.note) setStatus({ tone: 'success', text: result.note });
-    }
-  };
-
-  return (
-    <Reveal>
-      <Card gradient style={styles.keyCard}>
-        <View style={styles.introHead}>
-          <IconBadge name="sparkles" />
-          <View style={styles.flex}>
-            <AppText variant="heading">{current ? 'Your Claude API key' : 'Turn on ExamVault AI'}</AppText>
-            <AppText variant="small">
-              ExamVault AI runs on Claude by Anthropic, with your own Claude API key. The key stays in this phone&apos;s secure storage and goes only to
-              Anthropic. Each question uses a little of the credit on your Anthropic account.
-            </AppText>
-          </View>
-        </View>
-        {current ? (
-          <AppText variant="small">
-            Key in use: <AppText variant="smallStrong">{maskKey(current)}</AppText>
-          </AppText>
-        ) : null}
-        <TextField
-          icon="key"
-          placeholder={current ? 'Paste a new key' : 'Paste your key (sk-ant-…)'}
-          value={value}
-          onChangeText={setValue}
-          secureTextEntry
-          autoCapitalize="none"
-          autoCorrect={false}
-          accessibilityLabel="Claude API key"
-          onSubmitEditing={save}
-        />
-        <StatusNote status={status} />
-        <GoldButton label={saving ? 'Checking the key…' : 'Save key'} icon="check" loading={saving} disabled={!value.trim()} onPress={save} />
-        <GhostButton label="Get a key in the Claude Console" icon="openExternal" onPress={() => openPortal(CONSOLE_KEYS_URL, 'Claude Console')} />
-        {current ? <GhostButton label="Remove my key" icon="trash" tone="danger" onPress={onRemove} /> : null}
-        {onClose ? <GhostButton label="Back to the chat" onPress={onClose} /> : null}
-      </Card>
-    </Reveal>
   );
 }
 
@@ -474,8 +463,11 @@ const useStyles = createStyles((c) => ({
   },
   linkButton: { alignSelf: 'flex-start' },
   notice: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.sm, paddingHorizontal: Spacing.xs },
+  noticeWrap: { gap: Spacing.sm, alignItems: 'flex-start' },
+  answerFoot: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  saveButton: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: Spacing.sm, paddingVertical: 4, borderRadius: Radius.pill, backgroundColor: c.goldSoft },
+  model: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs, paddingTop: Spacing.xs },
   longNote: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.sm, paddingHorizontal: Spacing.xs },
-  keyCard: { gap: Spacing.md },
   composer: {
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.sm,

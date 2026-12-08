@@ -10,7 +10,11 @@ export type AiFocus =
   | { kind: 'storefront'; id: string }
   | { kind: 'note'; id: string }
   | { kind: 'course'; id: string }
-  | { kind: 'school'; id: string };
+  | { kind: 'school'; id: string }
+  /** Study Notebook sources the student ticked. */
+  | { kind: 'notebook'; ids: string[] }
+  | { kind: 'notebook_source'; id: string }
+  | { kind: 'notebook_output'; id: string };
 
 /** Screens ExamVault AI can offer to open, with a button the student taps. */
 export const AI_SCREENS = [
@@ -24,6 +28,9 @@ export const AI_SCREENS = [
   'practice_pack',
   'notes',
   'note',
+  'notebook',
+  'notebook_source',
+  'notebook_output',
   'calendar',
   'timetable',
   'cgpa',
@@ -35,6 +42,7 @@ export const AI_SCREENS = [
   'course',
   'pg',
   'settings',
+  'ai_settings',
   'website_past_papers',
   'website_plans',
 ] as const;
@@ -42,7 +50,7 @@ export const AI_SCREENS = [
 export type AiScreen = (typeof AI_SCREENS)[number];
 
 /** Screens that need the id of what to open. */
-export const SCREENS_WITH_ID: readonly AiScreen[] = ['practice_pack', 'note', 'storefront_page', 'news_article', 'course'];
+export const SCREENS_WITH_ID: readonly AiScreen[] = ['practice_pack', 'note', 'notebook_source', 'notebook_output', 'storefront_page', 'news_article', 'course'];
 
 export type AiLink = { screen: AiScreen; id?: string; label: string };
 
@@ -54,7 +62,7 @@ export type AiAction = {
   open?: AiLink;
   undo: UndoStep[];
   undone?: boolean;
-  /** Claude has been told about the Undo, with a later message. */
+  /** The model has been told about the Undo, with a later message. */
   undoTold?: boolean;
 };
 
@@ -64,10 +72,12 @@ export type UndoStep = Extract<
   { type: 'deleteNote' | 'deleteEvent' | 'removeClass' | 'removeCgpaCourse' | 'removeSemester' | 'readingGoal' | 'targetCgpa' | 'removePack' | 'deleteStoreItem' }
 >;
 
-/** What the chat shows. The conversation sent to Claude is kept separately, exactly as sent. */
+/** What the chat shows. The conversation sent to the model is kept separately (see transcript.ts). */
 export type ChatItem =
   | { id: string; type: 'user'; text: string; context?: string }
-  | { id: string; type: 'assistant'; text: string; status?: 'stopped' | 'cut' }
+  /** `savedId`: the answer is saved in the Study Notebook, for reading offline. */
+  | { id: string; type: 'assistant'; text: string; status?: 'stopped' | 'cut'; savedId?: string; model?: string }
   | { id: string; type: 'action'; action: AiAction }
   | { id: string; type: 'link'; link: AiLink }
-  | { id: string; type: 'notice'; tone: 'info' | 'danger'; text: string };
+  /** `fix`: a button to the AI settings, or to the key, fixes it. */
+  | { id: string; type: 'notice'; tone: 'info' | 'danger'; text: string; fix?: 'key' | 'settings' };

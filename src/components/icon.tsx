@@ -104,6 +104,12 @@ export const ICONS = {
   computer: s('desktopcomputer', 'computer'),
   checklist: s('checklist', 'checklist'),
   pencil: s('pencil', 'edit'),
+  image: s('photo', 'image'),
+  box: s('square', 'check_box_outline_blank'),
+  boxChecked: s('checkmark.square.fill', 'check_box'),
+  expand: s('arrow.up.left.and.arrow.down.right', 'open_in_full'),
+  collapse: s('arrow.down.right.and.arrow.up.left', 'close_fullscreen'),
+  directions: s('arrow.triangle.turn.up.right.diamond.fill', 'directions'),
 } satisfies Record<string, SymbolName>;
 
 export type IconName = keyof typeof ICONS;

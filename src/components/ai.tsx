@@ -56,36 +56,44 @@ function Inline({ text, variant, color }: { text: string; variant?: TextVariant;
   );
 }
 
+type Block = ReturnType<typeof bodyBlocks>[number];
+
+/** One block of laid-out text: a heading, a point, a numbered step or a paragraph. */
+export function TextBlock({ block, first }: { block: Block; first?: boolean }) {
+  const styles = useStyles();
+  const colors = useColors();
+  if (block.type === 'h1' || block.type === 'h2') {
+    return (
+      <View style={first ? null : styles.heading}>
+        <Inline text={block.text} variant={block.type === 'h1' ? 'heading' : 'bodyStrong'} />
+      </View>
+    );
+  }
+  if (block.type === 'p') {
+    return (
+      <View style={styles.row}>
+        <Inline text={block.text} />
+      </View>
+    );
+  }
+  return (
+    <View style={styles.point}>
+      <AppText variant="bodyStrong" color={colors.gold} style={styles.marker}>
+        {block.type === 'bullet' ? '•' : `${block.n}.`}
+      </AppText>
+      <Inline text={block.text} />
+    </View>
+  );
+}
+
 /** An answer from ExamVault AI, laid out: headings, points, steps and paragraphs that keep their line breaks. */
 export function ChatText({ text }: { text: string }) {
   const styles = useStyles();
-  const colors = useColors();
   return (
     <View style={styles.body}>
-      {bodyBlocks(text, '\n').map((block, i) => {
-        if (block.type === 'h1' || block.type === 'h2') {
-          return (
-            <View key={i} style={i ? styles.heading : null}>
-              <Inline text={block.text} variant={block.type === 'h1' ? 'heading' : 'bodyStrong'} />
-            </View>
-          );
-        }
-        if (block.type === 'p') {
-          return (
-            <View key={i} style={styles.row}>
-              <Inline text={block.text} />
-            </View>
-          );
-        }
-        return (
-          <View key={i} style={styles.point}>
-            <AppText variant="bodyStrong" color={colors.gold} style={styles.marker}>
-              {block.type === 'bullet' ? '•' : `${block.n}.`}
-            </AppText>
-            <Inline text={block.text} />
-          </View>
-        );
-      })}
+      {bodyBlocks(text, '\n').map((block, i) => (
+        <TextBlock key={i} block={block} first={i === 0} />
+      ))}
     </View>
   );
 }

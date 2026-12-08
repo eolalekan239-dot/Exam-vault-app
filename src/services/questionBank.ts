@@ -15,7 +15,7 @@ import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
 import starter from '@/data/jambQuestions.json';
-import { pickTextFile } from '@/services/sharing';
+import { pickTextFile, type PickedFile } from '@/services/sharing';
 import type { PackMeta, PackSource } from '@/store/types';
 
 export type BankQuestion = {
@@ -442,16 +442,16 @@ export async function fetchPackFromUrl(url: string): Promise<ParsedPack & { erro
   }
 }
 
-/** Questions from a JSON file the student picks. */
-export async function pickPackFile(): Promise<(ParsedPack & { name: string; error?: string }) | null> {
+/** Questions from a file the student picks, and the file itself (a PDF or notes can go to the Study Notebook instead). */
+export async function pickPackFile(): Promise<(ParsedPack & { name: string; error?: string; file: PickedFile }) | null> {
   const picked = await pickTextFile();
   if (!picked) return null;
   try {
     if (picked.text === undefined) throw new Error('unreadable');
     const parsed = parsePackJson(picked.text);
-    return { ...parsed, name: picked.name, error: parsed.questions.length ? undefined : "That file has no questions ExamVault can read." };
+    return { ...parsed, name: picked.name, file: picked.file, error: parsed.questions.length ? undefined : "That file has no questions ExamVault can read." };
   } catch {
-    return { subjects: [], questions: [], skipped: 0, name: picked.name, error: "That file couldn't be opened." };
+    return { subjects: [], questions: [], skipped: 0, name: picked.name, file: picked.file, error: "That file couldn't be opened." };
   }
 }
 

@@ -25,6 +25,8 @@ const ROUTES: Partial<Record<AiScreen, string>> = {
   storefront: '/storefront',
   pg: '/pg',
   settings: '/settings',
+  notebook: '/notebook',
+  ai_settings: '/ai-settings',
 };
 
 /** Where a button from ExamVault AI goes, checked against what's on the phone now. */
@@ -44,6 +46,14 @@ export function linkTarget(link: AiLink, data: AppData): LinkTarget {
       return data.notes.some((n) => n.id === id)
         ? { kind: 'route', pathname: '/notes/[id]', params: { id } }
         : { kind: 'missing', reason: "That note isn't on this phone any more." };
+    case 'notebook_source':
+      return data.notebook.sources.some((s) => s.id === id)
+        ? { kind: 'route', pathname: '/notebook/source/[id]', params: { id } }
+        : { kind: 'missing', reason: "That source isn't in your Study Notebook any more." };
+    case 'notebook_output':
+      return data.notebook.outputs.some((o) => o.id === id)
+        ? { kind: 'route', pathname: '/notebook/output/[id]', params: { id } }
+        : { kind: 'missing', reason: "That write-up isn't in your Study Notebook any more." };
     case 'storefront_page':
       return data.storefront.some((i) => i.id === id)
         ? { kind: 'route', pathname: '/storefront/[id]', params: { id } }

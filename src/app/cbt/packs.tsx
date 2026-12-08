@@ -27,7 +27,8 @@ import {
   type AlocExam,
   type BankQuestion,
 } from '@/services/questionBank';
-import { shareJsonFile } from '@/services/sharing';
+import { addPickedFile } from '@/services/notebook/add';
+import { isOtherDocument, shareJsonFile } from '@/services/sharing';
 import { useStore } from '@/store/app-store';
 import type { PackMeta, PackSource } from '@/store/types';
 import { createStyles, useColors } from '@/theme';
@@ -152,7 +153,25 @@ export default function PacksScreen() {
     setStatus(null);
     const parsed = await pickPackFile();
     if (parsed) {
-      if (parsed.error || !parsed.questions.length) {
+      if ((parsed.error || !parsed.questions.length) && isOtherDocument(parsed.file)) {
+        // Lecture notes or a PDF of past questions: the Study Notebook can read it and make a quiz from it.
+        const add = await confirmAction(
+          "That isn't a question pack",
+          `Add "${parsed.name}" to your Study Notebook instead? ExamVault AI can make practice questions from it there.`,
+          'Add to notebook',
+          false,
+        );
+        if (add) {
+          const outcome = await addPickedFile(parsed.file, { sources: data.notebook.sources, dispatch, now: Date.now() });
+          if (outcome.ok) {
+            dispatch({ type: 'selectNotebookSources', ids: [outcome.source.id] });
+            setBusy(null);
+            router.push('/notebook');
+            return;
+          }
+          setStatus({ tone: 'danger', text: outcome.problem });
+        }
+      } else if (parsed.error || !parsed.questions.length) {
         setStatus({ tone: 'danger', text: parsed.error ?? 'No questions found in that file.' });
       } else {
         const meta = makePackMeta(`file-${Date.now().toString(36)}`, parsed.title || parsed.name.replace(/\.json$/i, ''), parsed.questions, 'file', parsed.name);

@@ -104,6 +104,86 @@ export type AppData = {
   notifications: NotificationPrefs;
   /** The CGPA the student is aiming for, used by the CGPA calculator and ExamVault AI. */
   targetCgpa?: number;
+  /** The Study Notebook: files and web pages the student added, and what AI made from them. Texts live in files. */
+  notebook: Notebook;
+};
+
+/* ------------------------------------------------------------ study notebook */
+
+/** What a notebook source was made from. */
+export type NotebookFormat =
+  | 'pdf'
+  | 'docx'
+  | 'pptx'
+  | 'xlsx'
+  | 'odf'
+  | 'epub'
+  | 'rtf'
+  | 'txt'
+  | 'md'
+  | 'csv'
+  | 'json'
+  | 'html'
+  | 'image'
+  | 'link'
+  | 'text'
+  | 'other';
+
+/**
+ * A file, web page or pasted text in the Study Notebook. Its readable text is saved in a file
+ * (see services/notebook/storage); `status` says whether there is any yet.
+ */
+export type NotebookSource = {
+  id: string;
+  title: string;
+  format: NotebookFormat;
+  origin: 'file' | 'link' | 'text';
+  fileName?: string;
+  mimeType?: string;
+  url?: string;
+  /** Size of the original file, in bytes. */
+  bytes?: number;
+  /** Length of the saved text, in characters. */
+  chars: number;
+  pages?: number;
+  /** ready: the text is saved. needs-ai: only AI can read it (a picture or a scanned PDF). failed: nothing could be read. */
+  status: 'ready' | 'needs-ai' | 'failed';
+  /** Why it needs AI or failed, for the student. */
+  problem?: string;
+  /** The original file is kept on the phone, so AI can read it later. */
+  hasOriginal?: boolean;
+  /** The text was read by AI from the original. */
+  readByAi?: boolean;
+  /** Something worth knowing about how it was read, like "Read by Gemini 3.8 Flash" or that a long file was cut. */
+  note?: string;
+  addedAt: number;
+};
+
+export type NotebookOutputKind = 'breakdown' | 'keypoints' | 'quiz' | 'ask' | 'answer';
+
+/** Something AI wrote from notebook sources, or an answer saved from ExamVault AI. Its text is saved in a file. */
+export type NotebookOutput = {
+  id: string;
+  kind: NotebookOutputKind;
+  title: string;
+  sourceIds: string[];
+  /** The sources' titles when it was made, so it still says where it came from if a source is removed. */
+  sourceTitles: string[];
+  question?: string;
+  /** For a practice quiz: the question pack it made. */
+  packId?: string;
+  chars: number;
+  preview: string;
+  /** The AI model that wrote it, as the student sees its name. */
+  model?: string;
+  createdAt: number;
+};
+
+export type Notebook = {
+  sources: NotebookSource[];
+  outputs: NotebookOutput[];
+  /** The sources ticked for the next study action. */
+  selected: string[];
 };
 
 /* ------------------------------------------------------------ portal sync */

@@ -47,20 +47,35 @@ export async function shareJsonFile(name: string, data: unknown, dialogTitle: st
   }
 }
 
+/** A file the student picked: where it is on the phone (or, on the web, the file itself). */
+export type PickedFile = { name: string; uri: string; mimeType?: string; size?: number; webFile?: Blob };
+
+/** Files over this size are never an ExamVault file, so they aren't read as text. */
+const MAX_TEXT_FILE = 20 * 1024 * 1024;
+
 /**
- * A file the student picks (a shared pack, page or campus map): its name and text, or null if
- * they cancel. `text` is missing when the file couldn't be read.
+ * A file the student picks (a shared pack, page or campus map, or any other file): its name,
+ * its text, and the file itself, so a file that isn't an ExamVault file can go to the Study
+ * Notebook. Null if they cancel. `text` is missing when the file couldn't be read as text.
  */
-export async function pickTextFile(): Promise<{ name: string; text?: string } | null> {
-  const result = await DocumentPicker.getDocumentAsync({ type: ['application/json', 'text/plain', '*/*'], copyToCacheDirectory: true, multiple: false });
+export async function pickTextFile(): Promise<{ name: string; text?: string; file: PickedFile } | null> {
+  const result = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true, multiple: false });
   if (result.canceled || !result.assets?.length) return null;
   const asset = result.assets[0];
+  const file: PickedFile = { name: asset.name, uri: asset.uri, mimeType: asset.mimeType ?? undefined, size: asset.size ?? undefined, webFile: asset.file };
+  if ((asset.size ?? 0) > MAX_TEXT_FILE) return { name: asset.name, file };
   try {
     if (Platform.OS === 'web') {
-      return { name: asset.name, text: asset.file ? await asset.file.text() : await (await fetch(asset.uri)).text() };
+      return { name: asset.name, text: asset.file ? await asset.file.text() : await (await fetch(asset.uri)).text(), file };
     }
-    return { name: asset.name, text: await new File(asset.uri).text() };
+    return { name: asset.name, text: await new File(asset.uri).text(), file };
   } catch {
-    return { name: asset.name };
+    return { name: asset.name, file };
   }
+}
+
+/** True when a picked file is plainly not an ExamVault file (a PDF, a picture, a Word file…). */
+export function isOtherDocument(file: Pick<PickedFile, 'name' | 'mimeType'>) {
+  if (/\.json$/i.test(file.name) || file.mimeType === 'application/json') return false;
+  return /\.(pdf|docx?|pptx?|xlsx?|odt|odp|ods|epub|rtf|txt|md|markdown|csv|html?|jpe?g|png|webp|heic|heif)$/i.test(file.name) || /^(image\/|application\/pdf|text\/)/.test(file.mimeType ?? '');
 }

@@ -1,11 +1,12 @@
 /**
- * What ExamVault AI is told about the moment: the context message the app adds after each
+ * What ExamVault AI is told about the moment: the <app_context> block the app adds to each
  * question (time, screen, student) and the <on_screen> block for what the student is looking at.
  */
 import { getCourse, getKeyPoints, getQuiz } from '@/data/catalog';
 import { getInstitution, kindOf, placeOf, websiteOf } from '@/data/institutions';
 import type { AiFocus } from '@/services/ai/types';
 import { readNewsCache } from '@/services/newsSync';
+import { loadText } from '@/services/notebook/storage';
 import { loadQuestions, starterPack, subjectName, type BankQuestion } from '@/services/questionBank';
 import type { AppData, PackMeta } from '@/store/types';
 import { MONTHS } from '@/utils/calendar';
@@ -37,6 +38,10 @@ const SCREENS: [RegExp, string][] = [
   [/^\/reading/, 'Reading timer'],
   [/^\/notes\/.+/, 'A note'],
   [/^\/notes/, 'Notes'],
+  [/^\/notebook\/source/, 'A Study Notebook source'],
+  [/^\/notebook\/output/, 'A saved notebook write-up'],
+  [/^\/notebook/, 'Study Notebook'],
+  [/^\/ai-settings/, 'AI settings'],
   [/^\/campus/, 'Campus map'],
   [/^\/storefront\/edit/, 'Publishing to the storefront'],
   [/^\/storefront\/.+/, 'A storefront page'],
@@ -53,7 +58,7 @@ const SCREENS: [RegExp, string][] = [
   [/^\/school\/.+/, 'A school'],
 ];
 
-/** A short name for the screen at this path, for the student and for Claude. */
+/** A short name for the screen at this path, for the student and for the model. */
 export function screenLabel(pathname: string | undefined) {
   if (!pathname) return 'ExamVault';
   return SCREENS.find(([pattern]) => pattern.test(pathname))?.[1] ?? 'ExamVault';
@@ -86,10 +91,10 @@ function schoolLine(id: string | undefined) {
   return `${school.name}${school.acronym ? ` (${school.acronym})` : ''}, a ${kindOf(school).toLowerCase()} in ${placeOf(school)}`;
 }
 
-/** The context message the app sends after each of the student's messages. Only app facts. */
+/** The <app_context> block the app adds to each of the student's messages. Only app facts. */
 export function contextMessage(data: AppData, now: Date, screen: string) {
   const { profile } = data;
-  const lines = [`Context from the ExamVault app:`, `- Now: ${describeTime(now)}`, `- Opened from: ${screen}`];
+  const lines = [`- Now: ${describeTime(now)}`, `- Opened from: ${screen}`];
   const who = [clip(profile.name, 60) || 'name not set', profile.role === 'lecturer' ? 'lecturer' : 'student'];
   if (profile.level) who.push(levelText(profile.level));
   if (profile.department) who.push(clip(profile.department, 80));
@@ -100,6 +105,7 @@ export function contextMessage(data: AppData, now: Date, screen: string) {
   if (active) lines.push(`- School the app is following (news, campus map, portal): ${active}`);
   const counts = [
     `${data.notes.length} notes`,
+    `${data.notebook.sources.length} Study Notebook sources`,
     `${data.calendar.filter((e) => !e.done).length} calendar items`,
     `${data.timetable.length} timetable classes`,
     `${data.cgpa.semesters.length} CGPA semesters`,
@@ -114,7 +120,7 @@ export function contextMessage(data: AppData, now: Date, screen: string) {
 
 export type FocusContent = { label: string; text: string };
 
-/** Where a pack came from, said plainly, so Claude knows how far to trust it. */
+/** Where a pack came from, said plainly, so the model knows how far to trust it. */
 export function packSource(pack: PackMeta | undefined) {
   switch (pack?.source) {
     case 'bundled':
@@ -153,9 +159,20 @@ export function questionText(q: BankQuestion, withAnswer: boolean) {
   return lines.join('\n');
 }
 
-function wrap(kind: string, source: string, body: string) {
-  const text = body.length > MAX_FOCUS ? `${body.slice(0, MAX_FOCUS)}…\n(cut short)` : body;
-  return `<on_screen kind="${kind}" source="${source}">\n${text}\n</on_screen>`;
+/**
+ * Outside material can't open or close the app's own blocks: a tag like </on_screen> in a web
+ * page or file is changed to a look-alike, so it reads as text.
+ */
+export function neutralize(text: string) {
+  return text.replace(/<(\/?)\s*(on_screen|app_context|sources|source)\b/gi, '‹$1$2');
+}
+
+const attr = (value: string) => value.replace(/["<>\n]/g, ' ').slice(0, 120);
+
+function wrap(kind: string, source: string, body: string, max = MAX_FOCUS) {
+  const clean = neutralize(body);
+  const text = clean.length > max ? `${clean.slice(0, max)}…\n(cut short)` : clean;
+  return `<on_screen kind="${attr(kind)}" source="${attr(source)}">\n${text}\n</on_screen>`;
 }
 
 function answerState(chosen: number | undefined, revealed: boolean | undefined, key: number) {
@@ -253,6 +270,33 @@ export async function describeFocus(focus: AiFocus, data: AppData): Promise<Focu
       const body = `${schoolLine(school.id)}.\nWebsite: ${site || 'not confirmed'}`;
       return { label: school.acronym || clip(school.name, 40), text: wrap('school', 'ExamVault school directory', body) };
     }
+    case 'notebook_source': {
+      const source = data.notebook.sources.find((s) => s.id === focus.id);
+      if (!source) return null;
+      const text = (await loadText('source', source.id)) ?? '';
+      const from = source.url ?? source.fileName ?? source.format;
+      const body = `Study Notebook source: ${source.title}\nFrom: ${from}\nSource id: ${source.id} (${text.length} characters; read_item reads the rest in parts)\n\n${text || source.problem || 'No text yet.'}`;
+      return { label: `Source: ${clip(source.title, 40)}`, text: wrap('notebook source', source.origin === 'text' ? 'text the student pasted' : `${from}, added by the student`, body) };
+    }
+    case 'notebook_output': {
+      const output = data.notebook.outputs.find((o) => o.id === focus.id);
+      if (!output) return null;
+      const text = (await loadText('output', output.id)) ?? output.preview;
+      const from = output.sourceTitles.length ? `Made from: ${output.sourceTitles.join('; ')}` : 'Saved from ExamVault AI';
+      return { label: `Saved: ${clip(output.title, 40)}`, text: wrap('saved notebook write-up', 'written by AI earlier', `${output.title}\n${from}\n\n${text}`) };
+    }
+    case 'notebook': {
+      const sources = data.notebook.sources.filter((s) => focus.ids.includes(s.id));
+      if (!sources.length) return null;
+      const share = Math.max(1500, Math.floor(MAX_FOCUS / sources.length) - 200);
+      const parts: string[] = [];
+      for (const source of sources.slice(0, 12)) {
+        const text = (await loadText('source', source.id)) ?? '';
+        parts.push(`## ${source.title} (source id ${source.id}, ${text.length} characters)\n${text.slice(0, share)}${text.length > share ? '…' : ''}`);
+      }
+      const body = `The Study Notebook sources the student ticked. Only the start of each is here: read_item reads them in full.\n\n${parts.join('\n\n')}`;
+      return { label: `${sources.length} notebook ${sources.length === 1 ? 'source' : 'sources'}`, text: wrap('notebook sources', 'files and web pages the student added', body, MAX_FOCUS + 2000) };
+    }
   }
 }
 
@@ -276,6 +320,12 @@ export function suggestionsFor(focus: AiFocus | undefined, screen: string): stri
       return ['Make a study plan for this course', 'Quiz me on this course', 'Explain the hardest topic simply'];
     case 'school':
       return ['What should I know about this school?', 'How do I check their admission news?'];
+    case 'notebook_source':
+      return ['Summarise this source', 'What are the key exam points here?', 'Quiz me on this'];
+    case 'notebook_output':
+      return ['Explain this more simply', 'Quiz me on this', 'Turn this into a note'];
+    case 'notebook':
+      return ['Summarise these sources', 'What should I study first?', 'Quiz me on these'];
   }
   switch (screen) {
     case 'CGPA calculator':
@@ -291,10 +341,12 @@ export function suggestionsFor(focus: AiFocus | undefined, screen: string): stri
       return ['Which subject am I weakest in?', 'Write me a 10-question practice pack', 'How should I prepare for the UTME?'];
     case 'Notes':
       return ['Quiz me on my latest note', 'Summarise my notes for one course'];
+    case 'Study Notebook':
+      return ["What's in my Study Notebook?", 'Quiz me on my notebook sources', 'Make a study plan from my sources'];
     case 'Course storefront':
       return ["What's in my storefront?", 'Write a study guide for one of my courses'];
     case 'Campus map':
-      return ['Which campus places have I saved?', 'Plan my route between classes today'];
+      return ['Which campus places have I saved?', 'Plan my route between classes today', 'Where is the library?'];
     case 'School Hub':
       return ['How do I check my result online?', 'What does my school have in the app?'];
     default:

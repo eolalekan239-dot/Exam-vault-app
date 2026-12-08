@@ -1,29 +1,34 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { describeFailure, runTurn, type ContentBlockParam, type MessageParam } from '@/services/ai/agent';
+import { describeFailure, runTurn } from '@/services/ai/agent';
 import { chatSize, clearChat, FULL_CHAT, LONG_CHAT, loadChat, saveChat } from '@/services/ai/chat-store';
-import { checkKey, makeClient } from '@/services/ai/client';
 import { contextMessage, type FocusContent } from '@/services/ai/context';
-import { getClaudeKey, keyProblem, setClaudeKey } from '@/services/ai/key';
-import { AI_MODEL } from '@/services/ai/prompt';
+import { aiFetch } from '@/services/ai/http';
+import { makeGenerator } from '@/services/ai/llm';
+import { modelLabel } from '@/services/ai/providers';
+import { activeSetup, useAiConfig } from '@/services/ai/settings';
+import type { ChatTurn } from '@/services/ai/transcript';
 import type { ChatItem } from '@/services/ai/types';
+import { saveOutput, titleFrom } from '@/services/notebook/outputs';
 import { deleteQuestions } from '@/services/questionBank';
 import { makeId, reduceAppData, useStore } from '@/store/app-store';
 import type { AppData } from '@/store/types';
 import { haptic } from '@/utils/haptics';
 
-export type SendResult = { sent: true } | { sent: false; keyProblem?: boolean };
+export type SendResult = { sent: true } | { sent: false; fix?: 'key' | 'settings' };
 
 /**
- * ExamVault AI's chat: the saved conversation, the answer being written, the student's key,
- * and sending, stopping, undoing and starting over.
+ * ExamVault AI's chat: the saved conversation, the answer being written, and sending,
+ * stopping, undoing, saving answers to the Study Notebook and starting over. The service,
+ * model and key come from AI settings.
  */
 export function useAssistant() {
   const { data, dispatch } = useStore();
-  const [loaded, setLoaded] = useState(false);
-  const [apiKey, setApiKey] = useState<string | null>(null);
+  const config = useAiConfig();
+  const setup = activeSetup(config);
+  const [chatLoaded, setChatLoaded] = useState(false);
   const [items, setItems] = useState<ChatItem[]>([]);
-  const [messages, setMessages] = useState<MessageParam[]>([]);
+  const [turns, setTurns] = useState<ChatTurn[]>([]);
   const [long, setLong] = useState(false);
   const [draft, setDraft] = useState('');
   const [status, setStatus] = useState<string | null>(null);
@@ -38,15 +43,14 @@ export function useAssistant() {
 
   useEffect(() => {
     let alive = true;
-    Promise.all([getClaudeKey(), loadChat()]).then(([key, chat]) => {
+    loadChat().then((chat) => {
       if (!alive) return;
-      setApiKey(key);
       if (chat) {
         setItems(chat.items);
-        setMessages(chat.messages);
-        setLong(chatSize(chat.messages) > LONG_CHAT);
+        setTurns(chat.turns);
+        setLong(chatSize(chat.turns) > LONG_CHAT);
       }
-      setLoaded(true);
+      setChatLoaded(true);
     });
     return () => {
       alive = false;
@@ -57,8 +61,8 @@ export function useAssistant() {
 
   const send = async (text: string, screen: string, focus: FocusContent | null): Promise<SendResult> => {
     const question = text.trim();
-    if (!question || busy || !apiKey) return { sent: false };
-    const before = messages;
+    if (!question || busy || !setup) return { sent: false };
+    const before = turns;
     let list: ChatItem[] = items;
     const push = (item: ChatItem) => {
       list = [...list, item];
@@ -79,6 +83,7 @@ export function useAssistant() {
     // The answer streams in: shown at most every 60 ms so long answers stay smooth.
     let roundText = '';
     let timer: ReturnType<typeof setTimeout> | null = null;
+    let answeredBy = modelLabel(setup.provider, setup.model);
     const showDraft = () => {
       timer = null;
       setDraft(roundText);
@@ -89,10 +94,10 @@ export function useAssistant() {
       const written = roundText.trim();
       roundText = '';
       setDraft('');
-      if (written) push({ id: makeId(), type: 'assistant', text: written });
+      if (written) push({ id: makeId(), type: 'assistant', text: written, model: answeredBy });
     };
 
-    // Undos Claude hasn't heard about go with this message, so it doesn't count on what was taken back.
+    // Undos the model hasn't heard about go with this message, so it doesn't count on what was taken back.
     // They are kept with the chat, so this works after the assistant is closed and opened again.
     const untold = new Set(list.filter((i) => i.type === 'action' && i.action.undone && !i.action.undoTold).map((i) => i.id));
     let context = contextMessage(dataRef.current, new Date(), screen);
@@ -100,16 +105,14 @@ export function useAssistant() {
       const what = list.flatMap((i) => (untold.has(i.id) && i.type === 'action' ? [`${i.action.title} (${i.action.detail})`] : []));
       context += `\n- Since the last message the student pressed Undo on: ${what.join('; ')}`;
     }
-    const user: ContentBlockParam[] = focus ? [{ type: 'text', text: focus.text }, { type: 'text', text: question }] : [{ type: 'text', text: question }];
+    if (!setup.tools) context += "\n- The model in use can't use the app's tools: answer from the conversation, and tell the student when a tool would be needed.";
 
     // Tools work on a copy that takes in their own changes at once; the store gets every change too.
     let working = dataRef.current;
-    const client = makeClient(apiKey);
     const result = await runTurn({
-      stream: (body, options) => client.beta.messages.stream(body, options),
+      generator: makeGenerator(setup, aiFetch),
       history: before,
-      user,
-      context,
+      user: { role: 'user', text: question, context, ...(focus ? { material: focus.text } : null) },
       env: {
         data: () => working,
         dispatch: (action) => {
@@ -139,6 +142,11 @@ export function useAssistant() {
           }
           if (link) push({ id: makeId(), type: 'link', link });
         },
+        onNotice: (notice) => {
+          const match = /so (.+) answered\.$/.exec(notice);
+          if (match) answeredBy = match[1];
+          push({ id: makeId(), type: 'notice', tone: 'info', text: notice });
+        },
       },
       signal: controller.signal,
     });
@@ -151,7 +159,7 @@ export function useAssistant() {
     if (abortRef.current === controller) abortRef.current = null;
 
     if (result.ok) {
-      if (leftover) push({ id: makeId(), type: 'assistant', text: leftover });
+      if (leftover) push({ id: makeId(), type: 'assistant', text: leftover, model: answeredBy });
       if (untold.size) {
         list = list.map((i) => (untold.has(i.id) && i.type === 'action' ? { ...i, action: { ...i.action, undoTold: true } } : i));
         setItems(list);
@@ -164,19 +172,19 @@ export function useAssistant() {
           setItems(list);
         }
       }
-      setMessages(result.messages);
-      setLong(chatSize(result.messages) > LONG_CHAT);
-      await saveChat(result.messages, list, Date.now());
+      setTurns(result.turns);
+      setLong(chatSize(result.turns) > LONG_CHAT);
+      await saveChat(result.turns, list, Date.now());
       return { sent: true };
     }
 
     // The turn is dropped from the conversation; what it changed in the app stays, with its Undo.
-    if (leftover) push({ id: makeId(), type: 'assistant', text: leftover, status: 'stopped' });
+    if (leftover) push({ id: makeId(), type: 'assistant', text: leftover, status: 'stopped', model: answeredBy });
     const failure = describeFailure(result.reason, result.error);
-    push({ id: makeId(), type: 'notice', tone: result.reason === 'aborted' ? 'info' : 'danger', text: failure.text });
+    push({ id: makeId(), type: 'notice', tone: result.reason === 'aborted' ? 'info' : 'danger', text: failure.text, ...(failure.fix ? { fix: failure.fix } : null) });
     if (result.reason !== 'aborted') haptic.error();
     await saveChat(before, list, Date.now());
-    return { sent: false, keyProblem: failure.keyProblem };
+    return { sent: false, fix: failure.fix };
   };
 
   const stop = () => {
@@ -194,44 +202,45 @@ export function useAssistant() {
     const next = items.map((i) => (i.id === id && i.type === 'action' ? { ...i, action: { ...i.action, undone: true } } : i));
     setItems(next);
     haptic.tap();
-    saveChat(messages, next, Date.now());
+    saveChat(turns, next, Date.now());
+  };
+
+  /** Saves an answer in the Study Notebook, to read offline. Returns the saved write-up's id. */
+  const saveAnswer = async (id: string): Promise<string | null> => {
+    const index = items.findIndex((i) => i.id === id);
+    const item = items[index];
+    if (!item || item.type !== 'assistant') return null;
+    if (item.savedId && dataRef.current.notebook.outputs.some((o) => o.id === item.savedId)) return item.savedId;
+    let question = '';
+    for (let i = index - 1; i >= 0 && !question; i--) {
+      const before = items[i];
+      if (before.type === 'user') question = before.text;
+    }
+    const output = await saveOutput({ kind: 'answer', title: titleFrom(question || item.text), text: item.text, question: question || undefined, model: item.model }, dispatch);
+    const next = items.map((i) => (i.id === id && i.type === 'assistant' ? { ...i, savedId: output.id } : i));
+    setItems(next);
+    haptic.success();
+    saveChat(turns, next, Date.now());
+    return output.id;
   };
 
   /** A line from the app in the chat, like a button whose screen has gone. */
   const notice = (text: string) => {
     const next: ChatItem[] = [...items, { id: makeId(), type: 'notice', tone: 'info', text }];
     setItems(next);
-    saveChat(messages, next, Date.now());
+    saveChat(turns, next, Date.now());
   };
 
   const newChat = () => {
     abortRef.current?.abort();
     abortRef.current = null;
     setItems([]);
-    setMessages([]);
+    setTurns([]);
     setLong(false);
     setDraft('');
     setStatus(null);
     clearChat();
   };
 
-  /** Checks a pasted key with Anthropic and keeps it in secure storage. Returns a problem to show, if any. */
-  const saveKey = async (value: string): Promise<{ error?: string; note?: string }> => {
-    const problem = keyProblem(value);
-    if (problem) return { error: problem };
-    const check = await checkKey(value.trim(), AI_MODEL);
-    if (check === 'invalid') return { error: "Anthropic didn't accept that key. Copy it again from the Claude Console." };
-    if (check === 'no-access') return { error: "That key can't use the Claude model ExamVault AI runs on. Check the key's workspace in the Claude Console." };
-    await setClaudeKey(value);
-    setApiKey(value.trim());
-    haptic.success();
-    return check === 'offline' ? { note: "Saved. You seem to be offline, so it'll be checked with your first question." } : {};
-  };
-
-  const removeKey = async () => {
-    await setClaudeKey(null);
-    setApiKey(null);
-  };
-
-  return { loaded, apiKey, items, draft, status, busy, long, send, stop, undo, notice, newChat, saveKey, removeKey };
+  return { loaded: chatLoaded && config.loaded, setup, config, items, draft, status, busy, long, send, stop, undo, saveAnswer, notice, newChat };
 }

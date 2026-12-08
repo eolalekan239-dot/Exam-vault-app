@@ -1,22 +1,22 @@
 /**
- * ExamVault AI's tools: how Claude reads the student's data on the phone and acts in the app.
+ * ExamVault AI's tools: how the model reads the student's data on the phone and acts in the app.
+ * They are the same for Gemini and Pollinations.
  *
- * Every input is checked here before anything runs (the model's tool input streams in and
- * can arrive cut short). Read tools return JSON. Tools that change something add to the
- * student's data only, never delete or overwrite it, and each returns an AiAction whose
- * `undo` takes the change back.
+ * Every input is checked here before anything runs: a model can send input that doesn't match
+ * the schema. Read tools return JSON. Tools that change something add to the student's data
+ * only, never delete or overwrite it, and each returns an AiAction whose `undo` takes the change back.
  */
-import type Anthropic from '@anthropic-ai/sdk';
-
 import { COURSES, findCourseByCode, getCourse, getKeyPoints, getTrack } from '@/data/catalog';
 import { getInstitution, kindOf, placeOf, websiteOf } from '@/data/institutions';
 import { packSource, packsOf, questionText } from '@/services/ai/context';
 import { linkTarget } from '@/services/ai/links';
+import type { ToolSpec } from '@/services/ai/transcript';
 import { AI_SCREENS, SCREENS_WITH_ID, type AiAction, type AiLink, type AiScreen } from '@/services/ai/types';
 import { readNewsCache, type NewsItem } from '@/services/newsSync';
+import { loadText } from '@/services/notebook/storage';
 import { loadAllQuestions, loadQuestions, makePackMeta, readQuestion, saveQuestions, searchQuestions, subjectName, subjectSlug, type BankQuestion } from '@/services/questionBank';
 import type { StoreAction } from '@/store/app-store';
-import type { AppData, CalendarEvent, CalendarKind, ClassEntry, ClassKind, Note, StoreItem, StoreKind } from '@/store/types';
+import type { AppData, CalendarEvent, CalendarKind, ClassEntry, ClassKind, Note, NotebookSource, StoreItem, StoreKind } from '@/store/types';
 import { addDays, parseYmd, shortDate, streak, upcoming, ymd } from '@/utils/calendar';
 import { bankItems } from '@/utils/cbtSession';
 import { classOf, cumulative, formatGpa, gradesFor, semesterTotals } from '@/utils/grades';
@@ -25,8 +25,6 @@ import { notePreview, noteTitle } from '@/utils/notes';
 import { elapsedOf, minutesOn, readingDays, weekTotals } from '@/utils/reading';
 import { itemText, matchesItem, MAX_BODY, MAX_DESCRIPTION, MAX_TITLE, normalizeCourseCode } from '@/utils/storefront';
 import { DAY_NAMES, minutesOf } from '@/utils/time';
-
-type Tool = Anthropic.Beta.Messages.BetaTool;
 
 /** What the tools work on: the app's data now, a way to change it, ids and the clock. */
 export type ToolEnv = {
@@ -41,9 +39,11 @@ export type ToolOutcome = { content: string; isError?: boolean; action?: AiActio
 /** Tool results stay under this size; lists are cut and say so. */
 const MAX_RESULT = 12_000;
 const LETTERS = ['A', 'B', 'C', 'D', 'E'] as const;
-const SECTIONS = ['profile', 'courses', 'timetable', 'calendar', 'cgpa', 'reading', 'cbt', 'notes', 'storefront', 'news', 'campus'] as const;
-const ITEM_KINDS = ['note', 'storefront', 'news', 'course', 'pack', 'question'] as const;
-const SEARCH_SCOPES = ['all', 'notes', 'storefront', 'news', 'courses', 'questions'] as const;
+const SECTIONS = ['profile', 'courses', 'timetable', 'calendar', 'cgpa', 'reading', 'cbt', 'notes', 'notebook', 'storefront', 'news', 'campus'] as const;
+const ITEM_KINDS = ['note', 'notebook_source', 'notebook_output', 'storefront', 'news', 'course', 'pack', 'question'] as const;
+const SEARCH_SCOPES = ['all', 'notes', 'notebook', 'storefront', 'news', 'courses', 'questions'] as const;
+/** A long notebook source is read in parts of this many characters. */
+const PART = 10_000;
 const CALENDAR_KINDS: CalendarKind[] = ['exam', 'test', 'assignment', 'class', 'reading', 'other'];
 const CLASS_KINDS: ClassKind[] = ['lecture', 'lab', 'tutorial', 'study'];
 const PAGE_KINDS: Exclude<StoreKind, 'pack'>[] = ['course', 'notes', 'guide'];
@@ -60,22 +60,23 @@ const obj = (properties: Record<string, unknown>, required: string[]) => ({
 const str = (description: string) => ({ type: 'string', description });
 const oneOf = (values: readonly string[], description: string) => ({ type: 'string', enum: [...values], description });
 
-const DEFINITIONS: Omit<Tool, 'strict' | 'eager_input_streaming'>[] = [
+const DEFINITIONS: ToolSpec[] = [
   {
     name: 'get_app_data',
     description:
-      "Reads one part of the student's data saved in the app. profile: name, role, level, school and goals. courses: registered courses (from the school portal and timetable), saved catalogue courses and quiz scores. timetable: weekly classes. calendar: upcoming exams, tests, deadlines and plans. cgpa: semesters, grades, GPA, CGPA, class of degree and target. reading: daily goal, minutes read today and this week, streak, the session on the clock. cbt: question packs and recent CBT scores. notes: the student's notes (titles and previews). storefront: course pages, lecture notes, guides and packs in their storefront. news: recent stories from the school the app follows. campus: places saved on their campus map.",
-    input_schema: obj({ section: oneOf(SECTIONS, 'Which part to read.') }, ['section']),
+      "Reads one part of the student's data saved in the app. profile: name, role, level, school and goals. courses: registered courses (from the school portal and timetable), saved catalogue courses and quiz scores. timetable: weekly classes. calendar: upcoming exams, tests, deadlines and plans. cgpa: semesters, grades, GPA, CGPA, class of degree and target. reading: daily goal, minutes read today and this week, streak, the session on the clock. cbt: question packs and recent CBT scores. notes: the student's notes (titles and previews). notebook: the files and web pages in their Study Notebook, which ones are ticked, and AI write-ups and answers saved there. storefront: course pages, lecture notes, guides and packs in their storefront. news: recent stories from the school the app follows. campus: places saved on their campus map.",
+    parameters: obj({ section: oneOf(SECTIONS, 'Which part to read.') }, ['section']),
   },
   {
     name: 'read_item',
     description:
-      'Reads one thing in full by its id: a note, a storefront page, a news story, a catalogue course (its id or course code, with key points by topic), a question pack (its questions with answers) or a single question (give pack_id too). Ids come from get_app_data, search or the context.',
-    input_schema: obj(
+      'Reads one thing in full by its id: a note, a Study Notebook source (a file or web page the student added; long ones come in parts) or saved notebook write-up, a storefront page, a news story, a catalogue course (its id or course code, with key points by topic), a question pack (its questions with answers) or a single question (give pack_id too). Ids come from get_app_data, search or the context.',
+    parameters: obj(
       {
         kind: oneOf(ITEM_KINDS, 'What to read.'),
         id: str('Its id. For a course, the catalogue id or a course code like "MTH 101".'),
         pack_id: str('For a question: the id of its pack.'),
+        part: { type: 'integer', description: 'For a long notebook source: which part to read, from 1. Default 1.' },
       },
       ['kind', 'id'],
     ),
@@ -83,13 +84,13 @@ const DEFINITIONS: Omit<Tool, 'strict' | 'eager_input_streaming'>[] = [
   {
     name: 'search',
     description:
-      "Searches the app by words: the student's notes, storefront pages, saved school news, the ExamVault course catalogue (codes and titles), and the questions in every question pack on the phone. Use a scope to search one of them.",
-    input_schema: obj({ query: str('Words to look for.'), scope: oneOf(SEARCH_SCOPES, 'Where to search.') }, ['query', 'scope']),
+      "Searches the app by words: the student's notes, the text of their Study Notebook files and web pages, storefront pages, saved school news, the ExamVault course catalogue (codes and titles), and the questions in every question pack on the phone. Use a scope to search one of them.",
+    parameters: obj({ query: str('Words to look for.'), scope: oneOf(SEARCH_SCOPES, 'Where to search.') }, ['query', 'scope']),
   },
   {
     name: 'save_note',
     description: "Saves a new note in the student's notes. Use for summaries, flashcards, study plans or anything they want to keep. Plain text with the app's simple formatting.",
-    input_schema: obj(
+    parameters: obj(
       { title: str('A short title.'), body: str('The note.'), course_code: str('The course it belongs to, like "CHM 101", if any.') },
       ['title', 'body'],
     ),
@@ -97,7 +98,7 @@ const DEFINITIONS: Omit<Tool, 'strict' | 'eager_input_streaming'>[] = [
   {
     name: 'add_calendar_event',
     description: "Adds an exam, test, assignment deadline, class or reading plan to the student's study calendar. The app reminds them before it.",
-    input_schema: obj(
+    parameters: obj(
       {
         title: str('What it is, like "MTH 101 exam".'),
         date: str('The day, as YYYY-MM-DD.'),
@@ -112,7 +113,7 @@ const DEFINITIONS: Omit<Tool, 'strict' | 'eager_input_streaming'>[] = [
   {
     name: 'add_timetable_class',
     description: "Adds a weekly class to the student's timetable. The app reminds them before each class.",
-    input_schema: obj(
+    parameters: obj(
       {
         day: oneOf(DAY_NAMES, 'The weekday.'),
         start: str('Start time, 24-hour HH:MM.'),
@@ -130,7 +131,7 @@ const DEFINITIONS: Omit<Tool, 'strict' | 'eager_input_streaming'>[] = [
     name: 'add_cgpa_result',
     description:
       "Records one course result in the student's CGPA calculator: the semester (made if it doesn't exist), course code, credit units and letter grade on the calculator's scale. Returns the new GPA and CGPA. It can't change a result already recorded.",
-    input_schema: obj(
+    parameters: obj(
       {
         semester: str('Semester name as the student says it, like "100 Level First Semester".'),
         course_code: str('Course code.'),
@@ -143,7 +144,7 @@ const DEFINITIONS: Omit<Tool, 'strict' | 'eager_input_streaming'>[] = [
   {
     name: 'set_study_goal',
     description: "Sets the student's daily reading goal (minutes a day) and/or their target CGPA. Give at least one.",
-    input_schema: obj(
+    parameters: obj(
       {
         daily_reading_minutes: { type: 'integer', description: 'Minutes of reading a day.' },
         target_cgpa: { type: 'number', description: "Target CGPA on the calculator's scale (5.0 or 4.0)." },
@@ -155,7 +156,7 @@ const DEFINITIONS: Omit<Tool, 'strict' | 'eager_input_streaming'>[] = [
     name: 'create_practice_pack',
     description:
       'Writes a practice question pack that the student can take in the CBT engine (timed or untimed, with explanations). Write original questions at the right level; never present them as real past questions. Up to 50 questions, each with 2 to 5 options and one right answer.',
-    input_schema: obj(
+    parameters: obj(
       {
         title: str('Pack title, like "PHY 101: Motion practice".'),
         course_code: str('Course code or UTME subject, like "PHY 101" or "Mathematics".'),
@@ -180,7 +181,7 @@ const DEFINITIONS: Omit<Tool, 'strict' | 'eager_input_streaming'>[] = [
     name: 'publish_storefront_page',
     description:
       "Publishes a course page, lecture notes or study guide to the student's course storefront under their name. They can edit it, share it with classmates as a file, or delete it. Only when they ask for it.",
-    input_schema: obj(
+    parameters: obj(
       {
         kind: oneOf(PAGE_KINDS, 'course: a course outline page; notes: lecture notes; guide: a study guide.'),
         title: str('Title.'),
@@ -194,23 +195,25 @@ const DEFINITIONS: Omit<Tool, 'strict' | 'eager_input_streaming'>[] = [
   {
     name: 'show_button',
     description:
-      'Shows a button in the chat that opens a screen of the app when the student taps it (nothing opens by itself). Screens: home, past_questions (catalogue), school_hub (school websites and portals), vault, feed (campus feed and school news), cbt, question_packs, practice_pack (id: a pack id, starts practice), notes, note (id), calendar, timetable, cgpa, reading (reading timer), campus (campus map), storefront, storefront_page (id), news_article (id), course (id: catalogue course id), pg (postgraduate and research tools), settings, website_past_papers (paid past papers on examvault.com.ng), website_plans (ExamVault access plans).',
-    input_schema: obj(
+      'Shows a button in the chat that opens a screen of the app when the student taps it (nothing opens by itself). Screens: home, past_questions (catalogue), school_hub (school websites and portals), vault, feed (campus feed and school news), cbt, question_packs, practice_pack (id: a pack id, starts practice), notes, note (id), notebook (Study Notebook: add files and links, run study actions), notebook_source (id), notebook_output (id: a saved write-up), calendar, timetable, cgpa, reading (reading timer), campus (campus map with search and walking directions), storefront, storefront_page (id), news_article (id), course (id: catalogue course id), pg (postgraduate and research tools), settings, ai_settings (AI service, model and key), website_past_papers (paid past papers on examvault.com.ng), website_plans (ExamVault access plans).',
+    parameters: obj(
       { screen: oneOf(AI_SCREENS, 'The screen.'), label: str('Button text, a few words.'), id: str('The id, for screens that need one.') },
       ['screen', 'label'],
     ),
   },
 ];
 
-/** The tools as sent to Claude: strict schemas, and input streamed as it is written. */
-export const AI_TOOLS: Tool[] = DEFINITIONS.map((tool) => ({ ...tool, strict: true, eager_input_streaming: true }));
+/** The tools, as both providers take them. */
+export const AI_TOOLS: ToolSpec[] = DEFINITIONS;
 
 /** What the chat says while a tool runs. */
 export function toolStatus(name: string, input: unknown): string {
   const section = input && typeof input === 'object' ? (input as Record<string, unknown>).section : undefined;
   switch (name) {
     case 'get_app_data':
-      return typeof section === 'string' ? `Checking your ${section === 'cbt' ? 'CBT results' : section === 'cgpa' ? 'CGPA' : section}…` : 'Checking your data…';
+      return typeof section === 'string'
+        ? `Checking your ${section === 'cbt' ? 'CBT results' : section === 'cgpa' ? 'CGPA' : section === 'notebook' ? 'Study Notebook' : section}…`
+        : 'Checking your data…';
     case 'read_item':
       return 'Reading…';
     case 'search':
@@ -280,7 +283,7 @@ const clip = (value: string | undefined, max: number) => {
 
 const day = (timestamp: number) => ymd(new Date(timestamp));
 
-/** JSON for Claude, cut to size: the longest list is shortened until it fits. */
+/** JSON for the model, cut to size: the longest list is shortened until it fits. */
 export function json(value: unknown): string {
   let out = JSON.stringify(value);
   if (out.length <= MAX_RESULT) return out;
@@ -305,6 +308,13 @@ function schoolInfo(id: string | undefined) {
 }
 
 const activeSchoolId = (data: AppData) => data.activeSchoolId ?? data.profile.schoolId;
+
+/** Where a notebook source came from, said plainly: it's outside material. */
+export function sourceLabel(source: NotebookSource) {
+  if (source.origin === 'link') return `a web page the student added (${source.url ?? 'link'}): outside material`;
+  if (source.origin === 'text') return 'text the student pasted';
+  return `a file the student added (${source.fileName ?? source.format})${source.readByAi ? ', read by AI' : ''}: outside material`;
+}
 
 function findNews(cache: { items: NewsItem[] } | null, id: string) {
   return cache?.items.find((item) => item.id === id);
@@ -520,6 +530,24 @@ async function getAppData(input: Input, env: ToolEnv): Promise<ToolOutcome> {
         }),
       };
     }
+    case 'notebook': {
+      const { sources, outputs, selected } = data.notebook;
+      return {
+        content: json({
+          sources: sources.slice(0, 60).map((s) => ({
+            id: s.id,
+            title: s.title,
+            format: s.format,
+            from: s.url ?? s.fileName,
+            characters: s.chars,
+            status: s.status === 'ready' ? undefined : s.status === 'needs-ai' ? 'not read yet: a picture or scanned PDF the student can read with AI' : 'unreadable',
+            ticked: selected.includes(s.id) || undefined,
+            added: day(s.addedAt),
+          })),
+          saved: outputs.slice(0, 40).map((o) => ({ id: o.id, kind: o.kind, title: o.title, from: o.sourceTitles.slice(0, 5), saved: day(o.createdAt) })),
+        }),
+      };
+    }
     case 'storefront':
       return {
         content: json({
@@ -576,6 +604,31 @@ async function readItem(input: Input, env: ToolEnv): Promise<ToolOutcome> {
       const note = data.notes.find((n) => n.id === id);
       if (!note) return { content: `No note with id ${id}. Use get_app_data notes or search to find it.`, isError: true };
       return { content: json({ id: note.id, title: noteTitle(note), course: note.courseCode, updated: day(note.updatedAt), body: note.body.slice(0, MAX_RESULT - 500) }) };
+    }
+    case 'notebook_source': {
+      const source = data.notebook.sources.find((s) => s.id === id);
+      if (!source) return { content: `No notebook source with id ${id}. Use get_app_data notebook to find it.`, isError: true };
+      const text = source.status === 'ready' ? await loadText('source', source.id) : null;
+      if (!text) return { content: json({ id: source.id, title: source.title, status: source.status, problem: source.problem ?? 'Its text is not on this phone.' }) };
+      const parts = Math.max(1, Math.ceil(text.length / PART));
+      const part = Math.min(integer(input, 'part', 1, 100_000) ?? 1, parts);
+      return {
+        content: json({
+          id: source.id,
+          title: source.title,
+          source: sourceLabel(source),
+          part,
+          parts,
+          text: text.slice((part - 1) * PART, part * PART),
+          ...(parts > 1 ? { note: `Part ${part} of ${parts}. Ask for another part, or search with scope notebook to find a topic.` } : null),
+        }),
+      };
+    }
+    case 'notebook_output': {
+      const output = data.notebook.outputs.find((o) => o.id === id);
+      if (!output) return { content: `No saved notebook write-up with id ${id}.`, isError: true };
+      const text = (await loadText('output', output.id)) ?? output.preview;
+      return { content: json({ id: output.id, kind: output.kind, title: output.title, from: output.sourceTitles, question: output.question, text: text.slice(0, MAX_RESULT - 600) }) };
     }
     case 'storefront': {
       const item = data.storefront.find((i) => i.id === id);
@@ -670,6 +723,24 @@ async function search(input: Input, env: ToolEnv): Promise<ToolOutcome> {
       .filter((n) => matches(`${n.title} ${n.courseCode ?? ''} ${n.body}`, query))
       .slice(0, limit)
       .map((n) => ({ id: n.id, title: noteTitle(n), course: n.courseCode, preview: notePreview(n, 140) }));
+  }
+  if (want('notebook')) {
+    const found: { source_id: string; title: string; part: number; snippet: string }[] = [];
+    const list = words(query);
+    for (const source of data.notebook.sources) {
+      if (found.length >= limit) break;
+      if (source.status !== 'ready') continue;
+      const text = await loadText('source', source.id);
+      if (!text) continue;
+      const lower = text.toLowerCase();
+      const at = lower.indexOf(list[0]);
+      if (at < 0 || !list.every((w) => lower.includes(w))) {
+        if (matches(source.title, query)) found.push({ source_id: source.id, title: source.title, part: 1, snippet: clip(text.slice(0, 280), 280) });
+        continue;
+      }
+      found.push({ source_id: source.id, title: source.title, part: Math.floor(at / PART) + 1, snippet: clip(text.slice(Math.max(0, at - 120), at + 200), 320) });
+    }
+    out.notebook = found;
   }
   if (want('storefront')) {
     out.storefront = data.storefront
@@ -929,7 +1000,7 @@ function showButton(input: Input, env: ToolEnv): ToolOutcome {
 
 /* ------------------------------------------------------------ dispatcher */
 
-/** Runs one tool call. Bad input comes back as an error Claude can correct, never as an exception. */
+/** Runs one tool call. Bad input comes back as an error the model can correct, never as an exception. */
 export async function runTool(name: string, input: unknown, env: ToolEnv): Promise<ToolOutcome> {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     return { content: JSON.stringify({ INVALID_JSON: JSON.stringify(input ?? null) }), isError: true };

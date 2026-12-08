@@ -176,6 +176,8 @@ export default function SettingsScreen() {
       </Reveal>
 
       <ListRow icon="bell" title="Notifications" subtitle="Study reminders and school news alerts" onPress={() => router.push('/notifications')} />
+      <ListRow icon="sparkles" title="AI settings" subtitle="Gemini or Pollinations, your key and model" onPress={() => router.push('/ai-settings')} />
+      <ListRow icon="book" title="Study Notebook" subtitle="Your files, links and saved AI answers" onPress={() => router.push('/notebook')} />
 
       <Reveal index={3} style={styles.group}>
         <SectionHeader title="Appearance" />

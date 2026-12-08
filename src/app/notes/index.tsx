@@ -42,7 +42,12 @@ export default function NotesScreen() {
         <StackHeader
           title="Notes"
           subtitle={data.notes.length ? `${data.notes.length} on this phone` : undefined}
-          right={<IconButton icon="plus" label="New note" onPress={() => open()} size={38} />}
+          right={
+            <View style={styles.headerActions}>
+              <IconButton icon="book" label="Study Notebook" onPress={() => router.push('/notebook')} size={38} />
+              <IconButton icon="plus" label="New note" onPress={() => open()} size={38} />
+            </View>
+          }
         />
       }>
       {data.notes.length ? (
@@ -108,6 +113,7 @@ function NoteCard({ note, now, index, onPress }: { note: Note; now: number; inde
 
 const useStyles = createStyles((c) => ({
   flex: { flex: 1 },
+  headerActions: { flexDirection: 'row', gap: Spacing.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   chips: { gap: Spacing.sm },
   card: {
