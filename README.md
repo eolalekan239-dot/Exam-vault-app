@@ -6,7 +6,9 @@ The mobile app for [examvault.com.ng](https://www.examvault.com.ng/), built with
 - **School Hub**: every Nigerian university, polytechnic and college of education (799 schools), with instant search by acronym, name, town or state, and filters for each kind of school. Your school's student login, course registration, results, news and website each open with one tap in the in-app browser, which has a bar to switch between them, a loading bar, back and forward, reload, data saver, save-this-page and Open in browser.
 - **Campus Feed**: lecturer, course and class pages with 6-character invite codes, posts and online-class links.
 - **My Vault**: quiz history, saved courses, a CGPA calculator (5-point and 4-point) and a timetable.
-- **ExamVault AI**: a study assistant on every screen. It knows what the student is looking at and what is saved in the app, explains and quizzes, and makes changes when asked, each with Undo.
+- **ExamVault AI**: a study assistant on every screen, on Google Gemini's free tier or Pollinations. It knows what the student is looking at and what is saved in the app, explains and quizzes, and makes changes when asked, each with Undo.
+- **Study Notebook**: the student's own PDFs, Word files, slides, spreadsheets, text, pictures and web pages in one place, with one-tap topic breakdowns, exam key points, practice quizzes and questions answered only from their materials.
+- **Campus map**: search every building, hall, hostel and office on the student's campus, with the walking route drawn from where they are, the distance and the walking time, and a full-screen mode for walking.
 
 ## Run it
 
@@ -86,13 +88,18 @@ Each line has `id`, `name`, `acronym`, `category`, `ownership`, `state` and `bas
 
 ## Campus map
 
-The campus map (`src/app/campus.tsx`) follows the active school. Students pin the places they use (faculties, departments, exam halls and ICT/CBT centres, libraries, hostels, admin offices), and the pins are saved on the phone with the rest of the app's data, so search, filters, distances and walking directions work offline. Only the map's background (streets, satellite) needs data.
+The campus map (`src/app/campus.tsx`, pieces in `src/components/campus/`) follows the active school.
 
-- **Expo Go:** works as it is. iOS uses Apple Maps; Android uses Google Maps with Expo Go's own key.
+- **Search** at the top finds the campus's buildings, faculties, departments, lecture theatres and exam/ICT halls, libraries, hostels and offices, and the student's own places, as they type. It matches names, short names (LT1), initials (FSS), kinds of place (hostel, bank, clinic) and notes, nearest first among equally good matches. The chips under it pick a kind of place and show those places on the map.
+- **Directions:** choosing a place draws the way there from the student's live GPS position, along the campus's footpaths and roads where they're mapped (a solid gold line), else as a straight dashed line, with the walking distance and time (at about 4.7 km/h) updated as they move, an arrow towards the next turn (it turns with the phone's compass) and a buzz on arrival. **Start walking** keeps the student in the middle of the map; moving the map stops that until they tap the follow button.
+- **Full screen:** **Full screen** on the map (or **Start walking**) hides the header, chips and cards. A compact search bar and an **Exit** button float at the top, and the distance, time and **Start/Stop** sit at the bottom. Android's back button and **Exit** leave full screen; the iOS swipe back is off while it's on.
+- **Campus places and walkways come from [OpenStreetMap](https://www.openstreetmap.org/copyright)**, through the public Overpass API (`src/services/campusData.ts`; four public servers are tried in turn). They are loaded once around the middle of the student's places, or the campus found from the school's name, and saved on the phone (`<documents>/campus/<school>.json`, usually well under a megabyte), so search and directions work offline. They are refreshed after 30 days, or with **Refresh**; **Load around map centre** (**Load around me** on the plan view) loads another part of town. The data is © OpenStreetMap contributors under the Open Database Licence, and the map credits it wherever it shows it. How much of a campus is mapped varies from school to school: where it has no walkways, directions are straight lines, and students can pin anything that's missing.
+- **The student's own places** (pins) are saved with the rest of the app's data. Any place from the map can be kept with **Save to my places**, and pins can be added where the student stands, picked on the map, or typed as coordinates.
+- **Expo Go:** works as it is. iOS uses Apple Maps; Android uses Google Maps with Expo Go's own key. On the web, and in Android builds without a key, an offline plan of the campus (to scale, north up) stands in, with the same search and routes.
 - **App builds (`eas build`) on Android need your own Google Maps key.** Create an Android key for the Maps SDK for Android in Google Cloud, restrict it to the app's package name and signing certificate, and save it as an EAS environment variable named `GOOGLE_MAPS_API_KEY` (in every environment you build or publish updates from). `app.config.js` passes it to the `react-native-maps` config plugin at build time. Never commit the key. Without it, Android builds show the offline plan of the campus instead of the map, so nothing crashes.
-- **Location** is asked for only when the student taps **Allow**. It is used on the phone only: the app shows the student's position, the straight-line distance, the compass direction and the walking time (at about 4.7 km/h), and buzzes on arrival.
+- **Location** is asked for only when the student taps **Allow**, and is used on the phone only.
 - **Empty maps** open in the school's town: the phone's own place search looks up the school's name once (Android asks for location first) and the result is saved in `campusCenters`.
-- **Sharing:** **Share this map** sends an `examvault-campus/1` JSON file (school id, school name and places) through the share sheet; **Import** adds a classmate's places, skipping any with the same name within 25 m.
+- **Sharing:** **Share my places** sends an `examvault-campus/1` JSON file (school id, school name and places) through the share sheet; **Import** adds a classmate's places, skipping any with the same name within 25 m.
 
 ## Course storefront
 
@@ -105,19 +112,32 @@ Lecturers and students publish course pages, lecture notes, study guides and que
 
 ## ExamVault AI
 
-A study assistant and agent across the app (`src/app/ai.tsx`, `src/services/ai/`). The sparkle button in each header opens it, and it knows the screen it was opened from and what is on it: the practice question (and the student's answer, once given), the course quiz question, the school news story, the note, the storefront page, the course or the school. **Explain it with ExamVault AI** under a checked answer, **Summarise with ExamVault AI** under a story and the Home row open it too. It is hidden during timed UTME mock exams and on the portal password screen.
+A study assistant and agent across the app (`src/app/ai.tsx`, `src/services/ai/`). The sparkle button in each header opens it, and it knows the screen it was opened from and what is on it: the practice question (and the student's answer, once given), the course quiz question, the school news story, the note, the Study Notebook source or write-up, the storefront page, the course or the school. **Explain it with ExamVault AI** under a checked answer, **Summarise with ExamVault AI** under a story and the Home row open it too. It is hidden during timed UTME mock exams and on the portal password screen.
 
-- **It runs on Claude with the student's own Claude API key**, made in the Claude Console (platform.claude.com, Settings, API keys). The key is kept in the phone's secure storage (on the web, only until the page closes) and is sent only to Anthropic: there is no ExamVault server in between. Each question uses a little credit on the student's Anthropic account.
-- **What it reads**, through tools that run on the phone (`src/services/ai/tools.ts`): the profile and school, registered courses and quiz scores, timetable, calendar, CGPA, reading goal and streak, CBT packs and scores, notes, storefront pages, saved school news and campus places. It never sees saved portal passwords.
+- **Two AI services, chosen in AI settings** (`src/app/ai-settings.tsx`), each with the student's own key:
+  - **Google Gemini** (the default): a free key from Google AI Studio (aistudio.google.com/apikey). Models: Gemini 4 Hydrogen (the default, which also reads PDFs, slides and pictures), Gemini 3.8 Flash, Gemini 3.6 Flash and Gemini 3.5 Flash-Lite. The free tier has daily limits: when a model reaches its limit the app moves to the next one and tells the student, and goes back after Google's daily reset. On the free tier Google may use what is sent to improve its products, so students shouldn't send anything private.
+  - **Pollinations** (gen.pollinations.ai): a key from enter.pollinations.ai (an `sk_` key), paid for with Pollinations' pollen credits. Models include GPT-5.4 nano (the default), GPT-6 Luna, DeepSeek V4.1 Flash and GPT-5.4 mini.
+- **Keys** are kept in the phone's secure storage (`expo-secure-store`; on the web, only until the page closes) and sent only to the service they belong to: there is no ExamVault server in between. **Save key** checks a key with the service before keeping it.
+- **What it reads**, through tools that run on the phone (`src/services/ai/tools.ts`): the profile and school, registered courses and quiz scores, timetable, calendar, CGPA, reading goal and streak, CBT packs and scores, notes, the Study Notebook (sources, ticked sources and saved write-ups), storefront pages, saved school news, and campus places (the student's own, and the campus buildings from OpenStreetMap once the map has loaded them). It never sees saved portal passwords.
 - **What it does, when asked:** saves notes, adds calendar items and timetable classes, records CGPA results, sets the reading goal and target CGPA, writes practice packs for the CBT engine, publishes storefront pages, and shows buttons that open a screen. It never deletes anything. Every change appears as a card with **Undo**, and the next message tells the assistant what was undone.
+- **Saving answers:** **Save** under any answer keeps it in the Study Notebook, to read offline later.
 - **Paid past papers stay on examvault.com.ng.** The assistant sends students to the website for them, and labels the questions it writes as practice questions, not real past questions.
 - **Chats** are saved on the phone and carry on when the assistant is opened again; **New chat** starts over. If you change the instructions or tools (`src/services/ai/prompt.ts`, `tools.ts`), raise `CHAT_VERSION` so saved chats start afresh.
-- Answers stream in, with adaptive thinking and prompt caching. If the model declines a request, the API retries it on the recommended fallback model, which carries on from where it stopped.
-- The Anthropic SDK is loaded from its CommonJS build (`src/services/ai/sdk.ts`): its ES module build has import cycles that stop development builds (Expo Go) at launch.
+- Answers stream in. Busy or rate-limited models are retried, then the next model is tried.
+- **Claude was removed** in this version. It can come back as a third service in `src/services/ai/providers.ts` next to Gemini and Pollinations.
+
+## Study Notebook
+
+A NotebookLM-style study hub (`src/app/notebook/`, `src/services/notebook/`), saved on the phone and read offline.
+
+- **Add files** of any kind: PDF, Word (DOCX), PowerPoint (PPTX), Excel (XLSX), OpenDocument, EPUB, RTF, plain text, Markdown, CSV, JSON, HTML, code and pictures (up to 60 MB). Their text is read on the phone. Scanned PDFs and pictures, which have no text to read, are read by Gemini when the student asks (up to 14 MB).
+- **Add website links**: the page is fetched and its readable text kept (headings, paragraphs, lists and tables, without menus, adverts and scripts). Pages that need scripts or turn apps away are read through the r.jina.ai reader service instead, which then sees the link, and the source says so. **Paste text** adds typed or copied notes.
+- **Study actions** on the sources the student ticks: **Full topic breakdown**, **Exam key points**, **Generate practice quiz** (15 questions, saved as a pack for the CBT engine) and **Ask about my materials** (answers only from the ticked sources, naming them). Write-ups and answers are saved in the notebook and read offline.
 
 ## Not built yet
 
-- **ExamVault AI without a key.** Students bring their own Claude API key for now. Offering the assistant to every student, or as part of an ExamVault plan, needs a small server on examvault.com.ng that keeps ExamVault's key, checks the student's plan and passes their requests on to Claude.
+- **ExamVault AI without a key.** Students bring their own Gemini or Pollinations key for now. Offering the assistant to every student, or as part of an ExamVault plan, needs a small server on examvault.com.ng that keeps ExamVault's key, checks the student's plan and passes their requests on.
+- **Turn-by-turn directions.** The campus map draws the way along mapped paths with distance, time and the next direction, but doesn't speak or give street-by-street instructions.
 - **Campus network server.** Pages, posts and invite codes are saved on the phone for now, and the app says so. Sharing them between phones needs a backend, for example an API on the website. Until then, storefront pages and question packs travel as files.
 - **App sign-in.** Unlocking papers, payments and access codes stay on the website, inside the in-app browser.
 - **Store builds.** Before running `eas build`, choose the app's `ios.bundleIdentifier` and `android.package` (for example `ng.com.examvault.app`). A few school sites only work over plain `http`. Expo Go opens them, but store builds block plain `http` unless the app allows it. Until then, those pages show an error with **Open in browser**.

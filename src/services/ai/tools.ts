@@ -12,6 +12,7 @@ import { packSource, packsOf, questionText } from '@/services/ai/context';
 import { linkTarget } from '@/services/ai/links';
 import type { ToolSpec } from '@/services/ai/transcript';
 import { AI_SCREENS, SCREENS_WITH_ID, type AiAction, type AiLink, type AiScreen } from '@/services/ai/types';
+import { loadCampusData } from '@/services/campusData';
 import { readNewsCache, type NewsItem } from '@/services/newsSync';
 import { loadText } from '@/services/notebook/storage';
 import { loadAllQuestions, loadQuestions, makePackMeta, readQuestion, saveQuestions, searchQuestions, subjectName, subjectSlug, type BankQuestion } from '@/services/questionBank';
@@ -19,6 +20,7 @@ import type { StoreAction } from '@/store/app-store';
 import type { AppData, CalendarEvent, CalendarKind, ClassEntry, ClassKind, Note, NotebookSource, StoreItem, StoreKind } from '@/store/types';
 import { addDays, parseYmd, shortDate, streak, upcoming, ymd } from '@/utils/calendar';
 import { bankItems } from '@/utils/cbtSession';
+import { OSM_ATTRIBUTION } from '@/utils/campus-places';
 import { classOf, cumulative, formatGpa, gradesFor, semesterTotals } from '@/utils/grades';
 import { myCourseCodes } from '@/utils/my-courses';
 import { notePreview, noteTitle } from '@/utils/notes';
@@ -44,6 +46,8 @@ const ITEM_KINDS = ['note', 'notebook_source', 'notebook_output', 'storefront', 
 const SEARCH_SCOPES = ['all', 'notes', 'notebook', 'storefront', 'news', 'courses', 'questions'] as const;
 /** A long notebook source is read in parts of this many characters. */
 const PART = 10_000;
+/** Campus buildings listed for the assistant (each is about 100 characters). */
+const CAMPUS_PLACES_SHOWN = 80;
 const CALENDAR_KINDS: CalendarKind[] = ['exam', 'test', 'assignment', 'class', 'reading', 'other'];
 const CLASS_KINDS: ClassKind[] = ['lecture', 'lab', 'tutorial', 'study'];
 const PAGE_KINDS: Exclude<StoreKind, 'pack'>[] = ['course', 'notes', 'guide'];
@@ -64,7 +68,7 @@ const DEFINITIONS: ToolSpec[] = [
   {
     name: 'get_app_data',
     description:
-      "Reads one part of the student's data saved in the app. profile: name, role, level, school and goals. courses: registered courses (from the school portal and timetable), saved catalogue courses and quiz scores. timetable: weekly classes. calendar: upcoming exams, tests, deadlines and plans. cgpa: semesters, grades, GPA, CGPA, class of degree and target. reading: daily goal, minutes read today and this week, streak, the session on the clock. cbt: question packs and recent CBT scores. notes: the student's notes (titles and previews). notebook: the files and web pages in their Study Notebook, which ones are ticked, and AI write-ups and answers saved there. storefront: course pages, lecture notes, guides and packs in their storefront. news: recent stories from the school the app follows. campus: places saved on their campus map.",
+      "Reads one part of the student's data saved in the app. profile: name, role, level, school and goals. courses: registered courses (from the school portal and timetable), saved catalogue courses and quiz scores. timetable: weekly classes. calendar: upcoming exams, tests, deadlines and plans. cgpa: semesters, grades, GPA, CGPA, class of degree and target. reading: daily goal, minutes read today and this week, streak, the session on the clock. cbt: question packs and recent CBT scores. notes: the student's notes (titles and previews). notebook: the files and web pages in their Study Notebook, which ones are ticked, and AI write-ups and answers saved there. storefront: course pages, lecture notes, guides and packs in their storefront. news: recent stories from the school the app follows. campus: places saved on their campus map, and the campus's buildings, halls and offices from OpenStreetMap once the campus map has loaded them.",
     parameters: obj({ section: oneOf(SECTIONS, 'Which part to read.') }, ['section']),
   },
   {
@@ -585,10 +589,21 @@ async function getAppData(input: Input, env: ToolEnv): Promise<ToolOutcome> {
     case 'campus': {
       const id = activeSchoolId(data);
       const pins = id ? (data.campusPins[id] ?? []) : [];
+      // Buildings and halls from OpenStreetMap, when the campus map has loaded them on this phone.
+      const mapData = id ? await loadCampusData(id) : null;
       return {
         content: json({
           school: getInstitution(id)?.name ?? null,
           places: pins.map((p) => ({ name: p.name, category: p.category, note: p.note, lat: Number(p.lat.toFixed(5)), lon: Number(p.lon.toFixed(5)) })),
+          // Top-level, so a long list is shortened to fit like the others.
+          ...(mapData
+            ? {
+                campus_buildings_source: `OpenStreetMap (${OSM_ATTRIBUTION}), saved ${day(mapData.fetchedAt)}: ${mapData.places.length} named places`,
+                campus_buildings: mapData.places
+                  .slice(0, CAMPUS_PLACES_SHOWN)
+                  .map((p) => ({ name: p.name, kind: p.kind, category: p.category, lat: Number(p.lat.toFixed(5)), lon: Number(p.lon.toFixed(5)) })),
+              }
+            : null),
         }),
       };
     }

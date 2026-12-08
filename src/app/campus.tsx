@@ -1,64 +1,85 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Platform, ScrollView, Share, View, useWindowDimensions } from 'react-native';
+import { BackHandler, Keyboard, Platform, ScrollView, Share, View, useWindowDimensions, type TextInputInstance } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CAN_PICK_ON_MAP, CampusMap, MAPS_READY } from '@/components/campus/campus-map';
-import type { CampusMapHandle } from '@/components/campus/types';
+import { DirectionsBar, DirectionsCard, type Trip } from '@/components/campus/directions';
+import { PlaceForm, pointOf, type PlaceDraft, type Where } from '@/components/campus/place-form';
+import { CampusDataRow, CampusSearchBar, DestinationRow, OsmCredit, SearchResults } from '@/components/campus/search';
+import type { CampusMapHandle, MapPadding } from '@/components/campus/types';
 import { Icon, type IconName } from '@/components/icon';
 import { PressableScale } from '@/components/pressable-scale';
-import { Screen, StackHeader } from '@/components/screen';
+import { Backdrop, Screen, StackHeader } from '@/components/screen';
 import { Sheet } from '@/components/sheet';
 import { AppText } from '@/components/text';
-import { Card, Chip, EmptyState, GhostButton, GoldButton, IconButton, TextField } from '@/components/ui';
-import { Radius, Spacing } from '@/constants/theme';
+import { Card, Chip, EmptyState, GhostButton, GoldButton, IconButton } from '@/components/ui';
+import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { getInstitution, type Institution } from '@/data/institutions';
 import { useActiveSchool } from '@/hooks/use-active-school';
-import { useLiveLocation, type LiveFix, type LocationAccess } from '@/hooks/use-live-location';
+import { useKeyboardHeight } from '@/hooks/use-keyboard-height';
+import { useLiveLocation, type LocationAccess } from '@/hooks/use-live-location';
+import { campusArea, ensureCampusData, useCampusData } from '@/services/campusData';
 import { findCampus } from '@/services/campusLocate';
 import { pickTextFile, shareJsonFile } from '@/services/sharing';
 import { makeId, useStore } from '@/store/app-store';
 import type { CampusCategory, CampusPin } from '@/store/types';
 import { createStyles, useColors } from '@/theme';
-import { CAMPUS_CATEGORIES, COMMON_PLACES, MAX_NAME, MAX_NOTE, campusFile, categoryInfo, matchesPin, newPlaces, parseCampusFile } from '@/utils/campus';
+import { CAMPUS_CATEGORIES, COMMON_PLACES, MAX_NAME, MAX_NOTE, campusFile, categoryInfo, newPlaces, parseCampusFile } from '@/utils/campus';
+import { allDestinations, searchDestinations, type Destination, type SearchResult } from '@/utils/campus-places';
+import { EMPTY_NETWORK, buildGraph, planWalk } from '@/utils/campus-route';
 import { confirmAction } from '@/utils/confirm';
-import {
-  NIGERIA_REGION,
-  bearingDegrees,
-  compassWord,
-  distanceMeters,
-  formatCoordinates,
-  formatDistance,
-  hasArrived,
-  parseCoordinates,
-  regionAround,
-  regionFor,
-  relativeAngle,
-  turnHint,
-  walkMinutes,
-  type GeoPoint,
-} from '@/utils/geo';
+import { NIGERIA_REGION, distanceMeters, formatCoordinates, hasArrived, regionAround, regionFor, type GeoPoint } from '@/utils/geo';
 import { haptic } from '@/utils/haptics';
-
-/** Where a new place goes: where the phone is, a spot picked on the map, typed coordinates, or where it already is. */
-type Where = 'here' | 'picked' | 'typed' | 'saved';
-
-type PlaceDraft = { id?: string; name: string; category: CampusCategory; note: string; where: Where; point?: GeoPoint; typed: string };
-
-function pointOf(draft: PlaceDraft, here: GeoPoint | null): GeoPoint | null {
-  if (draft.where === 'here') return here;
-  if (draft.where === 'typed') return parseCoordinates(draft.typed);
-  return draft.point ?? null;
-}
 
 /** About 10 cm: plenty for a campus, and it keeps the saved data small. */
 const round = (n: number) => Math.round(n * 1e6) / 1e6;
 
 const LIST_PAGE = 6;
+/** How many places of a chosen kind show on the map at once (the nearest). */
+const CATEGORY_MARKERS = 60;
+/** A place further than this is off campus: the map shows the place rather than the whole way there. */
+const FRAME_ROUTE_WITHIN = 5000;
+/** How close the map zooms in for walking (degrees of latitude on screen). */
+const WALK_DELTA = 0.005;
+/** "Load around the map's middle" needs the map zoomed in to about a town (metres top to bottom). */
+const LOAD_SPAN = 25_000;
+/** The student's places within this of the spot are covered when loading campus data around it. */
+const LOAD_AROUND = 4000;
+const NO_PADDING: MapPadding = { top: 0, right: 0, bottom: 0, left: 0 };
+
+/** The place among them nearest to all the others: the campus's middle, not thrown off by a hostel in town. */
+function middleOf(points: GeoPoint[]): GeoPoint | null {
+  if (!points.length) return null;
+  let best = points[0];
+  let bestTotal = Infinity;
+  for (const p of points.slice(0, 80)) {
+    let total = 0;
+    for (const q of points) total += distanceMeters(p, q);
+    if (total < bestTotal) {
+      bestTotal = total;
+      best = p;
+    }
+  }
+  return { lat: best.lat, lon: best.lon };
+}
+
+/** Nearest first when the phone knows where it is; else the student's own places first, then by name. */
+function byDistance(list: Destination[], from: GeoPoint | null): SearchResult[] {
+  return list
+    .map((destination) => ({ destination, score: 0, meters: from ? distanceMeters(from, destination) : null }))
+    .sort((a, b) =>
+      a.meters !== null && b.meters !== null
+        ? a.meters - b.meters
+        : Number(b.destination.saved) - Number(a.destination.saved) || a.destination.name.localeCompare(b.destination.name),
+    );
+}
 
 /**
- * The campus map for the active school (or `?school=<id>`): the student's own places, by
- * category, with live GPS, distance and walking directions. Places are saved on the phone, so
- * the plan, distances and directions work offline; only the map's background needs data.
+ * The campus map for the active school (or `?school=<id>`): one search across the campus's
+ * buildings, faculties, departments, halls, libraries and hostels (from OpenStreetMap, saved on
+ * the phone) and the student's own places, with the way there drawn from their live position,
+ * the walking distance and time, and a full-screen mode for walking.
  */
 export default function CampusScreen() {
   const { school: schoolParam } = useLocalSearchParams<{ school?: string }>();
@@ -84,16 +105,24 @@ export default function CampusScreen() {
 function CampusMapScreen({ school }: { school: Institution }) {
   const styles = useStyles();
   const colors = useColors();
+  const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
+  const keyboard = useKeyboardHeight();
   const { data, dispatch } = useStore();
   const pins = data.campusPins[school.id] ?? [];
   const centre = data.campusCenters[school.id];
   const short = school.acronym || school.name;
 
   const [query, setQuery] = useState('');
+  /** The search results are open over the map. */
+  const [searching, setSearching] = useState(false);
   const [category, setCategory] = useState<CampusCategory | 'all'>('all');
   const [selectedId, setSelectedId] = useState<string>();
   const [walking, setWalking] = useState(false);
+  /** While walking, the map keeps the student in the middle until they move it themselves. */
+  const [following, setFollowing] = useState(false);
+  /** Full screen, and what turned it on: walking turns it off again when the walk ends. */
+  const [fullScreenBy, setFullScreenBy] = useState<'button' | 'walk' | null>(null);
   const [satellite, setSatellite] = useState(false);
   const [form, setForm] = useState<PlaceDraft | null>(null);
   /** The form, parked while the student moves the map under the cross. */
@@ -102,16 +131,68 @@ function CampusMapScreen({ school }: { school: Institution }) {
   const [shown, setShown] = useState(LIST_PAGE);
   const [lookupDone, setLookupDone] = useState(false);
   const [initialRegion] = useState(() => regionFor(pins) ?? (centre ? regionAround(centre) : NIGERIA_REGION));
+  // Sizes of the floating pieces, so the results stop above the keyboard and the map keeps clear of them.
+  const [bodyHeight, setBodyHeight] = useState(0);
+  const [searchBottom, setSearchBottom] = useState(0);
+  const [barHeight, setBarHeight] = useState(0);
 
   const map = useRef<CampusMapHandle>(null);
+  const searchBox = useRef<TextInputInstance>(null);
   const location = useLiveLocation({ compass: !!selectedId });
   const fix = location.fix;
+  const fullScreen = fullScreenBy !== null;
 
-  const visible = pins.filter((p) => (category === 'all' || p.category === category) && matchesPin(p, query));
-  const selected = pins.find((p) => p.id === selectedId);
-  const meters = selected && fix ? distanceMeters(fix, selected) : null;
-  const arrived = walking && meters !== null && hasArrived(meters, fix?.accuracy);
-  const route: [GeoPoint, GeoPoint] | null = walking && selected && fix && !arrived ? [fix, selected] : null;
+  // The campus's buildings and walkways from OpenStreetMap, saved on the phone.
+  const campus = useCampusData(school.id);
+  const campusData = campus.status === 'idle' ? undefined : campus.data;
+  const places = campusData?.places ?? [];
+  const destinations = allDestinations(pins, places);
+  const graph = buildGraph(campusData?.network ?? EMPTY_NETWORK);
+
+  // Where the student is going, and the way there from where they are now.
+  const selected = selectedId ? destinations.find((d) => d.id === selectedId) : undefined;
+  const selectedPin = selectedId ? pins.find((p) => p.id === selectedId) : undefined;
+  const route = selected && fix ? planWalk(graph, fix, selected) : null;
+  const arrived = !!selected && !!fix && hasArrived(distanceMeters(fix, selected), fix.accuracy);
+  const trip: Trip | null = selected ? { destination: selected, route, arrived } : null;
+  const isWalking = walking && !!trip;
+
+  // What the map shows: the student's places (of the chosen kind) and, for a chosen kind, the campus's.
+  const near = fix ?? campusData?.centre ?? centre ?? null;
+  const shownPins = pins.filter((p) => category === 'all' || p.category === category || p.id === selectedId);
+  const categoryPlaces =
+    category === 'all'
+      ? []
+      : byDistance(
+          destinations.filter((d) => !d.saved && d.category === category),
+          near,
+        )
+          .slice(0, CATEGORY_MARKERS)
+          .map((r) => r.destination);
+  const counts = new Map<CampusCategory, number>();
+  for (const d of destinations) counts.set(d.category, (counts.get(d.category) ?? 0) + 1);
+
+  const typed = query.trim();
+  const results = typed ? searchDestinations(typed, destinations, { near: fix, category }) : [];
+  const own = byDistance(
+    destinations.filter((d) => d.saved),
+    fix,
+  );
+  const listed =
+    category === 'all'
+      ? own
+      : byDistance(
+          destinations.filter((d) => d.category === category),
+          fix,
+        );
+  const showResults = searching && !picking;
+
+  // Load the campus data around the student's places (or the campus found from the school's name).
+  const middle = middleOf(pins) ?? centre ?? null;
+  const area = middle ? campusArea(middle, pins.filter((p) => distanceMeters(middle, p) <= LOAD_AROUND)) : null;
+  useEffect(() => {
+    void ensureCampusData(school, area);
+  }, [school, area]);
 
   // Find the campus once from the school's name, so an empty map opens in the right town.
   const canLookUp = !pins.length && !centre && Platform.OS !== 'web' && (Platform.OS === 'ios' || location.access === 'granted');
@@ -146,24 +227,33 @@ function CampusMapScreen({ school }: { school: Institution }) {
     map.current?.focus(fix);
   }, [fix]);
 
-  // Walking: show both ends of the way once the phone knows where it is.
-  const walkFitted = useRef(false);
+  // A new destination: show the whole way there (once the phone knows where it is), or the place.
+  const framed = useRef<{ id: string; withFix: boolean } | null>(null);
   useEffect(() => {
-    if (!walking) {
-      walkFitted.current = false;
+    if (!selected) {
+      framed.current = null;
       return;
     }
-    if (walkFitted.current || !fix || !selected) return;
-    walkFitted.current = true;
-    map.current?.fit([fix, selected]);
-  }, [walking, fix, selected]);
+    if (isWalking) return;
+    const done = framed.current;
+    if (done && done.id === selected.id && (done.withFix || !fix)) return;
+    framed.current = { id: selected.id, withFix: !!fix };
+    if (route && fix && distanceMeters(fix, selected) <= FRAME_ROUTE_WITHIN) map.current?.fit(route.points);
+    else map.current?.focus(selected);
+  }, [selected, fix, route, isWalking]);
+
+  // Walking: the map keeps the student in the middle as they go.
+  useEffect(() => {
+    if (isWalking && following && fix) map.current?.follow(fix);
+  }, [isWalking, following, fix]);
 
   // A buzz on arrival.
   const wasArrived = useRef(false);
   useEffect(() => {
-    if (arrived && !wasArrived.current) haptic.success();
-    wasArrived.current = arrived;
-  }, [arrived]);
+    const now = isWalking && arrived;
+    if (now && !wasArrived.current) haptic.success();
+    wasArrived.current = now;
+  }, [isWalking, arrived]);
 
   useEffect(() => {
     if (!notice) return;
@@ -171,11 +261,64 @@ function CampusMapScreen({ school }: { school: Institution }) {
     return () => clearTimeout(timer);
   }, [notice]);
 
-  const select = (id: string | undefined, focus = false) => {
+  // Android's back button closes the search results, then full screen, before leaving the map.
+  useEffect(() => {
+    if (!fullScreen && !searching) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (searching) setSearching(false);
+      else setFullScreenBy(null);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [fullScreen, searching]);
+
+  const closeSearch = () => {
+    setSearching(false);
+    Keyboard.dismiss();
+  };
+
+  const select = (id: string | undefined) => {
     setSelectedId(id);
     setWalking(false);
-    const pin = id ? pins.find((p) => p.id === id) : undefined;
-    if (pin && focus) map.current?.focus(pin);
+    setFollowing(false);
+    if (id) {
+      closeSearch();
+      haptic.select();
+    } else if (fullScreenBy === 'walk') {
+      setFullScreenBy(null);
+    }
+  };
+
+  const pickResult = (destination: Destination) => select(destination.id);
+
+  const submitSearch = () => {
+    if (results[0]) pickResult(results[0].destination);
+  };
+
+  const onMapSelect = (id: string | undefined) => {
+    if (searching) {
+      closeSearch();
+      if (!id) return;
+    }
+    // A stray tap on the map while walking keeps the way.
+    if (!id && isWalking) return;
+    select(id);
+  };
+
+  const pickCategory = (next: CampusCategory | 'all') => {
+    setCategory(next);
+    setShown(LIST_PAGE);
+    if (next === 'all' || trip) return;
+    const points: GeoPoint[] = [
+      ...pins.filter((p) => p.category === next),
+      ...byDistance(
+        destinations.filter((d) => !d.saved && d.category === next),
+        near,
+      )
+        .slice(0, CATEGORY_MARKERS)
+        .map((r) => r.destination),
+    ];
+    if (points.length) map.current?.fit(points);
   };
 
   const showMe = async () => {
@@ -193,9 +336,58 @@ function CampusMapScreen({ school }: { school: Institution }) {
     }
   };
 
+  const recentre = () => {
+    haptic.tap();
+    setFollowing(true);
+    if (fix) map.current?.focus(fix, WALK_DELTA);
+  };
+
+  const showAll = () => {
+    const points: GeoPoint[] = [...shownPins, ...categoryPlaces];
+    map.current?.fit(points.length ? points : pins);
+  };
+
+  /** After the map changes size, show the way there again (unless it's following the student). */
+  const reframeSoon = () => {
+    const points = trip?.route && !isWalking ? trip.route.points : null;
+    if (points) setTimeout(() => map.current?.fit(points), 350);
+  };
+
+  const enterFullScreen = () => {
+    haptic.tap();
+    closeSearch();
+    setFullScreenBy('button');
+    reframeSoon();
+  };
+
+  const exitFullScreen = () => {
+    haptic.tap();
+    closeSearch();
+    setFullScreenBy(null);
+    reframeSoon();
+  };
+
+  const toggleWalk = () => {
+    if (isWalking) {
+      setWalking(false);
+      setFollowing(false);
+      if (fullScreenBy === 'walk') setFullScreenBy(null);
+      return;
+    }
+    if (location.access !== 'granted') void location.request();
+    closeSearch();
+    setWalking(true);
+    setFollowing(true);
+    if (!fullScreen) setFullScreenBy('walk');
+    const start = fix;
+    // Zoom in to walking level once the map has grown to full screen.
+    if (start) setTimeout(() => map.current?.focus(start, WALK_DELTA), 350);
+  };
+
   const openAdd = (preset: Partial<PlaceDraft> = {}) => {
     haptic.tap();
     setNotice(null);
+    closeSearch();
     const where: Where = location.access !== 'unavailable' ? 'here' : CAN_PICK_ON_MAP ? 'picked' : 'typed';
     setForm({ name: '', category: 'other', note: '', typed: '', where, ...preset });
   };
@@ -206,6 +398,8 @@ function CampusMapScreen({ school }: { school: Institution }) {
   const pickOnMap = (draft: PlaceDraft) => {
     setForm(null);
     setPicking(draft);
+    // The cross sits in the middle of the map as laid out on the normal screen.
+    setFullScreenBy(null);
     const start = draft.point ?? fix;
     if (start) map.current?.focus(start, 0.004);
   };
@@ -229,22 +423,32 @@ function CampusMapScreen({ school }: { school: Institution }) {
     setForm(null);
     setSelectedId(pin.id);
     setWalking(false);
-    // Make sure the new place isn't hidden by a filter or the search.
+    setFollowing(false);
+    // Make sure the new place isn't hidden by a filter.
     if (category !== 'all' && category !== pin.category) setCategory('all');
-    if (!matchesPin(pin, query)) setQuery('');
-    map.current?.focus(pin);
+    if (!draft.id) map.current?.focus(pin);
+  };
+
+  /** Keeps a place from the campus data as one of the student's own, in one tap. */
+  const keep = (destination: Destination) => {
+    const pin: CampusPin = { id: makeId(), name: destination.name.slice(0, MAX_NAME), category: destination.category, lat: round(destination.lat), lon: round(destination.lon) };
+    dispatch({ type: 'saveCampusPin', schoolId: school.id, pin });
+    haptic.success();
+    // The saved place takes over from the map's: same way there, so the map stays as it is.
+    framed.current = { id: pin.id, withFix: !!fix };
+    setSelectedId(pin.id);
+    setNotice(`Saved ${destination.name} to your places. Edit it to rename it or add a note.`);
   };
 
   const remove = async (pin: CampusPin) => {
     if (!(await confirmAction('Delete this place?', `${pin.name} will be removed from your ${short} map.`))) return;
     dispatch({ type: 'removeCampusPin', schoolId: school.id, id: pin.id });
-    setSelectedId(undefined);
-    setWalking(false);
+    select(undefined);
   };
 
-  const sharePlace = (pin: CampusPin) => {
+  const shareDestination = (destination: Destination) => {
     Share.share({
-      message: `${pin.name}, ${short}\n${formatCoordinates(pin)}\nhttps://www.google.com/maps/search/?api=1&query=${pin.lat},${pin.lon}`,
+      message: `${destination.name}, ${short}\n${formatCoordinates(destination)}\nhttps://www.google.com/maps/search/?api=1&query=${destination.lat},${destination.lon}`,
     }).catch(() => {});
   };
 
@@ -283,141 +487,263 @@ function CampusMapScreen({ school }: { school: Institution }) {
     if (fresh.length) map.current?.fit([...existing, ...fresh]);
   };
 
-  const listed = visible
-    .map((pin) => ({ pin, meters: fix ? distanceMeters(fix, pin) : null }))
-    .sort((a, b) => (a.meters !== null && b.meters !== null ? a.meters - b.meters : a.pin.name.localeCompare(b.pin.name)));
+  const loadHereLabel = MAPS_READY ? 'Load around map centre' : 'Load around me';
+
+  /** Loads the campus data around the middle of the map (or where the student is, on the plan view). */
+  const loadHere = async () => {
+    let spot: GeoPoint | null;
+    if (MAPS_READY) {
+      const span = map.current?.span() ?? null;
+      if (span !== null && span > LOAD_SPAN) {
+        setNotice('Zoom the map in on your campus, then load again.');
+        return;
+      }
+      spot = map.current?.centre() ?? null;
+    } else {
+      spot = fix;
+      if (!spot) {
+        if (location.access !== 'granted') await location.request();
+        setNotice('Loading around you needs your location: allow it while you’re on campus, then try again.');
+        return;
+      }
+    }
+    if (!spot) return;
+    const where = spot;
+    void ensureCampusData(
+      school,
+      campusArea(
+        where,
+        pins.filter((p) => distanceMeters(where, p) <= LOAD_AROUND),
+      ),
+      { force: true },
+    );
+  };
+
+  /** Loads the campus data again for the same spot (or for the campus, the first time). */
+  const refresh = () => {
+    const where = campusData ? { centre: campusData.centre, radius: campusData.radius } : area;
+    if (!where) {
+      void loadHere();
+      return;
+    }
+    void ensureCampusData(school, where, { force: true });
+  };
+
+  const hasTrip = !!trip;
+  const padding: MapPadding = fullScreen
+    ? { top: searchBottom + Spacing.xs, right: 0, bottom: insets.bottom + Spacing.sm + (hasTrip ? barHeight + Spacing.md : 0), left: 0 }
+    : NO_PADDING;
+  const resultsTop = searchBottom + Spacing.xs;
+  const resultsMax = Math.max(140, bodyHeight - resultsTop - keyboard - Spacing.sm);
+  const markerCount = shownPins.length + categoryPlaces.length;
 
   return (
-    <Screen
-      scroll={false}
-      header={
-        <StackHeader
-          title="Campus map"
-          subtitle={`${short}${pins.length ? ` · ${pins.length} ${pins.length === 1 ? 'place' : 'places'}` : ''}`}
-          right={<IconButton icon="plus" label="Add campus location" onPress={() => openAdd()} size={38} />}
-        />
-      }>
-      <View style={styles.body}>
-        {pins.length ? (
-          <>
-            <TextField icon="search" placeholder="Search your places" value={query} onChangeText={setQuery} returnKeyType="search" accessibilityLabel="Search campus places" />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipStrip} contentContainerStyle={styles.chips}>
-              <Chip label="All" selected={category === 'all'} onPress={() => setCategory('all')} count={pins.length} />
+    <Backdrop>
+      {/* No swipe back while the map fills the screen: the swipe is for moving the map. */}
+      <Stack.Screen options={{ gestureEnabled: !fullScreen }} />
+      <View style={[styles.flex, { paddingTop: fullScreen ? 0 : insets.top }]}>
+        {fullScreen ? null : (
+          <StackHeader
+            title="Campus map"
+            subtitle={`${short}${pins.length ? ` · ${pins.length} saved ${pins.length === 1 ? 'place' : 'places'}` : ''}`}
+            right={<IconButton icon="plus" label="Add campus location" onPress={() => openAdd()} size={38} />}
+          />
+        )}
+        <View style={fullScreen ? styles.bodyFull : [styles.body, { paddingBottom: insets.bottom }]} onLayout={(e) => setBodyHeight(e.nativeEvent.layout.height)}>
+          <View
+            style={fullScreen ? [styles.searchFloat, { top: insets.top + Spacing.sm, left: insets.left + Spacing.md, right: insets.right + Spacing.md }] : styles.searchRow}
+            onLayout={(e) => setSearchBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
+            {fullScreen ? <ExitButton onPress={exitFullScreen} /> : null}
+            <CampusSearchBar
+              ref={searchBox}
+              value={query}
+              placeholder={fullScreen ? 'Search campus' : 'Search buildings, halls, hostels…'}
+              onChangeText={(text) => {
+                setQuery(text);
+                setSearching(true);
+              }}
+              onFocus={() => setSearching(true)}
+              onBlur={() => {
+                if (!query.trim()) setSearching(false);
+              }}
+              onSubmit={submitSearch}
+              onClear={() => setQuery('')}
+              style={[styles.flex, fullScreen && styles.raised]}
+            />
+          </View>
+
+          {fullScreen ? null : (
+            <ScrollView
+              horizontal
+              keyboardShouldPersistTaps="handled"
+              showsHorizontalScrollIndicator={false}
+              style={styles.chipStrip}
+              contentContainerStyle={styles.chips}>
+              <Chip label="All" selected={category === 'all'} onPress={() => pickCategory('all')} count={destinations.length} />
               {CAMPUS_CATEGORIES.map((c) => (
                 <Chip
                   key={c.value}
                   label={c.label}
                   icon={c.icon}
                   selected={category === c.value}
-                  onPress={() => setCategory(category === c.value ? 'all' : c.value)}
-                  count={pins.filter((p) => p.category === c.value).length}
+                  onPress={() => pickCategory(category === c.value ? 'all' : c.value)}
+                  count={counts.get(c.value) ?? 0}
                 />
               ))}
             </ScrollView>
-          </>
-        ) : null}
-
-        <View style={styles.mapBox}>
-          <CampusMap
-            ref={map}
-            pins={visible}
-            selectedId={selectedId}
-            user={fix}
-            route={route}
-            initialRegion={initialRegion}
-            satellite={satellite}
-            showsUser={location.access === 'granted'}
-            onSelect={(id) => select(id)}
-            onLongPress={(point) => {
-              if (!picking) openAdd({ where: 'picked', point });
-            }}
-          />
-          {picking ? (
-            <View style={styles.cross}>
-              <View style={styles.crossH} />
-              <View style={styles.crossV} />
-              <View style={styles.crossDot} />
-            </View>
-          ) : (
-            <View style={styles.mapButtons}>
-              <MapButton icon="myLocation" label="Show where I am" onPress={showMe} />
-              {pins.length > 1 ? <MapButton icon="map" label="Show all places" onPress={() => map.current?.fit(visible.length ? visible : pins)} /> : null}
-              {MAPS_READY ? <MapButton icon="layers" label={satellite ? 'Street map' : 'Satellite map'} selected={satellite} onPress={() => setSatellite((s) => !s)} /> : null}
-            </View>
           )}
-        </View>
 
-        <ScrollView
-          style={[styles.panelScroll, { maxHeight: Math.round(height * (pins.length ? 0.42 : 0.55)) }]}
-          contentContainerStyle={styles.panel}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}>
-          {notice ? (
-            <View style={styles.notice}>
-              <Icon name="info" size={16} color={colors.gold} />
-              <AppText variant="small" style={styles.flex}>
-                {notice}
-              </AppText>
+          <View style={fullScreen ? styles.mapFull : styles.mapBox}>
+            <CampusMap
+              ref={map}
+              pins={shownPins}
+              places={categoryPlaces}
+              destination={selected ?? null}
+              selectedId={selectedId}
+              user={fix}
+              route={route && !arrived ? route.points : null}
+              routeKind={route?.kind}
+              initialRegion={initialRegion}
+              satellite={satellite}
+              showsUser={location.access === 'granted'}
+              padding={padding}
+              onSelect={onMapSelect}
+              onLongPress={(point) => {
+                if (!picking) openAdd({ where: 'picked', point });
+              }}
+              onPan={() => {
+                if (isWalking && following) setFollowing(false);
+              }}
+            />
+            {picking ? (
+              <View style={styles.cross}>
+                <View style={styles.crossH} />
+                <View style={styles.crossV} />
+                <View style={styles.crossDot} />
+              </View>
+            ) : (
+              <>
+                <View style={[styles.mapButtons, fullScreen && { top: searchBottom + Spacing.sm, right: insets.right + Spacing.md }]}>
+                  {isWalking && !following ? (
+                    <MapButton icon="navigate" label="Follow me again" selected onPress={recentre} />
+                  ) : (
+                    <MapButton icon="myLocation" label="Show where I am" onPress={showMe} />
+                  )}
+                  {!fullScreen && markerCount > 1 ? <MapButton icon="map" label="Show all places" onPress={showAll} /> : null}
+                  {MAPS_READY ? <MapButton icon="layers" label={satellite ? 'Street map' : 'Satellite map'} selected={satellite} onPress={() => setSatellite((s) => !s)} /> : null}
+                </View>
+                {fullScreen ? null : (
+                  <PressableScale scaleTo={0.94} onPress={enterFullScreen} accessibilityLabel="Full-screen map" hitSlop={4} style={styles.expand}>
+                    <Icon name="expand" size={16} color={colors.gold} />
+                    <AppText variant="smallStrong">Full screen</AppText>
+                  </PressableScale>
+                )}
+              </>
+            )}
+          </View>
+
+          {fullScreen ? null : (
+            <ScrollView
+              style={[styles.panelScroll, { maxHeight: Math.round(height * (destinations.length || trip ? 0.42 : 0.55)) }]}
+              contentContainerStyle={styles.panel}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}>
+              {notice ? <Notice text={notice} /> : null}
+
+              {picking ? (
+                <Card style={styles.card}>
+                  <AppText variant="bodyStrong">Move the map until the cross is on the place</AppText>
+                  <AppText variant="small">Pinch to zoom in close; the satellite view helps you spot buildings.</AppText>
+                  <View style={styles.row}>
+                    <GhostButton
+                      label="Cancel"
+                      onPress={() => {
+                        setForm(picking);
+                        setPicking(null);
+                      }}
+                      style={styles.flex}
+                    />
+                    <GoldButton label="Use this spot" icon="check" onPress={usePicked} style={styles.flex} />
+                  </View>
+                </Card>
+              ) : trip ? (
+                <DirectionsCard
+                  trip={trip}
+                  fix={fix}
+                  heading={location.heading}
+                  access={location.access}
+                  walking={isWalking}
+                  onClose={() => select(undefined)}
+                  onWalk={toggleWalk}
+                  onFullScreen={enterFullScreen}
+                  onAllow={location.request}
+                  onSave={trip.destination.saved ? undefined : () => keep(trip.destination)}
+                  onShare={() => shareDestination(trip.destination)}
+                  onEdit={selectedPin ? () => openEdit(selectedPin) : undefined}
+                  onDelete={selectedPin ? () => remove(selectedPin) : undefined}
+                />
+              ) : (
+                <>
+                  <LocationPrompt access={location.access} servicesOff={location.servicesOff} onAllow={location.request} onServices={location.enableServices} />
+                  {!destinations.length && category === 'all' ? <EmptyCampus short={short} onAdd={openAdd} onImport={importMap} /> : null}
+                  {listed.length ? (
+                    <>
+                      <AppText variant="caption">{category === 'all' ? 'Your places' : categoryInfo(category).label}</AppText>
+                      {listed.slice(0, shown).map((r) => (
+                        <DestinationRow key={r.destination.id} destination={r.destination} meters={r.meters} onPress={() => select(r.destination.id)} />
+                      ))}
+                      {listed.length > shown ? <Chip label={`Show more (${listed.length - shown})`} onPress={() => setShown((n) => n + LIST_PAGE * 2)} /> : null}
+                    </>
+                  ) : category !== 'all' ? (
+                    <AppText variant="small">Nothing under {categoryInfo(category).label} yet. Search above, or add your own place.</AppText>
+                  ) : destinations.length ? (
+                    <AppText variant="small">Search above or pick a kind of place to get directions. Save the places you use most and they’ll show here.</AppText>
+                  ) : null}
+                  <CampusDataRow state={campus} loadHereLabel={loadHereLabel} onRetry={refresh} onLoadHere={loadHere} />
+                  {destinations.length ? (
+                    <View style={styles.row}>
+                      {pins.length ? <GhostButton label="Share my places" icon="share" onPress={shareMap} style={styles.flex} /> : null}
+                      <GhostButton label="Import" icon="download" onPress={importMap} style={styles.flex} />
+                    </View>
+                  ) : null}
+                  {places.length ? <OsmCredit /> : null}
+                </>
+              )}
+            </ScrollView>
+          )}
+
+          {fullScreen ? <View style={[styles.scrim, { height: insets.top }]} /> : null}
+
+          {fullScreen && notice ? (
+            <View style={[styles.noticeFloat, { top: searchBottom + Spacing.sm, left: insets.left + Spacing.md }]}>
+              <Notice text={notice} />
             </View>
           ) : null}
 
-          {picking ? (
-            <Card style={styles.card}>
-              <AppText variant="bodyStrong">Move the map until the cross is on the place</AppText>
-              <AppText variant="small">Pinch to zoom in close; the satellite view helps you spot buildings.</AppText>
-              <View style={styles.row}>
-                <GhostButton
-                  label="Cancel"
-                  onPress={() => {
-                    setForm(picking);
-                    setPicking(null);
-                  }}
-                  style={styles.flex}
-                />
-                <GoldButton label="Use this spot" icon="check" onPress={usePicked} style={styles.flex} />
-              </View>
-            </Card>
-          ) : selected ? (
-            <PlaceCard
-              pin={selected}
-              fix={fix}
-              heading={location.heading}
-              access={location.access}
-              walking={walking}
-              arrived={arrived}
-              onClose={() => select(undefined)}
-              onWalk={() => {
-                haptic.tap();
-                if (!walking && location.access !== 'granted') location.request();
-                setWalking((w) => !w);
-              }}
-              onAllow={location.request}
-              onEdit={() => openEdit(selected)}
-              onShare={() => sharePlace(selected)}
-              onDelete={() => remove(selected)}
+          {fullScreen && trip && !picking ? (
+            <View
+              style={[styles.barFloat, { bottom: insets.bottom + Spacing.md, left: insets.left + Spacing.md, right: insets.right + Spacing.md }]}
+              onLayout={(e) => setBarHeight(e.nativeEvent.layout.height)}>
+              <DirectionsBar trip={trip} fix={fix} heading={location.heading} walking={isWalking} onWalk={toggleWalk} onClose={() => select(undefined)} />
+            </View>
+          ) : null}
+
+          {showResults ? (
+            <SearchResults
+              query={query}
+              results={results}
+              mine={own.slice(0, 5)}
+              data={campus}
+              loadHereLabel={loadHereLabel}
+              maxHeight={resultsMax}
+              onPick={pickResult}
+              onAdd={(name) => openAdd({ name: name.slice(0, MAX_NAME) })}
+              onRetry={refresh}
+              onLoadHere={loadHere}
+              style={[styles.resultsFloat, { top: resultsTop }, fullScreen ? { left: insets.left + Spacing.md, right: insets.right + Spacing.md } : null]}
             />
-          ) : (
-            <>
-              <LocationPrompt access={location.access} servicesOff={location.servicesOff} onAllow={location.request} onServices={location.enableServices} />
-              {pins.length ? (
-                <>
-                  {listed.length ? (
-                    listed.slice(0, shown).map(({ pin, meters: m }) => <PlaceRow key={pin.id} pin={pin} meters={m} onPress={() => select(pin.id, true)} />)
-                  ) : (
-                    <AppText variant="small">No places match that.</AppText>
-                  )}
-                  {listed.length > shown ? <Chip label={`Show more (${listed.length - shown})`} onPress={() => setShown((n) => n + LIST_PAGE * 2)} /> : null}
-                  <View style={styles.row}>
-                    <GhostButton label="Share this map" icon="share" onPress={shareMap} style={styles.flex} />
-                    <GhostButton label="Import" icon="download" onPress={importMap} style={styles.flex} />
-                  </View>
-                </>
-              ) : (
-                <EmptyCampus short={short} onAdd={openAdd} onImport={importMap} />
-              )}
-            </>
-          )}
-        </ScrollView>
+          ) : null}
+        </View>
       </View>
 
       <Sheet visible={!!form} onClose={() => setForm(null)} title={form?.id ? 'Edit place' : 'Add campus location'}>
@@ -433,7 +759,32 @@ function CampusMapScreen({ school }: { school: Institution }) {
           />
         ) : null}
       </Sheet>
-    </Screen>
+    </Backdrop>
+  );
+}
+
+/** The floating button that takes the map out of full screen. */
+function ExitButton({ onPress }: { onPress: () => void }) {
+  const styles = useStyles();
+  const colors = useColors();
+  return (
+    <PressableScale scaleTo={0.94} onPress={onPress} accessibilityLabel="Exit full screen" hitSlop={4} style={styles.exit}>
+      <Icon name="collapse" size={18} color={colors.gold} />
+      <AppText variant="smallStrong">Exit</AppText>
+    </PressableScale>
+  );
+}
+
+function Notice({ text }: { text: string }) {
+  const styles = useStyles();
+  const colors = useColors();
+  return (
+    <View style={styles.notice}>
+      <Icon name="info" size={16} color={colors.gold} />
+      <AppText variant="small" style={styles.flex}>
+        {text}
+      </AppText>
+    </View>
   );
 }
 
@@ -468,7 +819,7 @@ function LocationPrompt({
     action = 'Turn on';
     onPress = onServices;
   } else if (access === 'undetermined') {
-    text = 'Allow location to see how far each place is and which way to walk.';
+    text = 'Allow location to see the way to each place, how far it is and how long the walk takes.';
     action = 'Allow';
   } else if (access === 'blocked') {
     text =
@@ -490,171 +841,6 @@ function LocationPrompt({
   );
 }
 
-function PlaceRow({ pin, meters, onPress }: { pin: CampusPin; meters: number | null; onPress: () => void }) {
-  const styles = useStyles();
-  const colors = useColors();
-  const info = categoryInfo(pin.category);
-  return (
-    <PressableScale
-      highlight
-      onPress={onPress}
-      accessibilityLabel={`${pin.name}, ${info.one}${meters !== null ? `, ${formatDistance(meters)} away` : ''}`}
-      style={styles.placeRow}>
-      <View style={[styles.placeIcon, { backgroundColor: info.color }]}>
-        <Icon name={info.icon} size={16} color="#FFFFFF" />
-      </View>
-      <View style={styles.flex}>
-        <AppText variant="bodyStrong" numberOfLines={1}>
-          {pin.name}
-        </AppText>
-        <AppText variant="small" numberOfLines={1}>
-          {pin.note || info.one}
-        </AppText>
-      </View>
-      {meters !== null ? (
-        <AppText variant="smallStrong" color={colors.gold}>
-          {formatDistance(meters)}
-        </AppText>
-      ) : null}
-      <Icon name="chevronRight" size={16} color={colors.textMuted} />
-    </PressableScale>
-  );
-}
-
-function PlaceCard({
-  pin,
-  fix,
-  heading,
-  access,
-  walking,
-  arrived,
-  onClose,
-  onWalk,
-  onAllow,
-  onEdit,
-  onShare,
-  onDelete,
-}: {
-  pin: CampusPin;
-  fix: LiveFix | null;
-  heading: number | null;
-  access: LocationAccess;
-  walking: boolean;
-  arrived: boolean;
-  onClose: () => void;
-  onWalk: () => void;
-  onAllow: () => void;
-  onEdit: () => void;
-  onShare: () => void;
-  onDelete: () => void;
-}) {
-  const styles = useStyles();
-  const colors = useColors();
-  const info = categoryInfo(pin.category);
-  return (
-    <Card style={styles.card}>
-      <View style={styles.row}>
-        <View style={[styles.placeIcon, styles.placeIconLarge, { backgroundColor: info.color }]}>
-          <Icon name={info.icon} size={20} color="#FFFFFF" />
-        </View>
-        <View style={styles.flex}>
-          <AppText variant="heading" numberOfLines={2}>
-            {pin.name}
-          </AppText>
-          <AppText variant="small">{info.one}</AppText>
-        </View>
-        <IconButton icon="close" label="Close place" onPress={onClose} size={34} />
-      </View>
-      {pin.note ? <AppText variant="small">{pin.note}</AppText> : null}
-      <Guidance pin={pin} fix={fix} heading={heading} access={access} arrived={arrived} onAllow={onAllow} />
-      {walking && !arrived ? (
-        <AppText variant="small" color={colors.textMuted}>
-          The gold line is the straight way there. Follow the paths and roads, and check the distance as you go.
-        </AppText>
-      ) : null}
-      <View style={styles.row}>
-        <GoldButton label={walking ? (arrived ? 'Done' : 'Stop') : 'Walk here'} icon={walking ? 'stop' : 'walk'} onPress={onWalk} style={styles.flex} />
-        <IconButton icon="edit" label="Edit place" onPress={onEdit} />
-        <IconButton icon="share" label="Share place" onPress={onShare} />
-        <IconButton icon="trash" label="Delete place" onPress={onDelete} color={colors.danger} />
-      </View>
-    </Card>
-  );
-}
-
-/** How far the place is and which way, turning with the phone when the compass is available. */
-function Guidance({
-  pin,
-  fix,
-  heading,
-  access,
-  arrived,
-  onAllow,
-}: {
-  pin: CampusPin;
-  fix: LiveFix | null;
-  heading: number | null;
-  access: LocationAccess;
-  arrived: boolean;
-  onAllow: () => void;
-}) {
-  const styles = useStyles();
-  const colors = useColors();
-  if (!fix) {
-    return (
-      <View style={styles.prompt}>
-        <Icon name="myLocation" size={18} color={colors.gold} />
-        <AppText variant="small" style={styles.flex}>
-          {access === 'granted'
-            ? 'Finding where you are…'
-            : access === 'unavailable'
-              ? 'Location isn’t available here, so distances can’t be shown.'
-              : 'Allow location to see how far it is and which way to walk.'}
-        </AppText>
-        {access === 'undetermined' || (access === 'blocked' && Platform.OS !== 'web') ? (
-          <Chip label={access === 'blocked' ? 'Settings' : 'Allow'} onPress={onAllow} />
-        ) : null}
-      </View>
-    );
-  }
-  const meters = distanceMeters(fix, pin);
-  if (arrived || hasArrived(meters, fix.accuracy)) {
-    return (
-      <View style={styles.prompt}>
-        <Icon name="checkCircle" size={22} color={colors.success} />
-        <AppText variant="bodyStrong" color={colors.success} style={styles.flex}>
-          You’re here
-        </AppText>
-      </View>
-    );
-  }
-  const bearing = bearingDegrees(fix, pin);
-  // With the compass the arrow turns with the phone; without it, it points as on the map (north up).
-  const angle = heading === null ? bearing : relativeAngle(bearing, heading);
-  return (
-    <View style={styles.guide}>
-      <View style={[styles.arrow, { transform: [{ rotate: `${Math.round(angle)}deg` }] }]} accessibilityLabel={`Head ${compassWord(bearing)}`}>
-        <Icon name="arrowUp" size={24} color={colors.onGold} />
-      </View>
-      <View style={styles.flex}>
-        <AppText variant="heading">
-          {formatDistance(meters)}
-          <AppText variant="small">{`  ·  about ${walkMinutes(meters)} min walk`}</AppText>
-        </AppText>
-        <AppText variant="small">
-          Head {compassWord(bearing)}
-          {heading !== null ? `: it’s ${turnHint(bearing, heading)}` : ''}
-        </AppText>
-        {fix.accuracy && fix.accuracy > 40 ? (
-          <AppText variant="small" color={colors.textMuted}>
-            GPS is rough here (within {Math.round(fix.accuracy)} m)
-          </AppText>
-        ) : null}
-      </View>
-    </View>
-  );
-}
-
 function EmptyCampus({ short, onAdd, onImport }: { short: string; onAdd: (preset?: Partial<PlaceDraft>) => void; onImport: () => void }) {
   const styles = useStyles();
   return (
@@ -662,8 +848,8 @@ function EmptyCampus({ short, onAdd, onImport }: { short: string; onAdd: (preset
       <AppText variant="caption">Your campus, your way</AppText>
       <AppText variant="heading">Map {short}</AppText>
       <AppText variant="small">
-        Pin your faculty, exam halls, the library, your hostel and the admin offices. They stay on this phone, work offline, and you can share them with
-        classmates.
+        Search finds the buildings OpenStreetMap knows on your campus. Pin your own places too: your faculty, exam halls, the library, your hostel and the
+        admin offices. They stay on this phone, work offline, and you can share them with classmates.
       </AppText>
       <GoldButton label="Add campus location" icon="plus" onPress={() => onAdd()} />
       <View style={styles.wrap}>
@@ -681,115 +867,29 @@ function EmptyCampus({ short, onAdd, onImport }: { short: string; onAdd: (preset
   );
 }
 
-function PlaceForm({
-  draft,
-  fix,
-  access,
-  onChange,
-  onAllow,
-  onPick,
-  onSave,
-}: {
-  draft: PlaceDraft;
-  fix: LiveFix | null;
-  access: LocationAccess;
-  onChange: (draft: PlaceDraft) => void;
-  onAllow: () => void;
-  onPick?: () => void;
-  onSave: () => void;
-}) {
-  const styles = useStyles();
-  const colors = useColors();
-  const set = (patch: Partial<PlaceDraft>) => onChange({ ...draft, ...patch });
-  const point = pointOf(draft, fix);
-  const ready = !!draft.name.trim() && !!point;
-
-  let whereText: string;
-  if (draft.where === 'here') {
-    whereText = fix
-      ? `Where you are now: ${formatCoordinates(fix)}${fix.accuracy ? ` (within ${Math.round(fix.accuracy)} m)` : ''}. Stand at the entrance for the best pin.`
-      : access === 'granted'
-        ? 'Finding where you are…'
-        : access === 'unavailable'
-          ? 'Location isn’t available here. Pick the spot or type its coordinates.'
-          : 'Allow location to pin where you are standing.';
-  } else if (draft.where === 'typed') {
-    whereText = point ? `That's ${formatCoordinates(point)}.` : 'Type the latitude, then the longitude, like 6.5158, 3.3896 (from any maps app).';
-  } else {
-    whereText = point ? `${draft.where === 'saved' ? 'Where it is now' : 'The spot you picked'}: ${formatCoordinates(point)}.` : 'Pick the spot on the map.';
-  }
-
-  return (
-    <>
-      <ScrollView style={styles.form} contentContainerStyle={styles.formContent} keyboardShouldPersistTaps="handled">
-        {!draft.id ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-            {COMMON_PLACES.map((place) => (
-              <Chip key={place.name} label={place.name} selected={draft.name === place.name} onPress={() => set({ name: place.name, category: place.category })} />
-            ))}
-          </ScrollView>
-        ) : null}
-        <TextField
-          placeholder="Name, like Faculty of Science or LT 1"
-          value={draft.name}
-          onChangeText={(name) => set({ name })}
-          maxLength={MAX_NAME}
-          accessibilityLabel="Place name"
-        />
-        <AppText variant="caption">Kind of place</AppText>
-        <View style={styles.wrap}>
-          {CAMPUS_CATEGORIES.map((c) => (
-            <Chip key={c.value} label={c.label} icon={c.icon} selected={draft.category === c.value} onPress={() => set({ category: c.value })} />
-          ))}
-        </View>
-        <AppText variant="caption">Where is it?</AppText>
-        <View style={styles.wrap}>
-          {draft.id ? <Chip label="Leave it where it is" selected={draft.where === 'saved'} onPress={() => set({ where: 'saved' })} /> : null}
-          {access !== 'unavailable' ? <Chip label="Where I am now" icon="myLocation" selected={draft.where === 'here'} onPress={() => set({ where: 'here' })} /> : null}
-          {draft.where === 'picked' ? <Chip label="The spot I picked" icon="pin" selected onPress={() => {}} /> : null}
-          <Chip label="Type coordinates" selected={draft.where === 'typed'} onPress={() => set({ where: 'typed' })} />
-        </View>
-        <AppText variant="small" color={point ? colors.text : colors.textMuted}>
-          {whereText}
-        </AppText>
-        {draft.where === 'here' && !fix && (access === 'undetermined' || (access === 'blocked' && Platform.OS !== 'web')) ? (
-          <GhostButton label={access === 'blocked' ? 'Open settings' : 'Allow location'} icon="myLocation" onPress={onAllow} />
-        ) : null}
-        {draft.where === 'typed' ? (
-          <TextField
-            placeholder="6.5158, 3.3896"
-            value={draft.typed}
-            onChangeText={(typed) => set({ typed })}
-            keyboardType="numbers-and-punctuation"
-            autoCorrect={false}
-            accessibilityLabel="Coordinates: latitude, longitude"
-          />
-        ) : null}
-        {onPick ? <GhostButton label={draft.where === 'picked' ? 'Pick again on the map' : 'Pick the spot on the map'} icon="map" onPress={onPick} /> : null}
-        <TextField
-          placeholder="Note: floor, landmark, opening hours (optional)"
-          value={draft.note}
-          onChangeText={(note) => set({ note })}
-          maxLength={MAX_NOTE}
-          multiline
-          inputStyle={styles.noteInput}
-          accessibilityLabel="Note"
-        />
-      </ScrollView>
-      <GoldButton label={draft.id ? 'Save changes' : 'Save place'} icon="check" disabled={!ready} onPress={onSave} style={styles.save} />
-    </>
-  );
-}
-
 const useStyles = createStyles((c) => ({
   flex: { flex: 1 },
   center: { textAlign: 'center' },
-  body: { flex: 1, gap: Spacing.sm, paddingTop: Spacing.xs },
+  body: { flex: 1, gap: Spacing.sm, paddingTop: Spacing.xs, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
+  bodyFull: { flex: 1 },
+  searchRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, marginHorizontal: Spacing.lg },
+  searchFloat: { position: 'absolute', flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, zIndex: 3 },
+  raised: { boxShadow: c.shadowRaised },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   chipStrip: { flexGrow: 0 },
-  chips: { gap: Spacing.sm },
-  mapBox: { flex: 1, minHeight: 220, borderRadius: Radius.lg, overflow: 'hidden', borderWidth: 1, borderColor: c.border, backgroundColor: c.surface },
+  chips: { gap: Spacing.sm, paddingHorizontal: Spacing.lg },
+  mapBox: {
+    flex: 1,
+    minHeight: 220,
+    marginHorizontal: Spacing.lg,
+    borderRadius: Radius.lg,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: c.border,
+    backgroundColor: c.surface,
+  },
+  mapFull: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: c.surface },
   mapButtons: { position: 'absolute', top: Spacing.sm, right: Spacing.sm, gap: Spacing.sm },
   mapButton: {
     width: 42,
@@ -803,31 +903,44 @@ const useStyles = createStyles((c) => ({
     boxShadow: c.shadowCard,
   },
   mapButtonOn: { backgroundColor: c.goldFill, borderColor: c.goldFill },
+  expand: {
+    position: 'absolute',
+    top: Spacing.sm,
+    left: Spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    height: 36,
+    paddingHorizontal: Spacing.md,
+    borderRadius: Radius.pill,
+    backgroundColor: c.surface,
+    borderWidth: 1,
+    borderColor: c.border,
+    boxShadow: c.shadowCard,
+  },
+  exit: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    height: 48,
+    paddingHorizontal: Spacing.md,
+    borderRadius: Radius.pill,
+    backgroundColor: c.surfaceRaised,
+    borderWidth: 1,
+    borderColor: c.border,
+    boxShadow: c.shadowRaised,
+  },
   cross: { position: 'absolute', top: '50%', left: '50%', width: 48, height: 48, marginLeft: -24, marginTop: -24, alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' },
   crossH: { position: 'absolute', width: 48, height: 3, borderRadius: 2, backgroundColor: c.goldFill, boxShadow: '0 0 2px rgba(0,0,0,0.6)' },
   crossV: { position: 'absolute', width: 3, height: 48, borderRadius: 2, backgroundColor: c.goldFill, boxShadow: '0 0 2px rgba(0,0,0,0.6)' },
   crossDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#FFFFFF', borderWidth: 2, borderColor: c.goldFill },
   panelScroll: { flexGrow: 0 },
-  panel: { gap: Spacing.sm, paddingBottom: Spacing.sm },
+  panel: { gap: Spacing.sm, paddingBottom: Spacing.sm, paddingHorizontal: Spacing.lg },
   notice: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, padding: Spacing.md, borderRadius: Radius.md, backgroundColor: c.goldSoft },
+  noticeFloat: { position: 'absolute', right: 70, zIndex: 3 },
   prompt: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   card: { gap: Spacing.sm },
-  placeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-    padding: Spacing.md,
-    borderRadius: Radius.md,
-    backgroundColor: c.surface,
-    borderWidth: 1,
-    borderColor: c.border,
-  },
-  placeIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  placeIconLarge: { width: 44, height: 44, borderRadius: 22 },
-  guide: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
-  arrow: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: c.goldFill },
-  form: { flexGrow: 0 },
-  formContent: { gap: Spacing.md, paddingBottom: Spacing.sm },
-  noteInput: { minHeight: 64, textAlignVertical: 'top' },
-  save: { marginTop: Spacing.sm },
+  scrim: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: c.background, opacity: 0.85, zIndex: 2, pointerEvents: 'none' },
+  barFloat: { position: 'absolute', zIndex: 3 },
+  resultsFloat: { position: 'absolute', left: Spacing.lg, right: Spacing.lg, zIndex: 4 },
 }));

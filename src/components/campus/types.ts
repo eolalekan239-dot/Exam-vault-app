@@ -2,6 +2,8 @@ import type { Ref } from 'react';
 
 import type { LiveFix } from '@/hooks/use-live-location';
 import type { CampusPin } from '@/store/types';
+import type { Destination } from '@/utils/campus-places';
+import type { RouteKind } from '@/utils/campus-route';
 import type { GeoPoint, MapRegion } from '@/utils/geo';
 
 export type CampusMapHandle = {
@@ -9,21 +11,37 @@ export type CampusMapHandle = {
   focus(point: GeoPoint, delta?: number): void;
   /** Shows all the points. */
   fit(points: GeoPoint[]): void;
+  /** Keeps a point (the walking student) in the middle, without changing the zoom. */
+  follow(point: GeoPoint): void;
   /** The point under the centre of the map, where the picking cross is; null on the plan view. */
   centre(): GeoPoint | null;
+  /** How many metres the map shows from top to bottom; null on the plan view. */
+  span(): number | null;
 };
+
+export type MapPadding = { top: number; right: number; bottom: number; left: number };
 
 export type CampusMapProps = {
   ref?: Ref<CampusMapHandle>;
   pins: CampusPin[];
+  /** Places from the campus map data to show as markers too (a category the student picked). */
+  places?: Destination[];
+  /** Where the student is going, when it isn't one of their pins: it gets its own marker. */
+  destination?: Destination | null;
   selectedId?: string;
   user: LiveFix | null;
-  /** A straight line from the student to the place they're walking to. */
-  route: [GeoPoint, GeoPoint] | null;
+  /** The way to walk, from the student to the destination. */
+  route: GeoPoint[] | null;
+  /** Along the paths (a solid line), or the straight line (dashed). */
+  routeKind?: RouteKind;
   initialRegion: MapRegion;
   satellite: boolean;
   /** The phone's own blue dot (needs location permission). */
   showsUser: boolean;
+  /** Room taken by controls floating over the map, so fitted points stay clear of them. */
+  padding?: MapPadding;
   onSelect(id: string | undefined): void;
   onLongPress(point: GeoPoint): void;
+  /** The student dragged the map (stop following them). */
+  onPan?(): void;
 };

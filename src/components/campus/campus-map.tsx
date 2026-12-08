@@ -31,7 +31,22 @@ export function CampusMap(props: CampusMapProps) {
   return MAPS_READY ? <NativeMap {...props} /> : <CampusPlot {...props} />;
 }
 
-function NativeMap({ ref, pins, selectedId, route, initialRegion, satellite, showsUser, onSelect, onLongPress }: CampusMapProps) {
+function NativeMap({
+  ref,
+  pins,
+  places,
+  destination,
+  selectedId,
+  route,
+  routeKind = 'straight',
+  initialRegion,
+  satellite,
+  showsUser,
+  padding,
+  onSelect,
+  onLongPress,
+  onPan,
+}: CampusMapProps) {
   const map = useRef<MapView>(null);
   const region = useRef<Region>(initialRegion);
   /** When a pin was last tapped: the map's own tap that follows it shouldn't clear the selection. */
@@ -47,15 +62,26 @@ function NativeMap({ ref, pins, selectedId, route, initialRegion, satellite, sho
       return {
         focus,
         fit(points) {
+          const pad = padding;
           if (points.length === 1) focus(points[0]);
-          else if (points.length > 1) map.current?.fitToCoordinates(points.map(toLatLng), { edgePadding: { top: 70, right: 70, bottom: 70, left: 70 }, animated: true });
+          else if (points.length > 1) {
+            map.current?.fitToCoordinates(points.map(toLatLng), {
+              edgePadding: { top: 70 + (pad?.top ?? 0), right: 60 + (pad?.right ?? 0), bottom: 70 + (pad?.bottom ?? 0), left: 60 + (pad?.left ?? 0) },
+              animated: true,
+            });
+          }
+        },
+        follow(point) {
+          map.current?.animateCamera({ center: toLatLng(point) }, { duration: 600 });
         },
         centre: () => ({ lat: region.current.latitude, lon: region.current.longitude }),
+        span: () => region.current.latitudeDelta * 111_320,
       };
     },
-    [],
+    [padding],
   );
 
+  const extra = (places ?? []).filter((p) => p.id !== destination?.id);
   return (
     <MapView
       ref={map}
@@ -66,9 +92,11 @@ function NativeMap({ ref, pins, selectedId, route, initialRegion, satellite, sho
       showsMyLocationButton={false}
       showsCompass
       toolbarEnabled={false}
+      mapPadding={padding}
       onRegionChangeComplete={(next) => {
         region.current = next;
       }}
+      onPanDrag={onPan}
       onPress={(e) => {
         if (e.nativeEvent.action === 'marker-press' || Date.now() - markerTapAt.current < 500) return;
         onSelect(undefined);
@@ -83,14 +111,55 @@ function NativeMap({ ref, pins, selectedId, route, initialRegion, satellite, sho
           description={categoryInfo(pin.category).one}
           pinColor={categoryInfo(pin.category).color}
           opacity={selectedId && pin.id !== selectedId ? 0.55 : 1}
-          zIndex={pin.id === selectedId ? 2 : 1}
+          zIndex={pin.id === selectedId ? 3 : 2}
           onPress={() => {
             markerTapAt.current = Date.now();
             onSelect(pin.id);
           }}
         />
       ))}
-      {route ? <Polyline coordinates={route.map(toLatLng)} strokeColor={ROUTE_COLOR} strokeWidth={4} lineDashPattern={[10, 8]} /> : null}
+      {extra.map((place) => (
+        <Marker
+          key={place.id}
+          identifier={place.id}
+          coordinate={toLatLng(place)}
+          title={place.name}
+          description={place.kind}
+          pinColor={categoryInfo(place.category).color}
+          opacity={selectedId && place.id !== selectedId ? 0.45 : 0.85}
+          zIndex={1}
+          onPress={() => {
+            markerTapAt.current = Date.now();
+            onSelect(place.id);
+          }}
+        />
+      ))}
+      {destination && !destination.saved ? (
+        <Marker
+          key={`goal-${destination.id}`}
+          identifier={destination.id}
+          coordinate={toLatLng(destination)}
+          title={destination.name}
+          description={destination.kind}
+          pinColor={categoryInfo(destination.category).color}
+          zIndex={4}
+          onPress={() => {
+            markerTapAt.current = Date.now();
+            onSelect(destination.id);
+          }}
+        />
+      ) : null}
+      {route && route.length > 1 ? (
+        <Polyline
+          coordinates={route.map(toLatLng)}
+          strokeColor={ROUTE_COLOR}
+          strokeWidth={routeKind === 'paths' ? 6 : 4}
+          lineDashPattern={routeKind === 'paths' ? undefined : [10, 8]}
+          lineCap="round"
+          lineJoin="round"
+          zIndex={5}
+        />
+      ) : null}
     </MapView>
   );
 }
