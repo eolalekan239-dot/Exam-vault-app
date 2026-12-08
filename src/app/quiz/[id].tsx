@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AskAiButton, AskAiInline } from '@/components/ai';
 import { Icon } from '@/components/icon';
 import { ProgressBar, Reveal, revealEntering, ScoreRing, stepEntering, stepExiting, useShake } from '@/components/motion';
 import { QuizOption, type OptionState } from '@/components/quiz-option';
@@ -12,6 +13,7 @@ import { AppText } from '@/components/text';
 import { Card, EmptyState, GhostButton, GoldButton } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { getCourse, getQuiz } from '@/data/catalog';
+import type { AiFocus } from '@/services/ai/types';
 import { useStore } from '@/store/app-store';
 import { haptic } from '@/utils/haptics';
 import { openPortal } from '@/utils/portal';
@@ -105,7 +107,13 @@ export default function QuizScreen() {
               <Card>
                 <View style={styles.reviewHead}>
                   <Icon name={right ? 'checkCircle' : 'wrong'} size={18} color={right ? colors.success : colors.danger} />
-                  <AppText variant="smallStrong">Question {i + 1}</AppText>
+                  <AppText variant="smallStrong" style={styles.grow}>
+                    Question {i + 1}
+                  </AppText>
+                  <AskAiButton
+                    focus={{ kind: 'quiz', courseId: course.id, index: order[i], position: `${i + 1} of ${items.length}`, chosen: answer, revealed: true }}
+                    size={34}
+                  />
                 </View>
                 <AppText variant="body">{item.q}</AppText>
                 {!right ? <AppText variant="small" color={colors.danger}>Your answer: {item.o[answer]}</AppText> : null}
@@ -123,6 +131,15 @@ export default function QuizScreen() {
   const item = items[order[step]];
   const isLast = step === items.length - 1;
   const correct = picked === item.k;
+  // What ExamVault AI sees: the answer only once it's submitted.
+  const focus: AiFocus = {
+    kind: 'quiz',
+    courseId: course.id,
+    index: order[step],
+    position: `${step + 1} of ${items.length}`,
+    chosen: submitted && picked !== null ? picked : undefined,
+    revealed: submitted,
+  };
 
   const stateFor = (i: number): OptionState => {
     if (!submitted) return picked === i ? 'selected' : 'idle';
@@ -160,6 +177,7 @@ export default function QuizScreen() {
             title="Quiz Mode"
             subtitle={course.code}
             backIcon="close"
+            ai={focus}
             right={
               <AppText variant="smallStrong" color={colors.textSecondary}>
                 {step + 1}/{items.length}
@@ -198,6 +216,7 @@ export default function QuizScreen() {
                     <AppText variant="mono">{line}</AppText>
                   </Animated.View>
                 ))}
+                <AskAiInline label="Explain it with ExamVault AI" prompt="Explain this question step by step." focus={focus} />
               </Card>
             </Animated.View>
           ) : null}
@@ -222,6 +241,7 @@ const useStyles = createStyles((c) => ({
   good: { borderColor: c.success },
   bad: { borderColor: c.borderStrong },
   reviewHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  grow: { flex: 1 },
   results: { alignItems: 'center', gap: Spacing.sm, paddingVertical: Spacing.lg },
   actions: { gap: Spacing.md },
   footer: {

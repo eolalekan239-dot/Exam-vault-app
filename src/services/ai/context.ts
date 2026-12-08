@@ -1,0 +1,303 @@
+/**
+ * What ExamVault AI is told about the moment: the context message the app adds after each
+ * question (time, screen, student) and the <on_screen> block for what the student is looking at.
+ */
+import { getCourse, getKeyPoints, getQuiz } from '@/data/catalog';
+import { getInstitution, kindOf, placeOf, websiteOf } from '@/data/institutions';
+import type { AiFocus } from '@/services/ai/types';
+import { readNewsCache } from '@/services/newsSync';
+import { loadQuestions, starterPack, subjectName, type BankQuestion } from '@/services/questionBank';
+import type { AppData, PackMeta } from '@/store/types';
+import { MONTHS } from '@/utils/calendar';
+import { levelText } from '@/utils/profile';
+import { itemText, kindInfo } from '@/utils/storefront';
+
+const LETTERS = ['A', 'B', 'C', 'D', 'E'];
+const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+/** On-screen material is cut here: enough to discuss, small enough to keep chats quick. */
+const MAX_FOCUS = 12_000;
+
+/* ------------------------------------------------------------ screens */
+
+const SCREENS: [RegExp, string][] = [
+  [/^\/$/, 'Home'],
+  [/^\/questions/, 'Past questions'],
+  [/^\/school-hub/, 'School Hub'],
+  [/^\/vault/, 'My Vault'],
+  [/^\/feed/, 'Campus feed'],
+  [/^\/cbt\/exam/, 'CBT practice session'],
+  [/^\/cbt\/packs/, 'Question packs'],
+  [/^\/cbt\/search/, 'Question search'],
+  [/^\/cbt\/aggregate/, 'Admission aggregate calculator'],
+  [/^\/cbt\/combination/, 'UTME subject combination checker'],
+  [/^\/cbt/, 'CBT practice'],
+  [/^\/cgpa/, 'CGPA calculator'],
+  [/^\/timetable/, 'Timetable'],
+  [/^\/calendar/, 'Study calendar'],
+  [/^\/reading/, 'Reading timer'],
+  [/^\/notes\/.+/, 'A note'],
+  [/^\/notes/, 'Notes'],
+  [/^\/campus/, 'Campus map'],
+  [/^\/storefront\/edit/, 'Publishing to the storefront'],
+  [/^\/storefront\/.+/, 'A storefront page'],
+  [/^\/storefront/, 'Course storefront'],
+  [/^\/article/, 'A school news story'],
+  [/^\/course\/.+/, 'A course page'],
+  [/^\/quiz\/.+/, 'A course practice quiz'],
+  [/^\/pg/, 'PG and research tools'],
+  [/^\/settings/, 'Settings'],
+  [/^\/notifications/, 'Notification settings'],
+  [/^\/portal-data/, 'Portal data'],
+  [/^\/page\/.+/, 'A campus page'],
+  [/^\/post\/create/, 'Writing a post'],
+  [/^\/school\/.+/, 'A school'],
+];
+
+/** A short name for the screen at this path, for the student and for Claude. */
+export function screenLabel(pathname: string | undefined) {
+  if (!pathname) return 'ExamVault';
+  return SCREENS.find(([pattern]) => pattern.test(pathname))?.[1] ?? 'ExamVault';
+}
+
+/* ------------------------------------------------------------ context message */
+
+function pad(n: number) {
+  return String(n).padStart(2, '0');
+}
+
+/** "Monday 7 December 2026, 14:05 (UTC+1)" in the phone's own time zone. */
+export function describeTime(now: Date) {
+  const offset = -now.getTimezoneOffset();
+  const sign = offset >= 0 ? '+' : '-';
+  const hours = Math.floor(Math.abs(offset) / 60);
+  const minutes = Math.abs(offset) % 60;
+  const zone = `UTC${sign}${hours}${minutes ? `:${pad(minutes)}` : ''}`;
+  return `${DAY_NAMES[now.getDay()]} ${now.getDate()} ${MONTHS[now.getMonth()]} ${now.getFullYear()}, ${pad(now.getHours())}:${pad(now.getMinutes())} (${zone})`;
+}
+
+const clip = (text: string | undefined, max: number) => {
+  const value = (text ?? '').replace(/\s+/g, ' ').trim();
+  return value.length > max ? `${value.slice(0, max - 1)}…` : value;
+};
+
+function schoolLine(id: string | undefined) {
+  const school = getInstitution(id);
+  if (!school) return undefined;
+  return `${school.name}${school.acronym ? ` (${school.acronym})` : ''}, a ${kindOf(school).toLowerCase()} in ${placeOf(school)}`;
+}
+
+/** The context message the app sends after each of the student's messages. Only app facts. */
+export function contextMessage(data: AppData, now: Date, screen: string) {
+  const { profile } = data;
+  const lines = [`Context from the ExamVault app:`, `- Now: ${describeTime(now)}`, `- Opened from: ${screen}`];
+  const who = [clip(profile.name, 60) || 'name not set', profile.role === 'lecturer' ? 'lecturer' : 'student'];
+  if (profile.level) who.push(levelText(profile.level));
+  if (profile.department) who.push(clip(profile.department, 80));
+  lines.push(`- User: ${who.join(', ')}`);
+  const own = schoolLine(profile.schoolId);
+  lines.push(`- Their school: ${own ?? 'not chosen yet'}`);
+  const active = data.activeSchoolId && data.activeSchoolId !== profile.schoolId ? schoolLine(data.activeSchoolId) : undefined;
+  if (active) lines.push(`- School the app is following (news, campus map, portal): ${active}`);
+  const counts = [
+    `${data.notes.length} notes`,
+    `${data.calendar.filter((e) => !e.done).length} calendar items`,
+    `${data.timetable.length} timetable classes`,
+    `${data.cgpa.semesters.length} CGPA semesters`,
+    `${data.packs.length + 1} question packs`,
+    `${data.storefront.length} storefront pages`,
+  ];
+  lines.push(`- On the phone: ${counts.join(', ')}`);
+  return lines.join('\n');
+}
+
+/* ------------------------------------------------------------ what's on screen */
+
+export type FocusContent = { label: string; text: string };
+
+/** Where a pack came from, said plainly, so Claude knows how far to trust it. */
+export function packSource(pack: PackMeta | undefined) {
+  switch (pack?.source) {
+    case 'bundled':
+      return 'the starter pack that ships with ExamVault';
+    case 'written':
+      return 'a pack the student wrote';
+    case 'aloc':
+      return 'the ALOC past-questions service';
+    case 'store':
+      return `a classmate's shared pack${pack.origin ? ` by ${clip(pack.origin, 60)}` : ''}`;
+    case 'url':
+    case 'file':
+      return 'a pack the student imported from a file or link';
+    default:
+      return 'a question pack';
+  }
+}
+
+export function packsOf(data: AppData): PackMeta[] {
+  return [starterPack().meta, ...data.packs];
+}
+
+/** A question written out in full, with the answer only when `withAnswer`. */
+export function questionText(q: BankQuestion, withAnswer: boolean) {
+  const lines: string[] = [];
+  const about = [subjectName(q.subject), q.topic, q.exam && q.year ? `${q.exam.toUpperCase()} ${q.year}` : q.year ? String(q.year) : undefined];
+  lines.push(about.filter(Boolean).join(' · '));
+  if (q.passage) lines.push(`Passage: ${q.passage}`);
+  lines.push(q.q);
+  q.o.forEach((option, i) => lines.push(`${LETTERS[i]}. ${option}`));
+  if (q.image) lines.push('(This question has a diagram, which you can\'t see.)');
+  if (withAnswer) {
+    lines.push(`Correct answer: ${LETTERS[q.k] ?? '?'}`);
+    if (q.s?.length) lines.push(`Explanation given: ${q.s.join(' ')}`);
+  }
+  return lines.join('\n');
+}
+
+function wrap(kind: string, source: string, body: string) {
+  const text = body.length > MAX_FOCUS ? `${body.slice(0, MAX_FOCUS)}…\n(cut short)` : body;
+  return `<on_screen kind="${kind}" source="${source}">\n${text}\n</on_screen>`;
+}
+
+function answerState(chosen: number | undefined, revealed: boolean | undefined, key: number) {
+  if (chosen !== undefined) {
+    const mark = chosen === key ? 'right' : 'wrong';
+    return `The student chose ${LETTERS[chosen] ?? '?'} (${mark}).`;
+  }
+  if (revealed) return 'The student has seen the answer.';
+  return "The student hasn't answered yet: lead with a hint unless they ask for the answer.";
+}
+
+/** Reads what the student is looking at, as a block for their message and a label for the chat. */
+export async function describeFocus(focus: AiFocus, data: AppData): Promise<FocusContent | null> {
+  switch (focus.kind) {
+    case 'question': {
+      const pack = packsOf(data).find((p) => p.id === focus.packId);
+      const question = (await loadQuestions(focus.packId)).find((q) => q.id === focus.questionId);
+      if (!question) return null;
+      const shown = focus.chosen !== undefined || !!focus.revealed;
+      const body = [
+        `Practice question${focus.position ? ` ${focus.position}` : ''} from "${clip(pack?.title, 80)}"`,
+        questionText(question, shown),
+        answerState(focus.chosen, focus.revealed, question.k),
+      ].join('\n');
+      return { label: `${subjectName(question.subject)} question${focus.position ? ` ${focus.position}` : ''}`, text: wrap('practice question', packSource(pack), body) };
+    }
+    case 'quiz': {
+      const course = getCourse(focus.courseId);
+      const item = getQuiz(focus.courseId)[focus.index];
+      if (!course || !item) return null;
+      const shown = focus.chosen !== undefined || !!focus.revealed;
+      const number = focus.position ?? String(focus.index + 1);
+      const lines = [`Practice quiz question ${number} for ${course.code}: ${course.title}`, item.q];
+      item.o.forEach((option, i) => lines.push(`${LETTERS[i]}. ${option}`));
+      if (shown) {
+        lines.push(`Correct answer: ${LETTERS[item.k]}`);
+        if (item.s.length) lines.push(`Worked solution given: ${item.s.join(' ')}`);
+      }
+      lines.push(answerState(focus.chosen, focus.revealed, item.k));
+      return { label: `${course.code} quiz question ${number}`, text: wrap('course quiz question', 'ExamVault practice quiz', lines.join('\n')) };
+    }
+    case 'news': {
+      const cache = await readNewsCache(focus.schoolId);
+      const item = cache?.items.find((i) => i.id === focus.id);
+      if (!item) return null;
+      const school = getInstitution(focus.schoolId);
+      const story = item.blocks?.length
+        ? item.blocks.map((b) => ('text' in b ? (b.t === 'li' ? `- ${b.text}` : b.text) : '')).filter(Boolean).join('\n')
+        : `${item.excerpt}\n(Only the summary was downloaded.)`;
+      const date = item.date ? new Date(item.date).toDateString() : 'no date';
+      return {
+        label: `News: ${clip(item.title, 48)}`,
+        text: wrap('news story', `${school?.acronym || school?.name || 'school'} website`, `${item.title}\nPublished: ${date}\nLink: ${item.link}\n\n${story}`),
+      };
+    }
+    case 'storefront': {
+      const item = data.storefront.find((i) => i.id === focus.id);
+      if (!item) return null;
+      let body = itemText(item);
+      if (item.kind === 'pack' && item.packId) {
+        const questions = await loadQuestions(item.packId);
+        body += `\n\nPack id ${item.packId}, ${questions.length} questions. The first few:\n\n${questions
+          .slice(0, 5)
+          .map((q, i) => `${i + 1}. ${questionText(q, true)}`)
+          .join('\n\n')}`;
+      }
+      const source = item.imported ? `a page shared by ${clip(item.author, 60) || 'a classmate'}` : 'a page the student published';
+      return { label: `${kindInfo(item.kind).one}: ${clip(item.title, 40)}`, text: wrap('storefront page', source, body) };
+    }
+    case 'note': {
+      const note = data.notes.find((n) => n.id === focus.id);
+      if (!note) return null;
+      const title = note.title.trim() || 'Untitled note';
+      const body = `Note: ${title}${note.courseCode ? ` (${note.courseCode})` : ''}\nNote id: ${note.id}\n\n${note.body}`;
+      return { label: `Note: ${clip(title, 40)}`, text: wrap('note', "the student's own note", body) };
+    }
+    case 'course': {
+      const course = getCourse(focus.id);
+      if (!course) return null;
+      const topics = getKeyPoints(course.id).map((t) => `- ${t.topic}: ${t.points.slice(0, 3).map((p) => p.t).join('; ')}`);
+      const papers = course.papers.map((p) => p.label).join(', ');
+      const body = [
+        `${course.code}: ${course.title} (catalogue id ${course.id})`,
+        `${course.department}, ${course.faculty}. ${course.level ? `${course.level} level` : ''} ${course.semester} semester.`.trim(),
+        `${course.quiz} practice quiz questions in the app. ${course.free ? 'Free key points.' : ''}`.trim(),
+        papers ? `Past papers on examvault.com.ng (paid, open on the website): ${papers}` : 'No past papers listed on the website yet.',
+        topics.length ? `Key points by topic:\n${topics.join('\n')}` : '',
+      ].filter(Boolean);
+      return { label: `${course.code}: ${clip(course.title, 36)}`, text: wrap('course page', 'ExamVault catalogue', body.join('\n')) };
+    }
+    case 'school': {
+      const school = getInstitution(focus.id);
+      if (!school) return null;
+      const site = websiteOf(school);
+      const body = `${schoolLine(school.id)}.\nWebsite: ${site || 'not confirmed'}`;
+      return { label: school.acronym || clip(school.name, 40), text: wrap('school', 'ExamVault school directory', body) };
+    }
+  }
+}
+
+/* ------------------------------------------------------------ suggestions */
+
+/** Questions to start with, for what's on screen or the screen itself. */
+export function suggestionsFor(focus: AiFocus | undefined, screen: string): string[] {
+  switch (focus?.kind) {
+    case 'question':
+    case 'quiz':
+      return focus.chosen !== undefined || focus.revealed
+        ? ['Explain the answer step by step', 'Why are the other options wrong?', 'Give me a similar question']
+        : ['Give me a hint', 'Explain the topic behind this question', 'Show me the full answer'];
+    case 'news':
+      return ['Summarise this story', 'What does this mean for me?', 'Add any dates to my calendar'];
+    case 'storefront':
+      return ['Summarise this page', 'Quiz me on this', 'Turn this into a short note'];
+    case 'note':
+      return ['Quiz me on this note', 'What is missing from this note?', 'Turn this into a study guide'];
+    case 'course':
+      return ['Make a study plan for this course', 'Quiz me on this course', 'Explain the hardest topic simply'];
+    case 'school':
+      return ['What should I know about this school?', 'How do I check their admission news?'];
+  }
+  switch (screen) {
+    case 'CGPA calculator':
+      return ['What GPA do I need to reach my target?', 'Which courses pulled my CGPA down?', 'Set my target CGPA'];
+    case 'Timetable':
+      return ["What's my next class?", 'Find free time to read this week', 'Add a class to my timetable'];
+    case 'Study calendar':
+      return ["What's due this week?", 'Plan my revision before my next exam', 'Add a test to my calendar'];
+    case 'Reading timer':
+      return ['How did my reading go this week?', 'Set a realistic daily reading goal', 'Plan a reading marathon'];
+    case 'CBT practice':
+    case 'Question packs':
+      return ['Which subject am I weakest in?', 'Write me a 10-question practice pack', 'How should I prepare for the UTME?'];
+    case 'Notes':
+      return ['Quiz me on my latest note', 'Summarise my notes for one course'];
+    case 'Course storefront':
+      return ["What's in my storefront?", 'Write a study guide for one of my courses'];
+    case 'Campus map':
+      return ['Which campus places have I saved?', 'Plan my route between classes today'];
+    case 'School Hub':
+      return ['How do I check my result online?', 'What does my school have in the app?'];
+    default:
+      return ['Plan my study week', "What's due soon?", 'Quiz me on one of my courses'];
+  }
+}

@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
+import { AskAiInline } from '@/components/ai';
 import { CopyButton } from '@/components/copy-button';
 import { Reveal } from '@/components/motion';
 import { Screen, StackHeader } from '@/components/screen';
@@ -97,6 +98,7 @@ function Viewer({ item, added }: { item: StoreItem; added?: string }) {
         <StackHeader
           title={info.one}
           subtitle={item.courseCode}
+          ai={{ kind: 'storefront', id: item.id }}
           right={
             <View style={styles.actions}>
               {own ? (
@@ -140,6 +142,7 @@ function Viewer({ item, added }: { item: StoreItem; added?: string }) {
       </Reveal>
 
       <Reveal index={2} style={styles.buttons}>
+        <AskAiInline label={item.kind === 'pack' ? 'Go through it with ExamVault AI' : 'Study it with ExamVault AI'} focus={{ kind: 'storefront', id: item.id }} />
         <ShareButton label="Share with classmates" icon="share" onPress={share} />
         <View style={styles.row}>
           <GhostButton label="Save to my notes" icon="note" onPress={saveToNotes} style={styles.flex} />

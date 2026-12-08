@@ -51,12 +51,13 @@ export type Block = { type: 'h1' | 'h2' | 'bullet' | 'number' | 'p'; text: strin
 /**
  * The page's text as blocks to lay out: "# Heading", "## Smaller heading", "- point" or
  * "* point", "1. step", and paragraphs (lines that run on are joined; a blank line ends one).
+ * `joiner` joins a paragraph's lines: a space for pages, a line break for chat answers.
  */
-export function bodyBlocks(body: string): Block[] {
+export function bodyBlocks(body: string, joiner = ' '): Block[] {
   const blocks: Block[] = [];
   let paragraph: string[] = [];
   const flush = () => {
-    if (paragraph.length) blocks.push({ type: 'p', text: paragraph.join(' ') });
+    if (paragraph.length) blocks.push({ type: 'p', text: paragraph.join(joiner) });
     paragraph = [];
   };
   for (const raw of body.split(/\r?\n/)) {

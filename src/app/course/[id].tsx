@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AskAiInline } from '@/components/ai';
 import { Icon } from '@/components/icon';
 import { KeyPointsList } from '@/components/key-points';
 import { AmbientRipples, Reveal, usePop } from '@/components/motion';
@@ -58,6 +59,7 @@ export default function CourseScreen() {
           <StackHeader
             title={course.code}
             subtitle={track?.short}
+            ai={{ kind: 'course', id: course.id }}
             right={
               <Animated.View style={bookmark.style}>
                 <IconButton
@@ -108,6 +110,7 @@ export default function CourseScreen() {
                   Key points from the {track?.curriculum ?? 'official'} syllabus. Free for everyone.
                 </AppText>
                 <KeyPointsList topics={topics} />
+                <AskAiInline label="Study this course with ExamVault AI" focus={{ kind: 'course', id: course.id }} />
               </>
             ) : (
               <EmptyState

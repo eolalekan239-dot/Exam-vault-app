@@ -6,6 +6,7 @@ The mobile app for [examvault.com.ng](https://www.examvault.com.ng/), built with
 - **School Hub**: every Nigerian university, polytechnic and college of education (799 schools), with instant search by acronym, name, town or state, and filters for each kind of school. Your school's student login, course registration, results, news and website each open with one tap in the in-app browser, which has a bar to switch between them, a loading bar, back and forward, reload, data saver, save-this-page and Open in browser.
 - **Campus Feed**: lecturer, course and class pages with 6-character invite codes, posts and online-class links.
 - **My Vault**: quiz history, saved courses, a CGPA calculator (5-point and 4-point) and a timetable.
+- **ExamVault AI**: a study assistant on every screen. It knows what the student is looking at and what is saved in the app, explains and quizzes, and makes changes when asked, each with Undo.
 
 ## Run it
 
@@ -102,8 +103,21 @@ Lecturers and students publish course pages, lecture notes, study guides and que
 - **Sharing** works without a server: **Share with classmates** sends an `examvault-share/1` JSON file through the share sheet (WhatsApp, Telegram, Bluetooth, email), and classmates add it with **Import a file**. A pack's file carries its questions. Importing a newer copy of the same page (same author, kind and publish time) replaces the old one. Pages from other people can be removed but not edited.
 - **Paid past papers** stay on examvault.com.ng: the storefront links to them in the in-app browser.
 
+## ExamVault AI
+
+A study assistant and agent across the app (`src/app/ai.tsx`, `src/services/ai/`). The sparkle button in each header opens it, and it knows the screen it was opened from and what is on it: the practice question (and the student's answer, once given), the course quiz question, the school news story, the note, the storefront page, the course or the school. **Explain it with ExamVault AI** under a checked answer, **Summarise with ExamVault AI** under a story and the Home row open it too. It is hidden during timed UTME mock exams and on the portal password screen.
+
+- **It runs on Claude with the student's own Claude API key**, made in the Claude Console (platform.claude.com, Settings, API keys). The key is kept in the phone's secure storage (on the web, only until the page closes) and is sent only to Anthropic: there is no ExamVault server in between. Each question uses a little credit on the student's Anthropic account.
+- **What it reads**, through tools that run on the phone (`src/services/ai/tools.ts`): the profile and school, registered courses and quiz scores, timetable, calendar, CGPA, reading goal and streak, CBT packs and scores, notes, storefront pages, saved school news and campus places. It never sees saved portal passwords.
+- **What it does, when asked:** saves notes, adds calendar items and timetable classes, records CGPA results, sets the reading goal and target CGPA, writes practice packs for the CBT engine, publishes storefront pages, and shows buttons that open a screen. It never deletes anything. Every change appears as a card with **Undo**, and the next message tells the assistant what was undone.
+- **Paid past papers stay on examvault.com.ng.** The assistant sends students to the website for them, and labels the questions it writes as practice questions, not real past questions.
+- **Chats** are saved on the phone and carry on when the assistant is opened again; **New chat** starts over. If you change the instructions or tools (`src/services/ai/prompt.ts`, `tools.ts`), raise `CHAT_VERSION` so saved chats start afresh.
+- Answers stream in, with adaptive thinking and prompt caching. If the model declines a request, the API retries it on the recommended fallback model, which carries on from where it stopped.
+- The Anthropic SDK is loaded from its CommonJS build (`src/services/ai/sdk.ts`): its ES module build has import cycles that stop development builds (Expo Go) at launch.
+
 ## Not built yet
 
+- **ExamVault AI without a key.** Students bring their own Claude API key for now. Offering the assistant to every student, or as part of an ExamVault plan, needs a small server on examvault.com.ng that keeps ExamVault's key, checks the student's plan and passes their requests on to Claude.
 - **Campus network server.** Pages, posts and invite codes are saved on the phone for now, and the app says so. Sharing them between phones needs a backend, for example an API on the website. Until then, storefront pages and question packs travel as files.
 - **App sign-in.** Unlocking papers, payments and access codes stay on the website, inside the in-app browser.
 - **Store builds.** Before running `eas build`, choose the app's `ios.bundleIdentifier` and `android.package` (for example `ng.com.examvault.app`). A few school sites only work over plain `http`. Expo Go opens them, but store builds block plain `http` unless the app allows it. Until then, those pages show an error with **Open in browser**.

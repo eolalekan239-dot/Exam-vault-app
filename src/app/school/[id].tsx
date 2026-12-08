@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Linking, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { openAssistant } from '@/components/ai';
 import { Icon, type IconName } from '@/components/icon';
 import { PressableScale } from '@/components/pressable-scale';
 import { CATEGORY_ICON } from '@/components/school';
@@ -80,6 +81,17 @@ export default function SchoolSheet() {
               {`  ·  ${placeOf(school)}`}
             </AppText>
           </View>
+          <IconButton
+            icon="sparkles"
+            label={`Ask ExamVault AI about ${school.acronym || school.name}`}
+            color={colors.gold}
+            size={34}
+            onPress={() => {
+              // The sheet closes first, so the assistant opens over School Hub, not over a sheet.
+              close();
+              openAssistant({ screen: 'A school', focus: { kind: 'school', id: school.id } });
+            }}
+          />
           <IconButton icon="close" label="Close" size={34} onPress={close} />
         </View>
 

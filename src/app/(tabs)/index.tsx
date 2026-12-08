@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
+import { openAssistant } from '@/components/ai';
 import { VaultShield } from '@/components/brand';
 import { CourseCarousel, CourseRow } from '@/components/course-card';
 import { Icon } from '@/components/icon';
@@ -127,6 +128,15 @@ function Overview() {
           <Tile icon="timer" label="Reading" onPress={() => router.push('/reading')} style={styles.tile} />
           <Tile icon="note" label="Notes" onPress={() => router.push('/notes')} style={styles.tile} />
         </View>
+      </Reveal>
+
+      <Reveal index={4}>
+        <ListRow
+          icon="sparkles"
+          title="Ask ExamVault AI"
+          subtitle="It knows your courses, timetable, calendar and notes. Ask it to explain, quiz you or plan your week."
+          onPress={() => openAssistant({ screen: 'Home' })}
+        />
       </Reveal>
 
       <ComingUp />

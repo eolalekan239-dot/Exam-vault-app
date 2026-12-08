@@ -64,7 +64,8 @@ export const INITIAL_DATA: AppData = {
   notifications: { study: true, classLead: 15, readingAlarms: true, calendarReminders: true, news: true },
 };
 
-type Action =
+/** Every change the app makes to its data. ExamVault AI's changes are these too, so each can be undone. */
+export type StoreAction =
   | { type: 'load'; data: AppData }
   | { type: 'profile'; patch: Partial<Profile> }
   | { type: 'appearance'; value: AppearancePreference }
@@ -74,7 +75,7 @@ type Action =
   | { type: 'visit'; courseId: string }
   | { type: 'quiz'; courseId: string; score: number; total: number }
   | { type: 'cgpaScale'; scale: GradeScale }
-  | { type: 'addSemester'; name: string }
+  | { type: 'addSemester'; name: string; id?: string }
   | { type: 'removeSemester'; semesterId: string }
   | { type: 'addCgpaCourse'; semesterId: string; course: CgpaCourse }
   | { type: 'removeCgpaCourse'; semesterId: string; courseId: string }
@@ -120,7 +121,8 @@ function toggle(list: string[], id: string) {
   return list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
 }
 
-function reducer(state: AppData, action: Action): AppData {
+/** Applies one change to the data. Exported so ExamVault AI can see its own changes before the screen re-renders. */
+export function reduceAppData(state: AppData, action: StoreAction): AppData {
   switch (action.type) {
     case 'load':
       return action.data;
@@ -162,7 +164,7 @@ function reducer(state: AppData, action: Action): AppData {
         ...state,
         cgpa: {
           ...state.cgpa,
-          semesters: [...state.cgpa.semesters, { id: makeId(), name: action.name, courses: [] }],
+          semesters: [...state.cgpa.semesters, { id: action.id ?? makeId(), name: action.name, courses: [] }],
         },
       };
     case 'removeSemester':
@@ -329,15 +331,15 @@ export function makeInviteCode() {
   return code;
 }
 
-type Store = { data: AppData; ready: boolean; dispatch: (action: Action) => void };
+type Store = { data: AppData; ready: boolean; dispatch: (action: StoreAction) => void };
 
 const StoreContext = createContext<Store | null>(null);
 
 type State = { data: AppData; ready: boolean };
 
-function rootReducer(state: State, action: Action | { type: 'ready' }): State {
+function rootReducer(state: State, action: StoreAction | { type: 'ready' }): State {
   if (action.type === 'ready') return { ...state, ready: true };
-  return { ...state, data: reducer(state.data, action) };
+  return { ...state, data: reduceAppData(state.data, action) };
 }
 
 /**

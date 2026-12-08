@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, ScrollView, Share, TextInput, View, type TextInputInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { openAssistant } from '@/components/ai';
 import { Backdrop, Screen, StackHeader } from '@/components/screen';
 import { AppText } from '@/components/text';
 import { Chip, EmptyState, IconButton } from '@/components/ui';
@@ -103,6 +104,15 @@ function Editor({ initial, course }: { initial?: Note; course?: string }) {
   const words = wordCount(`${draft.title} ${draft.body}`);
   const empty = !draft.title.trim() && !draft.body.trim();
 
+  // ExamVault AI reads the saved note, so what was just typed is saved first.
+  const ask = () => {
+    const box = save.current;
+    clearTimeout(box.timer);
+    if (box.note) commit(dispatch, box.note);
+    box.note = null;
+    openAssistant({ screen: 'A note', focus: empty ? undefined : { kind: 'note', id: draft.id } });
+  };
+
   return (
     <Backdrop>
       {/* Edge-to-edge Android doesn't resize for the keyboard, so the editor makes room itself. */}
@@ -111,8 +121,10 @@ function Editor({ initial, course }: { initial?: Note; course?: string }) {
           <StackHeader
             title={initial ? 'Note' : 'New note'}
             onBack={done}
+            ai={false}
             right={
               <View style={styles.actions}>
+                <IconButton icon="sparkles" label="Ask ExamVault AI" color={colors.gold} onPress={ask} size={36} />
                 <IconButton
                   icon={draft.pinned ? 'bookmarkFill' : 'bookmark'}
                   label={draft.pinned ? 'Unpin' : 'Pin to the top'}

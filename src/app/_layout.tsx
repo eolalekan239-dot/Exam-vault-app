@@ -107,6 +107,7 @@ function RootStack() {
       <Stack.Screen name="storefront/edit" options={{ presentation: 'modal' }} />
       <Stack.Screen name="portal-login" options={{ presentation: 'modal' }} />
       <Stack.Screen name="article" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="ai" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
     </Stack>
   );
 }

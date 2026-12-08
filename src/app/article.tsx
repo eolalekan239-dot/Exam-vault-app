@@ -2,6 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Share, View } from 'react-native';
 
+import { AskAiInline } from '@/components/ai';
 import { Icon } from '@/components/icon';
 import { Reveal, VaultLoader } from '@/components/motion';
 import { newsDate } from '@/components/news';
@@ -11,6 +12,7 @@ import { AppText } from '@/components/text';
 import { EmptyState, GhostButton, IconButton } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { getInstitution } from '@/data/institutions';
+import type { AiFocus } from '@/services/ai/types';
 import { loadArticle, markRead, readNewsCache, type ArticleBlock, type NewsItem } from '@/services/newsSync';
 import { useStore } from '@/store/app-store';
 import { createStyles, useColors } from '@/theme';
@@ -53,6 +55,8 @@ export default function ArticleScreen() {
   const share = () => {
     if (item) Share.share({ message: `${item.title}\n${item.link}` }).catch(() => {});
   };
+  // ExamVault AI reads the saved copy of the story, once it has finished loading.
+  const focus: AiFocus | undefined = item && mine?.done && params.school ? { kind: 'news', schoolId: params.school, id: item.id } : undefined;
 
   return (
     <Screen
@@ -60,6 +64,7 @@ export default function ArticleScreen() {
         <StackHeader
           title={school ? `${school.acronym} news` : 'News'}
           backIcon="close"
+          ai={focus}
           right={item ? <IconButton icon="share" label="Share this story" onPress={share} size={38} /> : null}
         />
       }>
@@ -110,6 +115,7 @@ export default function ArticleScreen() {
               <VaultLoader label="Loading the full story…" />
             </View>
           )}
+          {focus ? <AskAiInline label="Summarise with ExamVault AI" prompt="Summarise this story in a few points, and tell me what it means for me." focus={focus} /> : null}
           <GhostButton label={`Open on ${hostOf(item.link)}`} icon="globe" onPress={() => openPortal(item.link, school?.acronym)} />
           <View style={styles.note}>
             <Icon name="info" size={14} color={colors.textMuted} />

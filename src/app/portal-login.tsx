@@ -62,7 +62,7 @@ export default function PortalLoginScreen() {
 
   if (!school) {
     return (
-      <Screen header={<StackHeader title="Saved portal login" backIcon="close" />}>
+      <Screen header={<StackHeader title="Saved portal login" backIcon="close" ai={false} />}>
         <EmptyState
           icon="school"
           title="Choose your school first"
@@ -115,7 +115,7 @@ export default function PortalLoginScreen() {
   };
 
   return (
-    <Screen header={<StackHeader title="Saved portal login" subtitle={school.acronym} backIcon="close" />}>
+    <Screen header={<StackHeader title="Saved portal login" subtitle={school.acronym} backIcon="close" ai={false} />}>
       <Reveal>
         <Card gradient>
           <View style={styles.privacyHead}>

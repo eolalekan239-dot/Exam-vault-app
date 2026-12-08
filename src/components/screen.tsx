@@ -4,11 +4,13 @@ import type { ReactNode, Ref } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, View, type ScrollViewInstance, type ScrollViewProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AskAiButton } from '@/components/ai';
 import { BrandBadge, Wordmark } from '@/components/brand';
 import { PressableScale } from '@/components/pressable-scale';
 import { AppText } from '@/components/text';
 import { IconButton } from '@/components/ui';
 import { MaxContentWidth, Spacing, TAB_BAR_HEIGHT } from '@/constants/theme';
+import type { AiFocus } from '@/services/ai/types';
 import { createStyles, useGradients } from '@/theme';
 
 /** Navy gradient backdrop used behind every screen. */
@@ -75,11 +77,15 @@ export function Screen({
   );
 }
 
-/** Tab header from the mockup: shield with update dot, gold wordmark, bell. */
+/** Tab header from the mockup: shield with update dot, gold wordmark, ExamVault AI and the bell. */
 export function AppHeader({ unread, onBell }: { unread?: boolean; onBell?: () => void }) {
   const styles = useStyles();
   return (
     <View style={styles.appHeader}>
+      <View style={styles.wordmarkWrap} pointerEvents="none">
+        <Wordmark size={20} />
+        <View style={styles.wordmarkAccent} />
+      </View>
       <PressableScale
         scaleTo={0.9}
         onPress={() => router.push('/settings')}
@@ -87,28 +93,32 @@ export function AppHeader({ unread, onBell }: { unread?: boolean; onBell?: () =>
         hitSlop={8}>
         <BrandBadge size={34} dot={unread} />
       </PressableScale>
-      <View style={styles.wordmarkWrap}>
-        <Wordmark size={20} />
-        <View style={styles.wordmarkAccent} />
+      <View style={styles.actions}>
+        <AskAiButton />
+        <IconButton icon="bell" label="Updates" onPress={onBell ?? (() => router.navigate('/feed'))} size={38} />
       </View>
-      <IconButton icon="bell" label="Updates" onPress={onBell ?? (() => router.navigate('/feed'))} size={38} />
     </View>
   );
 }
 
-/** Header for pushed screens: back button, title, optional right action. */
+/**
+ * Header for pushed screens: back button, title, optional right action, and the ExamVault AI
+ * button. `ai` tells the assistant what's on screen; false hides it (timed exams, the assistant itself).
+ */
 export function StackHeader({
   title,
   subtitle,
   right,
   onBack,
   backIcon = 'back',
+  ai,
 }: {
   title?: string;
   subtitle?: string;
   right?: ReactNode;
   onBack?: () => void;
   backIcon?: 'back' | 'close';
+  ai?: AiFocus | false;
 }) {
   const styles = useStyles();
   return (
@@ -131,7 +141,16 @@ export function StackHeader({
           </AppText>
         ) : null}
       </View>
-      <View style={styles.stackRight}>{right}</View>
+      <View style={styles.stackRight}>
+        {ai === false ? (
+          right
+        ) : (
+          <View style={styles.actions}>
+            <AskAiButton focus={ai} size={36} />
+            {right}
+          </View>
+        )}
+      </View>
     </View>
   );
 }
@@ -157,7 +176,8 @@ const useStyles = createStyles((c) => ({
     maxWidth: MaxContentWidth,
     alignSelf: 'center',
   },
-  wordmarkWrap: { alignItems: 'center', gap: 6 },
+  wordmarkWrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center', gap: 6 },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   wordmarkAccent: { width: 26, height: 3, borderRadius: 2, backgroundColor: c.goldFill },
   stackHeader: {
     flexDirection: 'row',

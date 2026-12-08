@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-nat
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AskAiButton, AskAiInline } from '@/components/ai';
 import { CalculatorSheet, QuestionGridSheet, QuestionView, SolutionCard, subjectShort, TimerPill } from '@/components/cbt';
 import { Icon, type IconName } from '@/components/icon';
 import { ProgressBar, Reveal, ScoreRing, stepEntering, VaultLoader } from '@/components/motion';
@@ -12,6 +13,7 @@ import { Screen, StackHeader } from '@/components/screen';
 import { AppText } from '@/components/text';
 import { Badge, Card, Chip, EmptyState, GhostButton, GoldButton, IconButton, SectionHeader } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
+import type { AiFocus } from '@/services/ai/types';
 import { loadAllQuestions, subjectName } from '@/services/questionBank';
 import { useStore } from '@/store/app-store';
 import { createStyles, useColors, useMotion } from '@/theme';
@@ -348,6 +350,15 @@ export default function CbtSessionScreen() {
   const item = session.questions[Math.min(index, total - 1)];
   const picked = answers[item.key];
   const isRevealed = !exam && revealed.includes(item.key);
+  // ExamVault AI tutors in practice; it is hidden in the timed UTME simulator.
+  const focus: AiFocus = {
+    kind: 'question',
+    packId: item.pack.id,
+    questionId: item.question.id,
+    position: `${index + 1} of ${total}`,
+    chosen: picked,
+    revealed: isRevealed,
+  };
   const flagged = flags.includes(item.key);
   const answered = Object.keys(answers).length;
   const remaining = run.deadline !== null ? Math.max(0, (run.deadline - now) / 1000) : null;
@@ -395,6 +406,7 @@ export default function CbtSessionScreen() {
             title={session.title}
             subtitle={exam ? session.subjects.map(subjectShort).join(' · ') : `${answered} of ${total} answered`}
             backIcon="close"
+            ai={exam ? false : focus}
             right={
               remaining !== null ? (
                 <TimerPill seconds={remaining} />
@@ -428,6 +440,7 @@ export default function CbtSessionScreen() {
         <Animated.View key={item.key} entering={stepEntering(level)} style={styles.question}>
           <QuestionView item={item} number={index + 1} total={total} picked={picked} reveal={isRevealed} onPick={choose} dataSaver={data.dataSaver} />
           {isRevealed ? <SolutionCard question={item.question} picked={picked} /> : null}
+          {isRevealed ? <AskAiInline label="Explain it with ExamVault AI" prompt="Explain this question step by step." focus={focus} /> : null}
         </Animated.View>
       </Screen>
 
@@ -526,6 +539,10 @@ function ReviewCard({
           {right ? 'Correct' : picked === undefined ? 'Not answered' : 'Wrong'}
         </AppText>
         {flagged ? <Badge label="Flagged" tone="danger" /> : null}
+        <AskAiButton
+          focus={{ kind: 'question', packId: item.pack.id, questionId: item.question.id, position: `${number} of ${total}`, chosen: picked, revealed: true }}
+          size={34}
+        />
         <IconButton
           icon={bookmarked ? 'bookmarkFill' : 'bookmark'}
           label={bookmarked ? 'Remove bookmark' : 'Bookmark this question'}
