@@ -30,17 +30,18 @@ Screens live in `src/app/` (each file is a route). Shared components are in `src
 
 The app is linked to the Expo project [@ejayleycons-team/exam-vault-app](https://expo.dev/accounts/ejayleycons-team/projects/exam-vault-app). `app.json` holds its `owner`, `extra.eas.projectId` and `updates.url`, and this GitHub repository is connected to the project on expo.dev.
 
-`.eas/workflows/preview.yml` publishes an EAS Update that Expo Go can open:
-- **On every pull request.** Each push publishes again and posts a QR code on the PR. If publishing fails, the comment links to the run log.
-- **On every push to `main`**, to the update branch `main`.
+`.github/workflows/eas-update.yml` publishes an EAS Update to the update branch `main` on every push to `main`, so Expo Go can open the new version a minute or two later. It runs on GitHub's own runners. It replaced an EAS workflow whose jobs sometimes waited 45 minutes for an EAS worker. Pull requests no longer get previews.
 
-To open a preview, install the SDK 58 version of Expo Go, then:
-- Scan the QR code in the PR comment with Expo Go (Android) or the Camera app (iPhone).
-- Or open the project's **Updates** page on expo.dev. Each update has a **Preview** button that shows its QR code.
+- **It needs a repository secret named `EXPO_TOKEN`.** Create an access token on expo.dev (account settings, **Access tokens**), then add it on GitHub under **Settings → Secrets and variables → Actions → New repository secret**. Never commit it or paste it anywhere else. Without it, the workflow stops at its first step and says so.
+- **What it runs:** `npx eas-cli@latest update --branch main --auto --environment preview --non-interactive`, after `npm ci` on Node 22. `--environment preview` loads the variables saved in the EAS `preview` environment (like `GOOGLE_MAPS_API_KEY`), and `eas update` requires an environment from SDK 55 on.
+- **To publish again without a new commit,** open the repository's **Actions** tab, pick **EAS Update (main)** and select **Run workflow**. To skip publishing for a commit, put `[skip ci]` in its message.
+
+To open the latest update, install the SDK 58 version of Expo Go, then:
+- Open the workflow run on GitHub (Actions tab). Its summary has the Expo Go link (`exp://u.expo.dev/<project id>/group/<update group id>`) and a QR code.
+- Or open the project's **Updates** page on expo.dev, pick the update on branch `main` and select **Preview** to see its QR code.
+- Scan the QR code with Expo Go (Android) or the Camera app (iPhone).
 
 Previews use the `sdkVersion` runtime policy (`exposdk:58.0.0`), because Expo Go only loads updates made for its own SDK. When you start making store builds, switch `runtimeVersion` to the `appVersion` or `fingerprint` policy and publish to those builds' channels.
-
-To skip the preview for a commit, put `[eas skip]` in its message.
 
 ## Light and dark mode, animations
 
