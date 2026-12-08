@@ -44,23 +44,27 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Set up Expo
+      # Installs EAS CLI (cached between runs) and checks the token with `eas whoami`. Given only a
+      # token, v8 of this action fails ("Parameter 'commandLine' cannot be null or empty").
+      - name: Set up EAS CLI
         uses: expo/expo-github-action@v8
         with:
+          eas-version: latest
+          packager: npm
           token: ${{ secrets.EXPO_TOKEN }}
 
       - name: Install dependencies
         run: npm ci
 
       # --environment loads the EAS "preview" environment's variables (eas update needs one for
-      # SDK 55 and later). --json writes the published update to update.json for the summary below.
+      # SDK 55 and later). --json saves the published update, outside the checkout, for the summary.
       - name: Publish the update
-        run: npx eas-cli@latest update --branch main --auto --environment preview --non-interactive --json > update.json
+        run: eas update --branch main --auto --environment preview --non-interactive --json > "$RUNNER_TEMP/update.json"
 
       - name: Add the Expo Go link to the run summary
         continue-on-error: true
         run: |
-          group=$(jq -r '.[0].group // empty' update.json)
+          group=$(jq -r '.[0].group // empty' "$RUNNER_TEMP/update.json")
           [ -n "$group" ] || exit 0
           project=$(node -p "require('./app.json').expo.extra.eas.projectId")
           owner=$(node -p "require('./app.json').expo.owner")
