@@ -28,6 +28,7 @@ import {
   type BankQuestion,
 } from '@/services/questionBank';
 import { addPickedFile } from '@/services/notebook/add';
+import { notebookToAddTo } from '@/services/notebook/notebooks';
 import { isOtherDocument, shareJsonFile } from '@/services/sharing';
 import { useStore } from '@/store/app-store';
 import type { PackMeta, PackSource } from '@/store/types';
@@ -162,11 +163,12 @@ export default function PacksScreen() {
           false,
         );
         if (add) {
-          const outcome = await addPickedFile(parsed.file, { sources: data.notebook.sources, dispatch, now: Date.now() });
+          const notebookId = notebookToAddTo(data.notebook, dispatch);
+          const outcome = await addPickedFile(parsed.file, { notebookId, sources: data.notebook.sources, dispatch, now: Date.now() });
           if (outcome.ok) {
             dispatch({ type: 'selectNotebookSources', ids: [outcome.source.id] });
             setBusy(null);
-            router.push('/notebook');
+            router.push({ pathname: '/notebook/[id]', params: { id: notebookId } });
             return;
           }
           setStatus({ tone: 'danger', text: outcome.problem });

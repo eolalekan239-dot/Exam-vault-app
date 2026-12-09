@@ -48,6 +48,7 @@ function OutputReader({ output }: { output: NotebookOutput }) {
   const [copied, setCopied] = useState(false);
   const kind = OUTPUT_KINDS[output.kind];
   const pack = output.packId ? data.packs.find((p) => p.id === output.packId) : undefined;
+  const notebook = output.notebookId ? data.notebook.notebooks.find((n) => n.id === output.notebookId) : undefined;
 
   useEffect(() => {
     let live = true;
@@ -116,6 +117,9 @@ function OutputReader({ output }: { output: NotebookOutput }) {
             );
           })}
         </View>
+      ) : null}
+      {notebook ? (
+        <GhostButton label={`Open ${notebook.title} in Notebook Mode`} icon="book" onPress={() => router.navigate({ pathname: '/notebook/[id]', params: { id: notebook.id } })} />
       ) : null}
       {output.kind === 'quiz' ? (
         pack ? (

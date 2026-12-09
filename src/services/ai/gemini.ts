@@ -16,6 +16,7 @@ export type GeminiPart = {
   functionCall?: { name: string; args?: Record<string, unknown>; id?: string };
   functionResponse?: { name: string; id?: string; response: Record<string, unknown> };
   inlineData?: { mimeType: string; data: string };
+  fileData?: { mimeType: string; fileUri: string };
 };
 
 export type GeminiContent = { role: 'user' | 'model'; parts: GeminiPart[] };
@@ -83,7 +84,7 @@ export function geminiContents(turns: ChatTurn[], model: string, options: { allT
   // Files go with the student's latest message, before its text.
   if (options.files?.length) {
     const last = [...out].reverse().find((c) => c.role === 'user');
-    last?.parts.unshift(...options.files.map((file) => ({ inlineData: file })));
+    last?.parts.unshift(...options.files.map((file): GeminiPart => ('data' in file ? { inlineData: file } : { fileData: { mimeType: file.mimeType, fileUri: file.fileUri } })));
   }
   return out;
 }
@@ -117,6 +118,8 @@ export async function geminiGenerate(options: {
   json?: Record<string, unknown>;
   maxOutputTokens: number;
   thinking: boolean;
+  /** Reads pictures and video at low resolution: enough for speech, boards and slides, at a fraction of the tokens. */
+  lowMedia?: boolean;
   signal: AbortSignal;
   onText?: (delta: string) => void;
 }): Promise<RawReply> {
@@ -128,6 +131,7 @@ export async function geminiGenerate(options: {
       maxOutputTokens: options.maxOutputTokens,
       ...(options.thinking ? { thinkingConfig: { thinkingLevel: 'MEDIUM' } } : null),
       ...(options.json ? { responseMimeType: 'application/json', responseJsonSchema: options.json } : null),
+      ...(options.lowMedia ? { mediaResolution: 'MEDIA_RESOLUTION_LOW' } : null),
     },
   };
   let response: Response;
@@ -150,7 +154,7 @@ export async function geminiGenerate(options: {
   let finishReason = '';
   let blockReason = '';
   const add = (part: GeminiPart) => {
-    const isText = typeof part.text === 'string' && !part.functionCall && !part.inlineData && !part.thought;
+    const isText = typeof part.text === 'string' && !part.functionCall && !part.inlineData && !part.fileData && !part.thought;
     if (isText) {
       text += part.text;
       if (part.text) options.onText?.(part.text);

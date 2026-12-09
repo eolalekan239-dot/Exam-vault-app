@@ -22,6 +22,8 @@ export type GenerateOptions = {
   json?: Record<string, unknown>;
   /** Files for Gemini to read with the latest message. */
   files?: InlineFile[];
+  /** Read the files at Gemini's low media resolution (a long video). */
+  lowMedia?: boolean;
   maxOutputTokens?: number;
   signal: AbortSignal;
   onText?: (delta: string) => void;
@@ -92,6 +94,7 @@ export function makeGenerator(setup: Setup, fetchImpl: FetchLike, clock: () => n
             json: options.json,
             maxOutputTokens: options.maxOutputTokens ?? DEFAULT_MAX_TOKENS,
             thinking,
+            lowMedia: options.lowMedia,
             signal: options.signal,
             onText: options.onText,
           });

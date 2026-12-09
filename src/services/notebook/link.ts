@@ -16,7 +16,7 @@ export type LinkResult =
   | { ok: true; kind: 'file'; url: string; name: string; mimeType?: string; bytes: Uint8Array; extracted: Extracted; google?: 'doc' | 'sheet' | 'slides' | 'drive' }
   | { ok: false; problem: string };
 
-type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
+export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
 /** The link in what the student pasted (shared text often has other words around it). */
 export function normalizeUrl(input: string): string | null {

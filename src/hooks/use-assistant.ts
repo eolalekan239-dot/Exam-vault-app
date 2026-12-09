@@ -8,7 +8,7 @@ import { makeGenerator } from '@/services/ai/llm';
 import { modelLabel } from '@/services/ai/providers';
 import { activeSetup, useAiConfig } from '@/services/ai/settings';
 import type { ChatTurn } from '@/services/ai/transcript';
-import type { AppChip, ChatItem } from '@/services/ai/types';
+import type { AppChip, Attachment, ChatItem } from '@/services/ai/types';
 import { saveOutput, titleFrom } from '@/services/notebook/outputs';
 import { deleteQuestions } from '@/services/questionBank';
 import { makeId, reduceAppData, useStore } from '@/store/app-store';
@@ -89,7 +89,17 @@ export function useAssistant() {
     };
   }, []);
 
-  const send = async (text: string, screen: string, focus: FocusContent | null, options: { voice?: boolean } = {}): Promise<SendResult> => {
+  /**
+   * Sends a message. `attachments` were attached with the + button: `material` is their text
+   * (see services/ai/attachments.ts), `summary` a line naming them, and `notebookId` the
+   * notebook their photos, videos, files and links were added to.
+   */
+  const send = async (
+    text: string,
+    screen: string,
+    focus: FocusContent | null,
+    options: { voice?: boolean; attachments?: Attachment[]; material?: string; summary?: string; notebookId?: string } = {},
+  ): Promise<SendResult> => {
     const question = text.trim();
     if (!question || busyRef.current || !setup) return { sent: false };
     const before = turnsRef.current;
@@ -103,7 +113,15 @@ export function useAssistant() {
     const chat = chatRef.current;
     abortRef.current = controller;
     busyRef.current = true;
-    push({ id: makeId(), type: 'user', text: question, ...(focus ? { context: focus.label } : null), ...(options.voice ? { voice: true } : null) });
+    push({
+      id: makeId(),
+      type: 'user',
+      text: question,
+      ...(focus ? { context: focus.label } : null),
+      ...(options.voice ? { voice: true } : null),
+      ...(options.attachments?.length ? { attachments: options.attachments } : null),
+      ...(options.notebookId ? { notebookId: options.notebookId } : null),
+    });
     setBusy(true);
     setDraft('');
     haptic.tap();
@@ -140,7 +158,10 @@ export function useAssistant() {
       context += `\n- Since the last message the student tapped these buttons, and the app did them: ${what.join('; ')}`;
     }
     if (options.voice) context += '\n- The student spoke this message and AI wrote it out, so allow for a misheard word.';
+    if (options.summary) context += `\n- The student attached to this message: ${options.summary}. Their text is in the <attachments> block.`;
     if (!setup.tools) context += "\n- The model in use can't use the app's tools: answer from the conversation, and tell the student when a tool would be needed.";
+
+    const material = [focus?.text, options.material].filter(Boolean).join('\n\n');
 
     // Tools work on a copy that takes in their own changes at once; the store gets every change too.
     let working = dataRef.current;
@@ -148,7 +169,7 @@ export function useAssistant() {
     const result = await runTurn({
       generator: makeGenerator(setup, aiFetch),
       history: before,
-      user: { role: 'user', text: question, context, ...(focus ? { material: focus.text } : null) },
+      user: { role: 'user', text: question, context, ...(material ? { material } : null) },
       env: {
         data: () => working,
         dispatch: (action) => {

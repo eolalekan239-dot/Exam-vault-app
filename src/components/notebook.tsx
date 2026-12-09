@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useDeferredValue, useState, type ReactElement } from 'react';
 import { ActivityIndicator, FlatList, View } from 'react-native';
@@ -10,12 +11,14 @@ import { AppText } from '@/components/text';
 import { GhostButton, TextField } from '@/components/ui';
 import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { formatLabel } from '@/services/notebook/actions';
+import { contentsLine, fileSize, kindOfSource } from '@/services/notebook/notebooks';
 import { OUTPUT_KINDS } from '@/services/notebook/outputs';
 import type { ReadState } from '@/services/notebook/runs';
-import type { NotebookFormat, NotebookOutput, NotebookSource } from '@/store/types';
+import { originalUri } from '@/services/notebook/storage';
+import type { Notebook, NotebookFormat, NotebookOutput, NotebookSource } from '@/store/types';
 import { createStyles, useColors } from '@/theme';
 import { bodyBlocks } from '@/utils/storefront';
-import { timeAgo } from '@/utils/time';
+import { timeAgo, voiceClock } from '@/utils/time';
 
 const FORMAT_ICON: Partial<Record<NotebookFormat, IconName>> = {
   pdf: 'paper',
@@ -27,6 +30,7 @@ const FORMAT_ICON: Partial<Record<NotebookFormat, IconName>> = {
   csv: 'grid',
   epub: 'book',
   image: 'image',
+  video: 'video',
   link: 'globe',
   html: 'globe',
   text: 'pencil',
@@ -44,12 +48,60 @@ export function charCount(chars: number) {
   return `${(chars / 1_000_000).toFixed(1)}M characters`;
 }
 
-/** "PDF · 12 pages · 34k characters" */
+/** "PDF · 12 pages · 34k characters", "Video · 3:24 · 45 MB" */
 export function sourceMeta(source: NotebookSource) {
   const parts = [source.origin === 'link' && source.format !== 'link' ? `${formatLabel(source.format)} from a link` : formatLabel(source.format)];
   if (source.pages) parts.push(`${source.pages} ${source.format === 'pptx' ? (source.pages === 1 ? 'slide' : 'slides') : source.pages === 1 ? 'page' : 'pages'}`);
+  if (source.format === 'video') {
+    if (source.seconds) parts.push(voiceClock(source.seconds));
+    if (source.bytes) parts.push(fileSize(source.bytes));
+  }
   if (source.status === 'ready') parts.push(charCount(source.chars));
   return parts.join(' · ');
+}
+
+/** What AI reading a source is doing now: a video's upload and Google getting it ready come first. */
+export function readingText(read: ReadState, format: NotebookFormat) {
+  if (format === 'video') {
+    if (read.step === 'uploading') return `Uploading the video to Gemini${read.progress ? `: ${Math.round(read.progress * 100)}%` : ''}…`;
+    if (read.step === 'processing') return 'Google is getting the video ready…';
+    return read.chars ? `Gemini is writing it out: ${charCount(read.chars)} so far…` : 'Gemini is watching the video…';
+  }
+  return read.chars ? `Gemini is reading it: ${charCount(read.chars)} so far…` : 'Gemini is reading it…';
+}
+
+/** A source's picture: a photo's own thumbnail, or its kind's icon (with a video's length). */
+export function SourceThumb({ source, size = 44 }: { source: NotebookSource; size?: number }) {
+  const styles = useStyles();
+  const colors = useColors();
+  const [failed, setFailed] = useState(false);
+  const uri = source.format === 'image' && source.hasOriginal && !failed ? originalUri(source.id, source.ext, source.mimeType) : null;
+  const box = { width: size, height: size };
+  if (uri) {
+    return (
+      <Image
+        source={{ uri }}
+        recyclingKey={source.id}
+        contentFit="cover"
+        transition={120}
+        onError={() => setFailed(true)}
+        style={[styles.thumb, box]}
+        accessibilityIgnoresInvertColors
+      />
+    );
+  }
+  return (
+    <View style={[styles.thumb, styles.thumbIcon, box]}>
+      <Icon name={sourceIcon(source.format)} size={Math.round(size * 0.42)} color={colors.gold} />
+      {source.format === 'video' && source.seconds ? (
+        <View style={styles.thumbTime}>
+          <AppText variant="caption" color={colors.onGold} style={styles.thumbTimeText}>
+            {voiceClock(source.seconds)}
+          </AppText>
+        </View>
+      ) : null}
+    </View>
+  );
 }
 
 /** A source in the notebook list: its tick box, what it is, and reading it with AI when it needs that. */
@@ -91,35 +143,37 @@ export function SourceRow({
         highlight
         onPress={() => router.push({ pathname: '/notebook/source/[id]', params: { id: source.id } })}
         accessibilityLabel={`${source.title}. ${sourceMeta(source)}. Open`}
-        style={styles.sourceBody}>
-        <View style={styles.row}>
-          <Icon name={sourceIcon(source.format)} size={16} color={colors.gold} />
-          <AppText variant="bodyStrong" numberOfLines={2} style={styles.flex}>
-            {source.title}
-          </AppText>
-          <Icon name="chevronRight" size={14} color={colors.textMuted} />
-        </View>
-        <AppText variant="small" numberOfLines={1}>
-          {sourceMeta(source)}
-        </AppText>
-        {source.status === 'needs-ai' && !reading && read?.phase !== 'failed' ? (
-          <AppText variant="small" color={colors.textSecondary}>
-            {source.problem ?? 'AI can read this file.'}
-          </AppText>
-        ) : null}
-        {reading ? (
+        style={styles.sourceOpen}>
+        <SourceThumb source={source} />
+        <View style={styles.sourceBody}>
           <View style={styles.row}>
-            <ActivityIndicator size="small" color={colors.gold} />
-            <AppText variant="small" style={styles.flex}>
-              {read.chars ? `Gemini is reading it: ${charCount(read.chars)} so far…` : 'Gemini is reading it…'}
+            <AppText variant="bodyStrong" numberOfLines={2} style={styles.flex}>
+              {source.title}
             </AppText>
+            <Icon name="chevronRight" size={14} color={colors.textMuted} />
           </View>
-        ) : null}
-        {read?.phase === 'failed' && read.failure ? (
-          <AppText variant="small" color={colors.danger}>
-            {read.failure.text}
+          <AppText variant="small" numberOfLines={1}>
+            {sourceMeta(source)}
           </AppText>
-        ) : null}
+          {source.status === 'needs-ai' && !reading && read?.phase !== 'failed' ? (
+            <AppText variant="small" color={colors.textSecondary}>
+              {source.problem ?? 'AI can read this file.'}
+            </AppText>
+          ) : null}
+          {reading ? (
+            <View style={styles.row}>
+              <ActivityIndicator size="small" color={colors.gold} />
+              <AppText variant="small" style={styles.flex}>
+                {readingText(read, source.format)}
+              </AppText>
+            </View>
+          ) : null}
+          {read?.phase === 'failed' && read.failure ? (
+            <AppText variant="small" color={colors.danger}>
+              {read.failure.text}
+            </AppText>
+          ) : null}
+        </View>
       </PressableScale>
       {source.status === 'needs-ai' ? (
         <View style={styles.readAction}>
@@ -127,7 +181,7 @@ export function SourceRow({
             <GhostButton label="Stop" icon="stop" onPress={onStop} />
           ) : (
             <GhostButton
-              label={canRead ? (read?.phase === 'failed' ? 'Try again' : 'Read with AI') : 'Add a Gemini key to read it'}
+              label={canRead ? (read?.phase === 'failed' ? 'Try again' : source.format === 'video' ? 'Write it out with AI' : 'Read with AI') : 'Add a Gemini key to read it'}
               icon={canRead ? 'sparkles' : 'key'}
               onPress={canRead ? onRead : () => router.push('/ai-settings')}
             />
@@ -135,6 +189,40 @@ export function SourceRow({
         </View>
       ) : null}
     </View>
+  );
+}
+
+/** A notebook in the Study Notebook's list: what's in it, and when something was last added. */
+export function NotebookCard({ notebook, sources, outputs, now, onPress }: { notebook: Notebook; sources: NotebookSource[]; outputs: number; now: number; onPress: () => void }) {
+  const styles = useStyles();
+  const colors = useColors();
+  const photos = sources.filter((s) => kindOfSource(s) === 'photo' && s.hasOriginal).slice(0, 3);
+  const contents = contentsLine(sources);
+  const made = outputs ? ` · ${outputs} ${outputs === 1 ? 'write-up' : 'write-ups'}` : '';
+  return (
+    <PressableScale highlight onPress={onPress} accessibilityLabel={`${notebook.title}. ${contents}${made}. Open in Notebook Mode`} style={styles.notebook}>
+      <View style={styles.notebookIcon}>
+        <Icon name="book" size={20} color={colors.gold} />
+      </View>
+      <View style={styles.flex}>
+        <AppText variant="bodyStrong" numberOfLines={2}>
+          {notebook.title}
+        </AppText>
+        <AppText variant="small" numberOfLines={2}>
+          {contents}
+          {made}
+        </AppText>
+        <AppText variant="caption">Updated {timeAgo(notebook.updatedAt, now)}</AppText>
+      </View>
+      {photos.length ? (
+        <View style={styles.notebookPhotos}>
+          {photos.map((p) => (
+            <SourceThumb key={p.id} source={p} size={30} />
+          ))}
+        </View>
+      ) : null}
+      <Icon name="chevronRight" size={14} color={colors.textMuted} />
+    </PressableScale>
   );
 }
 
@@ -227,9 +315,26 @@ const useStyles = createStyles((c) => ({
     borderColor: c.border,
   },
   sourceTicked: { borderColor: c.goldFill, backgroundColor: c.goldSoft },
-  tick: { paddingTop: 2 },
-  sourceBody: { flex: 1, gap: 4, borderRadius: Radius.md },
-  readAction: { width: '100%', paddingLeft: 30 },
+  tick: { paddingTop: 12 },
+  sourceOpen: { flex: 1, flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.md, borderRadius: Radius.md },
+  sourceBody: { flex: 1, gap: 4 },
+  thumb: { borderRadius: Radius.md, overflow: 'hidden', backgroundColor: c.surfaceRaised },
+  thumbIcon: { alignItems: 'center', justifyContent: 'center', backgroundColor: c.goldSoft },
+  thumbTime: { position: 'absolute', bottom: 2, right: 2, paddingHorizontal: 3, borderRadius: 4, backgroundColor: c.gold },
+  thumbTimeText: { fontSize: 9, lineHeight: 12 },
+  notebook: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    padding: Spacing.md,
+    borderRadius: Radius.lg,
+    backgroundColor: c.surface,
+    borderWidth: 1,
+    borderColor: c.border,
+  },
+  notebookIcon: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: c.goldSoft },
+  notebookPhotos: { flexDirection: 'row', gap: 4 },
+  readAction: { width: '100%', paddingLeft: 30 + 44 + Spacing.md },
   output: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -27,11 +27,13 @@ import type {
   Page,
   PortalSnapshot,
   Post,
+  Notebook,
   NotebookOutput,
   NotebookSource,
   Profile,
   ReadingSession,
   StoreItem,
+  StudyNotebook,
 } from './types';
 
 /** Also read by the background news check (services/newsAlerts), which runs without the app's screens. */
@@ -64,7 +66,7 @@ export const INITIAL_DATA: AppData = {
   campusPins: {},
   campusCenters: {},
   notifications: { study: true, classLead: 15, readingAlarms: true, calendarReminders: true, news: true },
-  notebook: { sources: [], outputs: [], selected: [] },
+  notebook: { notebooks: [], sources: [], outputs: [], selected: [] },
 };
 
 /** Every change the app makes to its data. ExamVault AI's changes are these too, so each can be undone. */
@@ -118,6 +120,9 @@ export type StoreAction =
   | { type: 'notifications'; patch: Partial<NotificationPrefs> }
   | { type: 'targetCgpa'; value: number | undefined }
   | { type: 'importSemester'; name: string; courses: CgpaCourse[] }
+  | { type: 'saveNotebook'; notebook: Notebook }
+  /** Removes a notebook and its sources (delete their files first); write-ups made from it stay. */
+  | { type: 'removeNotebook'; id: string }
   | { type: 'saveNotebookSource'; source: NotebookSource }
   | { type: 'removeNotebookSource'; id: string }
   | { type: 'selectNotebookSources'; ids: string[] }
@@ -313,8 +318,35 @@ export function reduceAppData(state: AppData, action: StoreAction): AppData {
           semesters: [...state.cgpa.semesters, { id: makeId(), name: action.name, courses: action.courses }],
         },
       };
-    case 'saveNotebookSource':
-      return { ...state, notebook: { ...state.notebook, sources: upsert(state.notebook.sources, action.source) } };
+    case 'saveNotebook':
+      return { ...state, notebook: { ...state.notebook, notebooks: upsert(state.notebook.notebooks, action.notebook) } };
+    case 'removeNotebook': {
+      const gone = new Set(state.notebook.sources.filter((s) => s.notebookId === action.id).map((s) => s.id));
+      return {
+        ...state,
+        notebook: {
+          ...state.notebook,
+          notebooks: state.notebook.notebooks.filter((n) => n.id !== action.id),
+          sources: state.notebook.sources.filter((s) => !gone.has(s.id)),
+          selected: state.notebook.selected.filter((id) => !gone.has(id)),
+          outputs: state.notebook.outputs.map((o) => (o.notebookId === action.id ? { ...o, notebookId: undefined } : o)),
+        },
+      };
+    }
+    case 'saveNotebookSource': {
+      const { notebooks, sources } = state.notebook;
+      const added = !sources.some((s) => s.id === action.source.id);
+      const at = action.source.addedAt;
+      return {
+        ...state,
+        notebook: {
+          ...state.notebook,
+          sources: upsert(sources, action.source),
+          // Adding to a notebook brings it to the top of the list.
+          notebooks: added ? notebooks.map((n) => (n.id === action.source.notebookId && at > n.updatedAt ? { ...n, updatedAt: at } : n)) : notebooks,
+        },
+      };
+    }
     case 'removeNotebookSource':
       return {
         ...state,
@@ -382,7 +414,35 @@ export function withDefaults(saved: Partial<AppData>): AppData {
     reading: { ...INITIAL_DATA.reading, ...saved.reading },
     cbt: { ...INITIAL_DATA.cbt, ...saved.cbt },
     notifications: { ...INITIAL_DATA.notifications, ...saved.notifications },
-    notebook: { ...INITIAL_DATA.notebook, ...saved.notebook },
+    notebook: withNotebooks({ ...INITIAL_DATA.notebook, ...saved.notebook }),
+  };
+}
+
+/** The notebook made for sources added before the Study Notebook had notebooks. */
+export const FIRST_NOTEBOOK_ID = 'notebook-1';
+
+/**
+ * Sources saved before the Study Notebook had notebooks (or whose notebook is gone) go into one
+ * called "My notebook", with the write-ups made from them.
+ */
+function withNotebooks(book: StudyNotebook): StudyNotebook {
+  const notebooks = Array.isArray(book.notebooks) ? book.notebooks : [];
+  const known = new Set(notebooks.map((n) => n.id));
+  const loose = book.sources.filter((s) => !s.notebookId || !known.has(s.notebookId));
+  if (!loose.length) return { ...book, notebooks };
+  const times = loose.map((s) => s.addedAt).filter((t) => Number.isFinite(t));
+  const first: Notebook = notebooks.find((n) => n.id === FIRST_NOTEBOOK_ID) ?? {
+    id: FIRST_NOTEBOOK_ID,
+    title: 'My notebook',
+    createdAt: times.length ? Math.min(...times) : Date.now(),
+    updatedAt: times.length ? Math.max(...times) : Date.now(),
+  };
+  const moved = new Set(loose.map((s) => s.id));
+  return {
+    ...book,
+    notebooks: known.has(first.id) ? notebooks : [first, ...notebooks],
+    sources: book.sources.map((s) => (moved.has(s.id) ? { ...s, notebookId: first.id } : s)),
+    outputs: book.outputs.map((o) => (!o.notebookId && o.sourceIds.some((id) => moved.has(id)) ? { ...o, notebookId: first.id } : o)),
   };
 }
 

@@ -6,6 +6,7 @@ import { getCourse, getKeyPoints, getQuiz } from '@/data/catalog';
 import { getInstitution, kindOf, placeOf, websiteOf } from '@/data/institutions';
 import type { AiFocus } from '@/services/ai/types';
 import { readNewsCache } from '@/services/newsSync';
+import { contentsLine, kindOfSource } from '@/services/notebook/notebooks';
 import { loadText } from '@/services/notebook/storage';
 import { loadQuestions, starterPack, subjectName, type BankQuestion } from '@/services/questionBank';
 import type { AppData, PackMeta } from '@/store/types';
@@ -42,6 +43,7 @@ const SCREENS: [RegExp, string][] = [
   [/^\/notes/, 'Notes'],
   [/^\/notebook\/source/, 'A Study Notebook source'],
   [/^\/notebook\/output/, 'A saved notebook write-up'],
+  [/^\/notebook\/(?!run$)[^/]+$/, 'Notebook Mode'],
   [/^\/notebook/, 'Study Notebook'],
   [/^\/ai-settings/, 'AI settings'],
   [/^\/campus/, 'Campus map'],
@@ -166,7 +168,7 @@ export function questionText(q: BankQuestion, withAnswer: boolean) {
  * page or file is changed to a look-alike, so it reads as text.
  */
 export function neutralize(text: string) {
-  return text.replace(/<(\/?)\s*(on_screen|app_context|sources|source)\b/gi, '‹$1$2');
+  return text.replace(/<(\/?)\s*(on_screen|app_context|sources|source|attachments|attachment)\b/gi, '‹$1$2');
 }
 
 const attr = (value: string) => value.replace(/["<>\n]/g, ' ').slice(0, 120);
@@ -291,16 +293,25 @@ export async function describeFocus(focus: AiFocus, data: AppData): Promise<Focu
       return { label: `Saved: ${clip(output.title, 40)}`, text: wrap('saved notebook write-up', 'written by AI earlier', `${output.title}\n${from}\n\n${text}`) };
     }
     case 'notebook': {
-      const sources = data.notebook.sources.filter((s) => focus.ids.includes(s.id));
-      if (!sources.length) return null;
-      const share = Math.max(1500, Math.floor(MAX_FOCUS / sources.length) - 200);
+      const notebook = data.notebook.notebooks.find((n) => n.id === focus.id);
+      if (!notebook) return null;
+      const all = data.notebook.sources.filter((s) => s.notebookId === notebook.id);
+      const ticked = focus.ids?.length ? all.filter((s) => focus.ids?.includes(s.id)) : [];
+      const sources = ticked.length ? ticked : all;
+      const share = Math.max(1500, Math.floor(MAX_FOCUS / Math.max(1, Math.min(sources.length, 12))) - 200);
       const parts: string[] = [];
       for (const source of sources.slice(0, 12)) {
-        const text = (await loadText('source', source.id)) ?? '';
-        parts.push(`## ${source.title} (source id ${source.id}, ${text.length} characters)\n${text.slice(0, share)}${text.length > share ? '…' : ''}`);
+        const text = source.status === 'ready' ? ((await loadText('source', source.id)) ?? '') : '';
+        const kind = kindOfSource(source);
+        const state = source.status === 'ready' ? `${text.length} characters` : source.format === 'video' ? 'not written out yet' : 'not read yet';
+        parts.push(`## ${source.title} (${kind}, source id ${source.id}, ${state})\n${text ? `${text.slice(0, share)}${text.length > share ? '…' : ''}` : source.problem ?? ''}`);
       }
-      const body = `The Study Notebook sources the student ticked. Only the start of each is here: read_item reads them in full.\n\n${parts.join('\n\n')}`;
-      return { label: `${sources.length} notebook ${sources.length === 1 ? 'source' : 'sources'}`, text: wrap('notebook sources', 'files and web pages the student added', body, MAX_FOCUS + 2000) };
+      const which = ticked.length ? `the ${ticked.length} ticked of its ${all.length} sources` : `its ${all.length} sources`;
+      const body = [
+        `Notebook "${notebook.title}" (notebook id ${notebook.id}): ${contentsLine(all)}. Here are ${which}.${sources.length > 12 ? ` Only the first 12 are shown.` : ''} Only the start of each is here: read_item reads a source in full.`,
+        parts.join('\n\n') || 'It is empty.',
+      ].join('\n\n');
+      return { label: `Notebook: ${clip(notebook.title, 40)}`, text: wrap('study notebook', 'photos, videos, files and web pages the student added', body, MAX_FOCUS + 2000) };
     }
   }
 }
@@ -330,7 +341,7 @@ export function suggestionsFor(focus: AiFocus | undefined, screen: string): stri
     case 'notebook_output':
       return ['Explain this more simply', 'Quiz me on this', 'Turn this into a note'];
     case 'notebook':
-      return ['Summarise these sources', 'What should I study first?', 'Quiz me on these'];
+      return ['Give me a complete breakdown of this notebook', 'What are the exam key points here?', 'Quiz me on this notebook'];
   }
   switch (screen) {
     case 'CGPA calculator':
@@ -347,7 +358,8 @@ export function suggestionsFor(focus: AiFocus | undefined, screen: string): stri
     case 'Notes':
       return ['Quiz me on my latest note', 'Summarise my notes for one course'];
     case 'Study Notebook':
-      return ["What's in my Study Notebook?", 'Give me the exam key points from my sources', 'Quiz me on my notebook sources'];
+    case 'Notebook Mode':
+      return ["What's in my Study Notebook?", 'Study my latest notebook with me', 'Quiz me on my notebook'];
     case 'Course storefront':
       return ["What's in my storefront?", 'Write a study guide for one of my courses'];
     case 'Campus map':

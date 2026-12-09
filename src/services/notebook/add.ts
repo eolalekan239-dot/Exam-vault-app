@@ -1,6 +1,7 @@
 /**
- * Adding sources to the Study Notebook: picked files of any kind, website links and pasted
- * text. Text is read on the phone; pictures and scanned PDFs are kept so Gemini can read them.
+ * Adding sources to a notebook in the Study Notebook: picked files of any kind, photos and
+ * videos, website links and pasted text. Text is read on the phone; photos, videos and scanned
+ * PDFs are kept so Gemini can read them (and the student can see them).
  */
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
@@ -13,9 +14,10 @@ import { makeGenerator, type Setup } from '@/services/ai/llm';
 import { modelLabel } from '@/services/ai/providers';
 import type { FetchLike } from '@/services/ai/sse';
 import { extractFile, MAX_AI_FILE, MAX_FILE, type Extracted } from '@/services/notebook/extract';
-import { readLink } from '@/services/notebook/link';
+import { readLink, type Fetch } from '@/services/notebook/link';
 import type { PickedFile } from '@/services/sharing';
-import { deleteSourceFiles, keepOriginal, loadOriginalBase64, saveText } from '@/services/notebook/storage';
+import { deleteSourceFiles, keepOriginal, loadOriginalBase64, loadText, saveText } from '@/services/notebook/storage';
+import { readVideoWithAi, videoExtension, videoMime } from '@/services/notebook/video';
 import { cleanText, latin1, MAX_SOURCE_TEXT } from '@/services/notebook/text';
 import { makeId, type StoreAction } from '@/store/app-store';
 import type { NotebookSource } from '@/store/types';
@@ -23,6 +25,26 @@ import type { NotebookSource } from '@/store/types';
 type Dispatch = (action: StoreAction) => void;
 
 export type { PickedFile };
+
+/** A photo or video from the camera or the gallery (see services/notebook/media). */
+export type MediaPick = {
+  kind: 'photo' | 'video';
+  name: string;
+  uri: string;
+  mimeType?: string;
+  size?: number;
+  /** A video's length, in seconds. */
+  seconds?: number;
+  /** Taken with the camera just now. */
+  camera?: boolean;
+  webFile?: Blob;
+};
+
+/** Where an added source goes and what's already there. */
+export type AddContext = { notebookId: string; sources: NotebookSource[]; dispatch: Dispatch; now: number };
+
+/** Videos larger than this aren't added: trim them first. */
+export const MAX_VIDEO = 500 * 1024 * 1024;
 
 /** Files the student picks: any kind, several at once. Empty when they cancel. */
 export async function pickFiles(multiple = true): Promise<PickedFile[]> {
@@ -60,13 +82,39 @@ function hostTitle(url: string) {
   }
 }
 
-const WHY: Record<'picture' | 'scanned' | 'locked', string> = {
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "9 Dec, 14:05" */
+export function dayAndTime(at: number) {
+  const d = new Date(at);
+  return `${d.getDate()} ${SHORT_MONTHS[d.getMonth()]}, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+/** Names cameras and galleries make up ("IMG_20261209_140512.jpg", "PXL_…", a long id) say nothing. */
+const MADE_UP_NAME = /^(img|image|photo|pxl|dsc|dcim|vid|video|mov|screenshot|scan|camera|cam|picture|pic|rpreplay|trim|wa\d*|[0-9a-f]{8}-)[\w-]*$|^[\d_\s-]+$|^[0-9a-f-]{20,}$/i;
+
+/** A title the app made from when a photo or video was taken, which AI can replace with what it shows. */
+export function isMadeUpTitle(title: string) {
+  return /^(Photo|Video) · /.test(title);
+}
+
+/** A photo or video's title: its own file name when it means something, otherwise when it was taken. */
+export function mediaTitle(pick: Pick<MediaPick, 'kind' | 'name' | 'camera'>, now: number) {
+  const base = pick.name.replace(/\.[a-z0-9]{1,8}$/i, '');
+  const word = pick.kind === 'video' ? 'Video' : 'Photo';
+  if (pick.camera || !base || MADE_UP_NAME.test(base)) return `${word} · ${dayAndTime(now)}`;
+  return titleFromName(pick.name);
+}
+
+const WHY: Record<'picture' | 'scanned' | 'locked' | 'video', string> = {
   picture: 'A picture: AI reads the text and diagrams in it.',
+  video: "A video: AI can write out what's said and shown in it, or you can add your own notes.",
   scanned: 'Scanned pages with no text to copy: AI can read them.',
   locked: "This PDF is protected, so the phone can't read it: AI may be able to.",
 };
 
-export type AddOutcome = { ok: true; source: NotebookSource; needsAi: boolean } | { ok: false; name: string; problem: string };
+/** `existing`: it's already in the notebook, as that source. */
+export type AddOutcome = { ok: true; source: NotebookSource; needsAi: boolean } | { ok: false; name: string; problem: string; existing?: NotebookSource };
 
 function duplicateOf(sources: NotebookSource[], match: (s: NotebookSource) => boolean) {
   return sources.find(match);
@@ -77,13 +125,14 @@ async function saveExtracted(
   extracted: Extracted,
   meta: { name: string; mimeType?: string; size: number; url?: string; origin: 'file' | 'link'; title?: string },
   original: { uri?: string; bytes?: Uint8Array },
-  dispatch: Dispatch,
-  now: number,
+  context: { notebookId: string; dispatch: Dispatch; now: number },
 ): Promise<AddOutcome> {
+  const { dispatch, now } = context;
   if (extracted.status === 'failed') return { ok: false, name: meta.name, problem: extracted.problem };
   const id = makeId();
   const base = {
     id,
+    notebookId: context.notebookId,
     format: extracted.format,
     origin: meta.origin,
     fileName: meta.name,
@@ -138,14 +187,17 @@ function toBase64(bytes: Uint8Array) {
   return globalThis.btoa(latin1(bytes));
 }
 
-/** Reads a picked file and adds it to the notebook. */
+/** Reads a picked file and adds it to the notebook. `title` names it (a photo's), instead of its file name. */
 export async function addPickedFile(
   file: PickedFile,
-  context: { sources: NotebookSource[]; dispatch: Dispatch; now: number; onProgress?: (done: number, total: number) => void },
+  context: AddContext & { title?: string; onProgress?: (done: number, total: number) => void },
 ): Promise<AddOutcome> {
   if ((file.size ?? 0) > MAX_FILE) return { ok: false, name: file.name, problem: 'That file is too large to add (over 60 MB).' };
-  const same = duplicateOf(context.sources, (s) => s.origin === 'file' && s.fileName === file.name && !!file.size && s.bytes === file.size);
-  if (same) return { ok: false, name: file.name, problem: `It's already in your notebook as "${same.title}".` };
+  const same = duplicateOf(
+    context.sources,
+    (s) => s.notebookId === context.notebookId && s.origin === 'file' && s.fileName === file.name && !!file.size && s.bytes === file.size,
+  );
+  if (same) return { ok: false, name: file.name, problem: `It's already in this notebook as "${same.title}".`, existing: same };
   let bytes: Uint8Array;
   try {
     bytes = await readBytes(file);
@@ -154,15 +206,65 @@ export async function addPickedFile(
   }
   if (bytes.length > MAX_FILE) return { ok: false, name: file.name, problem: 'That file is too large to add (over 60 MB).' };
   const extracted = await extractFile({ bytes, name: file.name, mimeType: file.mimeType }, context.onProgress);
-  return saveExtracted(extracted, { name: file.name, mimeType: file.mimeType, size: bytes.length, origin: 'file' }, { uri: file.uri, bytes }, context.dispatch, context.now);
+  return saveExtracted(extracted, { name: file.name, mimeType: file.mimeType, size: bytes.length, origin: 'file', title: context.title }, { uri: file.uri, bytes }, context);
+}
+
+/** Adds a photo (read by AI like a picture file) or a video from the camera or the gallery. */
+export async function addMedia(pick: MediaPick, context: AddContext & { onProgress?: (done: number, total: number) => void }): Promise<AddOutcome> {
+  const title = mediaTitle(pick, context.now);
+  if (pick.kind === 'video') return addVideo(pick, title, context);
+  return addPickedFile({ name: pick.name, uri: pick.uri, mimeType: pick.mimeType, size: pick.size, webFile: pick.webFile }, { ...context, title });
+}
+
+/**
+ * Keeps a video in the notebook. AI writes out what's said and shown in it when asked (see
+ * services/notebook/video), or the student adds their own notes; until then it has no text.
+ */
+async function addVideo(pick: MediaPick, title: string, context: AddContext): Promise<AddOutcome> {
+  const size = pick.size ?? pick.webFile?.size ?? 0;
+  if (size > MAX_VIDEO) return { ok: false, name: pick.name, problem: 'That video is too large to add (over 500 MB). Trim it to the part you need, then add it again.' };
+  const same = duplicateOf(context.sources, (s) => s.notebookId === context.notebookId && s.format === 'video' && s.fileName === pick.name && !!size && s.bytes === size);
+  if (same) return { ok: false, name: pick.name, problem: `It's already in this notebook as "${same.title}".`, existing: same };
+  const id = makeId();
+  const ext = videoExtension(pick.name, pick.mimeType);
+  const web = Platform.OS === 'web';
+  let blob = pick.webFile;
+  if (web && !blob) {
+    try {
+      blob = await (await fetch(pick.uri)).blob();
+    } catch {
+      blob = undefined;
+    }
+  }
+  const kept = await keepOriginal(id, web ? { blob } : { uri: pick.uri, move: true }, ext);
+  if (!kept) return { ok: false, name: pick.name, problem: "That video couldn't be saved on this phone. Check there's free space, then try again." };
+  const source: NotebookSource = {
+    id,
+    notebookId: context.notebookId,
+    title,
+    format: 'video',
+    origin: 'file',
+    fileName: pick.name,
+    mimeType: videoMime(ext, pick.mimeType),
+    ...(size ? { bytes: size } : null),
+    ...(pick.seconds ? { seconds: Math.round(pick.seconds) } : null),
+    ext,
+    chars: 0,
+    status: 'needs-ai',
+    problem: WHY.video,
+    hasOriginal: true,
+    addedAt: context.now,
+  };
+  context.dispatch({ type: 'saveNotebookSource', source });
+  return { ok: true, source, needsAi: true };
 }
 
 /** Fetches a website link (or a link to a file) and adds what it says. */
-export async function addLink(input: string, context: { sources: NotebookSource[]; dispatch: Dispatch; now: number; signal?: AbortSignal }): Promise<AddOutcome> {
-  const result = await readLink(input, { signal: context.signal });
+export async function addLink(input: string, context: AddContext & { signal?: AbortSignal; fetch?: Fetch }): Promise<AddOutcome> {
+  const result = await readLink(input, { signal: context.signal, ...(context.fetch ? { fetch: context.fetch } : null) });
   if (!result.ok) return { ok: false, name: input.trim(), problem: result.problem };
-  const same = duplicateOf(context.sources, (s) => s.origin === 'link' && s.url === result.url);
-  if (same) return { ok: false, name: result.url, problem: `That link is already in your notebook as "${same.title}".` };
+  const same = duplicateOf(context.sources, (s) => s.notebookId === context.notebookId && s.origin === 'link' && s.url === result.url);
+  if (same) return { ok: false, name: result.url, problem: `That link is already in this notebook as "${same.title}".`, existing: same };
   if (result.kind === 'file') {
     return saveExtracted(
       result.extracted,
@@ -176,8 +278,7 @@ export async function addLink(input: string, context: { sources: NotebookSource[
         title: result.google && result.extracted.status === 'ready' ? titleFromText(result.extracted.text) : undefined,
       },
       { bytes: result.bytes },
-      context.dispatch,
-      context.now,
+      context,
     );
   }
   const id = makeId();
@@ -185,6 +286,7 @@ export async function addLink(input: string, context: { sources: NotebookSource[
   await saveText('source', id, text);
   const source: NotebookSource = {
     id,
+    notebookId: context.notebookId,
     title: result.title?.slice(0, 120) || hostTitle(result.url),
     format: 'link',
     origin: 'link',
@@ -199,13 +301,14 @@ export async function addLink(input: string, context: { sources: NotebookSource[
 }
 
 /** Adds text the student pasted or typed. */
-export async function addPastedText(input: { title: string; text: string }, context: { dispatch: Dispatch; now: number }): Promise<AddOutcome> {
+export async function addPastedText(input: { title: string; text: string }, context: Omit<AddContext, 'sources'>): Promise<AddOutcome> {
   const text = cleanText(input.text).slice(0, MAX_SOURCE_TEXT);
   if (!text) return { ok: false, name: input.title || 'Pasted text', problem: 'Paste or type some text first.' };
   const id = makeId();
   await saveText('source', id, text);
   const source: NotebookSource = {
     id,
+    notebookId: context.notebookId,
     title: input.title.trim().slice(0, 120) || titleFromText(text),
     format: 'text',
     origin: 'text',
@@ -217,9 +320,46 @@ export async function addPastedText(input: { title: string; text: string }, cont
   return { ok: true, source, needsAi: false };
 }
 
-export async function removeSource(id: string, dispatch: Dispatch) {
-  await deleteSourceFiles(id);
-  dispatch({ type: 'removeNotebookSource', id });
+export async function removeSource(source: Pick<NotebookSource, 'id' | 'ext'>, dispatch: Dispatch) {
+  await deleteSourceFiles(source.id, source.ext);
+  dispatch({ type: 'removeNotebookSource', id: source.id });
+}
+
+/**
+ * The student's own notes on a video (or a transcript they pasted) become its text, so it can be
+ * studied like any other source. What AI wrote out from it, if anything, stays below them.
+ */
+export async function saveVideoNotes(source: NotebookSource, notes: string, written: string | null, dispatch: Dispatch): Promise<NotebookSource> {
+  const own = cleanText(notes);
+  const ai = written ? aiPart(written) : '';
+  const text = [own ? `## My notes\n${own}` : '', ai].filter(Boolean).join('\n\n').slice(0, MAX_SOURCE_TEXT);
+  await saveText('source', source.id, text);
+  const updated: NotebookSource = text
+    ? { ...source, chars: text.length, status: 'ready', problem: undefined }
+    : { ...source, chars: 0, status: 'needs-ai', problem: WHY.video, readByAi: undefined, note: undefined };
+  dispatch({ type: 'saveNotebookSource', source: updated });
+  return updated;
+}
+
+export const AI_HEADING = '## Written out by AI';
+
+/** The part of a video's text that AI wrote, with its heading; '' when there's none. */
+function aiPart(text: string) {
+  const at = text.indexOf(AI_HEADING);
+  return at >= 0 ? text.slice(at).trim() : '';
+}
+
+/** The student's own notes in a video's text, without their heading. */
+export function ownVideoNotes(text: string) {
+  const at = text.indexOf(AI_HEADING);
+  const own = (at >= 0 ? text.slice(0, at) : text).trim();
+  return own.replace(/^## My notes\n?/, '').trim();
+}
+
+/** A video's text once AI has written it out: the student's notes first, if any. */
+export function withAiTranscript(current: string | null, written: string) {
+  const own = current ? ownVideoNotes(current) : '';
+  return [own ? `## My notes\n${own}` : '', `${AI_HEADING}\n${written.trim()}`].filter(Boolean).join('\n\n');
 }
 
 const TRANSCRIBE = `You turn a student's study file (a photo of notes, a scanned page, slides, a diagram or a PDF) into clean text for their study notebook.
@@ -240,8 +380,16 @@ export type AiReadResult = { ok: true; source: NotebookSource } | ({ ok: false }
 export async function readSourceWithAi(
   source: NotebookSource,
   setup: Setup,
-  context: { dispatch: Dispatch; signal: AbortSignal; fetch?: FetchLike; onText?: (chars: number) => void },
+  context: {
+    dispatch: Dispatch;
+    signal: AbortSignal;
+    fetch?: FetchLike;
+    onText?: (chars: number) => void;
+    /** A video's upload: how much is sent (0 to 1), then 'processing' while Google gets it ready. */
+    onStep?: (step: 'uploading' | 'processing' | 'writing', progress?: number) => void;
+  },
 ): Promise<AiReadResult> {
+  if (source.format === 'video') return readVideo(source, setup, context);
   const data = await loadOriginalBase64(source.id);
   if (!data) {
     return {
@@ -274,8 +422,11 @@ export async function readSourceWithAi(
     const text = cleanText(reply.text).slice(0, MAX_SOURCE_TEXT);
     if (text.length < 2) return { ok: false, text: 'No text came back. Try again, or use a clearer picture.' };
     await saveText('source', source.id, text);
+    // A photo named only by when it was taken is named by its first heading instead.
+    const heading = /^#\s+(.{3,90})$/m.exec(text.split('\n', 1)[0])?.[1].trim();
     const updated: NotebookSource = {
       ...source,
+      ...(heading && isMadeUpTitle(source.title) ? { title: heading } : null),
       chars: text.length,
       status: 'ready',
       problem: undefined,
@@ -288,4 +439,30 @@ export async function readSourceWithAi(
     if (context.signal.aborted) return { ok: false, text: 'Stopped.' };
     return { ok: false, ...(error instanceof ProviderError ? describeFailure('error', error) : { text: "Couldn't reach Gemini. Check your connection and try again." }) };
   }
+}
+
+
+/** Gemini watches a kept video and writes out what's said and shown; the student's notes stay on top. */
+async function readVideo(
+  source: NotebookSource,
+  setup: Setup,
+  context: Parameters<typeof readSourceWithAi>[2],
+): Promise<AiReadResult> {
+  const result = await readVideoWithAi(source, setup, context);
+  if (!result.ok) return result;
+  // The student may have added notes while it was being written out: they stay on top.
+  const current = await loadText('source', source.id);
+  const text = withAiTranscript(current, cleanText(result.text)).slice(0, MAX_SOURCE_TEXT);
+  await saveText('source', source.id, text);
+  const updated: NotebookSource = {
+    ...source,
+    ...(result.title && isMadeUpTitle(source.title) ? { title: result.title } : null),
+    chars: text.length,
+    status: 'ready',
+    problem: undefined,
+    readByAi: true,
+    note: `Written out by ${result.model}${result.cut ? '. Very long: only the first part was written out.' : '.'}`,
+  };
+  context.dispatch({ type: 'saveNotebookSource', source: updated });
+  return { ok: true, source: updated };
 }

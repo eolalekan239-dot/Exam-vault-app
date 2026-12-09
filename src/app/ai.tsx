@@ -6,32 +6,49 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChatText } from '@/components/ai';
 import { AiKeyCard } from '@/components/ai-setup';
+import { AddStatus, AttachGrid, type AttachOption } from '@/components/attach';
 import { Icon } from '@/components/icon';
 import { Reveal, VaultLoader } from '@/components/motion';
 import { PressableScale } from '@/components/pressable-scale';
 import { Backdrop, StackHeader } from '@/components/screen';
 import { AppText } from '@/components/text';
-import { Card, Chip, IconBadge, IconButton, TextField } from '@/components/ui';
+import { Card, Chip, GoldButton, IconBadge, IconButton, TextField } from '@/components/ui';
+import { readingText, SourceThumb } from '@/components/notebook';
 import { RecordingBar } from '@/components/voice';
 import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useAppActions } from '@/hooks/use-app-actions';
 import { useAssistant } from '@/hooks/use-assistant';
+import { useNotebookAdder } from '@/hooks/use-notebook-adder';
 import { useVoiceRecorder, type VoiceClip } from '@/hooks/use-voice-recorder';
 import { chipFor, chipIcon, quickActions } from '@/services/ai/aiActionExecutor';
+import { attachmentBudget, attachmentMaterial, chatNotebookId, MAX_ATTACHMENTS, sameAttachment, sourceAttachment } from '@/services/ai/attachments';
 import { describeFocus, suggestionsFor, type FocusContent } from '@/services/ai/context';
 import { currentLaunch } from '@/services/ai/launch';
 import { modelLabel } from '@/services/ai/providers';
 import { geminiSetup, type AiConfig } from '@/services/ai/settings';
 import { chatRows, type ChatRows, type Reply } from '@/services/ai/chat-rows';
-import type { AiAction, AppChip } from '@/services/ai/types';
+import type { AiAction, AppChip, Attachment } from '@/services/ai/types';
+import { normalizeUrl } from '@/services/notebook/link';
+import { formatLabel } from '@/services/notebook/actions';
+import { contentsLine, notebooksByRecent } from '@/services/notebook/notebooks';
+import { useReads, type ReadState } from '@/services/notebook/runs';
 import { deleteRecording, MAX_MESSAGE_SECONDS, transcribe, VOICE_AVAILABLE } from '@/services/voice';
 import { useStore } from '@/store/app-store';
+import type { AppData } from '@/store/types';
 import { createStyles, useColors } from '@/theme';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
+import { notePreview, noteTitle } from '@/utils/notes';
+import { voiceClock } from '@/utils/time';
 
 /** How long a reply stays on screen before the app opens what the student asked for. */
 const RUN_DELAY = 450;
+
+/** The + button's options in the chat. */
+const ATTACH_OPTIONS: AttachOption[] = ['photos', 'camera', 'video', 'record', 'file', 'link', 'saved'];
+
+/** What's open above the message box: the + options, the link box, or the list of saved notebooks and notes. */
+type Tray = 'none' | 'menu' | 'link' | 'saved';
 
 /**
  * ExamVault AI: a study assistant and agent that knows the screen it was opened from and the
@@ -49,9 +66,20 @@ function Assistant() {
   const styles = useStyles();
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { data } = useStore();
+  const { data, dispatch } = useStore();
   const assistant = useAssistant();
   const doAction = useAppActions();
+  const reads = useReads();
+  const dataRef = useRef<AppData>(data);
+  useEffect(() => {
+    dataRef.current = data;
+  }, [data]);
+  // Photos, videos, files and links attached here go into today's "From AI chat" notebook.
+  const adder = useNotebookAdder(() => chatNotebookId(dataRef.current.notebook, dispatch), { reuse: true });
+  const [attached, setAttached] = useState<Attachment[]>([]);
+  const [tray, setTray] = useState<Tray>('none');
+  const [link, setLink] = useState('');
+  const [find, setFind] = useState('');
   const [launch] = useState(currentLaunch);
   const [snapshot] = useState(data);
   const [focus, setFocus] = useState<FocusContent | null>(null);
@@ -107,20 +135,36 @@ function Assistant() {
     if (result.notice) assistant.notice(result.notice);
   };
 
+  const pendingReads = attached.filter((a) => a.kind === 'source' && reads.get(a.id)?.phase === 'running');
+  /** Attachments still being added or read: the message waits for them. */
+  const waiting = !!adder.busy || pendingReads.length > 0;
+
   const submit = async (text: string) => {
-    const question = text.trim();
-    if (!question || assistant.busy) return;
+    const list = attached;
+    const question = text.trim() || (list.length ? (list.length === 1 ? 'Help me study this.' : 'Help me study these.') : '');
+    if (!question || assistant.busy || (list.length && waiting)) return;
     const withFocus = focus && !focusSent ? focus : null;
     const voice = spokenRef.current !== null && spokenRef.current === question;
     spokenRef.current = null;
     if (withFocus) setFocusSent(true);
     setInput('');
-    const result = await assistant.send(question, launch.screen, withFocus, { voice });
+    let extra = {};
+    if (list.length && assistant.setup) {
+      const now = dataRef.current;
+      const built = await attachmentMaterial(list, now, attachmentBudget(assistant.setup.provider));
+      const notebookId = list.flatMap((a) => (a.kind === 'source' ? [now.notebook.sources.find((s) => s.id === a.id)?.notebookId] : [])).find(Boolean);
+      extra = { attachments: list, material: built.material, summary: built.summary, ...(notebookId ? { notebookId } : null) };
+      setAttached([]);
+      setTray('none');
+      adder.setStatus(null);
+    }
+    const result = await assistant.send(question, launch.screen, withFocus, { voice, ...extra });
     if (!result.sent) {
       if (withFocus) setFocusSent(false);
       if (result.fix === 'key') setKeyOpen(true);
-      // The question goes back in the box, to send again or change.
-      setInput((current) => current || question);
+      // The question and what was attached go back in the box, to send again or change.
+      setInput((current) => current || text.trim());
+      if (list.length) setAttached((current) => (current.length ? current : list));
       return;
     }
     // "Open the campus map": once the answer is written, the app opens it.
@@ -132,6 +176,85 @@ function Assistant() {
         if (focusedRef.current) runChip(run.id, run.chip, 'app');
       }, RUN_DELAY);
     }
+  };
+
+  /* ---------- attaching */
+
+  const attach = (items: Attachment[]) => {
+    if (!items.length) return;
+    setAttached((current) => {
+      const next = [...current];
+      for (const item of items) if (!next.some((a) => sameAttachment(a, item))) next.push(item);
+      return next.slice(0, MAX_ATTACHMENTS);
+    });
+  };
+
+  const full = attached.length >= MAX_ATTACHMENTS;
+
+  const pickOption = (option: AttachOption) => {
+    if (option === 'link' || option === 'saved') {
+      adder.setStatus(null);
+      setTray(option);
+      return;
+    }
+    if (option === 'text') return;
+    if (full) {
+      adder.setStatus({ tone: 'danger', text: `A message can have up to ${MAX_ATTACHMENTS} attachments. Send these first.` });
+      return;
+    }
+    // The picker opens over the chat; the options close once it's done.
+    void adder.add(option, { onPicked: () => setTray('none') }).then((added) => attach(added.map(sourceAttachment)));
+  };
+
+  const submitLink = async () => {
+    const url = link.trim();
+    if (!url || adder.busy) return;
+    const normalized = normalizeUrl(url);
+    const existing = normalized ? dataRef.current.notebook.sources.find((s) => s.url === normalized) : undefined;
+    const source = existing ?? (await adder.addUrl(url));
+    if (!source) return;
+    attach([sourceAttachment(source)]);
+    setLink('');
+    setTray('none');
+  };
+
+  const attachSaved = (item: Attachment) => {
+    haptic.select();
+    attach([item]);
+    setFind('');
+    setTray('none');
+  };
+
+  const removeAttachment = (item: Attachment) => {
+    haptic.tap();
+    setAttached((current) => current.filter((a) => !sameAttachment(a, item)));
+  };
+
+  /** Opens what was attached: a source's page, a notebook in Notebook Mode, or a note. */
+  const openAttachment = (item: Attachment, sent: boolean) => {
+    const now = dataRef.current;
+    const here =
+      item.kind === 'source'
+        ? now.notebook.sources.some((s) => s.id === item.id)
+        : item.kind === 'notebook'
+          ? now.notebook.notebooks.some((n) => n.id === item.id)
+          : now.notes.some((n) => n.id === item.id);
+    if (!here) {
+      if (sent) assistant.notice(`"${item.title}" isn't on this phone any more.`);
+      else setAttached((current) => current.filter((a) => !sameAttachment(a, item)));
+      return;
+    }
+    if (item.kind === 'source') router.push({ pathname: '/notebook/source/[id]', params: { id: item.id } });
+    else if (item.kind === 'notebook') router.push({ pathname: '/notebook/[id]', params: { id: item.id } });
+    else router.push({ pathname: '/notes/[id]', params: { id: item.id } });
+  };
+
+  const openNotebook = (id: string) => {
+    if (!dataRef.current.notebook.notebooks.some((n) => n.id === id)) {
+      assistant.notice("That notebook isn't in your Study Notebook any more.");
+      return;
+    }
+    router.push({ pathname: '/notebook/[id]', params: { id } });
   };
 
   const dictation = useDictation(assistant.config, (text) => {
@@ -251,7 +374,7 @@ function Assistant() {
             {rows.map((row) => {
               switch (row.kind) {
                 case 'user':
-                  return <UserBubble key={row.item.id} item={row.item} />;
+                  return <UserBubble key={row.item.id} item={row.item} data={data} onOpen={(a) => openAttachment(a, true)} onOpenNotebook={openNotebook} />;
                 case 'notice':
                   return <Notice key={row.item.id} item={row.item} onFix={fix} />;
                 case 'reply':
@@ -312,6 +435,52 @@ function Assistant() {
 
               {dictation.hint ? <DictationHint hint={dictation.hint} onClose={dictation.clearHint} /> : null}
 
+              {tray === 'menu' ? (
+                <View style={styles.tray}>
+                  <AttachGrid options={ATTACH_OPTIONS} onPick={pickOption} disabled={!!adder.busy} />
+                  <AppText variant="caption">
+                    What you attach is kept in your Study Notebook to study again later. Gemini reads photos and writes out videos.
+                  </AppText>
+                </View>
+              ) : tray === 'link' ? (
+                <LinkTray value={link} onChange={setLink} onSubmit={submitLink} busy={adder.busy === 'Fetching the page…'} onBack={() => setTray('menu')} />
+              ) : tray === 'saved' ? (
+                <SavedTray data={data} find={find} onFind={setFind} attached={attached} onPick={attachSaved} onBack={() => setTray('menu')} />
+              ) : null}
+
+              {adder.busy && tray !== 'link' ? (
+                <View style={styles.waitRow}>
+                  <ActivityIndicator size="small" color={colors.gold} />
+                  <AppText variant="small" numberOfLines={2} style={styles.flex}>
+                    {adder.busy}
+                  </AppText>
+                </View>
+              ) : null}
+              {adder.status && (adder.status.tone === 'danger' || adder.status.settings) ? <AddStatus status={adder.status} /> : null}
+
+              {attached.length ? (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.attachRow}>
+                  {attached.map((item) => (
+                    <AttachmentChip
+                      key={`${item.kind}:${item.id}`}
+                      item={item}
+                      data={data}
+                      read={item.kind === 'source' ? reads.get(item.id) : undefined}
+                      onPress={() => openAttachment(item, false)}
+                      onRemove={() => removeAttachment(item)}
+                    />
+                  ))}
+                </ScrollView>
+              ) : null}
+              {pendingReads.length ? (
+                <View style={styles.waitRow}>
+                  <ActivityIndicator size="small" color={colors.gold} />
+                  <AppText variant="small" numberOfLines={2} style={styles.flex}>
+                    {waitingText(pendingReads, data, reads)}
+                  </AppText>
+                </View>
+              ) : null}
+
               {dictation.state === 'recording' ? (
                 <RecordingBar
                   seconds={dictation.seconds}
@@ -332,8 +501,19 @@ function Assistant() {
                 </View>
               ) : (
                 <View style={styles.inputRow}>
+                  <IconButton
+                    icon={tray === 'none' ? 'plus' : 'close'}
+                    label={tray === 'none' ? 'Attach photos, videos, documents, a link or a saved notebook' : 'Close the attach options'}
+                    onPress={() => {
+                      haptic.select();
+                      adder.setStatus(null);
+                      setTray((t) => (t === 'none' ? 'menu' : 'none'));
+                    }}
+                    size={44}
+                    color={tray === 'none' ? colors.gold : colors.textMuted}
+                  />
                   <TextField
-                    placeholder={focus && !focusSent ? 'Ask about this…' : 'Ask, or tell me what to open…'}
+                    placeholder={attached.length ? 'Ask about what you attached…' : focus && !focusSent ? 'Ask about this…' : 'Ask, or tell me what to open…'}
                     value={input}
                     onChangeText={setInput}
                     multiline
@@ -343,10 +523,17 @@ function Assistant() {
                   />
                   {assistant.busy ? (
                     <IconButton icon="stop" label="Stop" onPress={assistant.stop} size={44} color={colors.danger} />
-                  ) : !input.trim() && dictation.available ? (
+                  ) : !input.trim() && !attached.length && dictation.available ? (
                     <IconButton icon="mic" label="Speak your question" onPress={dictation.start} size={44} color={colors.gold} />
                   ) : (
-                    <IconButton icon="arrowUp" label="Send" onPress={() => submit(input)} size={44} color={colors.gold} disabled={!input.trim()} />
+                    <IconButton
+                      icon="arrowUp"
+                      label={attached.length && waiting ? 'Send, once your attachments are read' : 'Send'}
+                      onPress={() => submit(input)}
+                      size={44}
+                      color={colors.gold}
+                      disabled={(!input.trim() && !attached.length) || (attached.length > 0 && waiting)}
+                    />
                   )}
                 </View>
               )}
@@ -502,8 +689,8 @@ function Intro({
             <AppText variant="heading">Ask me, or tell me what to open</AppText>
             <AppText variant="small">
               I can see {focus ? 'what you were looking at, ' : ''}your courses, timetable, calendar, CGPA, reading, notes, Study Notebook and practice scores. I explain
-              step by step and quiz you. Say &quot;take me to the library&quot; or &quot;start a 45-minute reading timer&quot; and I&apos;ll open it: the campus map,
-              reading timer, CBT practice, Study Notebook, notes and reminders.
+              step by step and quiz you. Tap + to attach photos of the board, lecture videos, documents, links or a saved notebook, and we&apos;ll study them together.
+              Say &quot;take me to the library&quot; or &quot;start a 45-minute reading timer&quot; and I&apos;ll open it.
             </AppText>
           </View>
         </View>
@@ -536,9 +723,20 @@ function Intro({
   );
 }
 
-function UserBubble({ item }: { item: ChatRows['user'] }) {
+function UserBubble({
+  item,
+  data,
+  onOpen,
+  onOpenNotebook,
+}: {
+  item: ChatRows['user'];
+  data: AppData;
+  onOpen: (attachment: Attachment) => void;
+  onOpenNotebook: (id: string) => void;
+}) {
   const styles = useStyles();
   const colors = useColors();
+  const notebookId = item.notebookId;
   return (
     <View style={styles.userWrap}>
       {item.context || item.voice ? (
@@ -549,11 +747,245 @@ function UserBubble({ item }: { item: ChatRows['user'] }) {
           </AppText>
         </View>
       ) : null}
+      {item.attachments?.length ? (
+        <View style={styles.sentAttachments}>
+          {item.attachments.map((a) => (
+            <AttachmentChip key={`${a.kind}:${a.id}`} item={a} data={data} onPress={() => onOpen(a)} />
+          ))}
+          {notebookId ? (
+            <PressableScale
+              onPress={() => onOpenNotebook(notebookId)}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel="Open what you attached in Notebook Mode"
+              style={styles.modeLink}>
+              <Icon name="book" size={12} color={colors.gold} />
+              <AppText variant="caption" color={colors.gold}>
+                Open in Notebook Mode
+              </AppText>
+            </PressableScale>
+          ) : null}
+        </View>
+      ) : null}
       <View style={styles.user}>
         <AppText selectable color={colors.text}>
           {item.text}
         </AppText>
       </View>
+    </View>
+  );
+}
+
+/* ------------------------------------------------------------ attachments */
+
+/** "Gemini is reading your photo…" while attached sources are read. */
+function waitingText(pending: Attachment[], data: AppData, reads: ReadonlyMap<string, ReadState>) {
+  if (pending.length > 1) return `Gemini is reading ${pending.length} of your attachments. You can send once it's done.`;
+  const source = data.notebook.sources.find((s) => s.id === pending[0]?.id);
+  const read = pending[0] ? reads.get(pending[0].id) : undefined;
+  if (!source || !read) return 'Gemini is reading your attachment…';
+  return `${readingText(read, source.format)} You can send once it's done.`;
+}
+
+/** What an attached source is: "Photo", "Video · 3:24", "PDF". */
+function sourceKind(source: { format: Parameters<typeof formatLabel>[0]; seconds?: number }) {
+  const label = formatLabel(source.format);
+  return source.format === 'video' && source.seconds ? `${label} · ${voiceClock(source.seconds)}` : label;
+}
+
+/** An attachment as a chip: its photo or icon, its name, and whether AI has read it yet. */
+function AttachmentChip({ item, data, read, onPress, onRemove }: { item: Attachment; data: AppData; read?: ReadState; onPress: () => void; onRemove?: () => void }) {
+  const styles = useStyles();
+  const colors = useColors();
+  const source = item.kind === 'source' ? data.notebook.sources.find((s) => s.id === item.id) : undefined;
+  const notebook = item.kind === 'notebook' ? data.notebook.notebooks.find((n) => n.id === item.id) : undefined;
+  const note = item.kind === 'note' ? data.notes.find((n) => n.id === item.id) : undefined;
+  const gone = !source && !notebook && !note;
+  const title = source?.title ?? notebook?.title ?? (note ? noteTitle(note) : item.title);
+  const reading = read?.phase === 'running';
+  const problem = !!source && !reading && source.status !== 'ready';
+  const detail = gone
+    ? 'Removed'
+    : source
+      ? reading
+        ? source.format === 'video'
+          ? 'Writing it out…'
+          : 'Reading…'
+        : read?.phase === 'failed'
+          ? "Couldn't read it: tap to try again"
+          : source.status === 'ready'
+            ? sourceKind(source)
+            : source.format === 'video'
+              ? 'Not written out yet'
+              : 'Not read yet'
+      : notebook
+        ? `Notebook · ${contentsLine(data.notebook.sources.filter((s) => s.notebookId === notebook.id))}`
+        : note?.audio
+          ? 'Voice note'
+          : 'Note';
+  return (
+    <View style={[styles.attachChip, (problem || gone) && styles.attachChipWarn]}>
+      <PressableScale onPress={onPress} accessibilityLabel={`${title}. ${detail}. Open`} style={styles.attachOpen}>
+        {source ? (
+          <SourceThumb source={source} size={32} />
+        ) : (
+          <View style={styles.attachIcon}>
+            <Icon name={item.kind === 'notebook' ? 'book' : note?.audio ? 'mic' : 'note'} size={16} color={colors.gold} />
+          </View>
+        )}
+        <View style={styles.attachText}>
+          <AppText variant="smallStrong" numberOfLines={1}>
+            {title}
+          </AppText>
+          <AppText variant="caption" numberOfLines={1} color={problem || gone ? colors.danger : undefined}>
+            {detail}
+          </AppText>
+        </View>
+        {reading ? <ActivityIndicator size="small" color={colors.gold} /> : null}
+      </PressableScale>
+      {onRemove ? (
+        <PressableScale onPress={onRemove} hitSlop={8} accessibilityLabel={`Remove ${title}`}>
+          <Icon name="close" size={14} color={colors.textMuted} />
+        </PressableScale>
+      ) : null}
+    </View>
+  );
+}
+
+function LinkTray({ value, onChange, onSubmit, busy, onBack }: { value: string; onChange: (text: string) => void; onSubmit: () => void; busy: boolean; onBack: () => void }) {
+  const styles = useStyles();
+  return (
+    <View style={styles.tray}>
+      <View style={styles.trayHead}>
+        <IconButton icon="back" label="Back to the attach options" onPress={onBack} size={34} />
+        <AppText variant="bodyStrong" style={styles.flex}>
+          Attach a website link
+        </AppText>
+      </View>
+      <TextField
+        icon="globe"
+        placeholder="Paste a link: an article, lecture page or Google Doc"
+        value={value}
+        onChangeText={onChange}
+        autoCapitalize="none"
+        autoCorrect={false}
+        keyboardType="url"
+        returnKeyType="go"
+        onSubmitEditing={onSubmit}
+        autoFocus
+        accessibilityLabel="Website link"
+      />
+      <GoldButton label="Attach link" icon="link" disabled={!value.trim()} loading={busy} onPress={onSubmit} />
+      <AppText variant="caption">The page&apos;s text is read and kept in your Study Notebook. If it can&apos;t be read directly, the link goes to the r.jina.ai reader service.</AppText>
+    </View>
+  );
+}
+
+/** Attaching a saved notebook or note: its contents go with the message. */
+function SavedTray({
+  data,
+  find,
+  onFind,
+  attached,
+  onPick,
+  onBack,
+}: {
+  data: AppData;
+  find: string;
+  onFind: (text: string) => void;
+  attached: Attachment[];
+  onPick: (item: Attachment) => void;
+  onBack: () => void;
+}) {
+  const styles = useStyles();
+  const colors = useColors();
+  const q = find.trim().toLowerCase();
+  const books = notebooksByRecent(data.notebook).filter((n) => !q || n.title.toLowerCase().includes(q));
+  const notes = [...data.notes]
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .filter((n) => !q || noteTitle(n).toLowerCase().includes(q) || n.body.toLowerCase().includes(q))
+    .slice(0, 40);
+  const isOn = (kind: Attachment['kind'], id: string) => attached.some((a) => a.kind === kind && a.id === id);
+  return (
+    <View style={styles.tray}>
+      <View style={styles.trayHead}>
+        <IconButton icon="back" label="Back to the attach options" onPress={onBack} size={34} />
+        <AppText variant="bodyStrong" style={styles.flex}>
+          Attach a notebook or note
+        </AppText>
+      </View>
+      {data.notebook.notebooks.length + data.notes.length > 5 ? (
+        <TextField icon="search" placeholder="Find a notebook or note" value={find} onChangeText={onFind} returnKeyType="search" accessibilityLabel="Find a notebook or note" />
+      ) : null}
+      <ScrollView style={styles.savedList} keyboardShouldPersistTaps="handled" nestedScrollEnabled>
+        {books.length ? (
+          <AppText variant="caption" style={styles.savedHead}>
+            Notebooks
+          </AppText>
+        ) : null}
+        {books.map((n) => {
+          const on = isOn('notebook', n.id);
+          const contents = contentsLine(data.notebook.sources.filter((s) => s.notebookId === n.id));
+          return (
+            <PressableScale
+              key={n.id}
+              highlight
+              disabled={on}
+              onPress={() => onPick({ kind: 'notebook', id: n.id, title: n.title })}
+              accessibilityLabel={`${n.title}. ${contents}. ${on ? 'Attached' : 'Attach'}`}
+              style={styles.savedRow}>
+              <View style={styles.attachIcon}>
+                <Icon name="book" size={16} color={colors.gold} />
+              </View>
+              <View style={styles.flex}>
+                <AppText variant="smallStrong" numberOfLines={1}>
+                  {n.title}
+                </AppText>
+                <AppText variant="caption" numberOfLines={1}>
+                  {contents}
+                </AppText>
+              </View>
+              <Icon name={on ? 'checkCircle' : 'plus'} size={16} color={on ? colors.success : colors.gold} />
+            </PressableScale>
+          );
+        })}
+        {notes.length ? (
+          <AppText variant="caption" style={styles.savedHead}>
+            Notes
+          </AppText>
+        ) : null}
+        {notes.map((n) => {
+          const on = isOn('note', n.id);
+          const title = noteTitle(n);
+          return (
+            <PressableScale
+              key={n.id}
+              highlight
+              disabled={on}
+              onPress={() => onPick({ kind: 'note', id: n.id, title })}
+              accessibilityLabel={`${title}. ${on ? 'Attached' : 'Attach'}`}
+              style={styles.savedRow}>
+              <View style={styles.attachIcon}>
+                <Icon name={n.audio ? 'mic' : 'note'} size={16} color={colors.gold} />
+              </View>
+              <View style={styles.flex}>
+                <AppText variant="smallStrong" numberOfLines={1}>
+                  {title}
+                </AppText>
+                <AppText variant="caption" numberOfLines={1}>
+                  {notePreview(n, 80) || (n.audio ? 'Voice note' : 'Empty note')}
+                </AppText>
+              </View>
+              <Icon name={on ? 'checkCircle' : 'plus'} size={16} color={on ? colors.success : colors.gold} />
+            </PressableScale>
+          );
+        })}
+        {!books.length && !notes.length ? (
+          <AppText variant="small" style={styles.savedEmpty}>
+            {q ? `Nothing matches "${find.trim()}".` : 'No notebooks or notes yet. Make a notebook in Study Notebook, or a note in Notes.'}
+          </AppText>
+        ) : null}
+      </ScrollView>
     </View>
   );
 }
@@ -826,6 +1258,40 @@ const useStyles = createStyles((c) => ({
     borderColor: c.borderStrong,
     backgroundColor: c.surface,
   },
-  inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.sm },
+  inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.xs },
   input: { maxHeight: 120 },
+  tray: {
+    gap: Spacing.sm,
+    padding: Spacing.sm,
+    borderRadius: Radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: c.borderStrong,
+    backgroundColor: c.surfaceRaised,
+  },
+  trayHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
+  waitRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingHorizontal: Spacing.xs },
+  attachRow: { gap: Spacing.sm, paddingVertical: 2 },
+  attachChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    maxWidth: 260,
+    paddingVertical: 6,
+    paddingLeft: 6,
+    paddingRight: Spacing.sm,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: c.goldFill,
+    backgroundColor: c.goldSoft,
+  },
+  attachChipWarn: { borderColor: c.border, backgroundColor: c.surfaceRaised },
+  attachOpen: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  attachIcon: { width: 32, height: 32, borderRadius: Radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface },
+  attachText: { flexShrink: 1, minWidth: 60 },
+  savedList: { maxHeight: 260 },
+  savedHead: { textTransform: 'uppercase', letterSpacing: 0.6, marginTop: Spacing.xs, marginBottom: 4 },
+  savedRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingVertical: Spacing.sm, paddingHorizontal: 4, borderRadius: Radius.md },
+  savedEmpty: { paddingVertical: Spacing.sm },
+  sentAttachments: { alignItems: 'flex-end', gap: 6, maxWidth: '100%' },
+  modeLink: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 2 },
 }));

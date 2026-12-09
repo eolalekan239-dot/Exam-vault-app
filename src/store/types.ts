@@ -104,8 +104,8 @@ export type AppData = {
   notifications: NotificationPrefs;
   /** The CGPA the student is aiming for, used by the CGPA calculator and ExamVault AI. */
   targetCgpa?: number;
-  /** The Study Notebook: files and web pages the student added, and what AI made from them. Texts live in files. */
-  notebook: Notebook;
+  /** The Study Notebook: the student's notebooks of files, photos, videos and web pages, and what AI made from them. Texts live in files. */
+  notebook: StudyNotebook;
 };
 
 /* ------------------------------------------------------------ study notebook */
@@ -125,16 +125,28 @@ export type NotebookFormat =
   | 'json'
   | 'html'
   | 'image'
+  | 'video'
   | 'link'
   | 'text'
   | 'other';
 
+/** A notebook in the Study Notebook: the files, photos, videos, links and text for one course or topic. */
+export type Notebook = {
+  id: string;
+  title: string;
+  createdAt: number;
+  /** When something was last added to it. */
+  updatedAt: number;
+};
+
 /**
- * A file, web page or pasted text in the Study Notebook. Its readable text is saved in a file
- * (see services/notebook/storage); `status` says whether there is any yet.
+ * A file, photo, video, web page or pasted text in a notebook. Its readable text is saved in a
+ * file (see services/notebook/storage); `status` says whether there is any yet.
  */
 export type NotebookSource = {
   id: string;
+  /** The notebook it's in. */
+  notebookId: string;
   title: string;
   format: NotebookFormat;
   origin: 'file' | 'link' | 'text';
@@ -146,7 +158,11 @@ export type NotebookSource = {
   /** Length of the saved text, in characters. */
   chars: number;
   pages?: number;
-  /** ready: the text is saved. needs-ai: only AI can read it (a picture or a scanned PDF). failed: nothing could be read. */
+  /** A video's length, in seconds. */
+  seconds?: number;
+  /** The kept original's file extension, when players need it (videos). */
+  ext?: string;
+  /** ready: the text is saved. needs-ai: only AI can read it (a picture, a video or a scanned PDF). failed: nothing could be read. */
   status: 'ready' | 'needs-ai' | 'failed';
   /** Why it needs AI or failed, for the student. */
   problem?: string;
@@ -165,6 +181,8 @@ export type NotebookOutputKind = 'breakdown' | 'keypoints' | 'quiz' | 'ask' | 'a
 export type NotebookOutput = {
   id: string;
   kind: NotebookOutputKind;
+  /** The notebook its sources were in; none for an answer saved from a chat. */
+  notebookId?: string;
   title: string;
   sourceIds: string[];
   /** The sources' titles when it was made, so it still says where it came from if a source is removed. */
@@ -179,7 +197,8 @@ export type NotebookOutput = {
   createdAt: number;
 };
 
-export type Notebook = {
+export type StudyNotebook = {
+  notebooks: Notebook[];
   sources: NotebookSource[];
   outputs: NotebookOutput[];
   /** The sources ticked for the next study action. */

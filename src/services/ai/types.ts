@@ -1,6 +1,6 @@
 import type { NotebookAction } from '@/services/notebook/actions';
 import type { StoreAction } from '@/store/app-store';
-import type { AppData } from '@/store/types';
+import type { AppData, NotebookFormat } from '@/store/types';
 import type { PortalAction } from '@/utils/portalResolver';
 
 /** What the student was looking at when they asked: the screen passes it to ExamVault AI. */
@@ -14,8 +14,8 @@ export type AiFocus =
   | { kind: 'note'; id: string }
   | { kind: 'course'; id: string }
   | { kind: 'school'; id: string }
-  /** Study Notebook sources the student ticked. */
-  | { kind: 'notebook'; ids: string[] }
+  /** A notebook in the Study Notebook (Notebook Mode), and the sources ticked in it, if any. */
+  | { kind: 'notebook'; id: string; ids?: string[] }
   | { kind: 'notebook_source'; id: string }
   | { kind: 'notebook_output'; id: string };
 
@@ -59,7 +59,8 @@ export type AppScreen = (typeof APP_SCREENS)[number];
 /** Screens that need the id of what to open. */
 export const SCREENS_WITH_ID: readonly AppScreen[] = ['school', 'note', 'notebook_source', 'notebook_output', 'storefront_page', 'news_article', 'course'];
 
-export type NotebookAddMode = 'file' | 'link' | 'text';
+/** Ways to add to a notebook: photos and videos from the gallery, the camera, a video recorded now, a file, a link or text. */
+export type NotebookAddMode = 'photos' | 'camera' | 'video' | 'record' | 'file' | 'link' | 'text';
 
 /**
  * Something the app does for the student from ExamVault AI's chat: open a screen, or open one
@@ -74,8 +75,11 @@ export type AppAction =
   | { type: 'reading'; focus: number; rounds: number; rest: number; courseCode?: string; topic?: string }
   /** CBT practice from the question packs on the phone; `exam` is the timed UTME simulator. */
   | { type: 'practice'; subjects: string[]; count: number; packId?: string; timed: boolean; exam: boolean }
-  /** The Study Notebook with these sources ticked, then a study action or the add panel, if any. */
-  | { type: 'notebook'; sourceIds: string[]; run?: NotebookAction; question?: string; add?: NotebookAddMode }
+  /**
+   * A notebook in Notebook Mode (`notebookId`; else the one the sources are in, else the latest)
+   * with these sources ticked, then a study action on it or a way to add to it, if any.
+   */
+  | { type: 'notebook'; notebookId?: string; sourceIds: string[]; run?: NotebookAction; question?: string; add?: NotebookAddMode }
   /** One of a school's pages (portal, course registration, results, news, website) in the in-app browser. */
   | { type: 'portal'; schoolId: string; page: PortalAction };
 
@@ -102,9 +106,28 @@ export type UndoStep = Extract<
   }
 >;
 
+/**
+ * Something attached to a message with the + button: a photo, video, file or link (added to a
+ * notebook as a source), a whole notebook, or a note. Its title is kept for when it's gone.
+ */
+export type Attachment =
+  | { kind: 'source'; id: string; title: string; format: NotebookFormat }
+  | { kind: 'notebook'; id: string; title: string }
+  | { kind: 'note'; id: string; title: string };
+
 /** What the chat shows. The conversation sent to the model is kept separately (see transcript.ts). */
 export type ChatItem =
-  | { id: string; type: 'user'; text: string; context?: string; /** Spoken, then written out by AI. */ voice?: boolean }
+  | {
+      id: string;
+      type: 'user';
+      text: string;
+      context?: string;
+      /** Spoken, then written out by AI. */
+      voice?: boolean;
+      attachments?: Attachment[];
+      /** The notebook the photos, videos, files and links attached here were added to. */
+      notebookId?: string;
+    }
   /** `savedId`: the answer is saved in the Study Notebook, for reading offline. */
   | { id: string; type: 'assistant'; text: string; status?: 'stopped' | 'cut'; savedId?: string; model?: string }
   | { id: string; type: 'action'; action: AiAction }

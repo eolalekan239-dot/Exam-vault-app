@@ -1,18 +1,22 @@
+import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Platform, View } from 'react-native';
 
 import { AskAiInline } from '@/components/ai';
 import { Icon } from '@/components/icon';
-import { charCount, sourceIcon, sourceMeta, TextReader } from '@/components/notebook';
+import { readingText, sourceIcon, sourceMeta, TextReader } from '@/components/notebook';
 import { Screen, StackHeader } from '@/components/screen';
 import { AppText } from '@/components/text';
-import { Badge, Card, EmptyState, GhostButton, GoldButton, IconButton } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
+import { Badge, Card, EmptyState, GhostButton, GoldButton, IconButton, TextField } from '@/components/ui';
+import { Radius, Spacing } from '@/constants/theme';
 import { activeSetup, geminiSetup, useAiConfig } from '@/services/ai/settings';
-import { removeSource } from '@/services/notebook/add';
+import { AI_HEADING, ownVideoNotes, removeSource, saveVideoNotes } from '@/services/notebook/add';
+import { AUTO_READ_VIDEO, fileSize } from '@/services/notebook/notebooks';
 import { clearRead, startRead, startRun, stopRead, useReads } from '@/services/notebook/runs';
-import { loadText } from '@/services/notebook/storage';
+import { loadText, originalUri } from '@/services/notebook/storage';
+import { INLINE_VIDEO } from '@/services/notebook/video';
 import { useStore } from '@/store/app-store';
 import type { NotebookSource } from '@/store/types';
 import { createStyles, useColors } from '@/theme';
@@ -20,7 +24,7 @@ import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 import { openPortal } from '@/utils/portal';
 
-/** One notebook source: its text to read offline, and what can be done with it. */
+/** One notebook source: its photo or video, its text to read offline, and what can be done with it. */
 export default function NotebookSourceScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data } = useStore();
@@ -46,7 +50,13 @@ function SourceReader({ source }: { source: NotebookSource }) {
   const setup = activeSetup(config);
   // undefined while loading; null when there's no text saved.
   const [loaded, setLoaded] = useState<{ chars: number; text: string | null } | undefined>(undefined);
+  /** A video's notes as the student is typing them; null until its text has loaded. */
+  const [notes, setNotes] = useState<string | null>(null);
+  const [savingNotes, setSavingNotes] = useState(false);
   const ticked = data.notebook.selected.includes(source.id);
+  const notebook = data.notebook.notebooks.find((n) => n.id === source.notebookId);
+  const video = source.format === 'video';
+  const media = source.hasOriginal && (video || source.format === 'image') ? originalUri(source.id, source.ext, source.mimeType) : null;
 
   useEffect(() => {
     let live = true;
@@ -58,11 +68,16 @@ function SourceReader({ source }: { source: NotebookSource }) {
     };
   }, [source.id, source.chars]);
 
-  const text = loaded?.chars === source.chars ? loaded.text : undefined;
+  const text = loaded?.chars === source.chars ? loaded.text : source.status === 'ready' ? undefined : null;
+  if (video && notes === null && text !== undefined) setNotes(ownVideoNotes(text ?? ''));
+  const ownNotes = text ? ownVideoNotes(text) : '';
+  const writtenByAi = !!text?.includes(AI_HEADING);
+  const reading = read?.phase === 'running';
 
   const remove = async () => {
-    if (!(await confirmAction(`Remove "${source.title}"?`, 'Its saved text is deleted from this phone. Write-ups made from it stay.', 'Remove'))) return;
-    await removeSource(source.id, dispatch);
+    const what = video ? 'The video and its text are' : source.format === 'image' ? 'The photo and its text are' : 'Its saved text is';
+    if (!(await confirmAction(`Remove "${source.title}"?`, `${what} deleted from this phone. Write-ups made from it stay.`, 'Remove'))) return;
+    await removeSource(source, dispatch);
     router.back();
   };
 
@@ -80,68 +95,154 @@ function SourceReader({ source }: { source: NotebookSource }) {
     dispatch({ type: 'selectNotebookSources', ids: ticked ? data.notebook.selected.filter((x) => x !== source.id) : [...data.notebook.selected, source.id] });
   };
 
+  const readWithAi = () => {
+    if (!reader) return;
+    clearRead(source.id);
+    startRead(source, reader, dispatch);
+  };
+
+  const saveNotes = async () => {
+    if (notes === null || savingNotes) return;
+    setSavingNotes(true);
+    await saveVideoNotes(source, notes, text ?? null, dispatch);
+    setSavingNotes(false);
+    haptic.success();
+  };
+
+  const notesChanged = notes !== null && notes.trim() !== ownNotes.trim();
+  const bigVideo = (source.bytes ?? 0) > AUTO_READ_VIDEO;
+  const webTooBig = Platform.OS === 'web' && (source.bytes ?? 0) > INLINE_VIDEO;
+
   const header = (
-    <Card style={styles.card}>
-      <View style={styles.row}>
-        <Icon name={sourceIcon(source.format)} size={18} color={colors.gold} />
-        <AppText variant="small" style={styles.flex}>
-          {sourceMeta(source)}
-        </AppText>
-      </View>
-      {source.fileName && source.origin === 'file' ? <AppText variant="caption">{source.fileName}</AppText> : null}
-      {source.url ? (
-        <GhostButton label={`Open ${hostOf(source.url)}`} icon="openExternal" onPress={() => openPortal(source.url as string, source.title)} />
-      ) : null}
-      {source.note ? <AppText variant="caption">{source.note}</AppText> : null}
-      {source.status === 'needs-ai' ? (
-        <View style={styles.form}>
-          <AppText variant="small">{source.problem ?? 'AI can read this file.'}</AppText>
-          {read?.phase === 'running' ? (
+    <View style={styles.head}>
+      {media && source.format === 'image' ? <PhotoPreview uri={media} title={source.title} /> : null}
+      {media && video ? <VideoPreview uri={media} /> : null}
+      <Card style={styles.card}>
+        <View style={styles.row}>
+          <Icon name={sourceIcon(source.format)} size={18} color={colors.gold} />
+          <AppText variant="small" style={styles.flex}>
+            {sourceMeta(source)}
+          </AppText>
+        </View>
+        {source.fileName && source.origin === 'file' ? <AppText variant="caption">{source.fileName}</AppText> : null}
+        {notebook ? (
+          <GhostButton label={`In ${notebook.title}`} icon="book" onPress={() => router.navigate({ pathname: '/notebook/[id]', params: { id: notebook.id } })} />
+        ) : null}
+        {source.url ? <GhostButton label={`Open ${hostOf(source.url)}`} icon="openExternal" onPress={() => openPortal(source.url as string, source.title)} /> : null}
+        {source.note ? <AppText variant="caption">{source.note}</AppText> : null}
+        {source.status === 'needs-ai' && !video ? (
+          <View style={styles.form}>
+            <AppText variant="small">{source.problem ?? 'AI can read this file.'}</AppText>
+            {reading ? (
+              <>
+                <View style={styles.row}>
+                  <ActivityIndicator color={colors.gold} />
+                  <AppText variant="small" style={styles.flex}>
+                    {readingText(read, source.format)}
+                  </AppText>
+                </View>
+                <GhostButton label="Stop" icon="stop" onPress={() => stopRead(source.id)} />
+              </>
+            ) : reader ? (
+              <>
+                {read?.failure ? (
+                  <AppText variant="small" color={colors.danger}>
+                    {read.failure.text}
+                  </AppText>
+                ) : null}
+                <GoldButton label={read?.phase === 'failed' ? 'Try again' : 'Read it with AI'} icon="sparkles" onPress={readWithAi} />
+                <AppText variant="caption">Only Google Gemini reads pictures and scanned pages, so this uses your Gemini key.</AppText>
+              </>
+            ) : (
+              <GoldButton label="Add a Gemini key to read it" icon="key" onPress={() => router.push('/ai-settings')} />
+            )}
+          </View>
+        ) : null}
+        {source.status === 'ready' ? (
+          <View style={styles.badges}>
+            <Badge label={ticked ? 'Ticked for study tools' : 'Not ticked'} tone={ticked ? 'success' : 'muted'} />
+            {source.readByAi ? <Badge label={video ? 'Written out by AI' : 'Read by AI'} tone="muted" /> : null}
+          </View>
+        ) : null}
+        {source.status === 'ready' ? (
+          <View style={styles.form}>
+            <GhostButton label={ticked ? 'Untick it' : 'Tick it for study tools'} icon={ticked ? 'box' : 'boxChecked'} onPress={toggleTick} />
+            <GhostButton label="Complete breakdown of this source" icon="layers" onPress={breakdown} />
+            <AskAiInline label="Ask ExamVault AI about this source" focus={{ kind: 'notebook_source', id: source.id }} />
+          </View>
+        ) : null}
+      </Card>
+
+      {video ? (
+        <Card style={styles.card}>
+          <View style={styles.row}>
+            <Icon name="sparkles" size={16} color={colors.gold} />
+            <AppText variant="bodyStrong" style={styles.flex}>
+              {writtenByAi ? 'Written out by AI' : 'Write it out with AI'}
+            </AppText>
+          </View>
+          {reading ? (
             <>
               <View style={styles.row}>
                 <ActivityIndicator color={colors.gold} />
                 <AppText variant="small" style={styles.flex}>
-                  {read.chars ? `Gemini is reading it: ${charCount(read.chars)} so far…` : 'Gemini is reading it…'}
+                  {readingText(read, source.format)}
                 </AppText>
               </View>
+              <AppText variant="caption">You can leave this screen: the notes are saved here when they&apos;re done.</AppText>
               <GhostButton label="Stop" icon="stop" onPress={() => stopRead(source.id)} />
             </>
-          ) : reader ? (
+          ) : writtenByAi ? (
+            <AppText variant="small">What&apos;s said and shown in the video is written out below your notes, with times, so you can study it like any other source.</AppText>
+          ) : (
             <>
+              <AppText variant="small">
+                Gemini watches the video and writes out what&apos;s said and shown in it: the lecture, the board and the slides, with times.
+              </AppText>
               {read?.failure ? (
                 <AppText variant="small" color={colors.danger}>
                   {read.failure.text}
                 </AppText>
               ) : null}
-              <GoldButton
-                label={read?.phase === 'failed' ? 'Try again' : 'Read it with AI'}
-                icon="sparkles"
-                onPress={() => {
-                  clearRead(source.id);
-                  startRead(source, reader, dispatch);
-                }}
-              />
-              <AppText variant="caption">Only Google Gemini reads pictures and scanned pages, so this uses your Gemini key.</AppText>
+              {reader ? (
+                <GoldButton label={read?.phase === 'failed' ? 'Try again' : 'Write it out with AI'} icon="sparkles" onPress={readWithAi} />
+              ) : (
+                <GoldButton label="Add a Gemini key to write it out" icon="key" onPress={() => router.push('/ai-settings')} />
+              )}
+              {webTooBig ? (
+                <AppText variant="caption">In the browser, AI writes out videos up to 14 MB. Open ExamVault on your phone for this one.</AppText>
+              ) : bigVideo && source.bytes ? (
+                <AppText variant="caption">This video is {fileSize(source.bytes)}. It&apos;s uploaded to Google from this phone, so use Wi-Fi if you can.</AppText>
+              ) : (
+                <AppText variant="caption">Only Google Gemini watches videos, so this uses your Gemini key.</AppText>
+              )}
             </>
-          ) : (
-            <GoldButton label="Add a Gemini key to read it" icon="key" onPress={() => router.push('/ai-settings')} />
           )}
-        </View>
+        </Card>
       ) : null}
-      {source.status === 'ready' ? (
-        <View style={styles.badges}>
-          <Badge label={ticked ? 'Ticked for study actions' : 'Not ticked'} tone={ticked ? 'success' : 'muted'} />
-          {source.readByAi ? <Badge label="Read by AI" tone="muted" /> : null}
-        </View>
+
+      {video ? (
+        <Card style={styles.card}>
+          <View style={styles.row}>
+            <Icon name="pencil" size={16} color={colors.gold} />
+            <AppText variant="bodyStrong" style={styles.flex}>
+              Your notes or transcript
+            </AppText>
+          </View>
+          <AppText variant="small">Type what you learnt, or paste the video&apos;s transcript. Your notes come first when you study this video.</AppText>
+          <TextField
+            placeholder="Notes on this video"
+            value={notes ?? ''}
+            onChangeText={setNotes}
+            editable={notes !== null}
+            multiline
+            inputStyle={styles.notesInput}
+            accessibilityLabel="Your notes on this video"
+          />
+          <GoldButton label={ownNotes && !notesChanged ? 'Notes saved' : 'Save notes'} icon="check" disabled={!notesChanged} loading={savingNotes} onPress={saveNotes} />
+        </Card>
       ) : null}
-      {source.status === 'ready' ? (
-        <View style={styles.form}>
-          <GhostButton label={ticked ? 'Untick it' : 'Tick it for study actions'} icon={ticked ? 'box' : 'boxChecked'} onPress={toggleTick} />
-          <GhostButton label="Full topic breakdown of this source" icon="layers" onPress={breakdown} />
-          <AskAiInline label="Ask ExamVault AI about this source" focus={{ kind: 'notebook_source', id: source.id }} />
-        </View>
-      ) : null}
-    </Card>
+    </View>
   );
 
   return (
@@ -150,7 +251,7 @@ function SourceReader({ source }: { source: NotebookSource }) {
       header={
         <StackHeader
           title={source.title}
-          subtitle="Study Notebook"
+          subtitle={notebook ? notebook.title : 'Study Notebook'}
           ai={source.status === 'ready' ? { kind: 'notebook_source', id: source.id } : false}
           right={<IconButton icon="trash" label="Remove this source" onPress={remove} size={36} />}
         />
@@ -179,6 +280,34 @@ function SourceReader({ source }: { source: NotebookSource }) {
   );
 }
 
+/** A photo at its own shape, up to a screen's height. */
+function PhotoPreview({ uri, title }: { uri: string; title: string }) {
+  const styles = useStyles();
+  const [ratio, setRatio] = useState(4 / 3);
+  const [failed, setFailed] = useState(false);
+  if (failed) return null;
+  return (
+    <Image
+      source={{ uri }}
+      contentFit="contain"
+      transition={150}
+      onLoad={(e) => {
+        if (e.source.width && e.source.height) setRatio(Math.max(0.5, Math.min(2.5, e.source.width / e.source.height)));
+      }}
+      onError={() => setFailed(true)}
+      style={[styles.photo, { aspectRatio: ratio }]}
+      accessibilityLabel={`Photo: ${title}`}
+    />
+  );
+}
+
+/** A video with the phone's own controls and full screen. */
+function VideoPreview({ uri }: { uri: string }) {
+  const styles = useStyles();
+  const player = useVideoPlayer(uri);
+  return <VideoView player={player} nativeControls contentFit="contain" fullscreenOptions={{ enable: true }} style={styles.video} />;
+}
+
 function hostOf(url: string) {
   try {
     return new URL(url).hostname.replace(/^www\./, '');
@@ -187,11 +316,15 @@ function hostOf(url: string) {
   }
 }
 
-const useStyles = createStyles(() => ({
+const useStyles = createStyles((c) => ({
   flex: { flex: 1 },
+  head: { gap: Spacing.md },
   card: { gap: Spacing.md },
   form: { gap: Spacing.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  photo: { width: '100%', maxHeight: 520, borderRadius: Radius.lg, backgroundColor: c.surfaceRaised },
+  video: { width: '100%', aspectRatio: 16 / 9, borderRadius: Radius.lg, overflow: 'hidden', backgroundColor: '#000' },
+  notesInput: { minHeight: 120, textAlignVertical: 'top' },
 }));

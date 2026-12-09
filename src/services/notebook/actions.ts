@@ -12,10 +12,10 @@ export type NotebookAction = 'breakdown' | 'keypoints' | 'quiz' | 'ask';
 export const NOTEBOOK_ACTIONS: NotebookAction[] = ['breakdown', 'keypoints', 'quiz', 'ask'];
 
 export const ACTION_INFO: Record<NotebookAction, { label: string; short: string; icon: 'layers' | 'flag' | 'quiz' | 'sparkles'; blurb: string; working: string }> = {
-  breakdown: { label: 'Full topic breakdown', short: 'Breakdown', icon: 'layers', blurb: 'Every topic explained, with terms, formulas and examples', working: 'Breaking down your topics…' },
+  breakdown: { label: 'Complete breakdown', short: 'Breakdown', icon: 'layers', blurb: 'Every topic explained, with terms, formulas and examples', working: 'Breaking down your topics…' },
   keypoints: { label: 'Exam key points', short: 'Key points', icon: 'flag', blurb: 'What to know for the exam, likely questions and a checklist', working: 'Picking out the exam key points…' },
-  quiz: { label: 'Generate practice quiz', short: 'Practice quiz', icon: 'quiz', blurb: 'Multiple-choice questions you can take in the CBT engine', working: 'Writing your practice questions…' },
-  ask: { label: 'Ask about my materials', short: 'Ask', icon: 'sparkles', blurb: 'Answers only from what you ticked, with sources named', working: 'Reading your sources…' },
+  quiz: { label: 'Practice quiz', short: 'Practice quiz', icon: 'quiz', blurb: 'Multiple-choice questions you can take in the CBT engine', working: 'Writing your practice questions…' },
+  ask: { label: 'Ask about this notebook', short: 'Ask', icon: 'sparkles', blurb: 'Answers only from your sources, with each one named', working: 'Reading your sources…' },
 };
 
 export const OUTPUT_KIND: Record<NotebookAction, NotebookOutputKind> = { breakdown: 'breakdown', keypoints: 'keypoints', quiz: 'quiz', ask: 'ask' };
@@ -24,7 +24,7 @@ export const QUIZ_SIZE = 15;
 
 const FORMAT_LABEL: Record<NotebookFormat, string> = {
   pdf: 'PDF', docx: 'Word document', pptx: 'PowerPoint slides', xlsx: 'Excel sheet', odf: 'OpenDocument file', epub: 'EPUB book', rtf: 'RTF document',
-  txt: 'Text file', md: 'Markdown file', csv: 'CSV table', json: 'JSON file', html: 'Web page file', image: 'Picture', link: 'Web page', text: 'Pasted text', other: 'File',
+  txt: 'Text file', md: 'Markdown file', csv: 'CSV table', json: 'JSON file', html: 'Web page file', image: 'Photo', video: 'Video', link: 'Web page', text: 'Pasted text', other: 'File',
 };
 
 export function formatLabel(format: NotebookFormat) {

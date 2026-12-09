@@ -25,7 +25,8 @@ import { loadCampusData } from '@/services/campusData';
 import { ACTION_INFO as NOTEBOOK_INFO, NOTEBOOK_ACTIONS, type NotebookAction } from '@/services/notebook/actions';
 import { loadAllQuestions, starterPack, SUBJECTS, subjectName, subjectSlug } from '@/services/questionBank';
 import type { StoreAction } from '@/store/app-store';
-import type { ActiveReading, AppData, CalendarEvent, CalendarKind, Note, NotebookSource } from '@/store/types';
+import { contentsLine, kindOfSource, makeNotebook, notebooksByRecent } from '@/services/notebook/notebooks';
+import type { ActiveReading, AppData, CalendarEvent, CalendarKind, Note, Notebook, NotebookSource } from '@/store/types';
 import { parseYmd, shortDate } from '@/utils/calendar';
 import { allDestinations, bestDestination, searchDestinations } from '@/utils/campus-places';
 import { bankItems, countBySubject } from '@/utils/cbtSession';
@@ -82,6 +83,18 @@ const SCREENS: Record<AppScreen, ScreenInfo> = {
 
 const activeSchoolId = (data: AppData) => data.activeSchoolId ?? data.profile.schoolId;
 const shortName = (school: Institution) => school.acronym || school.name;
+
+/** The notebook a notebook action is about: the one named, else the one its sources are in, else the latest. */
+export function notebookFor(action: Pick<Extract<AppAction, { type: 'notebook' }>, 'notebookId' | 'sourceIds'>, data: AppData): Notebook | undefined {
+  const { notebooks, sources } = data.notebook;
+  const named = action.notebookId ? notebooks.find((n) => n.id === action.notebookId) : undefined;
+  if (named) return named;
+  const first = sources.find((s) => action.sourceIds.includes(s.id));
+  const of = first ? notebooks.find((n) => n.id === first.notebookId) : undefined;
+  if (of) return of;
+  if (action.notebookId) return undefined;
+  return notebooksByRecent(data.notebook)[0];
+}
 
 /** Where an AppAction goes, checked against what's on the phone now. */
 export type Target =
@@ -148,9 +161,23 @@ function subjectList(subjects: string[]) {
 }
 
 const NOTEBOOK_ADD_LABEL: Record<NotebookAddMode, string> = {
-  file: 'Add a file to Study Notebook',
-  link: 'Add a web page to Study Notebook',
-  text: 'Paste text into Study Notebook',
+  photos: 'Add photos',
+  camera: 'Take a photo',
+  video: 'Add a video',
+  record: 'Record a video',
+  file: 'Add a document',
+  link: 'Add a web page',
+  text: 'Paste text',
+};
+
+const NOTEBOOK_ADD_ICON: Record<NotebookAddMode, IconName> = {
+  photos: 'photos',
+  camera: 'camera',
+  video: 'film',
+  record: 'video',
+  file: 'paper',
+  link: 'link',
+  text: 'pencil',
 };
 
 /** The words on a chip: what tapping it does. */
@@ -208,9 +235,11 @@ export function chipLabel(action: AppAction, data: AppData): string {
     }
     case 'notebook': {
       const ticked = action.sourceIds.length;
-      if (action.run) return `${NOTEBOOK_INFO[action.run].label}${ticked ? ` · ${plural(ticked, 'source')}` : ''}`;
-      if (action.add) return NOTEBOOK_ADD_LABEL[action.add];
-      return `Open Study Notebook${ticked ? ` · ${plural(ticked, 'source')} ticked` : ''}`;
+      const name = notebookFor(action, data)?.title;
+      if (action.run) return `${NOTEBOOK_INFO[action.run].label} · ${ticked ? plural(ticked, 'source') : (name ?? 'your notebook')}`;
+      if (action.add) return `${NOTEBOOK_ADD_LABEL[action.add]} to ${name ?? 'Study Notebook'}`;
+      if (!name) return 'Open Study Notebook';
+      return `Open ${name} in Notebook Mode${ticked ? ` · ${plural(ticked, 'source')} ticked` : ''}`;
     }
     case 'portal': {
       const school = getInstitution(action.schoolId);
@@ -231,7 +260,7 @@ export function chipIcon(action: AppAction): IconName {
     case 'practice':
       return 'quiz';
     case 'notebook':
-      return action.run ? NOTEBOOK_INFO[action.run].icon : action.add ? 'plus' : 'book';
+      return action.run ? NOTEBOOK_INFO[action.run].icon : action.add ? NOTEBOOK_ADD_ICON[action.add] : 'book';
     case 'portal':
       return PORTAL_INFO[action.page].icon;
   }
@@ -350,20 +379,38 @@ export function executeAppAction(action: AppAction, deps: ExecutorDeps): ExecRes
       const { sources, selected } = data.notebook;
       const known = action.sourceIds.filter((id) => sources.some((s) => s.id === id));
       if (action.sourceIds.length && !known.length) return fail("Those sources aren't in your Study Notebook any more.");
-      if (known.length) deps.dispatch({ type: 'selectNotebookSources', ids: known });
+      if (action.notebookId && !notebookFor(action, data) && !known.length) return fail("That notebook isn't in your Study Notebook any more.");
+      let notebook = notebookFor(action, data);
+      if (!notebook && action.add) {
+        // Nothing to add to yet: a first notebook.
+        notebook = makeNotebook('My notebook', deps.now());
+        deps.dispatch({ type: 'saveNotebook', notebook });
+      }
+      const inBook = notebook ? sources.filter((s) => s.notebookId === notebook.id) : sources;
+      if (known.length) {
+        // The sources asked for are ticked in their notebook; ticks in other notebooks stay.
+        const elsewhere = selected.filter((id) => !inBook.some((s) => s.id === id));
+        deps.dispatch({ type: 'selectNotebookSources', ids: [...elsewhere, ...known] });
+      }
       if (action.run) {
-        const ticked = known.length ? known : selected;
-        const ready = sources.filter((s) => ticked.includes(s.id) && s.status === 'ready');
+        const ticked = known.length ? known : selected.filter((id) => inBook.some((s) => s.id === id));
+        const ready = (ticked.length ? inBook.filter((s) => ticked.includes(s.id)) : inBook).filter((s) => s.status === 'ready');
         if (!ready.length) {
-          deps.navigate('/notebook', { go: deps.makeId() });
-          return { ok: true, notice: 'Tick a source that has been read, then choose the study action again.' };
+          if (notebook) deps.push('/notebook/[id]', { id: notebook.id, go: deps.makeId() });
+          else deps.navigate('/notebook');
+          return { ok: true, notice: 'Nothing there has been read yet. Add a document or link, or let Gemini read your photos and videos, then try again.' };
         }
         const run = deps.startNotebookRun({ action: action.run, sources: ready, question: action.question });
-        if (!run) return fail('Add your AI key in AI settings to run study actions.');
+        if (!run) return fail('Add your AI key in AI settings to use the study tools.');
         deps.push('/notebook/run', { run });
         return OK;
       }
-      deps.navigate('/notebook', { ...(action.add ? { add: action.add } : null), go: deps.makeId() });
+      if (!notebook) {
+        deps.navigate('/notebook');
+        return OK;
+      }
+      // Notebook Mode opens on top, so Back comes back here. `go` is new each time: it asks for the picker or form once.
+      deps.push('/notebook/[id]', { id: notebook.id, ...(action.add ? { add: action.add } : null), go: deps.makeId() });
       return OK;
     }
     case 'portal': {
@@ -404,7 +451,7 @@ const NEXT_PAGE: Partial<Record<SchoolNext, PortalAction>> = {
 };
 
 const CALENDAR_KINDS: CalendarKind[] = ['exam', 'test', 'assignment', 'class', 'reading', 'other'];
-const NOTEBOOK_ADD: NotebookAddMode[] = ['file', 'link', 'text'];
+const NOTEBOOK_ADD: NotebookAddMode[] = ['photos', 'camera', 'video', 'record', 'file', 'link', 'text'];
 const SUBJECT_SLUGS = SUBJECTS.map((s) => s.slug);
 const DEFAULT_COUNT = 20;
 
@@ -483,13 +530,14 @@ export const ACTION_TOOLS: ToolSpec[] = [
   {
     name: 'open_notebook_mode',
     description:
-      "Opens the student's Study Notebook to study their own files and web pages: ticks the sources given (ids from get_app_data notebook), then optionally starts a study action on the ticked sources (breakdown: full topic breakdown; keypoints: exam key points; quiz: a practice quiz they can take in the CBT engine; ask: answers `question` only from those sources) or opens the panel to add a file, a web link or pasted text (add). Results are saved in the notebook. run true does it after your answer; false shows a button.",
+      "Opens Notebook Mode for one of the student's Study Notebook notebooks (notebook_id from get_app_data notebook; default: the notebook the source_ids are in, else the one added to last), where its photos, videos, documents, web pages and text are listed with one-tap study tools. Use it when they ask to study or open a notebook (\"study my notebook\"). It can also tick sources in it (source_ids), start a study tool on the ticked sources, or on all of the notebook's read sources when none are ticked (action: breakdown: complete breakdown; keypoints: exam key points; quiz: a practice quiz they can take in the CBT engine; ask: answers `question` only from the notebook), or open a way to add to it (add: photos or video from the gallery, camera for a photo now, record for a video now, file, link or text). Results are saved in the notebook. run true does it after your answer; false shows a button.",
     parameters: obj(
       {
-        source_ids: { type: 'array', items: { type: 'string' }, description: 'Sources to tick. Default: the ones ticked now.' },
-        action: oneOf(NOTEBOOK_ACTIONS, 'A study action to start on the ticked sources.'),
+        notebook_id: str('The notebook. Default: the one the source_ids are in, else the latest.'),
+        source_ids: { type: 'array', items: { type: 'string' }, description: 'Sources in the notebook to tick. Default: the ones ticked now.' },
+        action: oneOf(NOTEBOOK_ACTIONS, 'A study tool to start on the ticked sources (all read sources when none are ticked).'),
         question: str('For ask: the question.'),
-        add: oneOf(NOTEBOOK_ADD, 'Open the panel to add a file, link or text instead.'),
+        add: oneOf(NOTEBOOK_ADD, 'Open a way to add to the notebook instead.'),
         run: bool('true to do it after your answer, false to show a button.'),
       },
       ['run'],
@@ -719,6 +767,7 @@ export async function startPractice(input: Input, env: ToolEnv): Promise<ToolOut
 /* ---------- open_notebook_mode */
 
 export function openNotebookMode(input: Input, env: ToolEnv): ToolOutcome {
+  const notebookId = text(input, 'notebook_id', 80);
   const ids = textList(input, 'source_ids', 30) ?? [];
   const action = maybeChoice(input, 'action', NOTEBOOK_ACTIONS);
   const question = text(input, 'question', 1000);
@@ -727,23 +776,38 @@ export function openNotebookMode(input: Input, env: ToolEnv): ToolOutcome {
   if (action && add) throw new BadInput('Give action or add, not both.');
   if (action === 'ask' && !question) throw new BadInput('The ask action needs the question.');
   const data = env.data();
-  const { sources, selected } = data.notebook;
+  const { sources, selected, notebooks } = data.notebook;
+  if (notebookId && !notebooks.some((n) => n.id === notebookId)) return { content: `No notebook with id ${notebookId}. get_app_data notebook lists them.`, isError: true };
   const unknown = ids.filter((id) => !sources.some((s) => s.id === id));
   if (unknown.length) return { content: `No Study Notebook source with id ${unknown.join(', ')}. get_app_data notebook lists them.`, isError: true };
-  const ticked = ids.length ? ids : selected;
+  const notebook = notebookFor({ notebookId, sourceIds: ids }, data);
+  if (notebook && ids.some((id) => sources.find((s) => s.id === id)?.notebookId !== notebook.id)) {
+    return { content: `Some of those sources aren't in the notebook "${notebook.title}". Give sources from one notebook.`, isError: true };
+  }
+  const inBook = notebook ? sources.filter((s) => s.notebookId === notebook.id) : [];
+  const ticked = ids.length ? ids : selected.filter((id) => inBook.some((s) => s.id === id));
+  const using = (ticked.length ? inBook.filter((s) => ticked.includes(s.id)) : inBook).filter((s) => s.status === 'ready');
   if (action) {
-    const ready = sources.filter((s) => ticked.includes(s.id) && s.status === 'ready');
-    if (!sources.length) return { content: 'The Study Notebook is empty. Use add to open the panel for a file, a link or text.', isError: true };
-    if (!ready.length) {
+    if (!notebook) return { content: 'The Study Notebook has no notebooks yet. Use add to start one with photos, a video, a file, a link or text.', isError: true };
+    if (!using.length) {
       return {
-        content: 'None of those sources can be studied yet: tick sources that have been read (pictures and scanned PDFs need "Read with AI" first), or give their source_ids.',
+        content: `Nothing in "${notebook.title}" can be studied yet: its photos and videos need to be read or written out by AI first (or the student can add notes to a video), or they can add a document or link.`,
         isError: true,
       };
     }
   }
-  const step: AppAction = { type: 'notebook', sourceIds: ids, ...(action ? { run: action } : null), ...(action === 'ask' && question ? { question } : null), ...(add ? { add } : null) };
-  const titles = sources.filter((s) => ticked.includes(s.id)).map((s) => s.title);
-  return chipOutcome(step, data, run, { ticked: titles.slice(0, 10), ...(action ? { saved_to_notebook_when_done: true } : null) });
+  const step: AppAction = {
+    type: 'notebook',
+    ...(notebook ? { notebookId: notebook.id } : null),
+    sourceIds: ids,
+    ...(action ? { run: action } : null),
+    ...(action === 'ask' && question ? { question } : null),
+    ...(add ? { add } : null),
+  };
+  return chipOutcome(step, data, run, {
+    ...(notebook ? { notebook: notebook.title, contents: contentsLine(inBook) } : { notebook: add ? 'a new notebook called My notebook' : 'none yet: the Study Notebook list opens' }),
+    ...(action ? { studying: using.map((s) => `${s.title} (${kindOfSource(s)})`).slice(0, 10), saved_to_notebook_when_done: true } : null),
+  });
 }
 
 /* ---------- create_note_or_task */

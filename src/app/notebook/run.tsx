@@ -42,6 +42,13 @@ export default function NotebookRunScreen() {
 
   const info = ACTION_INFO[run.action];
   const from = run.sourceTitles.length === 1 ? run.sourceTitles[0] : `${run.sourceTitles.length} sources`;
+  const notebook = run.notebookId ? data.notebook.notebooks.find((n) => n.id === run.notebookId) : undefined;
+
+  const back = () => {
+    if (router.canGoBack()) router.back();
+    else if (notebook) router.replace({ pathname: '/notebook/[id]', params: { id: notebook.id } });
+    else router.replace('/notebook');
+  };
 
   const retry = () => {
     const setup = activeSetup(config);
@@ -60,7 +67,7 @@ export default function NotebookRunScreen() {
   };
 
   return (
-    <Screen header={<StackHeader title={info.label} subtitle={`From ${from}`} backIcon="close" ai={false} />}>
+    <Screen header={<StackHeader title={info.label} subtitle={notebook ? `${notebook.title} · ${from}` : `From ${from}`} backIcon="close" ai={false} />}>
       {run.question ? (
         <Card style={styles.card}>
           <AppText variant="caption">Your question</AppText>
@@ -159,7 +166,7 @@ export default function NotebookRunScreen() {
             icon="sparkles"
             onPress={() => openAssistant({ screen: 'Study Notebook', focus: { kind: 'notebook_output', id: run.outputId as string } })}
           />
-          <GhostButton label="Back to Study Notebook" icon="book" onPress={() => (router.canGoBack() ? router.back() : router.replace('/notebook'))} />
+          <GhostButton label={notebook ? `Back to ${notebook.title}` : 'Back to Study Notebook'} icon="book" onPress={back} />
         </View>
       ) : null}
     </Screen>

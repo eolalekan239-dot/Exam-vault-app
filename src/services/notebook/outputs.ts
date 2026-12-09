@@ -24,6 +24,7 @@ export async function saveOutput(
     question?: string;
     packId?: string;
     model?: string;
+    notebookId?: string;
   },
   dispatch: (action: StoreAction) => void,
   now = Date.now(),
@@ -31,6 +32,7 @@ export async function saveOutput(
   const output: NotebookOutput = {
     id: makeId(),
     kind: input.kind,
+    ...(input.notebookId ? { notebookId: input.notebookId } : null),
     title: input.title,
     sourceIds: input.sourceIds ?? [],
     sourceTitles: input.sourceTitles ?? [],

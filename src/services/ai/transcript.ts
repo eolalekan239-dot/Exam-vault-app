@@ -13,8 +13,11 @@ export type ToolCall = { id: string; name: string; args: Record<string, unknown>
 
 export type ToolResult = { id: string; name: string; content: string; isError?: boolean; madeUpId?: boolean };
 
-/** A file sent with a request, for a provider that reads files (Gemini). Never saved in a chat. */
-export type InlineFile = { mimeType: string; data: string };
+/**
+ * A file sent with a request, for a provider that reads files (Gemini): its base64 `data`, or the
+ * `fileUri` of one uploaded to Google's Files API (a long video). Never saved in a chat.
+ */
+export type InlineFile = { mimeType: string; data: string } | { mimeType: string; fileUri: string };
 
 export type UserTurn = {
   role: 'user';

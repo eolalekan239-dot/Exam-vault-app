@@ -1,7 +1,7 @@
 /**
  * Notebook jobs that take a while: a study action (breakdown, key points, quiz, ask) and AI
- * reading a picture or scanned PDF. They run outside any screen, so a student can leave and
- * come back: the result is saved in the notebook when it's done either way.
+ * reading a photo, a video or a scanned PDF. They run outside any screen, so a student can leave
+ * and come back: the result is saved in the notebook when it's done either way.
  */
 import { useSyncExternalStore } from 'react';
 
@@ -27,6 +27,7 @@ import {
 import { readSourceWithAi } from '@/services/notebook/add';
 import { saveOutput, titleFrom } from '@/services/notebook/outputs';
 import { loadText } from '@/services/notebook/storage';
+import type { VideoStep } from '@/services/notebook/video';
 import { makeId, type StoreAction } from '@/store/app-store';
 import type { AppData, NotebookSource } from '@/store/types';
 
@@ -35,6 +36,8 @@ type Dispatch = (action: StoreAction) => void;
 export type RunState = {
   id: string;
   action: NotebookAction;
+  /** The notebook its sources are in, when they're all in one. */
+  notebookId?: string;
   sourceIds: string[];
   sourceTitles: string[];
   question?: string;
@@ -57,11 +60,14 @@ export type RunState = {
   startedAt: number;
 };
 
-export type ReadState = { sourceId: string; phase: 'running' | 'failed'; chars: number; failure?: FailureText };
+/** AI reading a source: for a long video, its upload (`progress`, 0 to 1) and Google getting it ready come first. */
+export type ReadState = { sourceId: string; phase: 'running' | 'failed'; chars: number; step?: VideoStep; progress?: number; failure?: FailureText };
 
 const runs = new Map<string, RunState>();
 const reads = new Map<string, ReadState>();
 const controllers = new Map<string, AbortController>();
+/** Reads under way, to wait for (like a photo attached in the chat, before the message goes). */
+const reading = new Map<string, Promise<void>>();
 const listeners = new Set<() => void>();
 let timer: ReturnType<typeof setTimeout> | null = null;
 // What screens read: replaced (never changed in place) whenever something changes.
@@ -166,9 +172,11 @@ export function startRun(input: {
   const controller = new AbortController();
   controllers.set(id, controller);
   const sources = input.sources.filter((s) => s.status === 'ready');
+  const notebookId = sources[0]?.notebookId;
   const run: RunState = {
     id,
     action: input.action,
+    ...(notebookId && sources.every((s) => s.notebookId === notebookId) ? { notebookId } : null),
     sourceIds: sources.map((s) => s.id),
     sourceTitles: sources.map((s) => s.title),
     ...(input.question ? { question: input.question.trim() } : null),
@@ -255,7 +263,7 @@ async function execute(
         return;
       }
       const text = quizText(quiz);
-      const output = await saveOutput({ kind: 'quiz', title: quiz.title, text, sourceIds, sourceTitles: titles, packId, model }, dispatch);
+      const output = await saveOutput({ kind: 'quiz', title: quiz.title, text, sourceIds, sourceTitles: titles, packId, model, notebookId: run.notebookId }, dispatch);
       patchRun(run.id, { phase: 'done', text, model, outputId: output.id, packId, questions: quiz.questions.length });
       return;
     }
@@ -265,7 +273,16 @@ async function execute(
       return;
     }
     const output = await saveOutput(
-      { kind: OUTPUT_KIND[action], title: outputTitle(action, titles, run.question), text, sourceIds, sourceTitles: titles, question: run.question, model },
+      {
+        kind: OUTPUT_KIND[action],
+        title: outputTitle(action, titles, run.question),
+        text,
+        sourceIds,
+        sourceTitles: titles,
+        question: run.question,
+        model,
+        notebookId: run.notebookId,
+      },
       dispatch,
     );
     patchRun(run.id, { phase: 'done', text, model, outputId: output.id, short: reply.finish === 'length' });
@@ -274,21 +291,24 @@ async function execute(
   }
 }
 
-/** Starts Gemini reading a kept picture or scanned PDF; the source gets its text when done. */
+/** Starts Gemini reading a kept photo, video or scanned PDF; the source gets its text when done. */
 export function startRead(source: NotebookSource, setup: Setup, dispatch: Dispatch) {
   const key = `read:${source.id}`;
   if (controllers.has(key)) return;
   const controller = new AbortController();
   controllers.set(key, controller);
-  reads.set(source.id, { sourceId: source.id, phase: 'running', chars: 0 });
-  emit(true);
-  void readSourceWithAi(source, setup, {
+  let state: ReadState = { sourceId: source.id, phase: 'running', chars: 0 };
+  const update = (patch: Partial<ReadState>, now = false) => {
+    state = { ...state, ...patch };
+    reads.set(source.id, state);
+    emit(now);
+  };
+  update({}, true);
+  const done = readSourceWithAi(source, setup, {
     dispatch,
     signal: controller.signal,
-    onText: (chars) => {
-      reads.set(source.id, { sourceId: source.id, phase: 'running', chars });
-      emit(false);
-    },
+    onText: (chars) => update({ chars, step: source.format === 'video' ? 'writing' : undefined }),
+    onStep: (step, progress) => update({ step, progress }, step !== 'uploading'),
   })
     .then((result) => {
       if (result.ok) reads.delete(source.id);
@@ -299,8 +319,20 @@ export function startRead(source: NotebookSource, setup: Setup, dispatch: Dispat
     })
     .finally(() => {
       controllers.delete(key);
+      reading.delete(source.id);
       emit(true);
     });
+  reading.set(source.id, done);
+}
+
+/** Waits until AI has finished reading these sources (those being read; the rest at once). */
+export async function whenRead(sourceIds: string[]) {
+  await Promise.all(sourceIds.map((id) => reading.get(id)).filter(Boolean));
+}
+
+/** Whether AI is reading a source now. */
+export function isReading(sourceId: string) {
+  return reading.has(sourceId);
 }
 
 /** Forgets a failed read, so the source shows its "Read with AI" button again. */

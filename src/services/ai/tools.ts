@@ -15,6 +15,7 @@ import type { ToolSpec } from '@/services/ai/transcript';
 import type { AiAction, ToolEnv, ToolOutcome } from '@/services/ai/types';
 import { loadCampusData } from '@/services/campusData';
 import { readNewsCache, type NewsItem } from '@/services/newsSync';
+import { contentsLine, kindOfSource, notebooksByRecent } from '@/services/notebook/notebooks';
 import { loadText } from '@/services/notebook/storage';
 import { loadAllQuestions, loadQuestions, makePackMeta, readQuestion, saveQuestions, searchQuestions, subjectName, subjectSlug, type BankQuestion } from '@/services/questionBank';
 import type { AppData, CalendarEvent, ClassEntry, ClassKind, NotebookSource, StoreItem, StoreKind } from '@/store/types';
@@ -26,14 +27,14 @@ import { myCourseCodes } from '@/utils/my-courses';
 import { notePreview, noteTitle, voiceSummary } from '@/utils/notes';
 import { elapsedOf, minutesOn, readingDays, weekTotals } from '@/utils/reading';
 import { itemText, matchesItem, MAX_BODY, MAX_DESCRIPTION, MAX_TITLE, normalizeCourseCode } from '@/utils/storefront';
-import { DAY_NAMES, minutesOf } from '@/utils/time';
+import { DAY_NAMES, minutesOf, voiceClock } from '@/utils/time';
 
 export type { ToolEnv, ToolOutcome } from '@/services/ai/types';
 export { json } from '@/services/ai/input';
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E'] as const;
 const SECTIONS = ['profile', 'courses', 'timetable', 'calendar', 'cgpa', 'reading', 'cbt', 'notes', 'notebook', 'storefront', 'news', 'campus'] as const;
-const ITEM_KINDS = ['note', 'notebook_source', 'notebook_output', 'storefront', 'news', 'course', 'pack', 'question'] as const;
+const ITEM_KINDS = ['note', 'notebook', 'notebook_source', 'notebook_output', 'storefront', 'news', 'course', 'pack', 'question'] as const;
 const SEARCH_SCOPES = ['all', 'notes', 'notebook', 'storefront', 'news', 'courses', 'questions'] as const;
 /** A long notebook source is read in parts of this many characters. */
 const PART = 10_000;
@@ -49,13 +50,13 @@ const DEFINITIONS: ToolSpec[] = [
   {
     name: 'get_app_data',
     description:
-      "Reads one part of the student's data saved in the app. profile: name, role, level, school and goals. courses: registered courses (from the school portal and timetable), saved catalogue courses and quiz scores. timetable: weekly classes. calendar: upcoming exams, tests, deadlines and plans. cgpa: semesters, grades, GPA, CGPA, class of degree and target. reading: daily goal, minutes read today and this week, streak, the session on the clock. cbt: question packs and recent CBT scores. notes: the student's notes (titles and previews), including voice notes they recorded. notebook: the files and web pages in their Study Notebook, which ones are ticked, and AI write-ups and answers saved there. storefront: course pages, lecture notes, guides and packs in their storefront. news: recent stories from the school the app follows. campus: places saved on their campus map, and the campus's buildings, halls and offices from OpenStreetMap once the campus map has loaded them.",
+      "Reads one part of the student's data saved in the app. profile: name, role, level, school and goals. courses: registered courses (from the school portal and timetable), saved catalogue courses and quiz scores. timetable: weekly classes. calendar: upcoming exams, tests, deadlines and plans. cgpa: semesters, grades, GPA, CGPA, class of degree and target. reading: daily goal, minutes read today and this week, streak, the session on the clock. cbt: question packs and recent CBT scores. notes: the student's notes (titles and previews), including voice notes they recorded. notebook: their Study Notebook's notebooks and what's in each (photos, videos, documents, web pages and text), which sources are ticked, and AI write-ups and answers saved there. storefront: course pages, lecture notes, guides and packs in their storefront. news: recent stories from the school the app follows. campus: places saved on their campus map, and the campus's buildings, halls and offices from OpenStreetMap once the campus map has loaded them.",
     parameters: obj({ section: oneOf(SECTIONS, 'Which part to read.') }, ['section']),
   },
   {
     name: 'read_item',
     description:
-      'Reads one thing in full by its id: a note, a Study Notebook source (a file or web page the student added; long ones come in parts) or saved notebook write-up, a storefront page, a news story, a catalogue course (its id or course code, with key points by topic), a question pack (its questions with answers) or a single question (give pack_id too). Ids come from get_app_data, search or the context.',
+      'Reads one thing in full by its id: a note, a Study Notebook notebook (its sources, with the start of each), a notebook source (a photo, video, file or web page the student added; long ones come in parts) or saved notebook write-up, a storefront page, a news story, a catalogue course (its id or course code, with key points by topic), a question pack (its questions with answers) or a single question (give pack_id too). Ids come from get_app_data, search or the context.',
     parameters: obj(
       {
         kind: oneOf(ITEM_KINDS, 'What to read.'),
@@ -194,7 +195,16 @@ const activeSchoolId = (data: AppData) => data.activeSchoolId ?? data.profile.sc
 export function sourceLabel(source: NotebookSource) {
   if (source.origin === 'link') return `a web page the student added (${source.url ?? 'link'}): outside material`;
   if (source.origin === 'text') return 'text the student pasted';
+  if (source.format === 'image') return `a photo the student added${source.readByAi ? ', written out by AI' : ''}: outside material`;
+  if (source.format === 'video') return `a video the student added (outside material): ${source.readByAi ? "AI's write-out of it, after the student's own notes if any" : "the student's own notes on it"}`;
   return `a file the student added (${source.fileName ?? source.format})${source.readByAi ? ', read by AI' : ''}: outside material`;
+}
+
+/** Why a source has no text yet, for the model. */
+function notReadYet(source: NotebookSource) {
+  if (source.format === 'video') return 'not written out yet: the student can open it to have AI write it out, or add notes';
+  if (source.format === 'image') return 'not read yet: AI reads photos with a Gemini key';
+  return 'not read yet: a scanned PDF the student can read with AI';
 }
 
 function findNews(cache: { items: NewsItem[] } | null, id: string) {
@@ -421,20 +431,36 @@ async function getAppData(input: Input, env: ToolEnv): Promise<ToolOutcome> {
       };
     }
     case 'notebook': {
-      const { sources, outputs, selected } = data.notebook;
+      const { notebooks, sources, outputs, selected } = data.notebook;
       return {
         content: json({
-          sources: sources.slice(0, 60).map((s) => ({
+          notebooks: notebooksByRecent(data.notebook)
+            .slice(0, 30)
+            .map((n) => {
+              const inside = sources.filter((s) => s.notebookId === n.id);
+              return { id: n.id, title: n.title, contents: contentsLine(inside), updated: day(n.updatedAt) };
+            }),
+          sources: sources.slice(0, 80).map((s) => ({
             id: s.id,
+            notebook_id: s.notebookId,
             title: s.title,
+            kind: kindOfSource(s),
             format: s.format,
             from: s.url ?? s.fileName,
+            ...(s.seconds ? { length: voiceClock(s.seconds) } : null),
             characters: s.chars,
-            status: s.status === 'ready' ? undefined : s.status === 'needs-ai' ? 'not read yet: a picture or scanned PDF the student can read with AI' : 'unreadable',
+            status: s.status === 'ready' ? undefined : s.status === 'needs-ai' ? notReadYet(s) : 'unreadable',
             ticked: selected.includes(s.id) || undefined,
             added: day(s.addedAt),
           })),
-          saved: outputs.slice(0, 40).map((o) => ({ id: o.id, kind: o.kind, title: o.title, from: o.sourceTitles.slice(0, 5), saved: day(o.createdAt) })),
+          saved: outputs.slice(0, 40).map((o) => ({
+            id: o.id,
+            kind: o.kind,
+            title: o.title,
+            notebook_id: o.notebookId && notebooks.some((n) => n.id === o.notebookId) ? o.notebookId : undefined,
+            from: o.sourceTitles.slice(0, 5),
+            saved: day(o.createdAt),
+          })),
         }),
       };
     }
@@ -515,11 +541,40 @@ async function readItem(input: Input, env: ToolEnv): Promise<ToolOutcome> {
         }),
       };
     }
+    case 'notebook': {
+      const notebook = data.notebook.notebooks.find((n) => n.id === id);
+      if (!notebook) return { content: `No notebook with id ${id}. Use get_app_data notebook to find it.`, isError: true };
+      const inside = data.notebook.sources.filter((s) => s.notebookId === notebook.id);
+      const items: Record<string, unknown>[] = [];
+      for (const source of inside.slice(0, 40)) {
+        const text = source.status === 'ready' ? ((await loadText('source', source.id)) ?? '') : '';
+        items.push({
+          id: source.id,
+          title: source.title,
+          kind: kindOfSource(source),
+          ...(source.seconds ? { length: voiceClock(source.seconds) } : null),
+          ...(text ? { characters: text.length, start: clip(text, 500) } : { status: notReadYet(source) }),
+          ticked: data.notebook.selected.includes(source.id) || undefined,
+        });
+      }
+      const made = data.notebook.outputs.filter((o) => o.notebookId === notebook.id);
+      return {
+        content: json({
+          id: notebook.id,
+          title: notebook.title,
+          contents: contentsLine(inside),
+          sources: items,
+          ...(inside.length > 40 ? { note: `Only the first 40 of ${inside.length} sources are listed.` } : null),
+          saved_from_it: made.slice(0, 20).map((o) => ({ id: o.id, kind: o.kind, title: o.title })),
+          next: 'read_item notebook_source reads a source in full; open_notebook_mode opens it for the student.',
+        }),
+      };
+    }
     case 'notebook_source': {
       const source = data.notebook.sources.find((s) => s.id === id);
       if (!source) return { content: `No notebook source with id ${id}. Use get_app_data notebook to find it.`, isError: true };
       const text = source.status === 'ready' ? await loadText('source', source.id) : null;
-      if (!text) return { content: json({ id: source.id, title: source.title, status: source.status, problem: source.problem ?? 'Its text is not on this phone.' }) };
+      if (!text) return { content: json({ id: source.id, title: source.title, kind: kindOfSource(source), status: source.status, problem: source.problem ?? 'Its text is not on this phone.' }) };
       const parts = Math.max(1, Math.ceil(text.length / PART));
       const part = Math.min(integer(input, 'part', 1, 100_000) ?? 1, parts);
       return {

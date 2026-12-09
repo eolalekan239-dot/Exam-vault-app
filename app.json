@@ -57,9 +57,24 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "ExamVault uses the microphone to record your voice notes and the questions you speak to ExamVault AI.",
+          "microphonePermission": "ExamVault uses the microphone to record your voice notes, the questions you speak to ExamVault AI, and the sound of lecture videos you record.",
           "enableBackgroundPlayback": false,
           "enableBackgroundRecording": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "ExamVault uses your photos so you can add pictures and videos of your notes, slides and lectures to your Study Notebook and ExamVault AI.",
+          "cameraPermission": "ExamVault uses the camera so you can snap the board, your notes or a lecture and study them with ExamVault AI.",
+          "microphonePermission": "ExamVault uses the microphone to record your voice notes, the questions you speak to ExamVault AI, and the sound of lecture videos you record."
+        }
+      ],
+      [
+        "expo-video",
+        {
+          "supportsBackgroundPlayback": false,
+          "supportsPictureInPicture": false
         }
       ]
     ],
