@@ -10,7 +10,7 @@ import type { Generator } from '@/services/ai/llm';
 import { AI_MAX_TOKENS, SYSTEM_PROMPT } from '@/services/ai/prompt';
 import { AI_TOOLS, runTool, toolStatus, type ToolEnv } from '@/services/ai/tools';
 import type { ChatTurn, ToolResult, UserTurn } from '@/services/ai/transcript';
-import type { AiAction, AiLink } from '@/services/ai/types';
+import type { AiAction, AppChip } from '@/services/ai/types';
 
 /** A tool round's worth of requests is plenty for one question; more means something is stuck. */
 const MAX_ROUNDS = 10;
@@ -26,8 +26,11 @@ export type TurnEvents = {
   onRoundEnd: () => void;
   /** What the app is doing for the model right now, or null when it's done. */
   onStatus: (status: string | null) => void;
-  /** A tool changed something or offered a button. */
-  onOutcome: (outcome: { action?: AiAction; link?: AiLink }) => void;
+  /**
+   * A tool changed something (`action`, a card with Undo) or gave a chip that opens or starts
+   * something in the app; `auto` when the student asked for it, so the app does it after the answer.
+   */
+  onOutcome: (outcome: { action?: AiAction; chip?: AppChip; auto?: boolean }) => void;
   /** A line from the app, like another model answering because the chosen one reached its limit. */
   onNotice?: (text: string) => void;
 };
@@ -96,7 +99,7 @@ export async function runTurn(options: {
         if (signal.aborted) return { ok: false, reason: 'aborted' };
         events.onStatus(toolStatus(call.name, call.args));
         const outcome = await runTool(call.name, call.args, env);
-        if (outcome.action || outcome.link) events.onOutcome({ action: outcome.action, link: outcome.link });
+        if (outcome.action || outcome.chip) events.onOutcome({ action: outcome.action, chip: outcome.chip, auto: outcome.auto });
         results.push({ id: call.id, name: call.name, content: outcome.content, ...(outcome.isError ? { isError: true } : null), ...(call.madeUpId ? { madeUpId: true } : null) });
       }
       events.onStatus(null);

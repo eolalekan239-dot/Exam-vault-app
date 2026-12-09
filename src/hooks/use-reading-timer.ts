@@ -5,11 +5,11 @@ import { setReadingAlarms } from '@/services/notifications';
 import { makeId, useStore } from '@/store/app-store';
 import type { ActiveReading, ReadingPlan } from '@/store/types';
 import { haptic } from '@/utils/haptics';
-import { elapsedOf, statusAt, totalSeconds, upcomingAlarms } from '@/utils/reading';
+import { elapsedOf, readingTitle, statusAt, totalSeconds, upcomingAlarms } from '@/utils/reading';
 
 type Dispatch = ReturnType<typeof useStore>['dispatch'];
 
-export const readingLabel = (plan: Pick<ReadingPlan, 'courseCode'>) => plan.courseCode || 'reading';
+export const readingLabel = (plan: Pick<ReadingPlan, 'courseCode' | 'topic'>) => readingTitle(plan) || 'reading';
 
 /** Logs what was read (a minute or more) and clears the clock. */
 function finish(dispatch: Dispatch, active: ActiveReading, now: number, save: boolean) {
@@ -19,7 +19,7 @@ function finish(dispatch: Dispatch, active: ActiveReading, now: number, save: bo
   // A session that ran out while the app was closed counts on the day it ended.
   const at = status.done && active.runningSince ? active.runningSince + (total - active.elapsedBefore) * 1000 : now;
   if (save && minutes >= 1) {
-    dispatch({ type: 'addReading', session: { id: active.id, minutes, courseCode: active.courseCode, mode: active.mode, at } });
+    dispatch({ type: 'addReading', session: { id: active.id, minutes, courseCode: active.courseCode, ...(active.topic ? { topic: active.topic } : null), mode: active.mode, at } });
   }
   dispatch({ type: 'readingActive', value: undefined });
   setReadingAlarms([]);

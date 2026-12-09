@@ -1,6 +1,6 @@
-import { router } from 'expo-router';
-import { useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Platform, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { Reveal } from '@/components/motion';
@@ -48,6 +48,23 @@ export default function NotebookScreen() {
   const [question, setQuestion] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [status, setStatus] = useState<Status>(null);
+
+  // Opened to add something, like ExamVault AI's "Add a web page to Study Notebook": the link or
+  // text box opens, or the file picker. `go` is new each time, so an open notebook takes it too.
+  const asked = useLocalSearchParams<{ add?: string; go?: string }>();
+  const [seenGo, setSeenGo] = useState<string>();
+  const [pickSoon, setPickSoon] = useState(false);
+  /** The box opened for a request: it takes the cursor. */
+  const [askedMode, setAskedMode] = useState<AddMode>('none');
+  if (asked.go !== seenGo) {
+    setSeenGo(asked.go);
+    if (asked.go && (asked.add === 'link' || asked.add === 'text')) {
+      setMode(asked.add);
+      setAskedMode(asked.add);
+    }
+    // A browser only opens its file picker from a tap on the page, so there the button waits.
+    if (asked.go && asked.add === 'file' && Platform.OS !== 'web') setPickSoon(true);
+  }
 
   const ticked = sources.filter((s) => selected.includes(s.id) && s.status === 'ready');
   const readyCount = sources.filter((s) => s.status === 'ready').length;
@@ -111,6 +128,20 @@ export default function NotebookScreen() {
     setBusy(null);
     finishAdding(added, problems);
   };
+
+  // The file picker opens once the screen has slid in.
+  const addFilesRef = useRef(addFiles);
+  useEffect(() => {
+    addFilesRef.current = addFiles;
+  });
+  useEffect(() => {
+    if (!pickSoon) return;
+    const timer = setTimeout(() => {
+      setPickSoon(false);
+      void addFilesRef.current();
+    }, 450);
+    return () => clearTimeout(timer);
+  }, [pickSoon]);
 
   const submitLink = async () => {
     if (busy || !link.trim()) return;
@@ -193,6 +224,7 @@ export default function NotebookScreen() {
                 keyboardType="url"
                 returnKeyType="go"
                 onSubmitEditing={submitLink}
+                autoFocus={askedMode === 'link'}
                 accessibilityLabel="Website link"
               />
               <GoldButton label="Add link" icon="plus" disabled={!link.trim()} loading={busy === 'Fetching the page…'} onPress={submitLink} />
@@ -209,6 +241,7 @@ export default function NotebookScreen() {
                 placeholder="Paste or type your notes"
                 value={pasteText}
                 onChangeText={setPasteText}
+                autoFocus={askedMode === 'text'}
                 multiline
                 inputStyle={styles.pasteInput}
                 accessibilityLabel="Text to add"

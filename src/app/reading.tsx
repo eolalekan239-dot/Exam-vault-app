@@ -21,7 +21,7 @@ import { clock } from '@/utils/cbtSession';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 import { myCourseCodes } from '@/utils/my-courses';
-import { focusMinutes, hoursMinutes, minutesOn, readingDays, totalSeconds, weekTotals } from '@/utils/reading';
+import { focusMinutes, hoursMinutes, minutesOn, readingDays, readingTitle, totalSeconds, weekTotals } from '@/utils/reading';
 import { formatTime } from '@/utils/time';
 
 const FOCUS = [25, 30, 45, 50, 60, 90, 120];
@@ -94,7 +94,7 @@ export default function ReadingScreen() {
                 {clock(Math.ceil(status.remaining))}
               </AppText>
               <AppText variant="small" numberOfLines={1} style={styles.ringLabel}>
-                {!running ? 'Paused' : status.kind === 'break' ? 'Rest your eyes' : active.courseCode || 'Reading'}
+                {!running ? 'Paused' : status.kind === 'break' ? 'Rest your eyes' : readingTitle(active) || 'Reading'}
               </AppText>
             </ScoreRing>
             {status.rounds > 1 ? (
@@ -267,7 +267,7 @@ export default function ReadingScreen() {
             <ListRow
               key={s.id}
               icon={s.mode === 'marathon' ? 'flame' : 'timer'}
-              title={`${hoursMinutes(s.minutes)}${s.courseCode ? ` · ${s.courseCode}` : ''}`}
+              title={`${hoursMinutes(s.minutes)}${readingTitle(s) ? ` · ${readingTitle(s)}` : ''}`}
               subtitle={`${s.mode === 'marathon' ? 'Marathon' : 'Focus session'} · ${relativeDay(ymd(new Date(s.at)), today)}, ${timeOf(s.at)}`}
             />
           ))}

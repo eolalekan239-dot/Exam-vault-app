@@ -6,7 +6,8 @@ The mobile app for [examvault.com.ng](https://www.examvault.com.ng/), built with
 - **School Hub**: every Nigerian university, polytechnic and college of education (800 schools), with instant search by acronym, name, town or state, and filters for each kind of school. Your school's student login, course registration, results, news and website each open with one tap in the in-app browser, which has a bar to switch between them, a loading bar, back and forward, reload, data saver, save-this-page and Open in browser.
 - **Campus Feed**: lecturer, course and class pages with 6-character invite codes, posts and online-class links.
 - **My Vault**: quiz history, saved courses, a CGPA calculator (5-point and 4-point) and a timetable.
-- **ExamVault AI**: a study assistant on every screen, on Google Gemini's free tier or Pollinations. It knows what the student is looking at and what is saved in the app, explains and quizzes, and makes changes when asked, each with Undo.
+- **ExamVault AI**: a study assistant and in-app agent on every screen, on Google Gemini's free tier or Pollinations. It knows what the student is looking at and what is saved in the app, explains and quizzes, and opens and drives the app's features when asked: campus directions, the reading timer, CBT practice, the Study Notebook, school switching, notes and reminders. Students can type or speak their questions.
+- **Voice notes**: record a lecture or an idea into a note, play it back, and have AI write it out.
 - **Study Notebook**: the student's own PDFs, Word files, slides, spreadsheets, text, pictures and web pages in one place, with one-tap topic breakdowns, exam key points, practice quizzes and questions answered only from their materials.
 - **Campus map**: search every building, hall, hostel and office on the student's campus, with the walking route drawn from where they are, the distance and the walking time, and a full-screen mode for walking.
 
@@ -120,12 +121,26 @@ A study assistant and agent across the app (`src/app/ai.tsx`, `src/services/ai/`
   - **Pollinations** (gen.pollinations.ai): a key from enter.pollinations.ai (an `sk_` key), paid for with Pollinations' pollen credits. Models include GPT-5.4 nano (the default), GPT-6 Luna, DeepSeek V4.1 Flash and GPT-5.4 mini.
 - **Keys** are kept in the phone's secure storage (`expo-secure-store`; on the web, only until the page closes) and sent only to the service they belong to: there is no ExamVault server in between. **Save key** checks a key with the service before keeping it.
 - **What it reads**, through tools that run on the phone (`src/services/ai/tools.ts`): the profile and school, registered courses and quiz scores, timetable, calendar, CGPA, reading goal and streak, CBT packs and scores, notes, the Study Notebook (sources, ticked sources and saved write-ups), storefront pages, saved school news, and campus places (the student's own, and the campus buildings from OpenStreetMap once the map has loaded them). It never sees saved portal passwords.
-- **What it does, when asked:** saves notes, adds calendar items and timetable classes, records CGPA results, sets the reading goal and target CGPA, writes practice packs for the CBT engine, publishes storefront pages, and shows buttons that open a screen. It never deletes anything. Every change appears as a card with **Undo**, and the next message tells the assistant what was undone.
+- **An in-app agent** (`src/services/ai/aiActionExecutor.ts`). When the student asks it to open, start or take them somewhere ("open the campus map", "take me to the Faculty of Science", "start a 45-minute reading timer", "practise JAMB Use of English", "open my Study Notebook"), the model calls an action tool and the app does it as soon as the answer is written:
+  - `open_screen`: any screen of the app, from Home, Past Questions, School Hub and the Campus Feed to the calendar, notes, CGPA, PG & research, profile and AI settings.
+  - `select_school`: switches the school the app follows (for news, the campus map and portal links) by name or acronym, then opens its campus map, portal login, course registration, results, news or website.
+  - `navigate_campus_location`: opens the campus map at a building, faculty, hall or saved place, with the walking route from the student's location; "take me there" starts walking directions in full screen.
+  - `start_reading_timer`: starts a focus session or a marathon for a course or topic.
+  - `start_practice`: starts CBT practice in JAMB UTME subjects or a question pack, or the full UTME simulator.
+  - `open_notebook_mode`: opens the Study Notebook with sources ticked, and can start a topic breakdown, key points, a quiz or a question on them, or open the panel to add a file, link or text.
+  - `create_note_or_task`: saves a note, or a calendar item (exam, test, deadline, class, reading plan) with a reminder.
+- **Action buttons in replies.** Every action shows as a button inside the answer: one the student asked for runs by itself and is ticked when done; one the assistant suggests waits for a tap. The chat's start has one-tap buttons for the reading timer, Use of English practice, the Study Notebook and the campus map that work without asking the AI. Screens open on top of the chat, so Back returns to it; tabs (Home, Past Questions, My Vault, School Hub, Feed) close the chat.
+- **Other changes it makes, when asked:** adds timetable classes, records CGPA results, sets the reading goal and target CGPA, writes practice packs for the CBT engine and publishes storefront pages. It never deletes anything. Every change appears as a card with **Open** and **Undo**, and the next message tells the assistant what was undone and which buttons the student tapped.
+- **Speaking instead of typing:** the microphone in the message box records the question (up to 2 minutes) and Gemini writes it out into the box, where the student can check it before sending. It needs a Gemini key, whichever service answers.
 - **Saving answers:** **Save** under any answer keeps it in the Study Notebook, to read offline later.
 - **Paid past papers stay on examvault.com.ng.** The assistant sends students to the website for them, and labels the questions it writes as practice questions, not real past questions.
 - **Chats** are saved on the phone and carry on when the assistant is opened again; **New chat** starts over. If you change the instructions or tools (`src/services/ai/prompt.ts`, `tools.ts`), raise `CHAT_VERSION` so saved chats start afresh.
 - Answers stream in. Busy or rate-limited models are retried, then the next model is tried.
 - **Claude was removed** in this version. It can come back as a third service in `src/services/ai/providers.ts` next to Gemini and Pollinations.
+
+## Voice notes
+
+Notes (`src/app/notes/`) can hold a voice recording (`expo-audio`, kept in the app's files on the phone, up to 45 minutes): the microphone on the Notes screen, or asking ExamVault AI to record a voice note, opens a new note that starts recording. The note plays it back, and **Write it out with AI** has Gemini turn the recording into text in the note, which the assistant can then read. Recordings are deleted with their note. Voice works on phones, in Expo Go and in builds; the web version doesn't record.
 
 ## Study Notebook
 

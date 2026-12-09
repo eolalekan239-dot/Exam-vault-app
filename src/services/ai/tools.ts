@@ -8,38 +8,29 @@
  */
 import { COURSES, findCourseByCode, getCourse, getKeyPoints, getTrack } from '@/data/catalog';
 import { getInstitution, kindOf, placeOf, websiteOf } from '@/data/institutions';
+import { ACTION_TOOLS, actionStatus, packPractice, runActionTool } from '@/services/ai/aiActionExecutor';
 import { packSource, packsOf, questionText } from '@/services/ai/context';
-import { linkTarget } from '@/services/ai/links';
+import { BadInput, choice, clip, integer, json, MAX_RESULT, obj, oneOf, str, text, time, type Input } from '@/services/ai/input';
 import type { ToolSpec } from '@/services/ai/transcript';
-import { AI_SCREENS, SCREENS_WITH_ID, type AiAction, type AiLink, type AiScreen } from '@/services/ai/types';
+import type { AiAction, ToolEnv, ToolOutcome } from '@/services/ai/types';
 import { loadCampusData } from '@/services/campusData';
 import { readNewsCache, type NewsItem } from '@/services/newsSync';
 import { loadText } from '@/services/notebook/storage';
 import { loadAllQuestions, loadQuestions, makePackMeta, readQuestion, saveQuestions, searchQuestions, subjectName, subjectSlug, type BankQuestion } from '@/services/questionBank';
-import type { StoreAction } from '@/store/app-store';
-import type { AppData, CalendarEvent, CalendarKind, ClassEntry, ClassKind, Note, NotebookSource, StoreItem, StoreKind } from '@/store/types';
-import { addDays, parseYmd, shortDate, streak, upcoming, ymd } from '@/utils/calendar';
+import type { AppData, CalendarEvent, ClassEntry, ClassKind, NotebookSource, StoreItem, StoreKind } from '@/store/types';
+import { addDays, shortDate, streak, upcoming, ymd } from '@/utils/calendar';
 import { bankItems } from '@/utils/cbtSession';
 import { OSM_ATTRIBUTION } from '@/utils/campus-places';
 import { classOf, cumulative, formatGpa, gradesFor, semesterTotals } from '@/utils/grades';
 import { myCourseCodes } from '@/utils/my-courses';
-import { notePreview, noteTitle } from '@/utils/notes';
+import { notePreview, noteTitle, voiceSummary } from '@/utils/notes';
 import { elapsedOf, minutesOn, readingDays, weekTotals } from '@/utils/reading';
 import { itemText, matchesItem, MAX_BODY, MAX_DESCRIPTION, MAX_TITLE, normalizeCourseCode } from '@/utils/storefront';
 import { DAY_NAMES, minutesOf } from '@/utils/time';
 
-/** What the tools work on: the app's data now, a way to change it, ids and the clock. */
-export type ToolEnv = {
-  data: () => AppData;
-  dispatch: (action: StoreAction) => void;
-  makeId: () => string;
-  now: () => Date;
-};
+export type { ToolEnv, ToolOutcome } from '@/services/ai/types';
+export { json } from '@/services/ai/input';
 
-export type ToolOutcome = { content: string; isError?: boolean; action?: AiAction; link?: AiLink };
-
-/** Tool results stay under this size; lists are cut and say so. */
-const MAX_RESULT = 12_000;
 const LETTERS = ['A', 'B', 'C', 'D', 'E'] as const;
 const SECTIONS = ['profile', 'courses', 'timetable', 'calendar', 'cgpa', 'reading', 'cbt', 'notes', 'notebook', 'storefront', 'news', 'campus'] as const;
 const ITEM_KINDS = ['note', 'notebook_source', 'notebook_output', 'storefront', 'news', 'course', 'pack', 'question'] as const;
@@ -48,27 +39,17 @@ const SEARCH_SCOPES = ['all', 'notes', 'notebook', 'storefront', 'news', 'course
 const PART = 10_000;
 /** Campus buildings listed for the assistant (each is about 100 characters). */
 const CAMPUS_PLACES_SHOWN = 80;
-const CALENDAR_KINDS: CalendarKind[] = ['exam', 'test', 'assignment', 'class', 'reading', 'other'];
 const CLASS_KINDS: ClassKind[] = ['lecture', 'lab', 'tutorial', 'study'];
 const PAGE_KINDS: Exclude<StoreKind, 'pack'>[] = ['course', 'notes', 'guide'];
 const MAX_PACK_QUESTIONS = 50;
 
 /* ------------------------------------------------------------ definitions */
 
-const obj = (properties: Record<string, unknown>, required: string[]) => ({
-  type: 'object' as const,
-  properties,
-  required,
-  additionalProperties: false,
-});
-const str = (description: string) => ({ type: 'string', description });
-const oneOf = (values: readonly string[], description: string) => ({ type: 'string', enum: [...values], description });
-
 const DEFINITIONS: ToolSpec[] = [
   {
     name: 'get_app_data',
     description:
-      "Reads one part of the student's data saved in the app. profile: name, role, level, school and goals. courses: registered courses (from the school portal and timetable), saved catalogue courses and quiz scores. timetable: weekly classes. calendar: upcoming exams, tests, deadlines and plans. cgpa: semesters, grades, GPA, CGPA, class of degree and target. reading: daily goal, minutes read today and this week, streak, the session on the clock. cbt: question packs and recent CBT scores. notes: the student's notes (titles and previews). notebook: the files and web pages in their Study Notebook, which ones are ticked, and AI write-ups and answers saved there. storefront: course pages, lecture notes, guides and packs in their storefront. news: recent stories from the school the app follows. campus: places saved on their campus map, and the campus's buildings, halls and offices from OpenStreetMap once the campus map has loaded them.",
+      "Reads one part of the student's data saved in the app. profile: name, role, level, school and goals. courses: registered courses (from the school portal and timetable), saved catalogue courses and quiz scores. timetable: weekly classes. calendar: upcoming exams, tests, deadlines and plans. cgpa: semesters, grades, GPA, CGPA, class of degree and target. reading: daily goal, minutes read today and this week, streak, the session on the clock. cbt: question packs and recent CBT scores. notes: the student's notes (titles and previews), including voice notes they recorded. notebook: the files and web pages in their Study Notebook, which ones are ticked, and AI write-ups and answers saved there. storefront: course pages, lecture notes, guides and packs in their storefront. news: recent stories from the school the app follows. campus: places saved on their campus map, and the campus's buildings, halls and offices from OpenStreetMap once the campus map has loaded them.",
     parameters: obj({ section: oneOf(SECTIONS, 'Which part to read.') }, ['section']),
   },
   {
@@ -90,29 +71,6 @@ const DEFINITIONS: ToolSpec[] = [
     description:
       "Searches the app by words: the student's notes, the text of their Study Notebook files and web pages, storefront pages, saved school news, the ExamVault course catalogue (codes and titles), and the questions in every question pack on the phone. Use a scope to search one of them.",
     parameters: obj({ query: str('Words to look for.'), scope: oneOf(SEARCH_SCOPES, 'Where to search.') }, ['query', 'scope']),
-  },
-  {
-    name: 'save_note',
-    description: "Saves a new note in the student's notes. Use for summaries, flashcards, study plans or anything they want to keep. Plain text with the app's simple formatting.",
-    parameters: obj(
-      { title: str('A short title.'), body: str('The note.'), course_code: str('The course it belongs to, like "CHM 101", if any.') },
-      ['title', 'body'],
-    ),
-  },
-  {
-    name: 'add_calendar_event',
-    description: "Adds an exam, test, assignment deadline, class or reading plan to the student's study calendar. The app reminds them before it.",
-    parameters: obj(
-      {
-        title: str('What it is, like "MTH 101 exam".'),
-        date: str('The day, as YYYY-MM-DD.'),
-        time: str('The time as 24-hour HH:MM, if known.'),
-        kind: oneOf(CALENDAR_KINDS, 'What kind of item.'),
-        note: str('A short note, like the venue or what to bring.'),
-        remind_minutes: { type: 'integer', description: 'Minutes before the time to remind them. Default 30.' },
-      },
-      ['title', 'date', 'kind'],
-    ),
   },
   {
     name: 'add_timetable_class',
@@ -196,19 +154,10 @@ const DEFINITIONS: ToolSpec[] = [
       ['kind', 'title', 'description', 'body'],
     ),
   },
-  {
-    name: 'show_button',
-    description:
-      'Shows a button in the chat that opens a screen of the app when the student taps it (nothing opens by itself). Screens: home, past_questions (catalogue), school_hub (school websites and portals), vault, feed (campus feed and school news), cbt, question_packs, practice_pack (id: a pack id, starts practice), notes, note (id), notebook (Study Notebook: add files and links, run study actions), notebook_source (id), notebook_output (id: a saved write-up), calendar, timetable, cgpa, reading (reading timer), campus (campus map with search and walking directions), storefront, storefront_page (id), news_article (id), course (id: catalogue course id), pg (postgraduate and research tools), settings, ai_settings (AI service, model and key), website_past_papers (paid past papers on examvault.com.ng), website_plans (ExamVault access plans).',
-    parameters: obj(
-      { screen: oneOf(AI_SCREENS, 'The screen.'), label: str('Button text, a few words.'), id: str('The id, for screens that need one.') },
-      ['screen', 'label'],
-    ),
-  },
 ];
 
 /** The tools, as both providers take them. */
-export const AI_TOOLS: ToolSpec[] = DEFINITIONS;
+export const AI_TOOLS: ToolSpec[] = [...DEFINITIONS, ...ACTION_TOOLS];
 
 /** What the chat says while a tool runs. */
 export function toolStatus(name: string, input: unknown): string {
@@ -224,86 +173,14 @@ export function toolStatus(name: string, input: unknown): string {
       return 'Searching…';
     case 'create_practice_pack':
       return 'Writing your questions…';
-    case 'show_button':
-      return 'Finding the screen…';
     default:
-      return 'Updating the app…';
+      return actionStatus(name) ?? 'Updating the app…';
   }
-}
-
-/* ------------------------------------------------------------ input checks */
-
-class BadInput extends Error {}
-
-type Input = Record<string, unknown>;
-
-function text(input: Input, key: string, max: number, required: true): string;
-function text(input: Input, key: string, max: number, required?: false): string | undefined;
-function text(input: Input, key: string, max: number, required = false) {
-  const value = input[key];
-  if (value === undefined || value === null || (typeof value === 'string' && !value.trim())) {
-    if (required) throw new BadInput(`"${key}" is required.`);
-    return undefined;
-  }
-  if (typeof value !== 'string') throw new BadInput(`"${key}" must be text.`);
-  if (value.length > max) throw new BadInput(`"${key}" is too long (at most ${max} characters).`);
-  return value.trim();
-}
-
-function choice<T extends string>(input: Input, key: string, values: readonly T[]): T {
-  const value = input[key];
-  if (typeof value !== 'string' || !values.includes(value as T)) throw new BadInput(`"${key}" must be one of: ${values.join(', ')}.`);
-  return value as T;
-}
-
-function integer(input: Input, key: string, min: number, max: number, required = false): number | undefined {
-  const value = input[key];
-  if (value === undefined || value === null) {
-    if (required) throw new BadInput(`"${key}" is required.`);
-    return undefined;
-  }
-  if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) {
-    throw new BadInput(`"${key}" must be a whole number from ${min} to ${max}.`);
-  }
-  return value;
-}
-
-const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
-
-function time(input: Input, key: string, required: boolean) {
-  const value = text(input, key, 5, required as false);
-  if (value === undefined) return undefined;
-  const padded = /^\d:\d\d$/.test(value) ? `0${value}` : value;
-  if (!TIME.test(padded)) throw new BadInput(`"${key}" must be a 24-hour time like 09:00 or 14:30.`);
-  return padded;
 }
 
 /* ------------------------------------------------------------ helpers */
 
-const clip = (value: string | undefined, max: number) => {
-  const flat = (value ?? '').replace(/\s+/g, ' ').trim();
-  return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
-};
-
 const day = (timestamp: number) => ymd(new Date(timestamp));
-
-/** JSON for the model, cut to size: the longest list is shortened until it fits. */
-export function json(value: unknown): string {
-  let out = JSON.stringify(value);
-  if (out.length <= MAX_RESULT) return out;
-  const copy = JSON.parse(out) as Record<string, unknown>;
-  for (let i = 0; i < 12 && out.length > MAX_RESULT; i++) {
-    const longest = Object.entries(copy)
-      .filter(([, v]) => Array.isArray(v) && v.length > 1)
-      .sort((a, b) => JSON.stringify(b[1]).length - JSON.stringify(a[1]).length)[0];
-    if (!longest) break;
-    const list = longest[1] as unknown[];
-    copy[longest[0]] = list.slice(0, Math.max(1, Math.floor(list.length / 2)));
-    copy.note = 'Some lists were shortened to fit. Use search or read_item for the rest.';
-    out = JSON.stringify(copy);
-  }
-  return out.length <= MAX_RESULT ? out : `${out.slice(0, MAX_RESULT)}…`;
-}
 
 function schoolInfo(id: string | undefined) {
   const school = getInstitution(id);
@@ -490,6 +367,7 @@ async function getAppData(input: Input, env: ToolEnv): Promise<ToolOutcome> {
             ? {
                 mode: active.mode,
                 course: active.courseCode,
+                topic: active.topic,
                 focus_minutes: active.focus,
                 break_minutes: active.rest,
                 rounds: active.rounds,
@@ -497,7 +375,7 @@ async function getAppData(input: Input, env: ToolEnv): Promise<ToolOutcome> {
                 paused: !active.runningSince,
               }
             : null,
-          recent_sessions: sessions.slice(0, 12).map((s) => ({ date: day(s.at), minutes: s.minutes, course: s.courseCode, mode: s.mode })),
+          recent_sessions: sessions.slice(0, 12).map((s) => ({ date: day(s.at), minutes: s.minutes, course: s.courseCode, topic: s.topic, mode: s.mode })),
         }),
       };
     }
@@ -530,7 +408,15 @@ async function getAppData(input: Input, env: ToolEnv): Promise<ToolOutcome> {
       return {
         content: json({
           total: notes.length,
-          notes: notes.slice(0, 40).map((n) => ({ id: n.id, title: noteTitle(n), course: n.courseCode, pinned: n.pinned || undefined, updated: day(n.updatedAt), preview: notePreview(n, 160) })),
+          notes: notes.slice(0, 40).map((n) => ({
+            id: n.id,
+            title: noteTitle(n),
+            course: n.courseCode,
+            pinned: n.pinned || undefined,
+            updated: day(n.updatedAt),
+            preview: notePreview(n, 160),
+            ...(n.audio ? { voice: voiceSummary(n.audio) } : null),
+          })),
         }),
       };
     }
@@ -618,7 +504,16 @@ async function readItem(input: Input, env: ToolEnv): Promise<ToolOutcome> {
     case 'note': {
       const note = data.notes.find((n) => n.id === id);
       if (!note) return { content: `No note with id ${id}. Use get_app_data notes or search to find it.`, isError: true };
-      return { content: json({ id: note.id, title: noteTitle(note), course: note.courseCode, updated: day(note.updatedAt), body: note.body.slice(0, MAX_RESULT - 500) }) };
+      return {
+        content: json({
+          id: note.id,
+          title: noteTitle(note),
+          course: note.courseCode,
+          updated: day(note.updatedAt),
+          ...(note.audio ? { voice: { ...voiceSummary(note.audio), note: 'A voice recording. You see only the text written out from it.' } } : null),
+          body: note.body.slice(0, MAX_RESULT - 500),
+        }),
+      };
     }
     case 'notebook_source': {
       const source = data.notebook.sources.find((s) => s.id === id);
@@ -792,43 +687,6 @@ async function search(input: Input, env: ToolEnv): Promise<ToolOutcome> {
 
 /* ------------------------------------------------------------ action tools */
 
-function saveNote(input: Input, env: ToolEnv): ToolOutcome {
-  const title = text(input, 'title', 120, true);
-  const body = text(input, 'body', 20_000, true);
-  const code = normalizeCourseCode(text(input, 'course_code', 20) ?? '');
-  const now = env.now().getTime();
-  const note: Note = { id: env.makeId(), title, body, ...(code ? { courseCode: code } : null), createdAt: now, updatedAt: now };
-  env.dispatch({ type: 'saveNote', note });
-  return {
-    content: json({ saved: true, note_id: note.id }),
-    action: { icon: 'note', title: 'Saved a note', detail: title, open: { screen: 'note', id: note.id, label: 'Open note' }, undo: [{ type: 'deleteNote', id: note.id }] },
-  };
-}
-
-function addCalendarEvent(input: Input, env: ToolEnv): ToolOutcome {
-  const title = text(input, 'title', 120, true);
-  const date = text(input, 'date', 10, true);
-  if (!parseYmd(date)) throw new BadInput('"date" must be a real day written YYYY-MM-DD.');
-  const at = time(input, 'time', false);
-  const kind = choice(input, 'kind', CALENDAR_KINDS);
-  const note = text(input, 'note', 500);
-  const remind = integer(input, 'remind_minutes', 0, 10_080);
-  const event: CalendarEvent = {
-    id: env.makeId(),
-    title,
-    date,
-    kind,
-    ...(at ? { time: at, remind: remind ?? 30 } : null),
-    ...(note ? { note } : null),
-  };
-  env.dispatch({ type: 'saveEvent', event });
-  const when = `${shortDate(date, env.now().getFullYear())}${at ? ` at ${at}` : ''}`;
-  return {
-    content: json({ added: true, event_id: event.id, when }),
-    action: { icon: 'calendar', title: 'Added to your calendar', detail: `${title} · ${when}`, open: { screen: 'calendar', label: 'Open calendar' }, undo: [{ type: 'deleteEvent', id: event.id }] },
-  };
-}
-
 function addTimetableClass(input: Input, env: ToolEnv): ToolOutcome {
   const dayName = choice(input, 'day', DAY_NAMES);
   const start = time(input, 'start', true) as string;
@@ -854,7 +712,7 @@ function addTimetableClass(input: Input, env: ToolEnv): ToolOutcome {
       icon: 'clock',
       title: 'Added to your timetable',
       detail: `${code} · ${dayName} ${start}–${end}`,
-      open: { screen: 'timetable', label: 'Open timetable' },
+      open: { action: { type: 'open', screen: 'timetable' }, label: 'Open timetable' },
       undo: [{ type: 'removeClass', id: entry.id }],
     },
   };
@@ -895,7 +753,7 @@ function addCgpaResult(input: Input, env: ToolEnv): ToolOutcome {
       icon: 'calculator',
       title: 'Recorded a result',
       detail: `${code} · ${units} ${units === 1 ? 'unit' : 'units'} · ${grade} · ${semesterName}`,
-      open: { screen: 'cgpa', label: 'Open CGPA' },
+      open: { action: { type: 'open', screen: 'cgpa' }, label: 'Open CGPA' },
       undo: [{ type: 'removeCgpaCourse', semesterId, courseId: course.id }, ...(existing ? [] : [{ type: 'removeSemester' as const, semesterId }])],
     },
   };
@@ -928,7 +786,7 @@ function setStudyGoal(input: Input, env: ToolEnv): ToolOutcome {
   }
   return {
     content: json({ updated: true, daily_reading_minutes: minutes, target_cgpa: target }),
-    action: { icon: 'flame', title: 'Updated your goals', detail: parts.join(' · '), open: { screen: minutes !== undefined ? 'reading' : 'cgpa', label: 'Open' }, undo },
+    action: { icon: 'flame', title: 'Updated your goals', detail: parts.join(' · '), open: { action: { type: 'open', screen: minutes !== undefined ? 'reading_timer' : 'cgpa' }, label: 'Open' }, undo },
   };
 }
 
@@ -964,7 +822,7 @@ async function createPracticePack(input: Input, env: ToolEnv): Promise<ToolOutco
       icon: 'quiz',
       title: 'Wrote a practice pack',
       detail: `${title} · ${questions.length} ${questions.length === 1 ? 'question' : 'questions'}`,
-      open: { screen: 'practice_pack', id: packId, label: 'Practise now' },
+      open: { action: packPractice({ id: packId, subjects: [...new Set(questions.map((q) => q.subject))] }), label: 'Practise now' },
       undo: [{ type: 'removePack', id: packId }],
     },
   };
@@ -995,22 +853,10 @@ function publishStorefrontPage(input: Input, env: ToolEnv): ToolOutcome {
       icon: 'store',
       title: 'Published to your storefront',
       detail: title,
-      open: { screen: 'storefront_page', id: item.id, label: 'Open page' },
+      open: { action: { type: 'open', screen: 'storefront_page', id: item.id }, label: 'Open page' },
       undo: [{ type: 'deleteStoreItem', id: item.id }],
     },
   };
-}
-
-function showButton(input: Input, env: ToolEnv): ToolOutcome {
-  const screen = choice(input, 'screen', AI_SCREENS) as AiScreen;
-  const label = text(input, 'label', 40, true);
-  const id = text(input, 'id', 200);
-  if (SCREENS_WITH_ID.includes(screen) && !id) throw new BadInput(`The ${screen} screen needs an id.`);
-  const link: AiLink = { screen, label, ...(id ? { id } : null) };
-  const target = linkTarget(link, env.data());
-  if (target.kind === 'missing') return { content: target.reason, isError: true };
-  if (screen === 'course' && id && !getCourse(id)) return { content: `No catalogue course with id ${id}. Use read_item or search to get its id.`, isError: true };
-  return { content: json({ shown: true }), link };
 }
 
 /* ------------------------------------------------------------ dispatcher */
@@ -1029,10 +875,6 @@ export async function runTool(name: string, input: unknown, env: ToolEnv): Promi
         return await readItem(args, env);
       case 'search':
         return await search(args, env);
-      case 'save_note':
-        return saveNote(args, env);
-      case 'add_calendar_event':
-        return addCalendarEvent(args, env);
       case 'add_timetable_class':
         return addTimetableClass(args, env);
       case 'add_cgpa_result':
@@ -1043,10 +885,8 @@ export async function runTool(name: string, input: unknown, env: ToolEnv): Promi
         return await createPracticePack(args, env);
       case 'publish_storefront_page':
         return publishStorefrontPage(args, env);
-      case 'show_button':
-        return showButton(args, env);
       default:
-        return { content: `There is no tool called ${name}.`, isError: true };
+        return (await runActionTool(name, args, env)) ?? { content: `There is no tool called ${name}.`, isError: true };
     }
   } catch (error) {
     if (error instanceof BadInput) return { content: `Invalid input: ${error.message} Nothing was changed.`, isError: true };

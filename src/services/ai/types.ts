@@ -1,4 +1,7 @@
+import type { NotebookAction } from '@/services/notebook/actions';
 import type { StoreAction } from '@/store/app-store';
+import type { AppData } from '@/store/types';
+import type { PortalAction } from '@/utils/portalResolver';
 
 /** What the student was looking at when they asked: the screen passes it to ExamVault AI. */
 export type AiFocus =
@@ -16,50 +19,75 @@ export type AiFocus =
   | { kind: 'notebook_source'; id: string }
   | { kind: 'notebook_output'; id: string };
 
-/** Screens ExamVault AI can offer to open, with a button the student taps. */
-export const AI_SCREENS = [
+/** The app's screens, by the names ExamVault AI uses for them (open_screen). */
+export const APP_SCREENS = [
   'home',
-  'past_questions',
+  'courses',
+  'my_vault',
   'school_hub',
-  'vault',
-  'feed',
-  'cbt',
+  'school',
+  'social_feed',
+  'school_news',
+  'chat',
+  'cbt_practice',
   'question_packs',
-  'practice_pack',
   'notes',
   'note',
-  'notebook',
+  'voice_note',
+  'study_notebook',
   'notebook_source',
   'notebook_output',
   'calendar',
   'timetable',
   'cgpa',
-  'reading',
-  'campus',
+  'reading_timer',
+  'campus_map',
   'storefront',
   'storefront_page',
   'news_article',
   'course',
-  'pg',
-  'settings',
+  'pg_research',
+  'profile',
+  'notifications',
   'ai_settings',
   'website_past_papers',
   'website_plans',
 ] as const;
 
-export type AiScreen = (typeof AI_SCREENS)[number];
+export type AppScreen = (typeof APP_SCREENS)[number];
 
 /** Screens that need the id of what to open. */
-export const SCREENS_WITH_ID: readonly AiScreen[] = ['practice_pack', 'note', 'notebook_source', 'notebook_output', 'storefront_page', 'news_article', 'course'];
+export const SCREENS_WITH_ID: readonly AppScreen[] = ['school', 'note', 'notebook_source', 'notebook_output', 'storefront_page', 'news_article', 'course'];
 
-export type AiLink = { screen: AiScreen; id?: string; label: string };
+export type NotebookAddMode = 'file' | 'link' | 'text';
+
+/**
+ * Something the app does for the student from ExamVault AI's chat: open a screen, or open one
+ * and start something there. It's kept with the chat and checked again each time it runs,
+ * since what it points at can have changed (see aiActionExecutor.ts).
+ */
+export type AppAction =
+  | { type: 'open'; screen: AppScreen; id?: string }
+  /** A school's campus map at a place, with the way there from the student; `walk` starts walking directions. */
+  | { type: 'campus'; schoolId: string; place: string; placeId?: string; walk: boolean }
+  /** A reading session: one focus round, or a marathon of rounds with breaks between them. */
+  | { type: 'reading'; focus: number; rounds: number; rest: number; courseCode?: string; topic?: string }
+  /** CBT practice from the question packs on the phone; `exam` is the timed UTME simulator. */
+  | { type: 'practice'; subjects: string[]; count: number; packId?: string; timed: boolean; exam: boolean }
+  /** The Study Notebook with these sources ticked, then a study action or the add panel, if any. */
+  | { type: 'notebook'; sourceIds: string[]; run?: NotebookAction; question?: string; add?: NotebookAddMode }
+  /** One of a school's pages (portal, course registration, results, news, website) in the in-app browser. */
+  | { type: 'portal'; schoolId: string; page: PortalAction };
+
+/** A tappable chip in the chat that does an AppAction. */
+export type AppChip = { action: AppAction; label: string };
 
 /** A change ExamVault AI made, as a card in the chat. Undo replays `undo` in order. */
 export type AiAction = {
-  icon: 'note' | 'calendar' | 'clock' | 'calculator' | 'flame' | 'quiz' | 'store';
+  icon: 'note' | 'calendar' | 'clock' | 'calculator' | 'flame' | 'quiz' | 'store' | 'school';
   title: string;
   detail: string;
-  open?: AiLink;
+  open?: AppChip;
   undo: UndoStep[];
   undone?: boolean;
   /** The model has been told about the Undo, with a later message. */
@@ -69,15 +97,36 @@ export type AiAction = {
 /** The store changes that take an action back. A pack's question file is deleted with it. */
 export type UndoStep = Extract<
   StoreAction,
-  { type: 'deleteNote' | 'deleteEvent' | 'removeClass' | 'removeCgpaCourse' | 'removeSemester' | 'readingGoal' | 'targetCgpa' | 'removePack' | 'deleteStoreItem' }
+  {
+    type: 'deleteNote' | 'deleteEvent' | 'removeClass' | 'removeCgpaCourse' | 'removeSemester' | 'readingGoal' | 'targetCgpa' | 'removePack' | 'deleteStoreItem' | 'activeSchool';
+  }
 >;
 
 /** What the chat shows. The conversation sent to the model is kept separately (see transcript.ts). */
 export type ChatItem =
-  | { id: string; type: 'user'; text: string; context?: string }
+  | { id: string; type: 'user'; text: string; context?: string; /** Spoken, then written out by AI. */ voice?: boolean }
   /** `savedId`: the answer is saved in the Study Notebook, for reading offline. */
   | { id: string; type: 'assistant'; text: string; status?: 'stopped' | 'cut'; savedId?: string; model?: string }
   | { id: string; type: 'action'; action: AiAction }
-  | { id: string; type: 'link'; link: AiLink }
+  /**
+   * A chip that opens a screen or starts something. `auto`: the student asked for it, so the
+   * app does it as soon as the answer is written. `ran`: it has been done (by the app or a tap).
+   * `tapped`: the student tapped it and the model hasn't been told yet.
+   */
+  | { id: string; type: 'app'; chip: AppChip; auto?: boolean; ran?: boolean; tapped?: boolean }
   /** `fix`: a button to the AI settings, or to the key, fixes it. */
   | { id: string; type: 'notice'; tone: 'info' | 'danger'; text: string; fix?: 'key' | 'settings' };
+
+/** What ExamVault AI's tools work on: the app's data now, a way to change it, ids and the clock. */
+export type ToolEnv = {
+  data: () => AppData;
+  dispatch: (action: StoreAction) => void;
+  makeId: () => string;
+  now: () => Date;
+};
+
+/**
+ * What a tool sends back: its result for the model, and for the chat a change card (`action`)
+ * or a chip (`chip`), which the app does by itself once the answer is written when `auto`.
+ */
+export type ToolOutcome = { content: string; isError?: boolean; action?: AiAction; chip?: AppChip; auto?: boolean };

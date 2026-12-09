@@ -23,6 +23,24 @@ export type ReadingStatus = {
   done: boolean;
 };
 
+/** What a session is for, as the timer, alarms and log show it: its topic, else its course. */
+export function readingTitle(plan: Pick<ReadingPlan, 'courseCode' | 'topic'>) {
+  return plan.topic || plan.courseCode || '';
+}
+
+/** A reading plan for a number of minutes: one focus session, or a marathon of rounds with breaks. */
+export function readingPlanFor(options: { minutes: number; rounds?: number; rest?: number; courseCode?: string; topic?: string }): ReadingPlan {
+  const rounds = Math.max(1, Math.round(options.rounds ?? 1));
+  return {
+    mode: rounds > 1 ? 'marathon' : 'focus',
+    focus: Math.max(1, Math.round(options.minutes)),
+    rest: rounds > 1 ? Math.max(1, Math.round(options.rest ?? 10)) : 10,
+    rounds,
+    ...(options.courseCode ? { courseCode: options.courseCode } : null),
+    ...(options.topic ? { topic: options.topic } : null),
+  };
+}
+
 export function roundsOf(plan: ReadingPlan) {
   return plan.mode === 'marathon' ? Math.max(1, Math.round(plan.rounds)) : 1;
 }

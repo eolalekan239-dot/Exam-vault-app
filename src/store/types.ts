@@ -211,12 +211,23 @@ export type AutofillPrefs = {
 
 /* ------------------------------------------------------------ study tools */
 
+/** A voice note's recording, kept in the app's own folder on the phone (services/voice.ts). */
+export type NoteAudio = {
+  /** The recording's file name in the voice folder. */
+  file: string;
+  seconds: number;
+  /** AI has written it out into the note. */
+  written?: boolean;
+};
+
 export type Note = {
   id: string;
   title: string;
   body: string;
   courseCode?: string;
   pinned?: boolean;
+  /** A voice note: the student's recording, with or without text. */
+  audio?: NoteAudio;
   createdAt: number;
   updatedAt: number;
 };
@@ -237,7 +248,7 @@ export type CalendarEvent = {
   done?: boolean;
 };
 
-export type ReadingSession = { id: string; minutes: number; courseCode?: string; mode: 'focus' | 'marathon'; at: number };
+export type ReadingSession = { id: string; minutes: number; courseCode?: string; /** What was read, like "Organic chemistry". */ topic?: string; mode: 'focus' | 'marathon'; at: number };
 
 /** A reading session or marathon: focus rounds of `focus` minutes with `rest`-minute breaks between them. */
 export type ReadingPlan = {
@@ -246,6 +257,8 @@ export type ReadingPlan = {
   rest: number;
   rounds: number;
   courseCode?: string;
+  /** What the student is reading, like "Organic chemistry": shown on the timer and kept in the log. */
+  topic?: string;
 };
 
 /**

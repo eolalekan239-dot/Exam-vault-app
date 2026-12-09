@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useDeferredValue, useState } from 'react';
+import { useDeferredValue, useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
@@ -10,18 +10,19 @@ import { AppText } from '@/components/text';
 import { Badge, Chip, EmptyState, IconButton, TextField } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
+import { pruneRecordings, VOICE_AVAILABLE } from '@/services/voice';
 import { useStore } from '@/store/app-store';
 import type { Note } from '@/store/types';
 import { createStyles, useColors } from '@/theme';
 import { noteTitle, notePreview } from '@/utils/notes';
-import { timeAgo } from '@/utils/time';
+import { timeAgo, voiceClock } from '@/utils/time';
 
 const PAGE = 30;
 
 /** The student's own notes, kept on the phone: searchable, pinned first, grouped by course. */
 export default function NotesScreen() {
   const styles = useStyles();
-  const { data } = useStore();
+  const { data, ready } = useStore();
   const now = useNow().getTime();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<string>('all');
@@ -34,7 +35,18 @@ export default function NotesScreen() {
     .filter((n) => !search || `${n.title}\n${n.body}\n${n.courseCode ?? ''}`.toLowerCase().includes(search))
     .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.updatedAt - a.updatedAt);
 
-  const open = (id?: string) => router.push({ pathname: '/notes/[id]', params: { id: id ?? 'new', course: filter !== 'all' && filter !== 'pinned' && !id ? filter : undefined } });
+  const course = filter !== 'all' && filter !== 'pinned' ? filter : undefined;
+  const open = (id?: string) => router.push({ pathname: '/notes/[id]', params: { id: id ?? 'new', course: id ? undefined : course } });
+  /** A new voice note: the note opens recording. */
+  const record = () => router.push({ pathname: '/notes/[id]', params: { id: 'new', record: '1', course } });
+
+  // Recordings left behind by notes that were never saved (the app closed first) are deleted.
+  // Only with notes on hand: an empty list might mean they couldn't be read.
+  const used = data.notes.flatMap((n) => (n.audio ? [n.audio.file] : [])).join('\n');
+  const hasNotes = data.notes.length > 0;
+  useEffect(() => {
+    if (ready && hasNotes && VOICE_AVAILABLE) pruneRecordings(new Set(used ? used.split('\n') : []));
+  }, [ready, hasNotes, used]);
 
   return (
     <Screen
@@ -45,6 +57,7 @@ export default function NotesScreen() {
           right={
             <View style={styles.headerActions}>
               <IconButton icon="book" label="Study Notebook" onPress={() => router.push('/notebook')} size={38} />
+              {VOICE_AVAILABLE ? <IconButton icon="mic" label="Record a voice note" onPress={record} size={38} /> : null}
               <IconButton icon="plus" label="New note" onPress={() => open()} size={38} />
             </View>
           }
@@ -68,13 +81,16 @@ export default function NotesScreen() {
           {list.length > shown ? <Chip label={`Show more (${list.length - shown})`} onPress={() => setShown((n) => n + PAGE)} /> : null}
         </>
       ) : (
-        <EmptyState
-          icon="note"
-          title="Write your first note"
-          body="Lecture points, formulas, a reading list or a thesis outline. Notes stay on your phone and work offline."
-          action="New note"
-          onAction={() => open()}
-        />
+        <>
+          <EmptyState
+            icon="note"
+            title="Write your first note"
+            body={`Lecture points, formulas, a reading list or a thesis outline${VOICE_AVAILABLE ? ', or record your voice and have AI write it out' : ''}. Notes stay on your phone and work offline.`}
+            action="New note"
+            onAction={() => open()}
+          />
+          {VOICE_AVAILABLE ? <Chip label="Record a voice note" icon="mic" onPress={record} /> : null}
+        </>
       )}
     </Screen>
   );
@@ -101,9 +117,17 @@ function NoteCard({ note, now, index, onPress }: { note: Note; now: number; inde
             {preview}
           </AppText>
         ) : null}
-        {note.courseCode ? (
+        {note.courseCode || note.audio ? (
           <View style={styles.badges}>
-            <Badge label={note.courseCode} tone="muted" />
+            {note.audio ? (
+              <View style={styles.voice} accessibilityLabel={`Voice note, ${voiceClock(note.audio.seconds)}`}>
+                <Icon name="mic" size={12} color={colors.gold} />
+                <AppText variant="caption" color={colors.gold}>
+                  {voiceClock(note.audio.seconds)}
+                </AppText>
+              </View>
+            ) : null}
+            {note.courseCode ? <Badge label={note.courseCode} tone="muted" /> : null}
           </View>
         ) : null}
       </PressableScale>
@@ -125,5 +149,6 @@ const useStyles = createStyles((c) => ({
     borderColor: c.border,
     boxShadow: c.shadowCard,
   },
-  badges: { flexDirection: 'row', gap: Spacing.sm },
+  badges: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  voice: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: Spacing.sm, paddingVertical: 2, borderRadius: Radius.pill, backgroundColor: c.goldSoft },
 }));

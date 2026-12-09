@@ -110,6 +110,8 @@ export const ICONS = {
   expand: s('arrow.up.left.and.arrow.down.right', 'open_in_full'),
   collapse: s('arrow.down.right.and.arrow.up.left', 'close_fullscreen'),
   directions: s('arrow.triangle.turn.up.right.diamond.fill', 'directions'),
+  mic: s('mic.fill', 'mic'),
+  waveform: s('waveform', 'graphic_eq'),
 } satisfies Record<string, SymbolName>;
 
 export type IconName = keyof typeof ICONS;

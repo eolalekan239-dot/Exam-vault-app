@@ -53,6 +53,14 @@
         {
           "locationWhenInUsePermission": "ExamVault uses your location to show where you are on your campus map and how far you are from each place."
         }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "ExamVault uses the microphone to record your voice notes and the questions you speak to ExamVault AI.",
+          "enableBackgroundPlayback": false,
+          "enableBackgroundRecording": false
+        }
       ]
     ],
     "experiments": {

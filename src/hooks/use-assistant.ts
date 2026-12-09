@@ -8,19 +8,28 @@ import { makeGenerator } from '@/services/ai/llm';
 import { modelLabel } from '@/services/ai/providers';
 import { activeSetup, useAiConfig } from '@/services/ai/settings';
 import type { ChatTurn } from '@/services/ai/transcript';
-import type { ChatItem } from '@/services/ai/types';
+import type { AppChip, ChatItem } from '@/services/ai/types';
 import { saveOutput, titleFrom } from '@/services/notebook/outputs';
 import { deleteQuestions } from '@/services/questionBank';
 import { makeId, reduceAppData, useStore } from '@/store/app-store';
 import type { AppData } from '@/store/types';
 import { haptic } from '@/utils/haptics';
 
-export type SendResult = { sent: true } | { sent: false; fix?: 'key' | 'settings' };
+/**
+ * `run`: a chip the student asked for in this turn, for the screen to do now the answer is
+ * written (the last one, if there were several: the app can only open one screen).
+ */
+export type SendResult = { sent: true; run?: { id: string; chip: AppChip } } | { sent: false; fix?: 'key' | 'settings' };
+
+type AssistantItem = Extract<ChatItem, { type: 'assistant' }>;
 
 /**
  * ExamVault AI's chat: the saved conversation, the answer being written, and sending,
  * stopping, undoing, saving answers to the Study Notebook and starting over. The service,
  * model and key come from AI settings.
+ *
+ * The chat (items) and the conversation sent to the model (turns) are kept in refs as well as
+ * state, so changes made just after an answer, like a chip the app runs, save the latest of both.
  */
 export function useAssistant() {
   const { data, dispatch } = useStore();
@@ -28,26 +37,47 @@ export function useAssistant() {
   const setup = activeSetup(config);
   const [chatLoaded, setChatLoaded] = useState(false);
   const [items, setItems] = useState<ChatItem[]>([]);
-  const [turns, setTurns] = useState<ChatTurn[]>([]);
   const [long, setLong] = useState(false);
   const [draft, setDraft] = useState('');
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const dataRef = useRef<AppData>(data);
+  const itemsRef = useRef<ChatItem[]>([]);
+  const turnsRef = useRef<ChatTurn[]>([]);
+  const busyRef = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
+  /** Goes up with each new chat, so an answer still finishing doesn't write into the next chat. */
+  const chatRef = useRef(0);
 
   useEffect(() => {
     dataRef.current = data;
   }, [data]);
+
+  const showItems = (next: ChatItem[]) => {
+    itemsRef.current = next;
+    setItems(next);
+  };
+
+  const setTurns = (next: ChatTurn[]) => {
+    turnsRef.current = next;
+    setLong(chatSize(next) > LONG_CHAT);
+  };
+
+  /** Shows and saves the chat as it is now. */
+  const commit = (next: ChatItem[]) => {
+    showItems(next);
+    saveChat(turnsRef.current, next, Date.now());
+  };
 
   useEffect(() => {
     let alive = true;
     loadChat().then((chat) => {
       if (!alive) return;
       if (chat) {
+        itemsRef.current = chat.items;
         setItems(chat.items);
-        setTurns(chat.turns);
+        turnsRef.current = chat.turns;
         setLong(chatSize(chat.turns) > LONG_CHAT);
       }
       setChatLoaded(true);
@@ -59,23 +89,21 @@ export function useAssistant() {
     };
   }, []);
 
-  const send = async (text: string, screen: string, focus: FocusContent | null): Promise<SendResult> => {
+  const send = async (text: string, screen: string, focus: FocusContent | null, options: { voice?: boolean } = {}): Promise<SendResult> => {
     const question = text.trim();
-    if (!question || busy || !setup) return { sent: false };
-    const before = turns;
-    let list: ChatItem[] = items;
-    const push = (item: ChatItem) => {
-      list = [...list, item];
-      setItems(list);
-    };
+    if (!question || busyRef.current || !setup) return { sent: false };
+    const before = turnsRef.current;
+    const push = (item: ChatItem) => showItems([...itemsRef.current, item]);
     if (chatSize(before) > FULL_CHAT) {
       push({ id: makeId(), type: 'notice', tone: 'info', text: 'This chat is full. Start a new chat to keep going.' });
       return { sent: false };
     }
 
     const controller = new AbortController();
+    const chat = chatRef.current;
     abortRef.current = controller;
-    push({ id: makeId(), type: 'user', text: question, ...(focus ? { context: focus.label } : null) });
+    busyRef.current = true;
+    push({ id: makeId(), type: 'user', text: question, ...(focus ? { context: focus.label } : null), ...(options.voice ? { voice: true } : null) });
     setBusy(true);
     setDraft('');
     haptic.tap();
@@ -97,18 +125,26 @@ export function useAssistant() {
       if (written) push({ id: makeId(), type: 'assistant', text: written, model: answeredBy });
     };
 
-    // Undos the model hasn't heard about go with this message, so it doesn't count on what was taken back.
-    // They are kept with the chat, so this works after the assistant is closed and opened again.
-    const untold = new Set(list.filter((i) => i.type === 'action' && i.action.undone && !i.action.undoTold).map((i) => i.id));
+    // Undos and chip taps the model hasn't heard about go with this message, so it doesn't count on
+    // what was taken back and knows what the student opened. They're kept with the chat.
+    const sent = itemsRef.current;
+    const untold = new Set(sent.filter((i) => i.type === 'action' && i.action.undone && !i.action.undoTold).map((i) => i.id));
+    const tapped = new Set(sent.filter((i) => i.type === 'app' && i.tapped).map((i) => i.id));
     let context = contextMessage(dataRef.current, new Date(), screen);
     if (untold.size) {
-      const what = list.flatMap((i) => (untold.has(i.id) && i.type === 'action' ? [`${i.action.title} (${i.action.detail})`] : []));
+      const what = sent.flatMap((i) => (untold.has(i.id) && i.type === 'action' ? [`${i.action.title} (${i.action.detail})`] : []));
       context += `\n- Since the last message the student pressed Undo on: ${what.join('; ')}`;
     }
+    if (tapped.size) {
+      const what = sent.flatMap((i) => (tapped.has(i.id) && i.type === 'app' ? [i.chip.label] : []));
+      context += `\n- Since the last message the student tapped these buttons, and the app did them: ${what.join('; ')}`;
+    }
+    if (options.voice) context += '\n- The student spoke this message and AI wrote it out, so allow for a misheard word.';
     if (!setup.tools) context += "\n- The model in use can't use the app's tools: answer from the conversation, and tell the student when a tool would be needed.";
 
     // Tools work on a copy that takes in their own changes at once; the store gets every change too.
     let working = dataRef.current;
+    let run: { id: string; chip: AppChip } | undefined;
     const result = await runTurn({
       generator: makeGenerator(setup, aiFetch),
       history: before,
@@ -135,12 +171,16 @@ export function useAssistant() {
         },
         onRoundEnd: endRound,
         onStatus: setStatus,
-        onOutcome: ({ action, link }) => {
+        onOutcome: ({ action, chip, auto }) => {
           if (action) {
             haptic.success();
             push({ id: makeId(), type: 'action', action });
           }
-          if (link) push({ id: makeId(), type: 'link', link });
+          if (chip) {
+            const id = makeId();
+            push({ id, type: 'app', chip, ...(auto ? { auto: true } : null) });
+            if (auto) run = { id, chip };
+          }
         },
         onNotice: (notice) => {
           const match = /so (.+) answered\.$/.exec(notice);
@@ -156,26 +196,27 @@ export function useAssistant() {
     setDraft('');
     setStatus(null);
     setBusy(false);
+    busyRef.current = false;
     if (abortRef.current === controller) abortRef.current = null;
+    // The student started a new chat while this answer was being written: it's gone with the old one.
+    if (chatRef.current !== chat) return { sent: false };
 
     if (result.ok) {
       if (leftover) push({ id: makeId(), type: 'assistant', text: leftover, model: answeredBy });
-      if (untold.size) {
-        list = list.map((i) => (untold.has(i.id) && i.type === 'action' ? { ...i, action: { ...i.action, undoTold: true } } : i));
-        setItems(list);
+      let list = itemsRef.current;
+      if (untold.size || tapped.size) {
+        list = list.map((i) =>
+          untold.has(i.id) && i.type === 'action' ? { ...i, action: { ...i.action, undoTold: true } } : tapped.has(i.id) && i.type === 'app' ? { ...i, tapped: false } : i,
+        );
       }
       if (result.cut) {
-        let last = list.length - 1;
-        while (last >= 0 && list[last].type !== 'assistant') last--;
-        if (last >= 0) {
-          list = list.map((item, i) => (i === last && item.type === 'assistant' ? { ...item, status: 'cut' } : item));
-          setItems(list);
-        }
+        const last = lastAnswerIndex(list);
+        if (last >= 0) list = list.map((item, i) => (i === last && item.type === 'assistant' ? { ...item, status: 'cut' } : item));
       }
+      showItems(list);
       setTurns(result.turns);
-      setLong(chatSize(result.turns) > LONG_CHAT);
       await saveChat(result.turns, list, Date.now());
-      return { sent: true };
+      return { sent: true, ...(run ? { run } : null) };
     }
 
     // The turn is dropped from the conversation; what it changed in the app stays, with its Undo.
@@ -183,7 +224,7 @@ export function useAssistant() {
     const failure = describeFailure(result.reason, result.error);
     push({ id: makeId(), type: 'notice', tone: result.reason === 'aborted' ? 'info' : 'danger', text: failure.text, ...(failure.fix ? { fix: failure.fix } : null) });
     if (result.reason !== 'aborted') haptic.error();
-    await saveChat(before, list, Date.now());
+    await saveChat(before, itemsRef.current, Date.now());
     return { sent: false, fix: failure.fix };
   };
 
@@ -192,55 +233,65 @@ export function useAssistant() {
   };
 
   const undo = (id: string) => {
-    if (busy) return;
-    const item = items.find((i) => i.id === id);
+    if (busyRef.current) return;
+    const item = itemsRef.current.find((i) => i.id === id);
     if (!item || item.type !== 'action' || item.action.undone) return;
     for (const step of item.action.undo) {
       dispatch(step);
       if (step.type === 'removePack') deleteQuestions(step.id);
     }
-    const next = items.map((i) => (i.id === id && i.type === 'action' ? { ...i, action: { ...i.action, undone: true } } : i));
-    setItems(next);
     haptic.tap();
-    saveChat(turns, next, Date.now());
+    commit(itemsRef.current.map((i) => (i.id === id && i.type === 'action' ? { ...i, action: { ...i.action, undone: true } } : i)));
   };
 
-  /** Saves an answer in the Study Notebook, to read offline. Returns the saved write-up's id. */
-  const saveAnswer = async (id: string): Promise<string | null> => {
-    const index = items.findIndex((i) => i.id === id);
-    const item = items[index];
-    if (!item || item.type !== 'assistant') return null;
-    if (item.savedId && dataRef.current.notebook.outputs.some((o) => o.id === item.savedId)) return item.savedId;
+  /**
+   * Saves a reply (its answer texts, in order) in the Study Notebook, to read offline.
+   * Returns the saved write-up's id.
+   */
+  const saveAnswer = async (ids: string[]): Promise<string | null> => {
+    const all = itemsRef.current;
+    const parts = all.filter((i): i is AssistantItem => i.type === 'assistant' && ids.includes(i.id));
+    if (!parts.length) return null;
+    const saved = parts.find((p) => p.savedId)?.savedId;
+    if (saved && dataRef.current.notebook.outputs.some((o) => o.id === saved)) return saved;
+    const text = parts.map((p) => p.text).join('\n\n');
     let question = '';
-    for (let i = index - 1; i >= 0 && !question; i--) {
-      const before = items[i];
-      if (before.type === 'user') question = before.text;
+    for (let i = all.indexOf(parts[0]) - 1; i >= 0 && !question; i--) {
+      const earlier = all[i];
+      if (earlier.type === 'user') question = earlier.text;
     }
-    const output = await saveOutput({ kind: 'answer', title: titleFrom(question || item.text), text: item.text, question: question || undefined, model: item.model }, dispatch);
-    const next = items.map((i) => (i.id === id && i.type === 'assistant' ? { ...i, savedId: output.id } : i));
-    setItems(next);
+    const output = await saveOutput({ kind: 'answer', title: titleFrom(question || text), text, question: question || undefined, model: parts[parts.length - 1].model }, dispatch);
     haptic.success();
-    saveChat(turns, next, Date.now());
+    commit(itemsRef.current.map((i) => (i.type === 'assistant' && ids.includes(i.id) ? { ...i, savedId: output.id } : i)));
     return output.id;
+  };
+
+  /** Marks a chip done. One the student tapped (not one the app did as asked) is told to the model next time. */
+  const markRan = (id: string, by: 'tap' | 'app') => {
+    commit(itemsRef.current.map((i) => (i.id === id && i.type === 'app' ? { ...i, ran: true, ...(by === 'tap' ? { tapped: true } : null) } : i)));
   };
 
   /** A line from the app in the chat, like a button whose screen has gone. */
   const notice = (text: string) => {
-    const next: ChatItem[] = [...items, { id: makeId(), type: 'notice', tone: 'info', text }];
-    setItems(next);
-    saveChat(turns, next, Date.now());
+    commit([...itemsRef.current, { id: makeId(), type: 'notice', tone: 'info', text }]);
   };
 
   const newChat = () => {
+    chatRef.current += 1;
     abortRef.current?.abort();
     abortRef.current = null;
-    setItems([]);
+    showItems([]);
     setTurns([]);
-    setLong(false);
     setDraft('');
     setStatus(null);
     clearChat();
   };
 
-  return { loaded: chatLoaded && config.loaded, setup, config, items, draft, status, busy, long, send, stop, undo, saveAnswer, notice, newChat };
+  return { loaded: chatLoaded && config.loaded, setup, config, items, draft, status, busy, long, send, stop, undo, saveAnswer, markRan, notice, newChat };
+}
+
+/** Where the chat's last written answer is, or -1. */
+function lastAnswerIndex(list: ChatItem[]) {
+  for (let i = list.length - 1; i >= 0; i--) if (list[i].type === 'assistant') return i;
+  return -1;
 }

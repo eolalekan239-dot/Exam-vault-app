@@ -376,6 +376,15 @@ export function matchScore(destination: Destination, query: string) {
 
 export type SearchResult = { destination: Destination; score: number; meters: number | null };
 
+/** A match this good (a name or alias that starts with, or holds, what was asked) is taken as meant. */
+export const CONFIDENT_MATCH = 55;
+
+/** The place someone means by a name, like "Faculty of Science" or "SUB", when the match is confident. */
+export function bestDestination(query: string, destinations: Destination[], near: GeoPoint | null = null): Destination | undefined {
+  const top = searchDestinations(query, destinations, { near, limit: 1 })[0];
+  return top && top.score >= CONFIDENT_MATCH ? top.destination : undefined;
+}
+
 /**
  * Every place that matches the search, best first; among equally good matches the nearest
  * first (to the student, or the middle of the map), then by name.

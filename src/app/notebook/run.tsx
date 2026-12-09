@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams, type Href } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, View } from 'react-native';
 
 import { ChatText, openAssistant } from '@/components/ai';
@@ -8,7 +8,8 @@ import { Screen, StackHeader } from '@/components/screen';
 import { AppText } from '@/components/text';
 import { Badge, Card, EmptyState, GhostButton, GoldButton } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { linkTarget } from '@/services/ai/links';
+import { useAppActions } from '@/hooks/use-app-actions';
+import { packPractice } from '@/services/ai/aiActionExecutor';
 import { activeSetup, useAiConfig } from '@/services/ai/settings';
 import { ACTION_INFO } from '@/services/notebook/actions';
 import { startRun, stopRun, useRun } from '@/services/notebook/runs';
@@ -23,6 +24,7 @@ export default function NotebookRunScreen() {
   const run = useRun(runId);
   const { data, dispatch } = useStore();
   const config = useAiConfig();
+  const doAction = useAppActions();
 
   if (!run) {
     return (
@@ -53,9 +55,8 @@ export default function NotebookRunScreen() {
   };
 
   const practise = () => {
-    if (!run.packId) return;
-    const target = linkTarget({ screen: 'practice_pack', id: run.packId, label: 'Practise now' }, data);
-    if (target.kind === 'route') router.push({ pathname: target.pathname, params: target.params } as Href);
+    const pack = data.packs.find((p) => p.id === run.packId);
+    if (pack) doAction(packPractice(pack));
   };
 
   return (

@@ -14,6 +14,7 @@ import { getTrack, TRACKS } from '@/data/catalog';
 import { getInstitution, placeOf } from '@/data/institutions';
 import { activeSchoolIdOf } from '@/hooks/use-active-school';
 import { deleteLogin, VAULT_AVAILABLE } from '@/services/vault';
+import { deleteAllRecordings } from '@/services/voice';
 import { useStore } from '@/store/app-store';
 import type { AppearancePreference, MotionPreference, Role } from '@/store/types';
 import { createStyles, LOW_END_DEVICE, useColors, useScheme } from '@/theme';
@@ -261,11 +262,12 @@ export default function SettingsScreen() {
           onPress={() =>
             confirmAction(
               'Reset ExamVault on this phone?',
-              'Your profile, saved courses, quiz scores, CGPA, timetable, notes, saved portal logins and pages will be deleted. Your website account is not affected.',
+              'Your profile, saved courses, quiz scores, CGPA, timetable, notes and voice notes, saved portal logins and pages will be deleted. Your website account is not affected.',
               'Reset',
             ).then(async (ok) => {
               if (!ok) return;
               await Promise.all(data.savedLogins.map((id) => deleteLogin(id)));
+              deleteAllRecordings();
               dispatch({ type: 'reset' });
               router.replace('/onboarding');
             })

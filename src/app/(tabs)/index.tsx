@@ -28,6 +28,7 @@ import { clock } from '@/utils/cbtSession';
 import { openPortal } from '@/utils/portal';
 import type { SavedLinks } from '@/utils/portalResolver';
 import { levelText } from '@/utils/profile';
+import { readingTitle } from '@/utils/reading';
 import { DAY_NAMES, formatTime, greeting, nextClass } from '@/utils/time';
 import { CODE_PRICE_NAIRA, CODE_USES, Website } from '@/utils/website';
 import { createStyles, SchemeProvider, useColors, useGradients } from '@/theme';
@@ -41,10 +42,8 @@ export default function HomeScreen() {
   const track = getTrack(data.profile.track);
   const incomplete = !data.profile.schoolId || !data.profile.track;
 
-  const subtitle =
-    [school?.acronym, data.profile.department, data.profile.level ? levelText(data.profile.level) : track?.short]
-      .filter(Boolean)
-      .join(' · ') || `${greeting()}. Let's get you exam-ready.`;
+  const stage = data.profile.level ? levelText(data.profile.level) : track?.short;
+  const subtitle = [school?.acronym, data.profile.department, stage].filter(Boolean).join(' · ') || `${greeting()}. Let's get you exam-ready.`;
 
   return (
     <Screen tab header={<AppHeader unread={incomplete} />}>
@@ -236,7 +235,7 @@ function ReadingPill() {
       <Icon name="timer" size={18} color={colors.gold} />
       <View style={styles.flex}>
         <AppText variant="bodyStrong">
-          {status.kind === 'break' ? 'Break' : active.courseCode || 'Reading'}
+          {status.kind === 'break' ? 'Break' : readingTitle(active) || 'Reading'}
           {status.rounds > 1 ? ` · Round ${status.round} of ${status.rounds}` : ''}
         </AppText>
         <AppText variant="small">{running ? 'On the clock' : 'Paused'}</AppText>

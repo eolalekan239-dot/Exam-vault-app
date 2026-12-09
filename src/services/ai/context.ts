@@ -10,8 +10,10 @@ import { loadText } from '@/services/notebook/storage';
 import { loadQuestions, starterPack, subjectName, type BankQuestion } from '@/services/questionBank';
 import type { AppData, PackMeta } from '@/store/types';
 import { MONTHS } from '@/utils/calendar';
+import { noteTitle } from '@/utils/notes';
 import { levelText } from '@/utils/profile';
 import { itemText, kindInfo } from '@/utils/storefront';
+import { voiceClock } from '@/utils/time';
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E'];
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -245,8 +247,11 @@ export async function describeFocus(focus: AiFocus, data: AppData): Promise<Focu
     case 'note': {
       const note = data.notes.find((n) => n.id === focus.id);
       if (!note) return null;
-      const title = note.title.trim() || 'Untitled note';
-      const body = `Note: ${title}${note.courseCode ? ` (${note.courseCode})` : ''}\nNote id: ${note.id}\n\n${note.body}`;
+      const title = noteTitle(note);
+      const voice = note.audio
+        ? `\nVoice note: a ${voiceClock(note.audio.seconds)} recording, ${note.audio.written ? 'written out into the note by AI' : 'not written out yet (the student can tap Write it out with AI on the note; you only see its text)'}.`
+        : '';
+      const body = `Note: ${title}${note.courseCode ? ` (${note.courseCode})` : ''}\nNote id: ${note.id}${voice}\n\n${note.body}`;
       return { label: `Note: ${clip(title, 40)}`, text: wrap('note', "the student's own note", body) };
     }
     case 'course': {
@@ -335,21 +340,21 @@ export function suggestionsFor(focus: AiFocus | undefined, screen: string): stri
     case 'Study calendar':
       return ["What's due this week?", 'Plan my revision before my next exam', 'Add a test to my calendar'];
     case 'Reading timer':
-      return ['How did my reading go this week?', 'Set a realistic daily reading goal', 'Plan a reading marathon'];
+      return ['Start a 45-minute reading session', 'How did my reading go this week?', 'Set a realistic daily reading goal'];
     case 'CBT practice':
     case 'Question packs':
-      return ['Which subject am I weakest in?', 'Write me a 10-question practice pack', 'How should I prepare for the UTME?'];
+      return ['Practise JAMB Use of English', 'Which subject am I weakest in?', 'Write me a 10-question practice pack'];
     case 'Notes':
       return ['Quiz me on my latest note', 'Summarise my notes for one course'];
     case 'Study Notebook':
-      return ["What's in my Study Notebook?", 'Quiz me on my notebook sources', 'Make a study plan from my sources'];
+      return ["What's in my Study Notebook?", 'Give me the exam key points from my sources', 'Quiz me on my notebook sources'];
     case 'Course storefront':
       return ["What's in my storefront?", 'Write a study guide for one of my courses'];
     case 'Campus map':
-      return ['Which campus places have I saved?', 'Plan my route between classes today', 'Where is the library?'];
+      return ['Take me to the library', 'Which campus places have I saved?', 'Plan my route between classes today'];
     case 'School Hub':
       return ['How do I check my result online?', 'What does my school have in the app?'];
     default:
-      return ['Plan my study week', "What's due soon?", 'Quiz me on one of my courses'];
+      return ['Plan my study week', "What's due soon?", 'Practise JAMB Use of English'];
   }
 }

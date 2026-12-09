@@ -1,5 +1,5 @@
 import * as Clipboard from 'expo-clipboard';
-import { router, useLocalSearchParams, type Href } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Share, View } from 'react-native';
 
@@ -11,8 +11,9 @@ import { Screen, StackHeader } from '@/components/screen';
 import { AppText } from '@/components/text';
 import { Badge, Card, EmptyState, GhostButton, GoldButton, IconButton } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
+import { useAppActions } from '@/hooks/use-app-actions';
 import { useNow } from '@/hooks/use-now';
-import { linkTarget } from '@/services/ai/links';
+import { packPractice } from '@/services/ai/aiActionExecutor';
 import { OUTPUT_KINDS } from '@/services/notebook/outputs';
 import { deleteText, loadText } from '@/services/notebook/storage';
 import { useStore } from '@/store/app-store';
@@ -41,6 +42,7 @@ function OutputReader({ output }: { output: NotebookOutput }) {
   const styles = useStyles();
   const colors = useColors();
   const { data, dispatch } = useStore();
+  const doAction = useAppActions();
   const now = useNow().getTime();
   const [text, setText] = useState<string | null | undefined>(undefined);
   const [copied, setCopied] = useState(false);
@@ -72,9 +74,7 @@ function OutputReader({ output }: { output: NotebookOutput }) {
   };
 
   const practise = () => {
-    if (!pack) return;
-    const target = linkTarget({ screen: 'practice_pack', id: pack.id, label: 'Practise now' }, data);
-    if (target.kind === 'route') router.push({ pathname: target.pathname, params: target.params } as Href);
+    if (pack) doAction(packPractice(pack));
   };
 
   const header = (

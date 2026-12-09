@@ -1,10 +1,16 @@
-import type { Note } from '@/store/types';
+import type { Note, NoteAudio } from '@/store/types';
+import { voiceClock } from '@/utils/time';
 
 const firstLine = (text: string) => text.trim().split('\n')[0]?.trim() ?? '';
 
 /** The note's title, else its first line. */
-export function noteTitle(note: Pick<Note, 'title' | 'body'>) {
-  return note.title.trim() || firstLine(note.body).replace(/^#+\s*/, '').slice(0, 80) || 'Untitled note';
+export function noteTitle(note: Pick<Note, 'title' | 'body'> & { audio?: NoteAudio }) {
+  return note.title.trim() || firstLine(note.body).replace(/^#+\s*/, '').slice(0, 80) || (note.audio ? 'Voice note' : 'Untitled note');
+}
+
+/** What ExamVault AI is told about a voice note's recording. */
+export function voiceSummary(audio: NoteAudio) {
+  return { length: voiceClock(audio.seconds), written_out: !!audio.written };
 }
 
 /** A line or two of the body for the notes list (without the line used as the title). */

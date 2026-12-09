@@ -26,7 +26,7 @@ import { makeId, useStore } from '@/store/app-store';
 import type { CampusCategory, CampusPin } from '@/store/types';
 import { createStyles, useColors } from '@/theme';
 import { CAMPUS_CATEGORIES, COMMON_PLACES, MAX_NAME, MAX_NOTE, campusFile, categoryInfo, newPlaces, parseCampusFile } from '@/utils/campus';
-import { allDestinations, searchDestinations, type Destination, type SearchResult } from '@/utils/campus-places';
+import { allDestinations, bestDestination, searchDestinations, type Destination, type SearchResult } from '@/utils/campus-places';
 import { EMPTY_NETWORK, buildGraph, planWalk } from '@/utils/campus-route';
 import { confirmAction } from '@/utils/confirm';
 import { NIGERIA_REGION, distanceMeters, formatCoordinates, hasArrived, regionAround, regionFor, type GeoPoint } from '@/utils/geo';
@@ -47,6 +47,11 @@ const LOAD_SPAN = 25_000;
 /** The student's places within this of the spot are covered when loading campus data around it. */
 const LOAD_AROUND = 4000;
 const NO_PADDING: MapPadding = { top: 0, right: 0, bottom: 0, left: 0 };
+/** How long a place asked for waits for the campus's places before it's searched for instead. */
+const REQUEST_WAIT = 4000;
+
+/** A place asked for from elsewhere: a name (`q`), or the place's id (`to`), and whether to walk there. */
+type PlaceRequest = { q: string; to?: string; walk: boolean };
 
 /** The place among them nearest to all the others: the campus's middle, not thrown off by a hostel in town. */
 function middleOf(points: GeoPoint[]): GeoPoint | null {
@@ -136,6 +141,18 @@ function CampusMapScreen({ school }: { school: Institution }) {
   const [searchBottom, setSearchBottom] = useState(0);
   const [barHeight, setBarHeight] = useState(0);
 
+  // A place asked for from elsewhere, like ExamVault AI's "Directions to the library". `go` is new
+  // each time, so a map that's already open takes the new place too.
+  const asked = useLocalSearchParams<{ q?: string; to?: string; walk?: string; go?: string }>();
+  const [seenGo, setSeenGo] = useState<string>();
+  const [request, setRequest] = useState<PlaceRequest | null>(null);
+  const [gaveUp, setGaveUp] = useState<PlaceRequest | null>(null);
+  const [askLocation, setAskLocation] = useState(false);
+  if (asked.go !== seenGo) {
+    setSeenGo(asked.go);
+    if (asked.go) setRequest({ q: asked.q?.trim() ?? '', to: asked.to, walk: asked.walk === '1' });
+  }
+
   const map = useRef<CampusMapHandle>(null);
   const searchBox = useRef<TextInputInstance>(null);
   const location = useLiveLocation({ compass: !!selectedId });
@@ -186,6 +203,49 @@ function CampusMapScreen({ school }: { school: Institution }) {
           fix,
         );
   const showResults = searching && !picking;
+
+  // The place asked for, once the campus's places are on hand: chosen, and walked to if asked.
+  if (request) {
+    const found =
+      (request.to ? destinations.find((d) => d.id === request.to) : undefined) ?? (request.q ? bestDestination(request.q, destinations, near) : undefined);
+    if (found) {
+      setRequest(null);
+      setSelectedId(found.id);
+      setSearching(false);
+      setWalking(request.walk);
+      setFollowing(request.walk);
+      if (request.walk) {
+        if (!fullScreenBy) setFullScreenBy('walk');
+        setAskLocation(true);
+      } else if (fullScreenBy === 'walk') {
+        setFullScreenBy(null);
+      }
+    } else if (campus.status === 'ready' || campus.status === 'failed' || gaveUp === request) {
+      // Not one of the campus's places by that name: search for it, to pick the right one.
+      setRequest(null);
+      setQuery(request.q);
+      setSearching(!!request.q);
+    }
+  }
+
+  // Campus places that don't come (nothing saved, and nowhere to load them from yet), or are
+  // slow to download: search for the place instead, and the results fill in as they arrive.
+  useEffect(() => {
+    if (!request) return;
+    const timer = setTimeout(() => setGaveUp(request), REQUEST_WAIT);
+    return () => clearTimeout(timer);
+  }, [request]);
+
+  // Walking there needs to know where the student is: ask, if the phone hasn't been asked yet.
+  // (Turned down for good, the directions card has the button to the phone's settings.)
+  useEffect(() => {
+    if (!askLocation || location.access === 'checking') return;
+    const timer = setTimeout(() => {
+      setAskLocation(false);
+      if (location.access === 'undetermined') void location.request();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [askLocation, location]);
 
   // Load the campus data around the student's places (or the campus found from the school's name).
   const middle = middleOf(pins) ?? centre ?? null;
