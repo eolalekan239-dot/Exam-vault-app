@@ -30,8 +30,14 @@ yarn-error.*
 .DS_Store
 *.pem
 
-# local env files
-.env*.local
+# local env files (.env holds your own values; .env.example is the template)
+.env
+.env.*
+!.env.example
+
+# database backups: they hold students' emails and password hashes (see docs/backups.md)
+/backups/
+*.tar.gz.gpg
 
 # typescript
 *.tsbuildinfo

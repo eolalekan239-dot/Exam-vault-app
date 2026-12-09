@@ -42,8 +42,8 @@ export function Card({
   return <View style={[styles.card, style]}>{children}</View>;
 }
 
-/** Gold icon in a soft rounded square, as in the mockup's list rows. */
-export function IconBadge({ name, size = 40, tone = 'gold' }: { name: IconName; size?: number; tone?: 'gold' | 'muted' }) {
+/** Accent icon in a soft rounded square, as in the mockup's list rows. */
+export function IconBadge({ name, size = 40, tone = 'accent' }: { name: IconName; size?: number; tone?: 'accent' | 'muted' }) {
   const colors = useColors();
   const styles = useStyles();
   return (
@@ -53,7 +53,7 @@ export function IconBadge({ name, size = 40, tone = 'gold' }: { name: IconName; 
         { width: size, height: size, borderRadius: size * 0.3 },
         tone === 'muted' && { backgroundColor: colors.surfaceRaised },
       ]}>
-      <Icon name={name} size={size * 0.5} color={tone === 'gold' ? colors.gold : colors.textSecondary} />
+      <Icon name={name} size={size * 0.5} color={tone === 'accent' ? colors.accent : colors.textSecondary} />
     </View>
   );
 }
@@ -101,7 +101,7 @@ export function ListRow({
   );
 }
 
-/** Square tile with a gold icon and a label (Syllabus / Questions / Solutions). */
+/** Square tile with an accent icon and a label (Syllabus / Questions / Solutions). */
 export function Tile({
   icon,
   label,
@@ -126,7 +126,7 @@ export function Tile({
       accessibilityLabel={label}
       accessibilityState={{ selected }}
       style={[styles.tile, selected && styles.tileSelected, style]}>
-      <Icon name={icon} size={26} color={colors.gold} />
+      <Icon name={icon} size={26} color={colors.accent} />
       <AppText variant="smallStrong" style={styles.tileLabel} numberOfLines={1}>
         {label}
       </AppText>
@@ -134,7 +134,7 @@ export function Tile({
   );
 }
 
-export function GoldButton({
+export function PrimaryButton({
   label,
   onPress,
   disabled,
@@ -154,7 +154,7 @@ export function GoldButton({
   const styles = useStyles();
   const level = useMotion();
   const inactive = !!disabled && !loading;
-  // Once a button has waited in its neutral state, its gold fades in when it becomes ready.
+  // Once a button has waited in its neutral state, its accent fades in when it becomes ready.
   const [waited, setWaited] = useState(inactive);
   if (inactive && !waited) setWaited(true);
   return (
@@ -176,10 +176,10 @@ export function GoldButton({
         </View>
       ) : (
         <Animated.View entering={waited && level !== 'reduced' ? FadeIn.duration(Motion.base) : undefined}>
-          <LinearGradient colors={gradients.gold} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.button}>
-            {loading ? <ActivityIndicator color={colors.onGold} /> : null}
-            {icon && !loading ? <Icon name={icon} size={18} color={colors.onGold} /> : null}
-            <AppText variant="bodyStrong" color={colors.onGold}>
+          <LinearGradient colors={gradients.accent} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.button}>
+            {loading ? <ActivityIndicator color={colors.onAccent} /> : null}
+            {icon && !loading ? <Icon name={icon} size={18} color={colors.onAccent} /> : null}
+            <AppText variant="bodyStrong" color={colors.onAccent}>
               {label}
             </AppText>
           </LinearGradient>
@@ -213,7 +213,7 @@ export function GhostButton({
       }}
       accessibilityLabel={label}
       style={[styles.ghost, style]}>
-      {icon ? <Icon name={icon} size={18} color={tone === 'danger' ? colors.danger : colors.gold} /> : null}
+      {icon ? <Icon name={icon} size={18} color={tone === 'danger' ? colors.danger : colors.accent} /> : null}
       <AppText variant="bodyStrong" color={color}>
         {label}
       </AppText>
@@ -260,11 +260,11 @@ export function IconButton({
   );
 }
 
-export function Badge({ label, tone = 'gold' }: { label: string; tone?: 'gold' | 'success' | 'muted' | 'danger' }) {
+export function Badge({ label, tone = 'accent' }: { label: string; tone?: 'accent' | 'success' | 'muted' | 'danger' }) {
   const colors = useColors();
   const styles = useStyles();
   const palette = {
-    gold: { bg: colors.goldSoft, fg: colors.gold },
+    accent: { bg: colors.accentSoft, fg: colors.accent },
     success: { bg: colors.successSoft, fg: colors.success },
     danger: { bg: colors.dangerSoft, fg: colors.danger },
     muted: { bg: colors.surfaceRaised, fg: colors.textSecondary },
@@ -286,7 +286,7 @@ export function SectionHeader({ title, action, onAction }: { title: string; acti
       <AppText variant="heading">{title}</AppText>
       {action && onAction ? (
         <PressableScale onPress={onAction} hitSlop={8} accessibilityLabel={action}>
-          <AppText variant="smallStrong" color={colors.gold}>
+          <AppText variant="smallStrong" color={colors.accent}>
             {action}
           </AppText>
         </PressableScale>
@@ -351,12 +351,12 @@ export function Chip({
       accessibilityLabel={count === undefined ? label : `${label}, ${count}`}
       accessibilityState={{ selected }}
       style={[styles.chip, selected && styles.chipSelected]}>
-      {icon ? <Icon name={icon} size={14} color={selected ? colors.onGold : colors.gold} /> : null}
-      <AppText variant="smallStrong" color={selected ? colors.onGold : colors.text}>
+      {icon ? <Icon name={icon} size={14} color={selected ? colors.onAccent : colors.accent} /> : null}
+      <AppText variant="smallStrong" color={selected ? colors.onAccent : colors.text}>
         {label}
       </AppText>
       {count !== undefined ? (
-        <AppText variant="small" color={selected ? colors.onGold : colors.textMuted} style={styles.chipCount}>
+        <AppText variant="small" color={selected ? colors.onAccent : colors.textMuted} style={styles.chipCount}>
           {count}
         </AppText>
       ) : null}
@@ -387,11 +387,11 @@ export function TextField({
   const [focused, setFocused] = useState(false);
   return (
     <View style={[styles.field, focused && styles.fieldFocused, style]}>
-      {icon ? <Icon name={icon} size={18} color={focused ? colors.gold : colors.textMuted} /> : null}
+      {icon ? <Icon name={icon} size={18} color={focused ? colors.accent : colors.textMuted} /> : null}
       <TextInput
         ref={ref}
         placeholderTextColor={colors.textMuted}
-        selectionColor={colors.gold}
+        selectionColor={colors.accent}
         style={[styles.input, inputStyle]}
         keyboardAppearance={scheme}
         onFocus={(e) => {
@@ -425,7 +425,7 @@ const useStyles = createStyles((c) => ({
     overflow: 'hidden',
     boxShadow: c.shadowCard,
   },
-  iconBadge: { backgroundColor: c.goldSoft, alignItems: 'center', justifyContent: 'center' },
+  iconBadge: { backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -451,7 +451,7 @@ const useStyles = createStyles((c) => ({
     borderColor: c.border,
     boxShadow: c.shadowCard,
   },
-  tileSelected: { borderColor: c.goldFill, backgroundColor: c.surfaceRaised },
+  tileSelected: { borderColor: c.accentFill, backgroundColor: c.surfaceRaised },
   tileLabel: { textAlign: 'center' },
   buttonShell: { borderRadius: Radius.md, overflow: 'hidden' },
   button: {
@@ -505,7 +505,7 @@ const useStyles = createStyles((c) => ({
     borderWidth: 1,
     borderColor: c.border,
   },
-  chipSelected: { backgroundColor: c.goldFill, borderColor: c.goldFill },
+  chipSelected: { backgroundColor: c.accentFill, borderColor: c.accentFill },
   chipCount: { fontVariant: ['tabular-nums'] },
   field: {
     flexDirection: 'row',
@@ -518,8 +518,8 @@ const useStyles = createStyles((c) => ({
     borderColor: c.border,
     backgroundColor: c.surface,
   },
-  fieldFocused: { borderColor: c.goldFill },
-  // No focus outline: the field's own border turns gold instead (the web draws one otherwise).
+  fieldFocused: { borderColor: c.accentFill },
+  // No focus outline: the field's own border takes the accent instead (the web draws one otherwise).
   input: { flex: 1, color: c.text, fontSize: 15, paddingVertical: 12, outlineWidth: 0 },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: c.border },
 }));

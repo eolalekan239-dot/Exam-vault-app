@@ -8,7 +8,7 @@ import { NotebookCard, OutputRow } from '@/components/notebook';
 import { PressableScale } from '@/components/pressable-scale';
 import { Screen, StackHeader } from '@/components/screen';
 import { AppText } from '@/components/text';
-import { Card, GhostButton, GoldButton, SectionHeader, TextField } from '@/components/ui';
+import { Card, GhostButton, PrimaryButton, SectionHeader, TextField } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
 import { ACTION_INFO } from '@/services/notebook/actions';
@@ -82,11 +82,11 @@ export default function NotebookScreen() {
                   }}
                   style={styles.flex}
                 />
-                <GoldButton label="Create" icon="check" disabled={!cleanTitle(name)} onPress={create} style={styles.flex} />
+                <PrimaryButton label="Create" icon="check" disabled={!cleanTitle(name)} onPress={create} style={styles.flex} />
               </View>
             </View>
           ) : (
-            <GoldButton label="New notebook" icon="plus" onPress={() => setNaming(true)} />
+            <PrimaryButton label="New notebook" icon="plus" onPress={() => setNaming(true)} />
           )}
           <AppText variant="caption">You can also attach photos, videos, files and links in ExamVault AI&apos;s chat: they&apos;re kept in a notebook too.</AppText>
         </Card>
@@ -104,7 +104,7 @@ export default function NotebookScreen() {
           onPress={() => router.push({ pathname: '/notebook/run', params: { run: r.id } })}
           accessibilityLabel={`${ACTION_INFO[r.action].working} Open`}
           style={styles.running}>
-          <ActivityIndicator color={colors.gold} />
+          <ActivityIndicator color={colors.accent} />
           <View style={styles.flex}>
             <AppText variant="bodyStrong" numberOfLines={1}>
               {ACTION_INFO[r.action].working}
@@ -134,7 +134,7 @@ export default function NotebookScreen() {
       ) : (
         <Card style={styles.card}>
           <View style={styles.row}>
-            <Icon name="book" size={18} color={colors.gold} />
+            <Icon name="book" size={18} color={colors.accent} />
             <AppText variant="bodyStrong" style={styles.flex}>
               No notebooks yet
             </AppText>
@@ -172,7 +172,7 @@ const useStyles = createStyles((c) => ({
     padding: Spacing.md,
     borderRadius: Radius.lg,
     borderWidth: 1,
-    borderColor: c.goldFill,
-    backgroundColor: c.goldSoft,
+    borderColor: c.accentFill,
+    backgroundColor: c.accentSoft,
   },
 }));

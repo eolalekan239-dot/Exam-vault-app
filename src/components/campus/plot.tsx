@@ -61,7 +61,7 @@ export function CampusPlot({ ref, pins, places, destination, selectedId, user, r
       {size.width ? (
         <>
           {wayAt.slice(1).map((to, i) => (
-            <Line key={`r${i}`} from={wayAt[i]} to={to} color={colors.goldFill} thin={routeKind !== 'paths'} />
+            <Line key={`r${i}`} from={wayAt[i]} to={to} color={colors.electric} thin={routeKind !== 'paths'} />
           ))}
           {spots.map((spot, i) => (
             <PlotPin
@@ -121,7 +121,7 @@ function PlotPin({ spot, at, width, selected, dim, onPress }: { spot: PlotSpot; 
         flip ? { right: width - at.x - 9, flexDirection: 'row-reverse' } : { left: at.x - 9 },
         { top: at.y - 9, opacity: dim ? 0.5 : 1, zIndex: selected ? 2 : 1 },
       ]}>
-      <View style={[styles.dot, { backgroundColor: info.color }, selected && { borderColor: colors.goldFill, transform: [{ scale: 1.3 }] }]} />
+      <View style={[styles.dot, { backgroundColor: info.color }, selected && { borderColor: colors.accentFill, transform: [{ scale: 1.3 }] }]} />
       <AppText variant={selected ? 'smallStrong' : 'small'} color={colors.text} numberOfLines={1} style={styles.label}>
         {spot.name}
       </AppText>

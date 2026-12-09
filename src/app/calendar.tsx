@@ -8,7 +8,7 @@ import { PressableScale } from '@/components/pressable-scale';
 import { Screen, StackHeader } from '@/components/screen';
 import { Sheet } from '@/components/sheet';
 import { AppText } from '@/components/text';
-import { Badge, Card, Chip, EmptyState, GhostButton, GoldButton, IconButton, SectionHeader, TextField } from '@/components/ui';
+import { Badge, Card, Chip, EmptyState, GhostButton, PrimaryButton, IconButton, SectionHeader, TextField } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { useNotificationPermission } from '@/hooks/use-notification-permission';
 import { useNow } from '@/hooks/use-now';
@@ -38,11 +38,11 @@ function kindColor(kind: CalendarKind, c: ThemeColors) {
     case 'exam':
       return c.danger;
     case 'test':
-      return c.goldFill;
+      return c.accentFill;
     case 'assignment':
       return c.success;
     case 'reading':
-      return c.goldLight;
+      return c.accentLight;
     default:
       return c.textMuted;
   }
@@ -112,13 +112,13 @@ export default function CalendarScreen() {
         <Reveal>
           <Card style={styles.card}>
             <View style={styles.row}>
-              <Icon name="bell" size={18} color={colors.gold} />
+              <Icon name="bell" size={18} color={colors.accent} />
               <AppText variant="bodyStrong" style={styles.flex}>
                 Turn on reminders
               </AppText>
             </View>
             <AppText variant="small">Allow notifications and ExamVault reminds you before each exam, test and deadline, even offline.</AppText>
-            <GoldButton
+            <PrimaryButton
               label={permission.state === 'denied' ? 'Open phone settings' : 'Allow notifications'}
               icon="bell"
               onPress={async () => {
@@ -159,12 +159,12 @@ export default function CalendarScreen() {
                     accessibilityLabel={`${shortDate(day)}${events.length ? `, ${events.length} ${events.length === 1 ? 'event' : 'events'}` : ''}`}
                     accessibilityState={{ selected: isSelected }}
                     style={[styles.cell, styles.day, day === today && styles.today, isSelected && styles.selected]}>
-                    <AppText variant="smallStrong" color={isSelected ? colors.onGold : day < today ? colors.textMuted : colors.text}>
+                    <AppText variant="smallStrong" color={isSelected ? colors.onAccent : day < today ? colors.textMuted : colors.text}>
                       {Number(day.slice(8))}
                     </AppText>
                     <View style={styles.dots}>
                       {events.slice(0, 3).map((e) => (
-                        <View key={e.id} style={[styles.dot, { backgroundColor: isSelected ? colors.onGold : kindColor(e.kind, colors) }]} />
+                        <View key={e.id} style={[styles.dot, { backgroundColor: isSelected ? colors.onAccent : kindColor(e.kind, colors) }]} />
                       ))}
                     </View>
                   </PressableScale>
@@ -174,7 +174,7 @@ export default function CalendarScreen() {
           ))}
           {selected !== today ? (
             <PressableScale onPress={() => pick(today)} hitSlop={8} accessibilityLabel="Go to today" style={styles.todayLink}>
-              <AppText variant="smallStrong" color={colors.gold}>
+              <AppText variant="smallStrong" color={colors.accent}>
                 Today
               </AppText>
             </PressableScale>
@@ -247,7 +247,7 @@ function EventRow({ event, today, showDate, onPress, onToggle }: { event: Calend
         accessibilityState={{ checked: !!event.done }}
         style={styles.checkHit}>
         <View style={[styles.check, event.done && { backgroundColor: colors.success, borderColor: colors.success }]}>
-          {event.done ? <Icon name="check" size={12} color={colors.onGold} /> : null}
+          {event.done ? <Icon name="check" size={12} color={colors.onAccent} /> : null}
         </View>
       </PressableScale>
     </View>
@@ -317,7 +317,7 @@ function EventForm({
         <AppText variant="small">All-day items remind you at 7:30 am on the day.</AppText>
       )}
       <TextField placeholder="Note (venue, topics, what to bring)" value={draft.note ?? ''} onChangeText={(note) => set({ note })} maxLength={200} multiline accessibilityLabel="Note" />
-      <GoldButton label={draft.id ? 'Save changes' : 'Add to calendar'} icon="check" disabled={!draft.title.trim()} onPress={() => onSave(draft)} />
+      <PrimaryButton label={draft.id ? 'Save changes' : 'Add to calendar'} icon="check" disabled={!draft.title.trim()} onPress={() => onSave(draft)} />
       {onDelete ? <GhostButton label="Delete" icon="trash" tone="danger" onPress={onDelete} /> : null}
     </ScrollView>
   );
@@ -332,8 +332,8 @@ const useStyles = createStyles((c) => ({
   weekday: { flex: 1, textAlign: 'center' },
   cell: { flex: 1, aspectRatio: 1, maxHeight: 52 },
   day: { alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: Radius.sm, borderWidth: 1, borderColor: 'transparent' },
-  today: { borderColor: c.goldFill },
-  selected: { backgroundColor: c.goldFill, borderColor: c.goldFill },
+  today: { borderColor: c.accentFill },
+  selected: { backgroundColor: c.accentFill, borderColor: c.accentFill },
   dots: { flexDirection: 'row', gap: 2, height: 5 },
   dot: { width: 5, height: 5, borderRadius: 3 },
   todayLink: { alignSelf: 'center', paddingTop: Spacing.xs },

@@ -11,7 +11,7 @@ import { KeyPointsList } from '@/components/key-points';
 import { AmbientRipples, Reveal, usePop } from '@/components/motion';
 import { Screen, StackHeader } from '@/components/screen';
 import { AppText } from '@/components/text';
-import { Badge, EmptyState, GhostButton, GoldButton, IconButton, ListRow, Tile } from '@/components/ui';
+import { Badge, EmptyState, GhostButton, PrimaryButton, IconButton, ListRow, Tile } from '@/components/ui';
 import { Motion, Radius, Spacing } from '@/constants/theme';
 import { getCourse, getKeyPoints, getTrack, levelLabel, semesterLabel } from '@/data/catalog';
 import { useStore } from '@/store/app-store';
@@ -65,7 +65,7 @@ export default function CourseScreen() {
                 <IconButton
                   icon={saved ? 'bookmarkFill' : 'bookmark'}
                   label={saved ? 'Remove from My Vault' : 'Save to My Vault'}
-                  color={saved ? colors.gold : colors.text}
+                  color={saved ? colors.accent : colors.text}
                   size={38}
                   onPress={() => {
                     bookmark.pop();
@@ -138,7 +138,7 @@ export default function CourseScreen() {
                       title={capitalise(paper.label)}
                       subtitle={paper.scheme ? 'Question paper and marking scheme' : 'Question paper'}
                       onPress={openOnSite}
-                      right={<Icon name={course.free ? 'lockOpen' : 'lock'} size={16} color={course.free ? colors.success : colors.gold} />}
+                      right={<Icon name={course.free ? 'lockOpen' : 'lock'} size={16} color={course.free ? colors.success : colors.accent} />}
                     />
                   </Reveal>
                 ))
@@ -166,7 +166,7 @@ export default function CourseScreen() {
                     title={`${capitalise(paper.label)} marking scheme`}
                     subtitle="Step-by-step worked solutions"
                     onPress={openOnSite}
-                    right={<Icon name={course.free ? 'lockOpen' : 'lock'} size={16} color={course.free ? colors.success : colors.gold} />}
+                    right={<Icon name={course.free ? 'lockOpen' : 'lock'} size={16} color={course.free ? colors.success : colors.accent} />}
                   />
                 </Reveal>
               ))}
@@ -188,7 +188,7 @@ export default function CourseScreen() {
 
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, Spacing.lg) }]}>
         {course.quiz ? (
-          <GoldButton
+          <PrimaryButton
             label={`Start Quiz Mode · ${course.quiz} questions`}
             icon="quiz"
             onPress={() => router.push({ pathname: '/quiz/[id]', params: { id: course.id } })}

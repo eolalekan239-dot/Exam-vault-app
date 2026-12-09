@@ -22,7 +22,8 @@ export const MAPS_READY = Platform.OS === 'ios' || isRunningInExpoGo() || extra?
 /** Whether the student can move the map under a fixed cross to pick a spot. */
 export const CAN_PICK_ON_MAP = MAPS_READY;
 
-const ROUTE_COLOR = '#D8B25B';
+/** Walking routes are drawn in electric blue so they stand out on map tiles in both modes. */
+const ROUTE_COLOR = '#1E9BFF';
 
 const toLatLng = (p: GeoPoint) => ({ latitude: p.lat, longitude: p.lon });
 

@@ -36,12 +36,14 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#F3F5F9",
+          "backgroundColor": "#070B16",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 110,
+          "imageWidth": 400,
           "dark": {
-            "backgroundColor": "#0A1426",
-            "image": "./assets/images/splash-icon.png"
+            "backgroundColor": "#070B16"
+          },
+          "android": {
+            "imageWidth": 192
           }
         }
       ],
@@ -75,6 +77,16 @@
         {
           "supportsBackgroundPlayback": false,
           "supportsPictureInPicture": false
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Allow ExamVault to save images from the feed to your photos.",
+          "savePhotosPermission": "Allow ExamVault to save images from the feed to your photos.",
+          "granularPermissions": [
+            "photo"
+          ]
         }
       ]
     ],

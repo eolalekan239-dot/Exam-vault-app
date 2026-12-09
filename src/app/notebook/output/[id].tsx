@@ -9,7 +9,7 @@ import { TextReader } from '@/components/notebook';
 import { PressableScale } from '@/components/pressable-scale';
 import { Screen, StackHeader } from '@/components/screen';
 import { AppText } from '@/components/text';
-import { Badge, Card, EmptyState, GhostButton, GoldButton, IconButton } from '@/components/ui';
+import { Badge, Card, EmptyState, GhostButton, PrimaryButton, IconButton } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useAppActions } from '@/hooks/use-app-actions';
 import { useNow } from '@/hooks/use-now';
@@ -104,7 +104,7 @@ function OutputReader({ output }: { output: NotebookOutput }) {
                 onPress={() => router.push({ pathname: '/notebook/source/[id]', params: { id: sourceId } })}
                 accessibilityLabel={`${title}. Open source`}
                 style={styles.sourceLink}>
-                <Icon name="book" size={14} color={colors.gold} />
+                <Icon name="book" size={14} color={colors.accent} />
                 <AppText variant="small" color={colors.text} style={styles.flex} numberOfLines={1}>
                   {title}
                 </AppText>
@@ -123,7 +123,7 @@ function OutputReader({ output }: { output: NotebookOutput }) {
       ) : null}
       {output.kind === 'quiz' ? (
         pack ? (
-          <GoldButton label={`Practise the ${pack.count} questions`} icon="play" onPress={practise} />
+          <PrimaryButton label={`Practise the ${pack.count} questions`} icon="play" onPress={practise} />
         ) : (
           <AppText variant="small">The practice pack for these questions was deleted. They&apos;re still here to read.</AppText>
         )
@@ -149,7 +149,7 @@ function OutputReader({ output }: { output: NotebookOutput }) {
       }>
       {text === undefined ? (
         <View style={styles.loading}>
-          <ActivityIndicator color={colors.gold} />
+          <ActivityIndicator color={colors.accent} />
         </View>
       ) : (
         <TextReader

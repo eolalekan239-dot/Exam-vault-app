@@ -11,9 +11,13 @@ import { BackgroundServices } from '@/components/background-services';
 import { SplashOverlay } from '@/components/splash-overlay';
 import { Palettes, Radius, type Scheme } from '@/constants/theme';
 import { AppStoreProvider, useStore } from '@/store/app-store';
+import { SocialProvider } from '@/store/social-store';
 import { MotionProvider, resolveMotion, SchemeProvider, useColors, useMotion } from '@/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+// The phone's splash shows the same wordmark as the opening screen underneath it, so fading
+// it out hands over without a jump.
+SplashScreen.setOptions({ duration: 350, fade: true });
 
 /** Screens opened from a link (a school sheet, a portal page) keep the tabs underneath them. */
 export const unstable_settings = { anchor: '(tabs)' };
@@ -25,7 +29,7 @@ function navigationTheme(scheme: Scheme) {
     ...base,
     colors: {
       ...base.colors,
-      primary: c.gold,
+      primary: c.accent,
       background: c.background,
       card: c.background,
       text: c.text,
@@ -38,7 +42,9 @@ function navigationTheme(scheme: Scheme) {
 export default function RootLayout() {
   return (
     <AppStoreProvider>
-      <ThemedApp />
+      <SocialProvider>
+        <ThemedApp />
+      </SocialProvider>
     </AppStoreProvider>
   );
 }
@@ -110,6 +116,9 @@ function RootStack() {
       <Stack.Screen name="ai" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
       <Stack.Screen name="ai-settings" options={{ presentation: 'modal' }} />
       <Stack.Screen name="notebook/run" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="social/compose" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="social/profile-edit" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="social/add-link" options={{ presentation: 'modal' }} />
     </Stack>
   );
 }

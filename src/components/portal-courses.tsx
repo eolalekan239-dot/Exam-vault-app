@@ -48,7 +48,7 @@ export function PortalCoursesCard() {
         <View style={styles.codes}>
           {courses.slice(0, 8).map((c) => (
             <View key={c.code} style={styles.code}>
-              <AppText variant="smallStrong" color={colors.gold}>
+              <AppText variant="smallStrong" color={colors.accent}>
                 {c.code}
               </AppText>
             </View>
@@ -73,5 +73,5 @@ const useStyles = createStyles((c) => ({
   },
   head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   codes: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.xs, alignItems: 'center' },
-  code: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: Radius.pill, backgroundColor: c.goldSoft },
+  code: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: Radius.pill, backgroundColor: c.accentSoft },
 }));

@@ -11,7 +11,7 @@ import { ProgressBar, Reveal, ScoreRing, stepEntering, VaultLoader } from '@/com
 import { PressableScale } from '@/components/pressable-scale';
 import { Screen, StackHeader } from '@/components/screen';
 import { AppText } from '@/components/text';
-import { Badge, Card, Chip, EmptyState, GhostButton, GoldButton, IconButton, SectionHeader } from '@/components/ui';
+import { Badge, Card, Chip, EmptyState, GhostButton, PrimaryButton, IconButton, SectionHeader } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import type { AiFocus } from '@/services/ai/types';
 import { loadAllQuestions, subjectName } from '@/services/questionBank';
@@ -243,7 +243,7 @@ export default function CbtSessionScreen() {
           </Reveal>
         ) : null}
         <Reveal index={3} style={styles.actions}>
-          <GoldButton label="Start exam" icon="play" onPress={start} />
+          <PrimaryButton label="Start exam" icon="play" onPress={start} />
           <GhostButton label="Add question packs" icon="download" onPress={() => router.push('/cbt/packs')} />
         </Reveal>
       </Screen>
@@ -298,14 +298,14 @@ export default function CbtSessionScreen() {
                     {exam ? ` · ${row.score}/100` : ''}
                   </AppText>
                 </View>
-                <ProgressBar value={row.correct / Math.max(1, row.total)} color={row.correct / Math.max(1, row.total) >= 0.5 ? colors.success : colors.goldFill} />
+                <ProgressBar value={row.correct / Math.max(1, row.total)} color={row.correct / Math.max(1, row.total) >= 0.5 ? colors.success : colors.accentFill} />
               </View>
             ))}
           </Card>
         </Reveal>
         <Reveal index={2} style={styles.actions}>
           {wrongKeys.length && wrongKeys.length < total ? (
-            <GoldButton
+            <PrimaryButton
               label={`Practise the ${wrongKeys.length} you missed`}
               icon="retry"
               onPress={() => restart({ mode: 'practice', subjects: [], keys: wrongKeys })}
@@ -450,7 +450,7 @@ export default function CbtSessionScreen() {
         <Tool icon="grid" label="Questions" onPress={() => setSheet('grid')} />
         <Tool icon="calculator" label="Calculator" onPress={() => setSheet('calc')} />
         {isLast ? (
-          <GoldButton label={exam ? 'Submit' : 'Finish'} onPress={submit} style={styles.submit} />
+          <PrimaryButton label={exam ? 'Submit' : 'Finish'} onPress={submit} style={styles.submit} />
         ) : (
           <IconButton icon="chevronRight" label="Next question" onPress={() => go(index + 1)} size={46} />
         )}
@@ -480,7 +480,7 @@ function Rule({ icon, text }: { icon: IconName; text: string }) {
   const colors = useColors();
   return (
     <View style={styles.rule}>
-      <Icon name={icon} size={16} color={colors.gold} />
+      <Icon name={icon} size={16} color={colors.accent} />
       <AppText variant="small" style={styles.flex}>
         {text}
       </AppText>
@@ -547,7 +547,7 @@ function ReviewCard({
           icon={bookmarked ? 'bookmarkFill' : 'bookmark'}
           label={bookmarked ? 'Remove bookmark' : 'Bookmark this question'}
           onPress={onBookmark}
-          color={bookmarked ? colors.gold : undefined}
+          color={bookmarked ? colors.accent : undefined}
           size={34}
         />
       </View>

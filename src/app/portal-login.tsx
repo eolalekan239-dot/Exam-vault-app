@@ -7,7 +7,7 @@ import { Reveal } from '@/components/motion';
 import { PressableScale } from '@/components/pressable-scale';
 import { Screen, StackHeader } from '@/components/screen';
 import { AppText } from '@/components/text';
-import { Card, EmptyState, GhostButton, GoldButton, IconBadge, SectionHeader, TextField } from '@/components/ui';
+import { Card, EmptyState, GhostButton, PrimaryButton, IconBadge, SectionHeader, TextField } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { getInstitution } from '@/data/institutions';
 import { activeSchoolIdOf } from '@/hooks/use-active-school';
@@ -172,7 +172,7 @@ export default function PortalLoginScreen() {
                 onPress={() => setShowPassword((v) => !v)}
                 hitSlop={8}
                 accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}>
-                <AppText variant="smallStrong" color={colors.gold}>
+                <AppText variant="smallStrong" color={colors.accent}>
                   {showPassword ? 'Hide' : 'Show'}
                 </AppText>
               </PressableScale>
@@ -209,14 +209,14 @@ export default function PortalLoginScreen() {
               <Switch
                 value={confirmed}
                 onValueChange={setConfirmed}
-                trackColor={{ true: colors.goldFill, false: colors.surfaceRaised }}
+                trackColor={{ true: colors.accentFill, false: colors.surfaceRaised }}
                 thumbColor="#FFFFFF"
                 accessibilityLabel={`Confirm ${extraHost} is your school's portal`}
               />
             </View>
           ) : null}
 
-          <GoldButton label={saved ? 'Update saved login' : 'Save login'} icon="lock" onPress={save} disabled={!canSave} loading={busy} />
+          <PrimaryButton label={saved ? 'Update saved login' : 'Save login'} icon="lock" onPress={save} disabled={!canSave} loading={busy} />
           {message ? (
             <AppText variant="small" color={colors.textSecondary} style={styles.center}>
               {message}
@@ -240,7 +240,7 @@ export default function PortalLoginScreen() {
                 haptic.select();
                 dispatch({ type: 'autofill', patch: { enabled } });
               }}
-              trackColor={{ true: colors.goldFill, false: colors.surfaceRaised }}
+              trackColor={{ true: colors.accentFill, false: colors.surfaceRaised }}
               thumbColor="#FFFFFF"
               accessibilityLabel="Fill in sign-in pages"
             />
@@ -258,7 +258,7 @@ export default function PortalLoginScreen() {
                 haptic.select();
                 dispatch({ type: 'autofill', patch: { autoSubmit } });
               }}
-              trackColor={{ true: colors.goldFill, false: colors.surfaceRaised }}
+              trackColor={{ true: colors.accentFill, false: colors.surfaceRaised }}
               thumbColor="#FFFFFF"
               accessibilityLabel="Press Sign in for me"
             />

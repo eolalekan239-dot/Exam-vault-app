@@ -175,7 +175,7 @@ const useStyles = createStyles((c) => ({
   },
   text: { flex: 1, gap: 4 },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: c.gold },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: c.accent },
   thumb: { width: 84, height: 84, borderRadius: Radius.md, backgroundColor: c.surfaceRaised },
   note: { flexDirection: 'row', gap: 6, alignItems: 'flex-start' },
 }));

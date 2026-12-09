@@ -5,6 +5,7 @@ import { RefreshControl, View } from 'react-native';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { CampusFeed } from '@/components/campus-feed';
 import { Icon } from '@/components/icon';
 import { Reveal } from '@/components/motion';
 import { openArticle, SchoolNews } from '@/components/news';
@@ -13,21 +14,26 @@ import { PressableScale } from '@/components/pressable-scale';
 import { AppHeader, Screen } from '@/components/screen';
 import { Segmented } from '@/components/segmented';
 import { AppText } from '@/components/text';
-import { Badge, Card, EmptyState, GhostButton, GoldButton, IconBadge, ListRow, SectionHeader } from '@/components/ui';
+import { Badge, Card, EmptyState, GhostButton, PrimaryButton, IconBadge, ListRow, SectionHeader } from '@/components/ui';
 import { Motion, Radius, Spacing, TAB_BAR_HEIGHT } from '@/constants/theme';
 import { officialPosts, type FeedPost } from '@/data/official-feed';
 import { useActiveSchool } from '@/hooks/use-active-school';
+import { useCampusFeed } from '@/hooks/use-campus-feed';
 import { useSchoolNews } from '@/hooks/use-school-news';
+import { SOCIAL_CONFIGURED } from '@/services/social/config';
 import { useStore } from '@/store/app-store';
+import { useSocial } from '@/store/social-store';
 import type { Page } from '@/store/types';
 import { createStyles, useColors, useGradients } from '@/theme';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 import { PAGE_KIND_LABEL } from '@/utils/pages';
 
-type Segment = 'feed' | 'news' | 'pages';
+type Segment = 'campus' | 'feed' | 'news' | 'pages';
 
-const SEGMENTS: Segment[] = ['feed', 'news', 'pages'];
+const SEGMENTS: Segment[] = ['campus', 'feed', 'news', 'pages'];
+/** Campus social opens first once this build is connected to the campus server. */
+const FIRST: Segment = SOCIAL_CONFIGURED ? 'campus' : 'feed';
 
 function openPage(id: string) {
   router.push({ pathname: '/page/[id]', params: { id } });
@@ -37,16 +43,25 @@ export default function FeedScreen() {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   const { data, dispatch } = useStore();
-  const params = useLocalSearchParams<{ tab?: string }>();
+  const params = useLocalSearchParams<{ tab?: string; tag?: string }>();
   const colors = useColors();
-  const initial = SEGMENTS.find((s) => s === params.tab) ?? 'feed';
+  const initial = params.tag ? 'campus' : (SEGMENTS.find((s) => s === params.tab) ?? FIRST);
   const [segment, setSegment] = useState<Segment>(initial);
-  // "My pages" in My Vault, and news alerts, open this tab on their part.
+  const campus = useCampusFeed(segment === 'campus');
+  // "My pages" in My Vault, news alerts and tags on campus posts open this tab on their part.
   const [tabParam, setTabParam] = useState(params.tab);
+  const [tagParam, setTagParam] = useState<string | undefined>(undefined);
   if (params.tab !== tabParam) {
     setTabParam(params.tab);
     const next = SEGMENTS.find((s) => s === params.tab);
     if (next) setSegment(next);
+  }
+  if (params.tag !== tagParam) {
+    setTagParam(params.tag);
+    if (params.tag) {
+      setSegment('campus');
+      campus.setSearch(`#${params.tag}`);
+    }
   }
   const school = useActiveSchool();
   const news = useSchoolNews(school);
@@ -72,28 +87,35 @@ export default function FeedScreen() {
         contentStyle={{ paddingBottom: TAB_BAR_HEIGHT + insets.bottom + 104 }}
         refreshControl={
           segment === 'news' ? (
-            <RefreshControl refreshing={news.refreshing} onRefresh={news.refresh} tintColor={colors.gold} colors={[colors.goldFill]} progressBackgroundColor={colors.surface} />
+            <RefreshControl refreshing={news.refreshing} onRefresh={news.refresh} tintColor={colors.accent} colors={[colors.accentFill]} progressBackgroundColor={colors.surface} />
+          ) : segment === 'campus' && campus.canLoad ? (
+            <RefreshControl refreshing={campus.refreshing} onRefresh={campus.refresh} tintColor={colors.electric} colors={[colors.electric]} progressBackgroundColor={colors.surface} />
           ) : undefined
         }>
         <Reveal>
           <View style={styles.title}>
             <AppText variant="display">Campus Feed</AppText>
-            <AppText variant="small">Updates from ExamVault, your school and the pages you follow.</AppText>
+            <AppText variant="small">Students from every school, plus ExamVault updates, school news and your pages.</AppText>
           </View>
         </Reveal>
         <Reveal index={1}>
           <Segmented
             options={[
+              { value: 'campus', label: 'Campus' },
               { value: 'feed', label: 'For you' },
-              { value: 'news', label: school ? `${school.acronym} news` : 'School news' },
-              { value: 'pages', label: 'My pages' },
+              { value: 'news', label: 'News' },
+              { value: 'pages', label: 'Pages' },
             ]}
             value={segment}
             onChange={setSegment}
           />
         </Reveal>
 
-        {segment === 'feed' ? (
+        {segment === 'campus' ? (
+          <Animated.View key="campus" entering={FadeIn.duration(Motion.base)} style={styles.section}>
+            <CampusFeed feed={campus} />
+          </Animated.View>
+        ) : segment === 'feed' ? (
           <Animated.View key="feed" entering={FadeIn.duration(Motion.base)} style={styles.section}>
             {pagePosts.length === 0 ? (
               <Reveal index={2}>
@@ -155,7 +177,7 @@ export default function FeedScreen() {
           </Animated.View>
         )}
       </Screen>
-      <ComposeButton hasPage={data.pages.length > 0} />
+      {segment === 'campus' ? <CampusComposeButton /> : <ComposeButton hasPage={data.pages.length > 0} />}
     </View>
   );
 }
@@ -174,7 +196,7 @@ function FollowPrompt() {
         </View>
       </View>
       <View style={styles.buttons}>
-        <GoldButton label="Join with code" icon="key" onPress={() => router.push('/page/join')} style={styles.flex} />
+        <PrimaryButton label="Join with code" icon="key" onPress={() => router.push('/page/join')} style={styles.flex} />
         <GhostButton label="Create" icon="plus" onPress={() => router.push('/page/create')} style={styles.flex} />
       </View>
     </Card>
@@ -187,7 +209,7 @@ function MyPages({ pages, postCount }: { pages: Page[]; postCount: (id: string) 
   return (
     <>
       <Reveal index={2} style={styles.buttons}>
-        <GoldButton label="Create a page" icon="plus" onPress={() => router.push('/page/create')} style={styles.flex} />
+        <PrimaryButton label="Create a page" icon="plus" onPress={() => router.push('/page/create')} style={styles.flex} />
         <GhostButton label="Join" icon="key" onPress={() => router.push('/page/join')} style={styles.flex} />
       </Reveal>
 
@@ -233,8 +255,26 @@ function MyPages({ pages, postCount }: { pages: Page[]; postCount: (id: string) 
   );
 }
 
-/** Gold button floating above the tab bar: new post, or a new page when there is none yet. */
+/** The floating button on Campus: write a post, or first sign in or make a profile. */
+function CampusComposeButton() {
+  const social = useSocial();
+  if (!social.configured || !social.ready) return null;
+  const target = !social.userId ? '/social/account' : !social.profile ? '/social/profile-edit' : '/social/compose';
+  return <FloatingButton icon="edit" label={social.userId && social.profile ? 'New campus post' : 'Join campus chat'} onPress={() => router.push(target)} />;
+}
+
+/** Accent button floating above the tab bar: new post, or a new page when there is none yet. */
 function ComposeButton({ hasPage }: { hasPage: boolean }) {
+  return (
+    <FloatingButton
+      icon={hasPage ? 'edit' : 'plus'}
+      label={hasPage ? 'New post' : 'Create a page'}
+      onPress={() => router.push(hasPage ? '/post/create' : '/page/create')}
+    />
+  );
+}
+
+function FloatingButton({ icon, label, onPress }: { icon: 'edit' | 'plus'; label: string; onPress: () => void }) {
   const styles = useStyles();
   const colors = useColors();
   const gradients = useGradients();
@@ -247,12 +287,12 @@ function ComposeButton({ hasPage }: { hasPage: boolean }) {
         scaleTo={0.9}
         onPress={() => {
           haptic.tap();
-          router.push(hasPage ? '/post/create' : '/page/create');
+          onPress();
         }}
-        accessibilityLabel={hasPage ? 'New post' : 'Create a page'}
+        accessibilityLabel={label}
         style={styles.fab}>
-        <LinearGradient colors={gradients.gold} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.fabFill}>
-          <Icon name={hasPage ? 'edit' : 'plus'} size={24} color={colors.onGold} />
+        <LinearGradient colors={gradients.accent} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.fabFill}>
+          <Icon name={icon} size={24} color={colors.onAccent} />
         </LinearGradient>
       </PressableScale>
     </Animated.View>

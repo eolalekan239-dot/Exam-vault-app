@@ -7,7 +7,7 @@ import { ProgressBar, Reveal, ScoreRing } from '@/components/motion';
 import { Screen, StackHeader } from '@/components/screen';
 import { Segmented } from '@/components/segmented';
 import { AppText } from '@/components/text';
-import { Card, Chip, GhostButton, GoldButton, ListRow, SectionHeader } from '@/components/ui';
+import { Card, Chip, GhostButton, PrimaryButton, ListRow, SectionHeader } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { useNotificationPermission } from '@/hooks/use-notification-permission';
 import { useNow } from '@/hooks/use-now';
@@ -112,9 +112,9 @@ export default function ReadingScreen() {
             </AppText>
             <View style={styles.actions}>
               {running ? (
-                <GoldButton label="Pause" icon="pause" onPress={timer.pause} style={styles.flex} />
+                <PrimaryButton label="Pause" icon="pause" onPress={timer.pause} style={styles.flex} />
               ) : (
-                <GoldButton label="Resume" icon="play" onPress={timer.resume} style={styles.flex} />
+                <PrimaryButton label="Resume" icon="play" onPress={timer.resume} style={styles.flex} />
               )}
               <GhostButton label="End" icon="stop" onPress={endSession} style={styles.flex} />
             </View>
@@ -178,7 +178,7 @@ export default function ReadingScreen() {
                 ? `${plan.rounds} rounds of ${plan.focus} min with ${plan.rest}-min breaks: ${hoursMinutes(focusMinutes(plan))} of reading, ${hoursMinutes(totalSeconds(plan) / 60)} in all.`
                 : `${hoursMinutes(plan.focus)} of focused reading. Put the phone face down and start.`}
             </AppText>
-            <GoldButton label={plan.mode === 'marathon' ? 'Start the marathon' : 'Start reading'} icon="play" onPress={() => timer.start(plan)} />
+            <PrimaryButton label={plan.mode === 'marathon' ? 'Start the marathon' : 'Start reading'} icon="play" onPress={() => timer.start(plan)} />
           </Card>
         </Reveal>
       )}
@@ -194,7 +194,7 @@ export default function ReadingScreen() {
         ) : permission.askable || !timer.alarmsOn ? (
           <Card style={styles.card}>
             <View style={styles.row}>
-              <Icon name="bell" size={18} color={colors.gold} />
+              <Icon name="bell" size={18} color={colors.accent} />
               <AppText variant="bodyStrong" style={styles.flex}>
                 {timer.alarmsOn ? 'Allow alarms' : 'Reading alarms are off'}
               </AppText>
@@ -233,8 +233,8 @@ export default function ReadingScreen() {
             </View>
             {days ? (
               <View style={styles.streak}>
-                <Icon name="flame" size={16} color={colors.gold} />
-                <AppText variant="smallStrong" color={colors.gold}>
+                <Icon name="flame" size={16} color={colors.accent} />
+                <AppText variant="smallStrong" color={colors.accent}>
                   {days}-day streak
                 </AppText>
               </View>
@@ -289,12 +289,12 @@ function WeekBars({ week, goal, today }: { week: { day: string; minutes: number 
             <View
               style={[
                 styles.barFill,
-                { height: `${Math.max(d.minutes ? 6 : 0, (d.minutes / top) * 100)}%`, backgroundColor: d.minutes >= goal ? colors.goldFill : colors.goldLight },
+                { height: `${Math.max(d.minutes ? 6 : 0, (d.minutes / top) * 100)}%`, backgroundColor: d.minutes >= goal ? colors.accentFill : colors.accentLight },
                 d.minutes < goal && styles.barShort,
               ]}
             />
           </View>
-          <AppText variant="small" color={d.day === today ? colors.gold : colors.textMuted}>
+          <AppText variant="small" color={d.day === today ? colors.accent : colors.textMuted}>
             {WEEKDAYS[weekdayOf(d.day)].slice(0, 1)}
           </AppText>
         </View>
@@ -313,13 +313,13 @@ const useStyles = createStyles((c) => ({
   ringLabel: { maxWidth: 150, textAlign: 'center' },
   rounds: { flexDirection: 'row', gap: 6 },
   round: { width: 22, height: 6, borderRadius: 3, backgroundColor: c.surfaceRaised },
-  roundDone: { backgroundColor: c.goldFill },
-  roundNow: { backgroundColor: c.goldLight },
+  roundDone: { backgroundColor: c.accentFill },
+  roundNow: { backgroundColor: c.accentLight },
   actions: { flexDirection: 'row', gap: Spacing.sm, alignSelf: 'stretch' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   chips: { gap: Spacing.sm },
   note: { flexDirection: 'row', gap: 6, alignItems: 'flex-start' },
-  streak: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: Spacing.sm, paddingVertical: 4, borderRadius: Radius.pill, backgroundColor: c.goldSoft },
+  streak: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: Spacing.sm, paddingVertical: 4, borderRadius: Radius.pill, backgroundColor: c.accentSoft },
   week: { flexDirection: 'row', gap: Spacing.sm, height: 96 },
   bar: { flex: 1, alignItems: 'center', gap: 4 },
   barTrack: { flex: 1, width: '100%', justifyContent: 'flex-end', borderRadius: Radius.sm, backgroundColor: c.surfaceRaised, overflow: 'hidden' },

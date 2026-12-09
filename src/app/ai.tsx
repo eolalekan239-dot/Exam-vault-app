@@ -7,12 +7,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChatText } from '@/components/ai';
 import { AiKeyCard } from '@/components/ai-setup';
 import { AddStatus, AttachGrid, type AttachOption } from '@/components/attach';
+import { EdgeLightning } from '@/components/edge-lightning';
 import { Icon } from '@/components/icon';
 import { Reveal, VaultLoader } from '@/components/motion';
 import { PressableScale } from '@/components/pressable-scale';
 import { Backdrop, StackHeader } from '@/components/screen';
 import { AppText } from '@/components/text';
-import { Card, Chip, GoldButton, IconBadge, IconButton, TextField } from '@/components/ui';
+import { Card, Chip, PrimaryButton, IconBadge, IconButton, TextField } from '@/components/ui';
 import { readingText, SourceThumb } from '@/components/notebook';
 import { RecordingBar } from '@/components/voice';
 import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
@@ -315,10 +316,10 @@ function Assistant() {
   const live = (
     <>
       {assistant.draft ? <ChatText text={assistant.draft} /> : null}
-      <View style={styles.working}>
-        <ActivityIndicator size="small" color={colors.gold} />
+      <EdgeLightning intensity={0.6} speed={1.2} radius={Radius.pill} style={styles.workingWrap} contentStyle={styles.working}>
+        <ActivityIndicator size="small" color={colors.electric} />
         <AppText variant="small">{assistant.status ?? (assistant.draft ? 'Writing…' : 'Thinking…')}</AppText>
-      </View>
+      </EdgeLightning>
     </>
   );
 
@@ -420,7 +421,7 @@ function Assistant() {
             <View style={[styles.composer, { paddingBottom: Math.max(insets.bottom, Spacing.sm) }]}>
               {focus && launch.focus ? (
                 <View style={styles.contextChip}>
-                  <Icon name={focusSent ? 'checkCircle' : 'sparkles'} size={14} color={colors.gold} />
+                  <Icon name={focusSent ? 'checkCircle' : 'sparkles'} size={14} color={colors.accent} />
                   <AppText variant="small" numberOfLines={1} style={styles.flex}>
                     {focusSent ? 'Talking about ' : 'About '}
                     <AppText variant="smallStrong">{focus.label}</AppText>
@@ -450,7 +451,7 @@ function Assistant() {
 
               {adder.busy && tray !== 'link' ? (
                 <View style={styles.waitRow}>
-                  <ActivityIndicator size="small" color={colors.gold} />
+                  <ActivityIndicator size="small" color={colors.accent} />
                   <AppText variant="small" numberOfLines={2} style={styles.flex}>
                     {adder.busy}
                   </AppText>
@@ -474,7 +475,7 @@ function Assistant() {
               ) : null}
               {pendingReads.length ? (
                 <View style={styles.waitRow}>
-                  <ActivityIndicator size="small" color={colors.gold} />
+                  <ActivityIndicator size="small" color={colors.accent} />
                   <AppText variant="small" numberOfLines={2} style={styles.flex}>
                     {waitingText(pendingReads, data, reads)}
                   </AppText>
@@ -493,7 +494,7 @@ function Assistant() {
                 />
               ) : dictation.state === 'writing' ? (
                 <View style={styles.writingRow}>
-                  <ActivityIndicator size="small" color={colors.gold} />
+                  <ActivityIndicator size="small" color={colors.accent} />
                   <AppText variant="small" numberOfLines={2} style={styles.flex}>
                     {dictation.draft || 'Writing out what you said…'}
                   </AppText>
@@ -510,7 +511,7 @@ function Assistant() {
                       setTray((t) => (t === 'none' ? 'menu' : 'none'));
                     }}
                     size={44}
-                    color={tray === 'none' ? colors.gold : colors.textMuted}
+                    color={tray === 'none' ? colors.accent : colors.textMuted}
                   />
                   <TextField
                     placeholder={attached.length ? 'Ask about what you attached…' : focus && !focusSent ? 'Ask about this…' : 'Ask, or tell me what to open…'}
@@ -524,14 +525,14 @@ function Assistant() {
                   {assistant.busy ? (
                     <IconButton icon="stop" label="Stop" onPress={assistant.stop} size={44} color={colors.danger} />
                   ) : !input.trim() && !attached.length && dictation.available ? (
-                    <IconButton icon="mic" label="Speak your question" onPress={dictation.start} size={44} color={colors.gold} />
+                    <IconButton icon="mic" label="Speak your question" onPress={dictation.start} size={44} color={colors.accent} />
                   ) : (
                     <IconButton
                       icon="arrowUp"
                       label={attached.length && waiting ? 'Send, once your attachments are read' : 'Send'}
                       onPress={() => submit(input)}
                       size={44}
-                      color={colors.gold}
+                      color={colors.accent}
                       disabled={(!input.trim() && !attached.length) || (attached.length > 0 && waiting)}
                     />
                   )}
@@ -696,7 +697,7 @@ function Intro({
         </View>
         {answering ? (
           <PressableScale onPress={() => router.push('/ai-settings')} accessibilityLabel={`Answering with ${answering}. Change in AI settings.`} style={styles.model}>
-            <Icon name="bolt" size={14} color={colors.gold} />
+            <Icon name="bolt" size={14} color={colors.accent} />
             <AppText variant="caption" style={styles.flex}>
               Answering with {answering}. Tap to change.
             </AppText>
@@ -759,8 +760,8 @@ function UserBubble({
               accessibilityRole="button"
               accessibilityLabel="Open what you attached in Notebook Mode"
               style={styles.modeLink}>
-              <Icon name="book" size={12} color={colors.gold} />
-              <AppText variant="caption" color={colors.gold}>
+              <Icon name="book" size={12} color={colors.accent} />
+              <AppText variant="caption" color={colors.accent}>
                 Open in Notebook Mode
               </AppText>
             </PressableScale>
@@ -830,7 +831,7 @@ function AttachmentChip({ item, data, read, onPress, onRemove }: { item: Attachm
           <SourceThumb source={source} size={32} />
         ) : (
           <View style={styles.attachIcon}>
-            <Icon name={item.kind === 'notebook' ? 'book' : note?.audio ? 'mic' : 'note'} size={16} color={colors.gold} />
+            <Icon name={item.kind === 'notebook' ? 'book' : note?.audio ? 'mic' : 'note'} size={16} color={colors.accent} />
           </View>
         )}
         <View style={styles.attachText}>
@@ -841,7 +842,7 @@ function AttachmentChip({ item, data, read, onPress, onRemove }: { item: Attachm
             {detail}
           </AppText>
         </View>
-        {reading ? <ActivityIndicator size="small" color={colors.gold} /> : null}
+        {reading ? <ActivityIndicator size="small" color={colors.accent} /> : null}
       </PressableScale>
       {onRemove ? (
         <PressableScale onPress={onRemove} hitSlop={8} accessibilityLabel={`Remove ${title}`}>
@@ -875,7 +876,7 @@ function LinkTray({ value, onChange, onSubmit, busy, onBack }: { value: string; 
         autoFocus
         accessibilityLabel="Website link"
       />
-      <GoldButton label="Attach link" icon="link" disabled={!value.trim()} loading={busy} onPress={onSubmit} />
+      <PrimaryButton label="Attach link" icon="link" disabled={!value.trim()} loading={busy} onPress={onSubmit} />
       <AppText variant="caption">The page&apos;s text is read and kept in your Study Notebook. If it can&apos;t be read directly, the link goes to the r.jina.ai reader service.</AppText>
     </View>
   );
@@ -935,7 +936,7 @@ function SavedTray({
               accessibilityLabel={`${n.title}. ${contents}. ${on ? 'Attached' : 'Attach'}`}
               style={styles.savedRow}>
               <View style={styles.attachIcon}>
-                <Icon name="book" size={16} color={colors.gold} />
+                <Icon name="book" size={16} color={colors.accent} />
               </View>
               <View style={styles.flex}>
                 <AppText variant="smallStrong" numberOfLines={1}>
@@ -945,7 +946,7 @@ function SavedTray({
                   {contents}
                 </AppText>
               </View>
-              <Icon name={on ? 'checkCircle' : 'plus'} size={16} color={on ? colors.success : colors.gold} />
+              <Icon name={on ? 'checkCircle' : 'plus'} size={16} color={on ? colors.success : colors.accent} />
             </PressableScale>
           );
         })}
@@ -966,7 +967,7 @@ function SavedTray({
               accessibilityLabel={`${title}. ${on ? 'Attached' : 'Attach'}`}
               style={styles.savedRow}>
               <View style={styles.attachIcon}>
-                <Icon name={n.audio ? 'mic' : 'note'} size={16} color={colors.gold} />
+                <Icon name={n.audio ? 'mic' : 'note'} size={16} color={colors.accent} />
               </View>
               <View style={styles.flex}>
                 <AppText variant="smallStrong" numberOfLines={1}>
@@ -976,7 +977,7 @@ function SavedTray({
                   {notePreview(n, 80) || (n.audio ? 'Voice note' : 'Empty note')}
                 </AppText>
               </View>
-              <Icon name={on ? 'checkCircle' : 'plus'} size={16} color={on ? colors.success : colors.gold} />
+              <Icon name={on ? 'checkCircle' : 'plus'} size={16} color={on ? colors.success : colors.accent} />
             </PressableScale>
           );
         })}
@@ -1067,8 +1068,8 @@ function ReplyBubble({
             hitSlop={8}
             accessibilityLabel={saved ? 'Saved in your Study Notebook. Open it.' : 'Save this answer to your Study Notebook'}
             style={styles.saveButton}>
-            <Icon name={saved ? 'bookmarkFill' : 'bookmark'} size={14} color={colors.gold} />
-            <AppText variant="smallStrong" color={colors.gold}>
+            <Icon name={saved ? 'bookmarkFill' : 'bookmark'} size={14} color={colors.accent} />
+            <AppText variant="smallStrong" color={colors.accent}>
               {saved ? 'Saved' : 'Save'}
             </AppText>
           </PressableScale>
@@ -1090,12 +1091,12 @@ function ActionChip({ chip, ran, onPress }: { chip: AppChip; ran?: boolean; onPr
       accessibilityLabel={ran ? `${chip.label}. Done. Tap to open again.` : chip.label}
       style={[styles.chip, ran && styles.chipRan]}>
       <View style={[styles.chipIcon, ran && styles.chipIconRan]}>
-        <Icon name={chipIcon(chip.action)} size={16} color={ran ? colors.gold : colors.onGold} />
+        <Icon name={chipIcon(chip.action)} size={16} color={ran ? colors.accent : colors.onAccent} />
       </View>
       <AppText variant="smallStrong" numberOfLines={2} style={styles.flex}>
         {chip.label}
       </AppText>
-      <Icon name={ran ? 'checkCircle' : 'chevronRight'} size={16} color={ran ? colors.success : colors.gold} />
+      <Icon name={ran ? 'checkCircle' : 'chevronRight'} size={16} color={ran ? colors.success : colors.accent} />
     </PressableScale>
   );
 }
@@ -1106,7 +1107,7 @@ function ActionCard({ action, busy, onUndo, onOpen }: { action: AiAction; busy: 
   return (
     <View style={[styles.action, action.undone && styles.actionUndone]}>
       <View style={styles.actionTop}>
-        <IconBadge name={action.icon} size={34} tone={action.undone ? 'muted' : 'gold'} />
+        <IconBadge name={action.icon} size={34} tone={action.undone ? 'muted' : 'accent'} />
         <View style={styles.flex}>
           <AppText variant="smallStrong" style={action.undone ? styles.struck : null}>
             {action.title}
@@ -1120,7 +1121,7 @@ function ActionCard({ action, busy, onUndo, onOpen }: { action: AiAction; busy: 
         <View style={styles.actionButtons}>
           {onOpen && action.open ? (
             <PressableScale onPress={onOpen} accessibilityLabel={action.open.label} hitSlop={6} style={styles.smallButton}>
-              <AppText variant="smallStrong" color={colors.gold}>
+              <AppText variant="smallStrong" color={colors.accent}>
                 Open
               </AppText>
             </PressableScale>
@@ -1156,7 +1157,7 @@ const useStyles = createStyles((c) => ({
   userMeta: { flexDirection: 'row', alignItems: 'center', gap: 4, maxWidth: '100%' },
   userContext: { flexShrink: 1 },
   user: {
-    backgroundColor: c.goldSoft,
+    backgroundColor: c.accentSoft,
     borderRadius: Radius.lg,
     borderBottomRightRadius: Radius.sm,
     paddingHorizontal: Spacing.md,
@@ -1173,7 +1174,8 @@ const useStyles = createStyles((c) => ({
     marginRight: Spacing.lg,
   },
   answerText: { gap: Spacing.xs },
-  working: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  workingWrap: { alignSelf: 'flex-start', margin: 4 },
+  working: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingHorizontal: Spacing.md, paddingVertical: 8 },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1184,18 +1186,18 @@ const useStyles = createStyles((c) => ({
     paddingRight: Spacing.md,
     borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: c.goldFill,
-    backgroundColor: c.goldSoft,
+    borderColor: c.accentFill,
+    backgroundColor: c.accentSoft,
   },
   chipRan: { backgroundColor: c.surfaceRaised, borderColor: c.border },
-  chipIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: c.gold },
-  chipIconRan: { backgroundColor: c.goldSoft },
+  chipIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accent },
+  chipIconRan: { backgroundColor: c.accentSoft },
   action: {
     gap: Spacing.sm,
     padding: Spacing.sm,
     borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: c.goldFill,
+    borderColor: c.accentFill,
     backgroundColor: c.surfaceRaised,
   },
   actionUndone: { borderColor: c.border, opacity: 0.75 },
@@ -1213,7 +1215,7 @@ const useStyles = createStyles((c) => ({
   notice: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.sm, paddingHorizontal: Spacing.xs },
   noticeWrap: { gap: Spacing.sm, alignItems: 'flex-start' },
   answerFoot: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-  saveButton: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: Spacing.sm, paddingVertical: 4, borderRadius: Radius.pill, backgroundColor: c.goldSoft },
+  saveButton: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: Spacing.sm, paddingVertical: 4, borderRadius: Radius.pill, backgroundColor: c.accentSoft },
   model: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs, paddingTop: Spacing.xs },
   longNote: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.sm, paddingHorizontal: Spacing.xs },
   composer: {
@@ -1235,7 +1237,7 @@ const useStyles = createStyles((c) => ({
     paddingHorizontal: Spacing.md,
     paddingVertical: 6,
     borderRadius: Radius.pill,
-    backgroundColor: c.goldSoft,
+    backgroundColor: c.accentSoft,
   },
   hint: {
     flexDirection: 'row',
@@ -1281,8 +1283,8 @@ const useStyles = createStyles((c) => ({
     paddingRight: Spacing.sm,
     borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: c.goldFill,
-    backgroundColor: c.goldSoft,
+    borderColor: c.accentFill,
+    backgroundColor: c.accentSoft,
   },
   attachChipWarn: { borderColor: c.border, backgroundColor: c.surfaceRaised },
   attachOpen: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },

@@ -2,11 +2,12 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, View } from 'react-native';
 
 import { ChatText, openAssistant } from '@/components/ai';
+import { EdgeLightning } from '@/components/edge-lightning';
 import { Icon } from '@/components/icon';
 import { charCount } from '@/components/notebook';
 import { Screen, StackHeader } from '@/components/screen';
 import { AppText } from '@/components/text';
-import { Badge, Card, EmptyState, GhostButton, GoldButton } from '@/components/ui';
+import { Badge, Card, EmptyState, GhostButton, PrimaryButton } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useAppActions } from '@/hooks/use-app-actions';
 import { packPractice } from '@/services/ai/aiActionExecutor';
@@ -94,9 +95,9 @@ export default function NotebookRunScreen() {
       ) : null}
 
       {run.phase === 'running' ? (
-        <Card style={styles.card}>
+        <EdgeLightning intensity={0.6} contentStyle={styles.card}>
           <View style={styles.row}>
-            <ActivityIndicator color={colors.gold} />
+            <ActivityIndicator color={colors.accent} />
             <AppText variant="bodyStrong" style={styles.flex}>
               {info.working}
             </AppText>
@@ -106,7 +107,7 @@ export default function NotebookRunScreen() {
           ) : null}
           <AppText variant="caption">You can leave this screen: it will be saved in your Study Notebook when it&apos;s done.</AppText>
           <GhostButton label="Stop" icon="stop" tone="danger" onPress={() => stopRun(run.id)} />
-        </Card>
+        </EdgeLightning>
       ) : null}
 
       {run.phase === 'failed' && run.failure ? (
@@ -118,7 +119,7 @@ export default function NotebookRunScreen() {
             </AppText>
           </View>
           {run.failure.fix ? (
-            <GoldButton label={run.failure.fix === 'key' ? 'Check your key' : 'Open AI settings'} icon="settings" onPress={() => router.push('/ai-settings')} />
+            <PrimaryButton label={run.failure.fix === 'key' ? 'Check your key' : 'Open AI settings'} icon="settings" onPress={() => router.push('/ai-settings')} />
           ) : null}
           <GhostButton label="Try again" icon="retry" onPress={retry} />
         </Card>
@@ -135,7 +136,7 @@ export default function NotebookRunScreen() {
           <AppText variant="small">
             They&apos;re saved as a practice pack for the CBT engine, and the questions with their answers are saved in your Study Notebook to read offline.
           </AppText>
-          <GoldButton label="Practise now" icon="play" onPress={practise} />
+          <PrimaryButton label="Practise now" icon="play" onPress={practise} />
           {run.outputId ? (
             <GhostButton
               label="See the answers"

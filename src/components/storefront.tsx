@@ -98,7 +98,7 @@ export function StoreBody({ body }: { body: string }) {
         }
         return (
           <View key={i} style={styles.point}>
-            <AppText variant="bodyStrong" color={colors.gold} style={styles.marker}>
+            <AppText variant="bodyStrong" color={colors.accent} style={styles.marker}>
               {block.type === 'bullet' ? '•' : `${block.n}.`}
             </AppText>
             <AppText selectable style={styles.flex}>

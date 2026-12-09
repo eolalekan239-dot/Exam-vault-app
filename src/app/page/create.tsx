@@ -6,7 +6,7 @@ import { Icon } from '@/components/icon';
 import { Reveal } from '@/components/motion';
 import { Screen, StackHeader } from '@/components/screen';
 import { AppText } from '@/components/text';
-import { GoldButton, TextField, Tile } from '@/components/ui';
+import { PrimaryButton, TextField, Tile } from '@/components/ui';
 import { Motion, Radius, Spacing } from '@/constants/theme';
 import { findCourseByCode } from '@/data/catalog';
 import { makeId, makeInviteCode, useStore } from '@/store/app-store';
@@ -111,7 +111,7 @@ export default function CreatePageScreen() {
       </Reveal>
 
       <Reveal index={3}>
-        <GoldButton label="Create page" icon="plus" onPress={create} disabled={!valid} />
+        <PrimaryButton label="Create page" icon="plus" onPress={create} disabled={!valid} />
       </Reveal>
     </Screen>
   );

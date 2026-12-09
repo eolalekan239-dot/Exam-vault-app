@@ -2,7 +2,7 @@ import { Platform, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { AppText } from '@/components/text';
-import { Card, Chip, GhostButton, GoldButton, IconButton } from '@/components/ui';
+import { Card, Chip, GhostButton, PrimaryButton, IconButton } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import type { LiveFix, LocationAccess } from '@/hooks/use-live-location';
 import { createStyles, useColors } from '@/theme';
@@ -80,7 +80,7 @@ export function DirectionsCard({
         </AppText>
       ) : null}
       <View style={styles.row}>
-        <GoldButton
+        <PrimaryButton
           label={walking ? (trip.arrived ? 'Done' : 'Stop') : 'Start walking'}
           icon={walking ? 'stop' : 'walk'}
           onPress={onWalk}
@@ -142,7 +142,7 @@ export function DirectionsBar({
         </View>
       ) : bearing !== null ? (
         <View style={[styles.arrowSmall, { transform: [{ rotate: `${Math.round(angle)}deg` }] }]} accessibilityLabel={`Head ${compassWord(bearing)}`}>
-          <Icon name="arrowUp" size={20} color={colors.onGold} />
+          <Icon name="arrowUp" size={20} color={colors.onAccent} />
         </View>
       ) : null}
       <View style={styles.flex}>
@@ -166,7 +166,7 @@ function Guidance({ trip, fix, heading, access, onAllow }: { trip: Trip; fix: Li
   if (!fix || !trip.route) {
     return (
       <View style={styles.prompt}>
-        <Icon name="myLocation" size={18} color={colors.gold} />
+        <Icon name="myLocation" size={18} color={colors.accent} />
         <AppText variant="small" style={styles.flex}>
           {access === 'granted'
             ? 'Finding where you are…'
@@ -198,7 +198,7 @@ function Guidance({ trip, fix, heading, access, onAllow }: { trip: Trip; fix: Li
   return (
     <View style={styles.guide}>
       <View style={[styles.arrow, { transform: [{ rotate: `${Math.round(angle)}deg` }] }]} accessibilityLabel={`Head ${compassWord(bearing)}`}>
-        <Icon name="arrowUp" size={24} color={colors.onGold} />
+        <Icon name="arrowUp" size={24} color={colors.onAccent} />
       </View>
       <View style={styles.flex}>
         <AppText variant="heading">
@@ -226,8 +226,8 @@ const useStyles = createStyles((c) => ({
   placeIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   prompt: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   guide: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
-  arrow: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: c.goldFill },
-  arrowSmall: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: c.goldFill },
+  arrow: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accentFill },
+  arrowSmall: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accentFill },
   bar: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -9,7 +9,7 @@ import { PressableScale } from '@/components/pressable-scale';
 import { Screen, StackHeader } from '@/components/screen';
 import { Segmented } from '@/components/segmented';
 import { AppText } from '@/components/text';
-import { Card, Chip, GoldButton, TextField } from '@/components/ui';
+import { Card, Chip, PrimaryButton, TextField } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { useSaveNote } from '@/hooks/use-save-note';
 import {
@@ -65,7 +65,7 @@ export default function TemplatesScreen() {
             </AppText>
           </View>
           <View style={styles.row}>
-            <GoldButton
+            <PrimaryButton
               label="Save as a note"
               icon="note"
               onPress={() => notes.save(title.trim() || (kind === 'thesis' ? 'Thesis outline' : 'Proposal outline'), whole())}
@@ -167,6 +167,6 @@ const useStyles = createStyles((c) => ({
   block: { borderRadius: Radius.lg, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, boxShadow: c.shadowCard, overflow: 'hidden' },
   blockHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, padding: Spacing.lg },
   sections: { gap: Spacing.md, paddingHorizontal: Spacing.lg, paddingBottom: Spacing.lg },
-  section: { gap: 2, paddingLeft: Spacing.sm, borderLeftWidth: 2, borderLeftColor: c.goldSoft },
+  section: { gap: 2, paddingLeft: Spacing.sm, borderLeftWidth: 2, borderLeftColor: c.accentSoft },
   note: { flexDirection: 'row', gap: 6, alignItems: 'flex-start' },
 }));

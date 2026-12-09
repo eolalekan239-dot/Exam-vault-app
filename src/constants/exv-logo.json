@@ -1,0 +1,15 @@
+{
+  "about": "The EXV logo, shared by src/components/exv-logo.tsx and scripts/render-exv-logo.mjs (which draws its glow images). Units: the letters are 200 tall. Change these, then run the script again.",
+  "width": 520,
+  "height": 200,
+  "stroke": 46,
+  "path": "M123 23H23V177H123M23 100H109M191 23L311 177M311 23L191 177M371 23L434 177L497 23",
+  "margin": 64,
+  "glowScale": 0.5,
+  "phases": 6,
+  "palette": ["#4C8DFF", "#9B6BFF", "#FF4F7B", "#FFB23F", "#3DDC84", "#2CD4E6"],
+  "start": 0.1,
+  "fillTop": "#192137",
+  "fillBottom": "#0B1121",
+  "rim": 2.2
+}

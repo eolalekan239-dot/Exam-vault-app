@@ -92,10 +92,10 @@ export function SourceThumb({ source, size = 44 }: { source: NotebookSource; siz
   }
   return (
     <View style={[styles.thumb, styles.thumbIcon, box]}>
-      <Icon name={sourceIcon(source.format)} size={Math.round(size * 0.42)} color={colors.gold} />
+      <Icon name={sourceIcon(source.format)} size={Math.round(size * 0.42)} color={colors.accent} />
       {source.format === 'video' && source.seconds ? (
         <View style={styles.thumbTime}>
-          <AppText variant="caption" color={colors.onGold} style={styles.thumbTimeText}>
+          <AppText variant="caption" color={colors.onAccent} style={styles.thumbTimeText}>
             {voiceClock(source.seconds)}
           </AppText>
         </View>
@@ -137,7 +137,7 @@ export function SourceRow({
         accessibilityLabel={`Use ${source.title} for study actions`}
         hitSlop={8}
         style={styles.tick}>
-        <Icon name={ticked ? 'boxChecked' : 'box'} size={22} color={ready ? (ticked ? colors.gold : colors.textMuted) : colors.border} />
+        <Icon name={ticked ? 'boxChecked' : 'box'} size={22} color={ready ? (ticked ? colors.accent : colors.textMuted) : colors.border} />
       </PressableScale>
       <PressableScale
         highlight
@@ -162,7 +162,7 @@ export function SourceRow({
           ) : null}
           {reading ? (
             <View style={styles.row}>
-              <ActivityIndicator size="small" color={colors.gold} />
+              <ActivityIndicator size="small" color={colors.accent} />
               <AppText variant="small" style={styles.flex}>
                 {readingText(read, source.format)}
               </AppText>
@@ -202,7 +202,7 @@ export function NotebookCard({ notebook, sources, outputs, now, onPress }: { not
   return (
     <PressableScale highlight onPress={onPress} accessibilityLabel={`${notebook.title}. ${contents}${made}. Open in Notebook Mode`} style={styles.notebook}>
       <View style={styles.notebookIcon}>
-        <Icon name="book" size={20} color={colors.gold} />
+        <Icon name="book" size={20} color={colors.accent} />
       </View>
       <View style={styles.flex}>
         <AppText variant="bodyStrong" numberOfLines={2}>
@@ -239,7 +239,7 @@ export function OutputRow({ output, now }: { output: NotebookOutput; now: number
       accessibilityLabel={`${output.title}. ${kind.label}. Open`}
       style={styles.output}>
       <View style={styles.outputIcon}>
-        <Icon name={kind.icon} size={18} color={colors.gold} />
+        <Icon name={kind.icon} size={18} color={colors.accent} />
       </View>
       <View style={styles.flex}>
         <AppText variant="bodyStrong" numberOfLines={2}>
@@ -314,13 +314,13 @@ const useStyles = createStyles((c) => ({
     borderWidth: 1,
     borderColor: c.border,
   },
-  sourceTicked: { borderColor: c.goldFill, backgroundColor: c.goldSoft },
+  sourceTicked: { borderColor: c.accentFill, backgroundColor: c.accentSoft },
   tick: { paddingTop: 12 },
   sourceOpen: { flex: 1, flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.md, borderRadius: Radius.md },
   sourceBody: { flex: 1, gap: 4 },
   thumb: { borderRadius: Radius.md, overflow: 'hidden', backgroundColor: c.surfaceRaised },
-  thumbIcon: { alignItems: 'center', justifyContent: 'center', backgroundColor: c.goldSoft },
-  thumbTime: { position: 'absolute', bottom: 2, right: 2, paddingHorizontal: 3, borderRadius: 4, backgroundColor: c.gold },
+  thumbIcon: { alignItems: 'center', justifyContent: 'center', backgroundColor: c.accentSoft },
+  thumbTime: { position: 'absolute', bottom: 2, right: 2, paddingHorizontal: 3, borderRadius: 4, backgroundColor: c.accent },
   thumbTimeText: { fontSize: 9, lineHeight: 12 },
   notebook: {
     flexDirection: 'row',
@@ -332,7 +332,7 @@ const useStyles = createStyles((c) => ({
     borderWidth: 1,
     borderColor: c.border,
   },
-  notebookIcon: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: c.goldSoft },
+  notebookIcon: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accentSoft },
   notebookPhotos: { flexDirection: 'row', gap: 4 },
   readAction: { width: '100%', paddingLeft: 30 + 44 + Spacing.md },
   output: {
@@ -345,5 +345,5 @@ const useStyles = createStyles((c) => ({
     borderWidth: 1,
     borderColor: c.border,
   },
-  outputIcon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: c.goldSoft },
+  outputIcon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accentSoft },
 }));

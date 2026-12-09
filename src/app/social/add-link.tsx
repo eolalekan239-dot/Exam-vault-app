@@ -1,0 +1,130 @@
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { View } from 'react-native';
+
+import { Reveal } from '@/components/motion';
+import { Screen, StackHeader } from '@/components/screen';
+import { ErrorNote, LinkCard, OfflineNote, SocialGate } from '@/components/social';
+import { AppText } from '@/components/text';
+import { Chip, GhostButton, PrimaryButton, SectionHeader, TextField } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
+import { getInstitution } from '@/data/institutions';
+import { toSocialError } from '@/services/social/client';
+import { addLink } from '@/services/social/directory';
+import { LINK_CATEGORIES, type LinkCategory } from '@/services/social/types';
+import { isVideoLink, normalizeLink } from '@/services/social/validate';
+import { useSocial } from '@/store/social-store';
+import { createStyles, useColors } from '@/theme';
+import { haptic } from '@/utils/haptics';
+
+/** Adds a checked web link to the directory, for the student's school or for every school. */
+export default function AddLinkScreen() {
+  return (
+    <Screen header={<StackHeader title="Add a link" backIcon="close" ai={false} />}>
+      <SocialGate>
+        <AddLinkForm />
+      </SocialGate>
+    </Screen>
+  );
+}
+
+function AddLinkForm() {
+  const styles = useStyles();
+  const colors = useColors();
+  const social = useSocial();
+  const schoolId = social.profile?.school_id ?? null;
+  const schoolName = getInstitution(schoolId ?? undefined)?.acronym ?? social.profile?.school_name;
+  const [url, setUrl] = useState('');
+  const [title, setTitle] = useState('');
+  const [category, setCategory] = useState<LinkCategory>('notes');
+  const [description, setDescription] = useState('');
+  const [courseCode, setCourseCode] = useState('');
+  const [forSchool, setForSchool] = useState(!!schoolId);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const typed = url.trim();
+  const link = typed ? normalizeLink(typed) : null;
+  const canSave = social.online && !!link && title.trim().length >= 3 && !saving;
+
+  const save = () => {
+    if (!link) return;
+    setSaving(true);
+    setError(null);
+    const target = forSchool ? schoolId : null;
+    addLink({ url: link, title, category, description, courseCode, schoolId: target })
+      .then(() => {
+        haptic.success();
+        router.back();
+      })
+      .catch((e: unknown) => {
+        haptic.error();
+        setError(toSocialError(e).message);
+      })
+      .finally(() => setSaving(false));
+  };
+
+  return (
+    <>
+      {!social.online ? <OfflineNote text="You're offline. Links can be added once you're back online." /> : null}
+      <Reveal style={styles.group}>
+        <TextField
+          icon="link"
+          value={url}
+          onChangeText={(v) => {
+            setUrl(v);
+            const next = normalizeLink(v.trim());
+            if (next && isVideoLink(next) && category === 'notes') setCategory('video');
+          }}
+          placeholder="https://…"
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="url"
+          autoFocus
+        />
+        {typed && !link ? (
+          <AppText variant="small" color={colors.danger}>
+            That isn&apos;t a web link. Links start with http:// or https://.
+          </AppText>
+        ) : null}
+        <TextField value={title} onChangeText={setTitle} placeholder="Title (e.g. MTH 101 limits explained)" maxLength={140} />
+        {link ? <LinkCard url={link} title={title || null} /> : null}
+      </Reveal>
+
+      <Reveal index={1} style={styles.group}>
+        <SectionHeader title="Category" />
+        <View style={styles.chips}>
+          {LINK_CATEGORIES.map((c) => (
+            <Chip key={c.value} label={c.label} icon={c.icon} selected={category === c.value} onPress={() => setCategory(c.value)} />
+          ))}
+        </View>
+      </Reveal>
+
+      <Reveal index={2} style={styles.group}>
+        <SectionHeader title="Details" />
+        <TextField value={courseCode} onChangeText={setCourseCode} placeholder="Course code (optional, e.g. CSC 201)" autoCapitalize="characters" maxLength={20} />
+        <TextField value={description} onChangeText={setDescription} placeholder="What's in it? Use #tags to help others find it." multiline maxLength={500} inputStyle={styles.description} />
+        <View style={styles.chips}>
+          <Chip label={schoolName ? `Only ${schoolName}` : 'My school'} icon="school" selected={forSchool && !!schoolId} onPress={() => schoolId && setForSchool(true)} />
+          <Chip label="All schools" icon="globe" selected={!forSchool || !schoolId} onPress={() => setForSchool(false)} />
+        </View>
+        {!schoolId ? <AppText variant="small">Add your school to your campus profile to share links with your school only.</AppText> : null}
+      </Reveal>
+
+      <Reveal index={3} style={styles.group}>
+        {error ? <ErrorNote message={error} /> : null}
+        <PrimaryButton label="Add to directory" icon="plus" loading={saving} disabled={!canSave} onPress={save} />
+        <GhostButton label="Cancel" onPress={() => router.back()} />
+        <AppText variant="small">
+          Only web links (http or https) are saved. Videos stay on YouTube, Drive or wherever they&apos;re hosted, so nobody downloads them until they choose to.
+        </AppText>
+      </Reveal>
+    </>
+  );
+}
+
+const useStyles = createStyles(() => ({
+  group: { gap: Spacing.sm },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
+  description: { minHeight: 80, textAlignVertical: 'top' },
+}));

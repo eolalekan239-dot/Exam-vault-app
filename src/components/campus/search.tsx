@@ -88,11 +88,11 @@ export function DestinationRow({ destination, meters, onPress, flat }: { destina
         </AppText>
       </View>
       {meters !== null ? (
-        <AppText variant="smallStrong" color={colors.gold}>
+        <AppText variant="smallStrong" color={colors.accent}>
           {formatDistance(meters)}
         </AppText>
       ) : null}
-      <Icon name="directions" size={18} color={colors.gold} />
+      <Icon name="directions" size={18} color={colors.accent} />
     </PressableScale>
   );
 }
@@ -185,7 +185,7 @@ export function CampusDataRow({
   if (state.status === 'loading') {
     return (
       <View style={styles.status}>
-        <ActivityIndicator color={colors.gold} />
+        <ActivityIndicator color={colors.accent} />
         <AppText variant="small" style={styles.flex}>
           Loading the campus’s buildings and walkways from OpenStreetMap…
         </AppText>
@@ -208,7 +208,7 @@ export function CampusDataRow({
     return (
       <View style={styles.statusColumn}>
         <View style={styles.status}>
-          <Icon name="map" size={18} color={colors.gold} />
+          <Icon name="map" size={18} color={colors.accent} />
           <AppText variant="small" style={styles.flex}>
             Load your campus’s buildings, halls and walkways from OpenStreetMap, so search and directions cover the whole campus.
           </AppText>
@@ -225,7 +225,7 @@ export function CampusDataRow({
   return (
     <View style={styles.statusColumn}>
       <View style={styles.status}>
-        <Icon name="map" size={18} color={colors.gold} />
+        <Icon name="map" size={18} color={colors.accent} />
         <AppText variant="small" style={styles.flex}>
           {count
             ? `${count} campus ${count === 1 ? 'place' : 'places'}${walkways ? ' and walkways' : ''} saved on your phone, ${new Date(data.fetchedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}.`

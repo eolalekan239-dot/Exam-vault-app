@@ -51,7 +51,7 @@ export function AttachGrid({ options, onPick, active, disabled }: { options: Att
             accessibilityState={{ selected: on, disabled }}
             style={[styles.tile, on && styles.tileOn, disabled && styles.dim]}>
             <View style={[styles.icon, on && styles.iconOn]}>
-              <Icon name={info.icon} size={20} color={on ? colors.onGold : colors.gold} />
+              <Icon name={info.icon} size={20} color={on ? colors.onAccent : colors.accent} />
             </View>
             <AppText variant="caption" color={colors.text} numberOfLines={2} style={styles.label}>
               {info.label}
@@ -90,10 +90,10 @@ const useStyles = createStyles((c) => ({
     borderColor: c.border,
     backgroundColor: c.surface,
   },
-  tileOn: { borderColor: c.goldFill, backgroundColor: c.goldSoft },
+  tileOn: { borderColor: c.accentFill, backgroundColor: c.accentSoft },
   dim: { opacity: 0.5 },
-  icon: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: c.goldSoft },
-  iconOn: { backgroundColor: c.gold },
+  icon: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accentSoft },
+  iconOn: { backgroundColor: c.accent },
   label: { textAlign: 'center', fontWeight: '600' },
   status: { gap: Spacing.sm },
 }));

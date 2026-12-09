@@ -8,7 +8,7 @@ import { PressableScale } from '@/components/pressable-scale';
 import { Screen, StackHeader } from '@/components/screen';
 import { Segmented } from '@/components/segmented';
 import { AppText } from '@/components/text';
-import { Badge, Card, Chip, EmptyState, GhostButton, GoldButton, SectionHeader, TextField } from '@/components/ui';
+import { Badge, Card, Chip, EmptyState, GhostButton, PrimaryButton, SectionHeader, TextField } from '@/components/ui';
 import { Motion, Radius, Spacing } from '@/constants/theme';
 import { getInstitution } from '@/data/institutions';
 import { activeSchoolIdOf } from '@/hooks/use-active-school';
@@ -125,7 +125,7 @@ export default function CgpaScreen() {
         <Animated.View layout={expandLayout(level)}>
           <Card>
             <View style={styles.semesterHead}>
-              <Icon name="sync" size={20} color={colors.gold} />
+              <Icon name="sync" size={20} color={colors.accent} />
               <View style={styles.flex}>
                 <AppText variant="bodyStrong">{canImport ? `${snapshot?.courses.length} courses from your ${school.acronym} portal` : `Fill this in from your ${school.acronym} portal`}</AppText>
                 <AppText variant="small">
@@ -188,7 +188,7 @@ function SemesterCard({
             {totals.units} units · {semester.courses.length} {semester.courses.length === 1 ? 'course' : 'courses'}
           </AppText>
         </View>
-        <Badge label={`GPA ${formatGpa(totals.gpa)}`} tone={totals.units ? 'gold' : 'muted'} />
+        <Badge label={`GPA ${formatGpa(totals.gpa)}`} tone={totals.units ? 'accent' : 'muted'} />
         <PressableScale
           hitSlop={8}
           accessibilityLabel={`Delete ${semester.name}`}
@@ -214,7 +214,7 @@ function SemesterCard({
             accessibilityLabel={course.grade ? `${course.code} grade ${course.grade}. Change grade` : `Set a grade for ${course.code}`}
             hitSlop={6}
             style={[styles.gradePill, !course.grade ? styles.gradeEmpty : !valid.includes(course.grade) && styles.gradeInvalid]}>
-            <AppText variant="smallStrong" color={!course.grade ? colors.textMuted : valid.includes(course.grade) ? colors.gold : colors.danger}>
+            <AppText variant="smallStrong" color={!course.grade ? colors.textMuted : valid.includes(course.grade) ? colors.accent : colors.danger}>
               {course.grade || 'Grade'}
             </AppText>
           </PressableScale>
@@ -273,8 +273,8 @@ function SemesterCard({
       ) : (
         <Animated.View layout={expandLayout(level)}>
           <PressableScale onPress={onToggle} accessibilityLabel={`Add a course to ${semester.name}`} style={styles.addRow}>
-            <Icon name="plus" size={16} color={colors.gold} />
-            <AppText variant="smallStrong" color={colors.gold}>
+            <Icon name="plus" size={16} color={colors.accent} />
+            <AppText variant="smallStrong" color={colors.accent}>
               Add course
             </AppText>
           </PressableScale>
@@ -330,7 +330,7 @@ function AddCourseForm({
       </AppText>
       <View style={styles.formButtons}>
         <GhostButton label="Done" onPress={onClose} style={styles.flex} />
-        <GoldButton
+        <PrimaryButton
           label="Add"
           icon="plus"
           style={styles.flex}
@@ -417,7 +417,7 @@ const useStyles = createStyles((c) => ({
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: Radius.pill,
-    backgroundColor: c.goldSoft,
+    backgroundColor: c.accentSoft,
     alignItems: 'center',
   },
   gradeInvalid: { backgroundColor: c.dangerSoft },

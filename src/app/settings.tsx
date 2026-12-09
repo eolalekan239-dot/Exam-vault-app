@@ -227,7 +227,7 @@ export default function SettingsScreen() {
                 haptic.select();
                 dispatch({ type: 'dataSaver', value });
               }}
-              trackColor={{ true: colors.goldFill, false: colors.surfaceRaised }}
+              trackColor={{ true: colors.accentFill, false: colors.surfaceRaised }}
               thumbColor="#FFFFFF"
               accessibilityLabel="Data saver"
             />
@@ -313,7 +313,7 @@ function AppearanceOption({
                 <View style={[styles.previewLine, { backgroundColor: p.textMuted, width: '45%' }]} />
               </View>
               <View style={[styles.previewBar, { backgroundColor: '#0B1628' }]}>
-                <View style={[styles.previewDot, { backgroundColor: Palettes.dark.gold }]} />
+                <View style={[styles.previewDot, { backgroundColor: Palettes.dark.accent }]} />
               </View>
             </View>
           );
@@ -344,7 +344,7 @@ const useStyles = createStyles((c) => ({
     borderColor: c.border,
     boxShadow: c.shadowCard,
   },
-  appearanceSelected: { borderColor: c.goldFill },
+  appearanceSelected: { borderColor: c.accentFill },
   preview: {
     flexDirection: 'row',
     width: '100%',

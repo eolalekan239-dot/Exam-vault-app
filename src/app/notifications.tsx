@@ -6,7 +6,7 @@ import { Icon, type IconName } from '@/components/icon';
 import { Reveal } from '@/components/motion';
 import { Screen, StackHeader } from '@/components/screen';
 import { AppText } from '@/components/text';
-import { Card, Chip, GhostButton, GoldButton, IconBadge, SectionHeader } from '@/components/ui';
+import { Card, Chip, GhostButton, PrimaryButton, IconBadge, SectionHeader } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useActiveSchool } from '@/hooks/use-active-school';
 import { useNotificationPermission } from '@/hooks/use-notification-permission';
@@ -62,7 +62,7 @@ export default function NotificationsScreen() {
       {!NOTIFICATIONS_AVAILABLE ? (
         <Card style={styles.card}>
           <View style={styles.row}>
-            <Icon name="info" size={18} color={colors.gold} />
+            <Icon name="info" size={18} color={colors.accent} />
             <AppText variant="bodyStrong" style={styles.flex}>
               Reminders ring in the phone app
             </AppText>
@@ -78,7 +78,7 @@ export default function NotificationsScreen() {
                 ? 'Your phone is blocking ExamVault notifications. Turn them on in the phone’s settings to get reminders and school news.'
                 : 'Allow notifications to get class reminders, exam and deadline alerts, reading alarms and school news.'}
             </AppText>
-            <GoldButton
+            <PrimaryButton
               label={permission.state === 'denied' ? 'Open phone settings' : 'Allow notifications'}
               icon="bell"
               onPress={async () => {
@@ -199,7 +199,7 @@ function SwitchRow({ icon, title, body, value, onChange }: { icon: IconName; tit
       <Switch
         value={value}
         onValueChange={onChange}
-        trackColor={{ true: colors.goldFill, false: colors.surfaceRaised }}
+        trackColor={{ true: colors.accentFill, false: colors.surfaceRaised }}
         thumbColor="#FFFFFF"
         accessibilityLabel={title}
       />

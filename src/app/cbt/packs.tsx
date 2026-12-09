@@ -8,7 +8,7 @@ import { Reveal } from '@/components/motion';
 import { PressableScale } from '@/components/pressable-scale';
 import { Screen, StackHeader } from '@/components/screen';
 import { AppText } from '@/components/text';
-import { Badge, Card, Chip, GhostButton, GoldButton, IconButton, SectionHeader, TextField } from '@/components/ui';
+import { Badge, Card, Chip, GhostButton, PrimaryButton, IconButton, SectionHeader, TextField } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import {
   ALOC_EXAMS,
@@ -231,14 +231,14 @@ export default function PacksScreen() {
                 accessibilityLabel={`Practise ${pack.title}`}
                 hitSlop={6}
                 style={styles.action}>
-                <Icon name="play" size={14} color={colors.gold} />
-                <AppText variant="smallStrong" color={colors.gold}>
+                <Icon name="play" size={14} color={colors.accent} />
+                <AppText variant="smallStrong" color={colors.accent}>
                   Practise
                 </AppText>
               </PressableScale>
               <PressableScale onPress={() => sharePack(pack)} accessibilityLabel={`Share ${pack.title} as a file`} hitSlop={6} style={styles.action}>
-                <Icon name="share" size={14} color={colors.gold} />
-                <AppText variant="smallStrong" color={colors.gold}>
+                <Icon name="share" size={14} color={colors.accent} />
+                <AppText variant="smallStrong" color={colors.accent}>
                   Share file
                 </AppText>
               </PressableScale>
@@ -248,8 +248,8 @@ export default function PacksScreen() {
                   accessibilityLabel={`Publish ${pack.title} to the course storefront`}
                   hitSlop={6}
                   style={styles.action}>
-                  <Icon name="store" size={14} color={colors.gold} />
-                  <AppText variant="smallStrong" color={colors.gold}>
+                  <Icon name="store" size={14} color={colors.accent} />
+                  <AppText variant="smallStrong" color={colors.accent}>
                     Publish
                   </AppText>
                 </PressableScale>
@@ -264,7 +264,7 @@ export default function PacksScreen() {
       <SectionHeader title="Add real past questions" />
       <Card style={styles.card}>
         <View style={styles.row}>
-          <Icon name="download" size={18} color={colors.gold} />
+          <Icon name="download" size={18} color={colors.accent} />
           <AppText variant="heading" style={styles.flex}>
             From ALOC
           </AppText>
@@ -286,7 +286,7 @@ export default function PacksScreen() {
               autoCorrect={false}
               accessibilityLabel="ALOC API key"
             />
-            <GoldButton label="Save key" icon="lock" onPress={saveKey} disabled={!keyText.trim()} />
+            <PrimaryButton label="Save key" icon="lock" onPress={saveKey} disabled={!keyText.trim()} />
             <GhostButton label="Get a key at aloc.com.ng" icon="openExternal" onPress={() => openPortal('https://aloc.com.ng/docs', 'ALOC')} />
           </>
         ) : keySaved ? (
@@ -322,7 +322,7 @@ export default function PacksScreen() {
                 <Chip key={n} label={String(n)} selected={alocCount === n} onPress={() => setAlocCount(n)} />
               ))}
             </View>
-            <GoldButton label={`Download ${alocCount} questions`} icon="download" onPress={downloadAloc} loading={busy === 'aloc'} disabled={!!busy} />
+            <PrimaryButton label={`Download ${alocCount} questions`} icon="download" onPress={downloadAloc} loading={busy === 'aloc'} disabled={!!busy} />
             <GhostButton label="Remove ALOC key" tone="danger" onPress={removeKey} />
           </>
         ) : null}
@@ -330,7 +330,7 @@ export default function PacksScreen() {
 
       <Card style={styles.card}>
         <View style={styles.row}>
-          <Icon name="link" size={18} color={colors.gold} />
+          <Icon name="link" size={18} color={colors.accent} />
           <AppText variant="heading" style={styles.flex}>
             From a link
           </AppText>
@@ -346,18 +346,18 @@ export default function PacksScreen() {
           keyboardType="url"
           accessibilityLabel="Link to a question pack"
         />
-        <GoldButton label="Import from link" icon="download" onPress={importLink} loading={busy === 'link'} disabled={!!busy || !/^https:\/\//i.test(link.trim())} />
+        <PrimaryButton label="Import from link" icon="download" onPress={importLink} loading={busy === 'link'} disabled={!!busy || !/^https:\/\//i.test(link.trim())} />
       </Card>
 
       <Card style={styles.card}>
         <View style={styles.row}>
-          <Icon name="upload" size={18} color={colors.gold} />
+          <Icon name="upload" size={18} color={colors.accent} />
           <AppText variant="heading" style={styles.flex}>
             From a file
           </AppText>
         </View>
         <AppText variant="small">A pack a classmate shared with you (from &quot;Share file&quot;), or any JSON file of questions.</AppText>
-        <GoldButton label="Choose a file" icon="attachment" onPress={importFile} loading={busy === 'file'} disabled={!!busy} />
+        <PrimaryButton label="Choose a file" icon="attachment" onPress={importFile} loading={busy === 'file'} disabled={!!busy} />
       </Card>
 
       <FormatHelp />

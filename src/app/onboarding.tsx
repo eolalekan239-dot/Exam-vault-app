@@ -10,7 +10,7 @@ import { AmbientRipples, Reveal, stepEntering, stepExiting } from '@/components/
 import { PressableScale } from '@/components/pressable-scale';
 import { Backdrop } from '@/components/screen';
 import { AppText } from '@/components/text';
-import { Chip, GoldButton, TextField, Tile } from '@/components/ui';
+import { Chip, PrimaryButton, TextField, Tile } from '@/components/ui';
 import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { STATS, TRACKS } from '@/data/catalog';
 import { categoryForTrack, getInstitution, placeAfterName, placeOf } from '@/data/institutions';
@@ -108,7 +108,7 @@ function Welcome({ onStart }: { onStart: () => void }) {
         <Fact icon="school" text="Uni · Poly · COE · WAEC" />
       </Reveal>
       <Reveal index={3} style={styles.fill}>
-        <GoldButton label="Get started" icon="arrowRight" onPress={onStart} />
+        <PrimaryButton label="Get started" icon="arrowRight" onPress={onStart} />
       </Reveal>
     </View>
   );
@@ -119,7 +119,7 @@ function Fact({ icon, text }: { icon: 'questions' | 'free' | 'school'; text: str
   const colors = useColors();
   return (
     <View style={styles.fact}>
-      <Icon name={icon} size={14} color={colors.gold} />
+      <Icon name={icon} size={14} color={colors.accent} />
       <AppText variant="smallStrong">{text}</AppText>
     </View>
   );
@@ -151,7 +151,7 @@ function AboutYou({ draft, onChange, onNext }: { draft: Profile; onChange: (p: P
     <StepShell
       title="About you"
       body="ExamVault shapes Home and the Feed around you. You can change this later."
-      footer={<GoldButton label="Continue" icon="arrowRight" onPress={onNext} />}>
+      footer={<PrimaryButton label="Continue" icon="arrowRight" onPress={onNext} />}>
       <Reveal index={1} style={styles.row}>
         {roles.map((r) => (
           <Tile key={r.role} icon={r.icon} label={r.label} selected={draft.role === r.role} onPress={() => onChange({ role: r.role })} />
@@ -193,7 +193,7 @@ function TrackStep({
     <StepShell
       title={draft.role === 'lecturer' ? 'Where do you teach?' : 'What are you studying for?'}
       body="Pick the one that fits. Past questions and practice follow it."
-      footer={<GoldButton label={last ? 'Finish' : 'Continue'} icon={last ? 'check' : 'arrowRight'} onPress={onNext} disabled={!draft.track} />}>
+      footer={<PrimaryButton label={last ? 'Finish' : 'Continue'} icon={last ? 'check' : 'arrowRight'} onPress={onNext} disabled={!draft.track} />}>
       {TRACKS.map((t, i) => {
         const selected = draft.track === t.slug;
         return (
@@ -214,7 +214,7 @@ function TrackStep({
                 </AppText>
               </View>
               <View style={[styles.radio, selected && styles.radioOn]}>
-                {selected ? <Icon name="check" size={12} color={colors.onGold} /> : null}
+                {selected ? <Icon name="check" size={12} color={colors.onAccent} /> : null}
               </View>
             </PressableScale>
           </Reveal>
@@ -245,7 +245,7 @@ function SchoolStep({ draft, onChange, onNext }: { draft: Profile; onChange: (p:
     <StepShell
       title="Your school"
       body="School Hub opens your portal, course registration, results and news inside the app."
-      footer={<GoldButton label="Finish" icon="check" onPress={onNext} />}>
+      footer={<PrimaryButton label="Finish" icon="check" onPress={onNext} />}>
       {levels.length ? (
         <Reveal index={1} style={styles.group}>
           <AppText variant="smallStrong">Level</AppText>
@@ -290,7 +290,7 @@ function SchoolStep({ draft, onChange, onNext }: { draft: Profile; onChange: (p:
                 </AppText>
               </View>
               <View style={[styles.radio, selected && styles.radioOn]}>
-                {selected ? <Icon name="check" size={12} color={colors.onGold} /> : null}
+                {selected ? <Icon name="check" size={12} color={colors.onAccent} /> : null}
               </View>
             </PressableScale>
           );
@@ -327,7 +327,7 @@ const useStyles = createStyles((c) => ({
   topButton: { minWidth: 44, height: 40, alignItems: 'center', justifyContent: 'center' },
   dots: { flexDirection: 'row', gap: 6 },
   dot: { width: 18, height: 4, borderRadius: 2, backgroundColor: c.borderStrong },
-  dotOn: { backgroundColor: c.goldFill },
+  dotOn: { backgroundColor: c.accentFill },
   welcome: {
     flex: 1,
     alignItems: 'center',
@@ -377,7 +377,7 @@ const useStyles = createStyles((c) => ({
     borderColor: c.border,
     boxShadow: c.shadowCard,
   },
-  optionSelected: { borderColor: c.goldFill },
+  optionSelected: { borderColor: c.accentFill },
   radio: {
     width: 22,
     height: 22,
@@ -387,5 +387,5 @@ const useStyles = createStyles((c) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  radioOn: { backgroundColor: c.goldFill, borderColor: c.goldFill },
+  radioOn: { backgroundColor: c.accentFill, borderColor: c.accentFill },
 }));

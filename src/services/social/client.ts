@@ -1,0 +1,113 @@
+/**
+ * The Supabase client for campus social, made the first time it's needed and only when the
+ * app has its public settings (see config.ts). The session is kept on the phone, so students
+ * stay signed in between launches.
+ * https://docs.expo.dev/guides/using-supabase/
+ */
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { AppState, Platform } from 'react-native';
+
+import { SOCIAL_CONFIGURED, SUPABASE_KEY, SUPABASE_URL } from '@/services/social/config';
+
+let client: SupabaseClient | null = null;
+
+/** The shared client, or null when campus social isn't set up in this build. */
+export function getSupabase(): SupabaseClient | null {
+  if (!SOCIAL_CONFIGURED) return null;
+  if (client) return client;
+  client = createClient(SUPABASE_URL, SUPABASE_KEY, {
+    auth: {
+      storage: AsyncStorage,
+      autoRefreshToken: true,
+      persistSession: true,
+      // Phones have no address bar to read a sign-in link from.
+      detectSessionInUrl: false,
+    },
+    realtime: { params: { eventsPerSecond: 5 } },
+  });
+  if (Platform.OS !== 'web') {
+    // Refresh the session only while the app is open, as Supabase recommends for mobile.
+    AppState.addEventListener('change', (state) => {
+      if (state === 'active') client?.auth.startAutoRefresh();
+      else client?.auth.stopAutoRefresh();
+    });
+  }
+  return client;
+}
+
+/** The client, or an error the screens can show when campus social isn't set up. */
+export function requireSupabase(): SupabaseClient {
+  const sb = getSupabase();
+  if (!sb) throw new SocialError('not_configured', "Campus social isn't switched on in this version of the app yet.");
+  return sb;
+}
+
+export type SocialErrorKind =
+  | 'not_configured'
+  | 'offline'
+  | 'signed_out'
+  | 'taken'
+  | 'not_allowed'
+  | 'invalid'
+  | 'rate_limited'
+  | 'too_big'
+  | 'upload'
+  | 'unknown';
+
+/** An error with a message a student can act on. */
+export class SocialError extends Error {
+  constructor(
+    readonly kind: SocialErrorKind,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'SocialError';
+  }
+}
+
+type PgError = { code?: string; message?: string; details?: string; hint?: string; status?: number };
+
+/** Turns a Supabase, Postgres or network error into a SocialError with a plain message. */
+export function toSocialError(error: unknown, fallback = 'Something went wrong. Try again.'): SocialError {
+  if (error instanceof SocialError) return error;
+  const e = (error ?? {}) as PgError & { name?: string };
+  const message = String(e.message ?? '');
+  if (/network request failed|failed to fetch|load failed|networkerror|timed? ?out|fetch failed/i.test(message)) {
+    return new SocialError('offline', "You're offline or the connection is weak. Try again when you're back online.");
+  }
+  if (e.code === 'P0001' && (e.hint === 'rate_limited' || /going a little fast/i.test(message))) {
+    return new SocialError('rate_limited', 'You are going a little fast. Wait a moment and try again.');
+  }
+  if (e.code === '23505') {
+    if (/username/i.test(message + (e.details ?? ''))) return new SocialError('taken', 'That username is taken. Try another.');
+    return new SocialError('taken', 'That is already here.');
+  }
+  if (e.code === '23514' || e.code === '22001' || e.code === '22P02') {
+    return new SocialError('invalid', /reply belongs/i.test(message) ? 'That reply belongs to another post.' : 'Some of that isn’t allowed. Check it and try again.');
+  }
+  if (e.code === '42501' || e.status === 401 || e.status === 403 || /row-level security|permission denied/i.test(message)) {
+    if (/can.t comment/i.test(message)) return new SocialError('not_allowed', "You can't comment on this post.");
+    return new SocialError('not_allowed', "You can't do that here.");
+  }
+  if (e.code === 'PGRST301' || /jwt expired|invalid jwt|not authenticated/i.test(message)) {
+    return new SocialError('signed_out', 'Your sign-in expired. Sign in again.');
+  }
+  return new SocialError('unknown', message && message.length < 160 ? message : fallback);
+}
+
+/**
+ * Runs a Supabase query and returns its data as `T`, or throws a SocialError. Callers name the
+ * type: without generated database types, supabase-js guesses that a to-one embed such as
+ * `author:profiles!…(…)` is a list, but the API returns one object.
+ */
+export async function run<T>(query: PromiseLike<{ data: unknown; error: unknown }>, fallback?: string): Promise<T> {
+  let result: { data: unknown; error: unknown };
+  try {
+    result = await query;
+  } catch (error) {
+    throw toSocialError(error, fallback);
+  }
+  if (result.error) throw toSocialError(result.error, fallback);
+  return result.data as T;
+}

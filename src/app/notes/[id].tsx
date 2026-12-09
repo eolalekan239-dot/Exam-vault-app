@@ -286,7 +286,7 @@ function Editor({ initial, course, record }: { initial?: Note; course?: string; 
             ai={false}
             right={
               <View style={styles.actions}>
-                <IconButton icon="sparkles" label="Ask ExamVault AI" color={colors.gold} onPress={ask} size={36} />
+                <IconButton icon="sparkles" label="Ask ExamVault AI" color={colors.accent} onPress={ask} size={36} />
                 {VOICE_AVAILABLE && !draft.audio && !recording ? <IconButton icon="mic" label="Record your voice" onPress={startRecording} size={36} /> : null}
                 <IconButton
                   icon={draft.pinned ? 'bookmarkFill' : 'bookmark'}
@@ -309,7 +309,7 @@ function Editor({ initial, course, record }: { initial?: Note; course?: string; 
               onChangeText={(title) => change({ title })}
               placeholder={draft.audio || recording ? 'Title (optional)' : 'Title'}
               placeholderTextColor={colors.textMuted}
-              selectionColor={colors.gold}
+              selectionColor={colors.accent}
               keyboardAppearance={scheme}
               style={styles.title}
               maxLength={120}
@@ -347,7 +347,7 @@ function Editor({ initial, course, record }: { initial?: Note; course?: string; 
                 )}
                 {writing ? (
                   <View style={styles.writing}>
-                    <ActivityIndicator size="small" color={colors.gold} />
+                    <ActivityIndicator size="small" color={colors.accent} />
                     <AppText variant="small" numberOfLines={3} style={styles.flex}>
                       {writtenSoFar || 'Gemini is writing out your voice note…'}
                     </AppText>
@@ -361,8 +361,8 @@ function Editor({ initial, course, record }: { initial?: Note; course?: string; 
                         accessibilityRole="button"
                         accessibilityLabel={draft.audio.written ? 'Write it out with AI again, at the end of the note' : 'Write it out with AI'}
                         style={styles.writeButton}>
-                        <Icon name="sparkles" size={14} color={colors.gold} />
-                        <AppText variant="smallStrong" color={colors.gold}>
+                        <Icon name="sparkles" size={14} color={colors.accent} />
+                        <AppText variant="smallStrong" color={colors.accent}>
                           {draft.audio.written ? 'Write it out again' : 'Write it out with AI'}
                         </AppText>
                       </PressableScale>
@@ -403,7 +403,7 @@ function Editor({ initial, course, record }: { initial?: Note; course?: string; 
               onChangeText={(body) => change({ body })}
               placeholder={draft.audio ? 'Add notes, or have AI write out the recording…' : 'Start writing…'}
               placeholderTextColor={colors.textMuted}
-              selectionColor={colors.gold}
+              selectionColor={colors.accent}
               keyboardAppearance={scheme}
               style={styles.body}
               multiline
@@ -440,7 +440,7 @@ const useStyles = createStyles((c) => ({
     paddingHorizontal: Spacing.md,
     paddingVertical: 8,
     borderRadius: Radius.pill,
-    backgroundColor: c.goldSoft,
+    backgroundColor: c.accentSoft,
   },
   writing: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   hint: {

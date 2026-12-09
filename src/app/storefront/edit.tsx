@@ -8,7 +8,7 @@ import { PressableScale } from '@/components/pressable-scale';
 import { Screen, StackHeader } from '@/components/screen';
 import { StoreBody } from '@/components/storefront';
 import { AppText } from '@/components/text';
-import { Card, Chip, EmptyState, GhostButton, GoldButton, SectionHeader, TextField } from '@/components/ui';
+import { Card, Chip, EmptyState, GhostButton, PrimaryButton, SectionHeader, TextField } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { useActiveSchool } from '@/hooks/use-active-school';
 import { useStorePublish } from '@/hooks/use-store-publish';
@@ -250,7 +250,7 @@ function Editor({ existing, presetKind, presetPack }: { existing?: StoreItem; pr
                     accessibilityLabel={`${p.title}, ${p.count} questions`}
                     accessibilityState={{ selected }}
                     style={[styles.pack, selected && styles.packSelected]}>
-                    <Icon name={selected ? 'checkCircle' : 'quiz'} size={20} color={selected ? colors.goldFill : colors.textMuted} />
+                    <Icon name={selected ? 'checkCircle' : 'quiz'} size={20} color={selected ? colors.accentFill : colors.textMuted} />
                     <View style={styles.flex}>
                       <AppText variant="bodyStrong" numberOfLines={1}>
                         {p.title}
@@ -342,7 +342,7 @@ function Editor({ existing, presetKind, presetPack }: { existing?: StoreItem; pr
       </View>
 
       <View style={styles.group}>
-        <GoldButton label={existing ? 'Save changes' : 'Publish'} icon="upload" onPress={publish} disabled={!!missing} loading={saving} />
+        <PrimaryButton label={existing ? 'Save changes' : 'Publish'} icon="upload" onPress={publish} disabled={!!missing} loading={saving} />
         {error ? (
           <AppText variant="small" color={colors.danger} style={styles.center}>
             {error}
@@ -377,5 +377,5 @@ const useStyles = createStyles((c) => ({
     borderColor: c.border,
     backgroundColor: c.surface,
   },
-  packSelected: { borderColor: c.goldFill, backgroundColor: c.surfaceRaised },
+  packSelected: { borderColor: c.accentFill, backgroundColor: c.surfaceRaised },
 }));

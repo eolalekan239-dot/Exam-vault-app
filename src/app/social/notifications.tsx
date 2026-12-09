@@ -1,0 +1,175 @@
+import { router } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { View } from 'react-native';
+
+import { Icon } from '@/components/icon';
+import { Reveal, VaultLoader } from '@/components/motion';
+import { PressableScale } from '@/components/pressable-scale';
+import { Screen, StackHeader } from '@/components/screen';
+import { ErrorNote, OfflineNote, openPost, SocialGate, UserAvatar, when } from '@/components/social';
+import { AppText } from '@/components/text';
+import { EmptyState, GhostButton, IconButton, ListRow, SectionHeader } from '@/components/ui';
+import { Radius, Spacing } from '@/constants/theme';
+import { toSocialError } from '@/services/social/client';
+import { clearNotifications, loadNotifications, markAllRead, markRead, notificationText } from '@/services/social/notifications';
+import type { AppNotification } from '@/services/social/types';
+import { useSocial } from '@/store/social-store';
+import { createStyles, useColors } from '@/theme';
+import { confirmAction } from '@/utils/confirm';
+
+/** In-app notifications: likes, comments and replies, live over Supabase Realtime. */
+export default function NotificationsScreen() {
+  const social = useSocial();
+  return (
+    <Screen
+      header={
+        <StackHeader
+          title="Notifications"
+          ai={false}
+          right={
+            social.unread > 0 && social.online ? (
+              <IconButton
+                icon="check"
+                label="Mark all as read"
+                onPress={() => {
+                  markAllRead().catch(() => {});
+                  social.setUnread(0);
+                }}
+                size={38}
+              />
+            ) : undefined
+          }
+        />
+      }>
+      <SocialGate needProfile={false} intro="Sign in to get notified when students like, comment on or reply to your posts.">
+        <NotificationList />
+      </SocialGate>
+      <Reveal index={6}>
+        <SectionHeader title="Also" />
+      </Reveal>
+      <Reveal index={7} style={{ gap: Spacing.md }}>
+        <ListRow icon="calendar" title="Reminder settings" subtitle="Class reminders, reading alarms, study time and school news alerts" onPress={() => router.push('/notifications')} />
+        <ListRow icon="feed" title="Campus feed" subtitle="Posts from your school and every school" onPress={() => router.navigate({ pathname: '/feed', params: { tab: 'campus' } })} />
+      </Reveal>
+    </Screen>
+  );
+}
+
+function NotificationList() {
+  const styles = useStyles();
+  const colors = useColors();
+  const social = useSocial();
+  const [items, setItems] = useState<AppNotification[] | null>(null);
+  const [offline, setOffline] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
+
+  // Reloads when a notification arrives (the provider listens to Realtime) or on request.
+  const version = social.notificationsVersion;
+  useEffect(() => {
+    let alive = true;
+    loadNotifications()
+      .then((result) => {
+        if (!alive) return;
+        setItems(result.items);
+        setOffline(result.offline);
+        setError(null);
+      })
+      .catch((e: unknown) => {
+        if (alive) setError(toSocialError(e).message);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [version, reload]);
+
+  const open = (item: AppNotification) => {
+    if (!item.read_at) {
+      setItems((list) => list?.map((n) => (n.id === item.id ? { ...n, read_at: new Date().toISOString() } : n)) ?? null);
+      social.setUnread(Math.max(0, social.unread - 1));
+      markRead(item.id).catch(() => {});
+    }
+    if (item.post_id) openPost(item.post_id);
+  };
+
+  const clear = async () => {
+    if (!(await confirmAction('Clear all notifications?', 'They are removed from every phone you use.', 'Clear'))) return;
+    try {
+      await clearNotifications();
+      setItems([]);
+      social.setUnread(0);
+    } catch (e) {
+      setError(toSocialError(e).message);
+    }
+  };
+
+  if (!items && !error) return <VaultLoader label="Loading notifications…" />;
+
+  return (
+    <>
+      {offline ? <OfflineNote /> : null}
+      {error ? <ErrorNote message={error} onRetry={() => setReload((n) => n + 1)} /> : null}
+      {items && items.length === 0 ? (
+        <EmptyState icon="bell" title="Nothing yet" body="When students like, comment on or reply to your posts, it shows up here and on the bell." />
+      ) : null}
+      {items?.map((item, i) => {
+        const unread = !item.read_at;
+        const name = item.actor?.display_name || item.actor?.username || 'ExamVault';
+        return (
+          <Reveal key={item.id} index={Math.min(i, 8)}>
+            <PressableScale highlight onPress={() => open(item)} accessibilityLabel={notificationText(item)} style={[styles.row, unread && styles.rowUnread]}>
+              <View>
+                <UserAvatar url={item.actor?.avatar_url} name={name} size={42} />
+                <View style={styles.kind}>
+                  <Icon name={item.type === 'like' ? 'heartFill' : 'quote'} size={11} color={item.type === 'like' ? colors.notification : colors.electric} />
+                </View>
+              </View>
+              <View style={styles.flex}>
+                <AppText variant={unread ? 'bodyStrong' : 'body'} numberOfLines={2}>
+                  {notificationText(item)}
+                </AppText>
+                {item.body ? (
+                  <AppText variant="small" numberOfLines={2}>
+                    “{item.body}”
+                  </AppText>
+                ) : null}
+                <AppText variant="small">{when(item.created_at)}</AppText>
+              </View>
+              {unread ? <View style={styles.dot} accessibilityLabel="Unread" /> : null}
+            </PressableScale>
+          </Reveal>
+        );
+      })}
+      {items && items.length > 0 ? <GhostButton label="Clear all" icon="trash" onPress={clear} /> : null}
+    </>
+  );
+}
+
+const useStyles = createStyles((c) => ({
+  flex: { flex: 1, gap: 2 },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    padding: Spacing.md,
+    borderRadius: Radius.lg,
+    backgroundColor: c.surface,
+    borderWidth: 1,
+    borderColor: c.border,
+  },
+  rowUnread: { borderColor: c.electric, backgroundColor: c.surfaceRaised },
+  kind: {
+    position: 'absolute',
+    right: -2,
+    bottom: -2,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: c.surface,
+    borderWidth: 1,
+    borderColor: c.border,
+  },
+  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: c.notification },
+}));

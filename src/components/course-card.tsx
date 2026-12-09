@@ -96,7 +96,7 @@ function CarouselCard({ course, index, x }: { course: Course; index: number; x: 
             </AppText>
           </View>
           <View style={[styles.check, done && styles.checkDone]}>
-            <Icon name="check" size={13} color={done ? colors.onGold : colors.textMuted} />
+            <Icon name="check" size={13} color={done ? colors.onAccent : colors.textMuted} />
           </View>
         </View>
       </PressableScale>
@@ -167,7 +167,7 @@ const useStyles = createStyles((c) => ({
     borderWidth: 1,
     borderColor: c.borderStrong,
   },
-  checkDone: { backgroundColor: c.goldFill, borderColor: c.goldFill },
+  checkDone: { backgroundColor: c.accentFill, borderColor: c.accentFill },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -183,7 +183,7 @@ const useStyles = createStyles((c) => ({
     minHeight: 48,
     borderRadius: Radius.sm,
     borderWidth: 1,
-    borderColor: c.goldFill,
+    borderColor: c.accentFill,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 4,

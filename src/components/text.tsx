@@ -11,7 +11,7 @@ const useVariants = createStyles((c) => ({
   bodyStrong: { fontSize: 15, lineHeight: 22, fontWeight: 600, color: c.text },
   small: { fontSize: 13, lineHeight: 18, fontWeight: 400, color: c.textSecondary },
   smallStrong: { fontSize: 13, lineHeight: 18, fontWeight: 600, color: c.text },
-  caption: { fontSize: 11, lineHeight: 14, fontWeight: 700, color: c.gold, letterSpacing: 1.4, textTransform: 'uppercase' },
+  caption: { fontSize: 11, lineHeight: 14, fontWeight: 700, color: c.accent, letterSpacing: 1.4, textTransform: 'uppercase' },
   mono: { fontSize: 13, lineHeight: 19, fontFamily: Fonts.mono, color: c.formula },
 }));
 

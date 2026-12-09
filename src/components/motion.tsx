@@ -77,7 +77,7 @@ export function Reveal({ index = 0, children, style }: { index?: number; childre
   );
 }
 
-/** Gold progress bar that eases to its new value. */
+/** Accent progress bar that eases to its new value. */
 export function ProgressBar({
   value,
   height = 6,
@@ -140,7 +140,7 @@ export function ScoreRing({
           cx={size / 2}
           cy={size / 2}
           r={radius}
-          stroke={colors.goldFill}
+          stroke={colors.accentFill}
           strokeWidth={stroke}
           fill="none"
           strokeLinecap="round"
@@ -185,7 +185,7 @@ export function AmbientRipples({ color, size = 220, centered }: { color?: string
   const colors = useColors();
   const styles = useStyles();
   const level = useMotion();
-  const ring = color ?? colors.goldLight;
+  const ring = color ?? colors.accentLight;
   return (
     <View
       pointerEvents="none"
@@ -220,7 +220,7 @@ function Ring({ delay, color, size }: { delay: number; color: string; size: numb
 }
 
 /**
- * Card that shows a gold ripple where it is touched, on top of the press-scale effect.
+ * Card that shows a soft accent ripple where it is touched, on top of the press-scale effect.
  * The ripple is skipped on lite and reduced motion.
  */
 export function TouchRippleCard({
@@ -302,11 +302,11 @@ export function useShake() {
 
 const useStyles = createStyles((c) => ({
   track: { backgroundColor: c.surfaceRaised, overflow: 'hidden', width: '100%' },
-  fill: { height: '100%', backgroundColor: c.goldFill },
+  fill: { height: '100%', backgroundColor: c.accentFill },
   loader: { alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 },
   ripples: { position: 'absolute', left: '72%', top: '40%' },
   ripplesCentered: { left: '50%', top: '50%' },
   ring: { borderWidth: 1.5 },
   touchCard: { overflow: 'hidden' },
-  touchRipple: { position: 'absolute', backgroundColor: c.goldLight },
+  touchRipple: { position: 'absolute', backgroundColor: c.accentLight },
 }));

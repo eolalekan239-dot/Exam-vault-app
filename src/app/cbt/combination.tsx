@@ -7,7 +7,7 @@ import { Reveal } from '@/components/motion';
 import { PressableScale } from '@/components/pressable-scale';
 import { Screen, StackHeader } from '@/components/screen';
 import { AppText } from '@/components/text';
-import { Badge, Card, Chip, GhostButton, GoldButton, SectionHeader, TextField } from '@/components/ui';
+import { Badge, Card, Chip, GhostButton, PrimaryButton, SectionHeader, TextField } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { SUBJECTS } from '@/services/questionBank';
 import { createStyles, useColors } from '@/theme';
@@ -66,7 +66,7 @@ export default function CombinationScreen() {
                 {course.name}
               </AppText>
               <PressableScale onPress={() => setCourseId(undefined)} hitSlop={8} accessibilityLabel="Choose another course">
-                <AppText variant="smallStrong" color={colors.gold}>
+                <AppText variant="smallStrong" color={colors.accent}>
                   Change
                 </AppText>
               </PressableScale>
@@ -109,7 +109,7 @@ export default function CombinationScreen() {
               <AppText variant="small">None of the courses listed here. Check the courses you want in the JAMB brochure.</AppText>
             )}
             {inBank.length === 3 ? (
-              <GoldButton
+              <PrimaryButton
                 label="Practise these in the UTME simulator"
                 icon="timer"
                 onPress={() => router.push({ pathname: '/cbt/exam', params: { mode: 'exam', subjects: ['english', ...picked].join(',') } })}
@@ -170,6 +170,6 @@ const useStyles = createStyles((c) => ({
     borderWidth: 1,
     borderColor: c.border,
   },
-  courseSelected: { borderColor: c.goldFill },
+  courseSelected: { borderColor: c.accentFill },
   note: { flexDirection: 'row', gap: 6, alignItems: 'flex-start' },
 }));

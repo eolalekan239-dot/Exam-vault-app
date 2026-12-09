@@ -166,7 +166,7 @@ function Result({
           icon={bookmarked ? 'bookmarkFill' : 'bookmark'}
           label={bookmarked ? 'Remove bookmark' : 'Bookmark this question'}
           onPress={onBookmark}
-          color={bookmarked ? colors.gold : undefined}
+          color={bookmarked ? colors.accent : undefined}
           size={34}
         />
       </View>
@@ -181,10 +181,10 @@ function Result({
         </AppText>
       )}
       <PressableScale onPress={onToggle} hitSlop={8} accessibilityLabel={open ? 'Hide the answer' : 'Show the answer'} style={styles.toggle}>
-        <AppText variant="smallStrong" color={colors.gold}>
+        <AppText variant="smallStrong" color={colors.accent}>
           {open ? 'Hide answer' : 'Show answer and solution'}
         </AppText>
-        <Icon name={open ? 'arrowUp' : 'chevronDown'} size={14} color={colors.gold} />
+        <Icon name={open ? 'arrowUp' : 'chevronDown'} size={14} color={colors.accent} />
       </PressableScale>
     </View>
   );

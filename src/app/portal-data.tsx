@@ -5,7 +5,7 @@ import { Icon } from '@/components/icon';
 import { Reveal } from '@/components/motion';
 import { Screen, StackHeader } from '@/components/screen';
 import { AppText } from '@/components/text';
-import { Badge, Card, Divider, EmptyState, GhostButton, GoldButton, ListRow, SectionHeader } from '@/components/ui';
+import { Badge, Card, Divider, EmptyState, GhostButton, PrimaryButton, ListRow, SectionHeader } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { getInstitution } from '@/data/institutions';
 import { activeSchoolIdOf } from '@/hooks/use-active-school';
@@ -68,7 +68,7 @@ export default function PortalDataScreen() {
       <Reveal>
         <Card gradient>
           <View style={styles.head}>
-            <Icon name="sync" size={22} color={colors.gold} />
+            <Icon name="sync" size={22} color={colors.accent} />
             <View style={styles.flex}>
               <AppText variant="heading">{snapshot ? 'Synced from your portal' : 'Bring your portal into ExamVault'}</AppText>
               <AppText variant="small">
@@ -78,7 +78,7 @@ export default function PortalDataScreen() {
               </AppText>
             </View>
           </View>
-          <GoldButton label="Sync Latest Portal Data" icon="sync" onPress={() => syncPortal(school.id)} />
+          <PrimaryButton label="Sync Latest Portal Data" icon="sync" onPress={() => syncPortal(school.id)} />
         </Card>
       </Reveal>
 
@@ -122,7 +122,7 @@ export default function PortalDataScreen() {
               </View>
             ))}
             {units ? (
-              <AppText variant="smallStrong" color={colors.gold}>
+              <AppText variant="smallStrong" color={colors.accent}>
                 {units} units in total
               </AppText>
             ) : null}

@@ -1,5 +1,5 @@
 /**
- * ExamVault design tokens: navy and gold, in a dark and a light palette.
+ * ExamVault design tokens: navy with a clean gray accent, in a dark and a light palette.
  *
  * The app follows the phone's light or dark setting (or the choice in Settings).
  * Brand surfaces (tab bar, hero cards) stay navy in both, like the navy sidebar of a
@@ -21,17 +21,21 @@ const dark = {
   text: '#F3F5FA',
   textSecondary: '#A3B0C8',
   textMuted: '#6E7D99',
-  /** Gold for text and icons on a surface. */
-  gold: '#D8B25B',
-  /** Gold for filled shapes: selected chips, progress, rings, focus borders. */
-  goldFill: '#D8B25B',
-  /** Decorative gold: ripples and glows. */
-  goldLight: '#F2D78E',
-  goldDeep: '#A9822F',
-  goldSoft: 'rgba(216,178,91,0.14)',
-  onGold: '#1A1405',
+  /** Accent gray for text and icons on a surface (silver on navy). */
+  accent: '#C9D1DE',
+  /** Accent for filled shapes: selected chips, progress, rings, focus borders. */
+  accentFill: '#B9C2D0',
+  /** Decorative accent: ripples and glows. */
+  accentLight: '#E8ECF2',
+  accentDeep: '#8792A6',
+  accentSoft: 'rgba(201,209,222,0.12)',
+  /** Text and icons drawn on an accent fill or the accent gradient. */
+  onAccent: '#0B1426',
   /** Formulas and monospaced text. */
-  formula: '#F2D78E',
+  formula: '#D7E0EE',
+  /** Electric blue and white for the edge-lightning glow (splash, AI and loading moments). */
+  electric: '#38B6FF',
+  electricLight: '#BFE9FF',
   success: '#43C984',
   successSoft: 'rgba(67,201,132,0.14)',
   danger: '#F06A6A',
@@ -58,13 +62,15 @@ const light: ThemeColors = {
   text: '#0F1B33',
   textSecondary: '#4A5872',
   textMuted: '#76839C',
-  gold: '#8F6A16',
-  goldFill: '#B8902F',
-  goldLight: '#D8B25B',
-  goldDeep: '#6E5110',
-  goldSoft: 'rgba(196,150,46,0.13)',
-  onGold: '#1A1405',
-  formula: '#6E5110',
+  accent: '#4B5565',
+  accentFill: '#4F5968',
+  accentLight: '#9AA3B2',
+  accentDeep: '#343B47',
+  accentSoft: 'rgba(75,85,101,0.10)',
+  onAccent: '#FFFFFF',
+  formula: '#343B47',
+  electric: '#0A84E0',
+  electricLight: '#7CCBFF',
   success: '#1A9A5B',
   successSoft: 'rgba(26,154,91,0.12)',
   danger: '#D14343',
@@ -82,11 +88,13 @@ export const Palettes: Record<Scheme, ThemeColors> = { light, dark };
 type Stops = readonly [string, string, ...string[]];
 
 const hero: Stops = ['#23406E', '#15284A', '#0F1D36'];
-const gold: Stops = ['#F2D78E', '#D8B25B', '#A9822F'];
+/** Primary buttons: brushed silver on navy, graphite on light backgrounds (each pairs with `onAccent`). */
+const accentDark: Stops = ['#EEF1F6', '#C3CBD8', '#8E99AD'];
+const accentLight: Stops = ['#6B7484', '#4F5968', '#363E4B'];
 
-export const GradientSets: Record<Scheme, { screen: Stops; card: Stops; hero: Stops; gold: Stops }> = {
-  dark: { screen: [dark.backgroundTop, dark.background], card: ['#1C3155', '#132240'], hero, gold },
-  light: { screen: [light.backgroundTop, light.background], card: ['#FFFFFF', '#F6F8FC'], hero, gold },
+export const GradientSets: Record<Scheme, { screen: Stops; card: Stops; hero: Stops; accent: Stops }> = {
+  dark: { screen: [dark.backgroundTop, dark.background], card: ['#1C3155', '#132240'], hero, accent: accentDark },
+  light: { screen: [light.backgroundTop, light.background], card: ['#FFFFFF', '#F6F8FC'], hero, accent: accentLight },
 };
 
 export const Spacing = {
@@ -121,6 +129,9 @@ export const Motion = {
 export const Fonts = {
   mono: Platform.select({ ios: 'Menlo', android: 'monospace', default: 'ui-monospace, Menlo, monospace' }),
 };
+
+/** The opening screen's background; app.json's splash screen and the update reload screen match it. */
+export const SPLASH_BACKGROUND = '#070B16';
 
 export const TAB_BAR_HEIGHT = 64;
 export const MaxContentWidth = 720;

@@ -9,7 +9,7 @@ import { Icon } from '@/components/icon';
 import { readingText, sourceIcon, sourceMeta, TextReader } from '@/components/notebook';
 import { Screen, StackHeader } from '@/components/screen';
 import { AppText } from '@/components/text';
-import { Badge, Card, EmptyState, GhostButton, GoldButton, IconButton, TextField } from '@/components/ui';
+import { Badge, Card, EmptyState, GhostButton, PrimaryButton, IconButton, TextField } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { activeSetup, geminiSetup, useAiConfig } from '@/services/ai/settings';
 import { AI_HEADING, ownVideoNotes, removeSource, saveVideoNotes } from '@/services/notebook/add';
@@ -119,7 +119,7 @@ function SourceReader({ source }: { source: NotebookSource }) {
       {media && video ? <VideoPreview uri={media} /> : null}
       <Card style={styles.card}>
         <View style={styles.row}>
-          <Icon name={sourceIcon(source.format)} size={18} color={colors.gold} />
+          <Icon name={sourceIcon(source.format)} size={18} color={colors.accent} />
           <AppText variant="small" style={styles.flex}>
             {sourceMeta(source)}
           </AppText>
@@ -136,7 +136,7 @@ function SourceReader({ source }: { source: NotebookSource }) {
             {reading ? (
               <>
                 <View style={styles.row}>
-                  <ActivityIndicator color={colors.gold} />
+                  <ActivityIndicator color={colors.accent} />
                   <AppText variant="small" style={styles.flex}>
                     {readingText(read, source.format)}
                   </AppText>
@@ -150,11 +150,11 @@ function SourceReader({ source }: { source: NotebookSource }) {
                     {read.failure.text}
                   </AppText>
                 ) : null}
-                <GoldButton label={read?.phase === 'failed' ? 'Try again' : 'Read it with AI'} icon="sparkles" onPress={readWithAi} />
+                <PrimaryButton label={read?.phase === 'failed' ? 'Try again' : 'Read it with AI'} icon="sparkles" onPress={readWithAi} />
                 <AppText variant="caption">Only Google Gemini reads pictures and scanned pages, so this uses your Gemini key.</AppText>
               </>
             ) : (
-              <GoldButton label="Add a Gemini key to read it" icon="key" onPress={() => router.push('/ai-settings')} />
+              <PrimaryButton label="Add a Gemini key to read it" icon="key" onPress={() => router.push('/ai-settings')} />
             )}
           </View>
         ) : null}
@@ -176,7 +176,7 @@ function SourceReader({ source }: { source: NotebookSource }) {
       {video ? (
         <Card style={styles.card}>
           <View style={styles.row}>
-            <Icon name="sparkles" size={16} color={colors.gold} />
+            <Icon name="sparkles" size={16} color={colors.accent} />
             <AppText variant="bodyStrong" style={styles.flex}>
               {writtenByAi ? 'Written out by AI' : 'Write it out with AI'}
             </AppText>
@@ -184,7 +184,7 @@ function SourceReader({ source }: { source: NotebookSource }) {
           {reading ? (
             <>
               <View style={styles.row}>
-                <ActivityIndicator color={colors.gold} />
+                <ActivityIndicator color={colors.accent} />
                 <AppText variant="small" style={styles.flex}>
                   {readingText(read, source.format)}
                 </AppText>
@@ -205,9 +205,9 @@ function SourceReader({ source }: { source: NotebookSource }) {
                 </AppText>
               ) : null}
               {reader ? (
-                <GoldButton label={read?.phase === 'failed' ? 'Try again' : 'Write it out with AI'} icon="sparkles" onPress={readWithAi} />
+                <PrimaryButton label={read?.phase === 'failed' ? 'Try again' : 'Write it out with AI'} icon="sparkles" onPress={readWithAi} />
               ) : (
-                <GoldButton label="Add a Gemini key to write it out" icon="key" onPress={() => router.push('/ai-settings')} />
+                <PrimaryButton label="Add a Gemini key to write it out" icon="key" onPress={() => router.push('/ai-settings')} />
               )}
               {webTooBig ? (
                 <AppText variant="caption">In the browser, AI writes out videos up to 14 MB. Open ExamVault on your phone for this one.</AppText>
@@ -224,7 +224,7 @@ function SourceReader({ source }: { source: NotebookSource }) {
       {video ? (
         <Card style={styles.card}>
           <View style={styles.row}>
-            <Icon name="pencil" size={16} color={colors.gold} />
+            <Icon name="pencil" size={16} color={colors.accent} />
             <AppText variant="bodyStrong" style={styles.flex}>
               Your notes or transcript
             </AppText>
@@ -239,7 +239,7 @@ function SourceReader({ source }: { source: NotebookSource }) {
             inputStyle={styles.notesInput}
             accessibilityLabel="Your notes on this video"
           />
-          <GoldButton label={ownNotes && !notesChanged ? 'Notes saved' : 'Save notes'} icon="check" disabled={!notesChanged} loading={savingNotes} onPress={saveNotes} />
+          <PrimaryButton label={ownNotes && !notesChanged ? 'Notes saved' : 'Save notes'} icon="check" disabled={!notesChanged} loading={savingNotes} onPress={saveNotes} />
         </Card>
       ) : null}
     </View>
@@ -260,7 +260,7 @@ function SourceReader({ source }: { source: NotebookSource }) {
         <TextReader text="" header={header} findable={false} />
       ) : text === undefined ? (
         <View style={styles.loading}>
-          <ActivityIndicator color={colors.gold} />
+          <ActivityIndicator color={colors.accent} />
         </View>
       ) : text === null ? (
         <TextReader

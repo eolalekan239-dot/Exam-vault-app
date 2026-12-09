@@ -29,7 +29,7 @@ export function QuizOption({
   const colors = useColors();
   const styles = useStyles();
   const tone =
-    state === 'correct' ? colors.success : state === 'wrong' ? colors.danger : state === 'selected' ? colors.gold : null;
+    state === 'correct' ? colors.success : state === 'wrong' ? colors.danger : state === 'selected' ? colors.accent : null;
   const frame = useAnimatedStyle(() => ({
     borderColor: withTiming(tone ?? colors.border, { duration: Motion.base }),
     backgroundColor: withTiming(
@@ -66,8 +66,8 @@ export function QuizOption({
         </AppText>
         <View style={styles.mark}>
           {state === 'selected' || state === 'correct' ? (
-            <Animated.View entering={ZoomIn.duration(Motion.base)} style={[styles.dot, { backgroundColor: tone ?? colors.goldFill }]}>
-              <Icon name="check" size={12} color={colors.onGold} />
+            <Animated.View entering={ZoomIn.duration(Motion.base)} style={[styles.dot, { backgroundColor: tone ?? colors.accentFill }]}>
+              <Icon name="check" size={12} color={colors.onAccent} />
             </Animated.View>
           ) : state === 'wrong' ? (
             <Animated.View entering={ZoomIn.duration(Motion.base)} style={[styles.dot, { backgroundColor: colors.danger }]}>

@@ -7,7 +7,7 @@ import { Icon } from '@/components/icon';
 import { Reveal } from '@/components/motion';
 import { Screen, StackHeader } from '@/components/screen';
 import { AppText } from '@/components/text';
-import { Chip, EmptyState, GoldButton, TextField } from '@/components/ui';
+import { Chip, EmptyState, PrimaryButton, TextField } from '@/components/ui';
 import { Motion, Radius, Spacing } from '@/constants/theme';
 import { findCourseByCode } from '@/data/catalog';
 import { makeId, useStore } from '@/store/app-store';
@@ -159,7 +159,7 @@ export default function CreatePostScreen() {
       </Reveal>
 
       <Reveal index={4}>
-        <GoldButton label="Post" icon="megaphone" onPress={submit} disabled={!valid} />
+        <PrimaryButton label="Post" icon="megaphone" onPress={submit} disabled={!valid} />
       </Reveal>
     </Screen>
   );

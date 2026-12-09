@@ -9,7 +9,7 @@ import { revealEntering, VaultLoader } from '@/components/motion';
 import { PortalView, type PortalNavState, type PortalViewHandle } from '@/components/portal-view';
 import { PressableScale } from '@/components/pressable-scale';
 import { AppText } from '@/components/text';
-import { Chip, GhostButton, GoldButton, IconButton } from '@/components/ui';
+import { Chip, GhostButton, PrimaryButton, IconButton } from '@/components/ui';
 import { Motion, Radius, Spacing } from '@/constants/theme';
 import { getInstitution, schoolForUrl, type Institution } from '@/data/institutions';
 import { allowedHostsFor, buildFillScript, describeAutofill, isAllowedUrl, parseAutofillMessage } from '@/services/autofill';
@@ -350,8 +350,8 @@ export default function PortalScreen() {
           }}
           accessibilityLabel="Close portal and return to ExamVault"
           style={styles.close}>
-          <Icon name="close" size={14} color={colors.onGold} />
-          <AppText variant="smallStrong" color={colors.onGold}>
+          <Icon name="close" size={14} color={colors.onAccent} />
+          <AppText variant="smallStrong" color={colors.onAccent}>
             Close Portal
           </AppText>
         </PressableScale>
@@ -413,14 +413,14 @@ export default function PortalScreen() {
       <View style={styles.flex}>
         {error !== null ? (
           <View style={styles.message}>
-            <Icon name="info" size={36} color={colors.gold} />
+            <Icon name="info" size={36} color={colors.accent} />
             <AppText variant="heading">This page didn&apos;t load</AppText>
             <AppText variant="small" style={styles.center}>
               {describeLoadError(error, nav.url)}{' '}
               {isOfflineError(error) ? 'Check your data or Wi-Fi, then try again.' : 'You can try again, or open it in your browser.'}
             </AppText>
             <View style={styles.actions}>
-              <GoldButton label="Try again" icon="refresh" onPress={tryAgain} />
+              <PrimaryButton label="Try again" icon="refresh" onPress={tryAgain} />
               {hasNext && !isOfflineError(error) ? <GhostButton label="Try another way" icon="arrowRight" onPress={tryNext} /> : null}
               <GhostButton label="Open in browser" icon="openExternal" onPress={openInBrowser} />
             </View>
@@ -456,12 +456,12 @@ export default function PortalScreen() {
                 <View style={styles.actions}>
                   {hasNext ? (
                     <>
-                      <GoldButton label="Try another way" icon="arrowRight" onPress={tryNext} />
+                      <PrimaryButton label="Try another way" icon="arrowRight" onPress={tryNext} />
                       <GhostButton label="Open in browser" icon="openExternal" onPress={openInBrowser} />
                     </>
                   ) : (
                     <>
-                      <GoldButton label="Open in browser" icon="openExternal" onPress={openInBrowser} />
+                      <PrimaryButton label="Open in browser" icon="openExternal" onPress={openInBrowser} />
                       <GhostButton label="Try again" icon="refresh" onPress={tryAgain} />
                     </>
                   )}
@@ -473,7 +473,7 @@ export default function PortalScreen() {
 
         {showHint && school && run.action ? (
           <Animated.View entering={FadeIn.duration(Motion.base)} exiting={FadeOut.duration(Motion.fast)} style={styles.hint}>
-            <Icon name={candidate.kind === 'search' ? 'search' : 'lightbulb'} size={16} color={colors.gold} />
+            <Icon name={candidate.kind === 'search' ? 'search' : 'lightbulb'} size={16} color={colors.accent} />
             <AppText variant="small" color={colors.text} style={styles.flexText}>
               {candidate.kind === 'search'
                 ? `Pick ${school.acronym}'s ${ACTION_INFO[run.action].short.toLowerCase()} page, then tap the bookmark below so it opens straight away next time.`
@@ -481,7 +481,7 @@ export default function PortalScreen() {
             </AppText>
             {candidate.kind === 'guess' && run.candidates[run.candidates.length - 1].kind === 'search' ? (
               <PressableScale onPress={searchInstead} accessibilityLabel="Search the school's site instead" hitSlop={6} style={styles.hintAction}>
-                <AppText variant="smallStrong" color={colors.onGold}>
+                <AppText variant="smallStrong" color={colors.onAccent}>
                   Search
                 </AppText>
               </PressableScale>
@@ -501,8 +501,8 @@ export default function PortalScreen() {
               }}
               accessibilityLabel={`Auto-fill your saved ${school?.acronym ?? ''} login on this page`}
               style={styles.fillPillInner}>
-              <Icon name="autofill" size={16} color={colors.onGold} />
-              <AppText variant="smallStrong" color={colors.onGold}>
+              <Icon name="autofill" size={16} color={colors.onAccent} />
+              <AppText variant="smallStrong" color={colors.onAccent}>
                 Auto-Fill
               </AppText>
             </PressableScale>
@@ -511,12 +511,12 @@ export default function PortalScreen() {
 
         {syncMode && error === null && !opening ? (
           <View style={styles.syncBanner}>
-            <Icon name="sync" size={16} color={colors.gold} />
+            <Icon name="sync" size={16} color={colors.accent} />
             <AppText variant="small" color={colors.text} style={styles.flexText}>
               Sign in, then open your registered courses or profile page. ExamVault copies them when they appear.
             </AppText>
             <PressableScale onPress={() => router.back()} accessibilityLabel="Finish syncing" hitSlop={6} style={styles.hintAction}>
-              <AppText variant="smallStrong" color={colors.onGold}>
+              <AppText variant="smallStrong" color={colors.onAccent}>
                 Done
               </AppText>
             </PressableScale>
@@ -551,7 +551,7 @@ export default function PortalScreen() {
           <IconButton
             icon={isSaved ? 'bookmarkFill' : 'bookmark'}
             label={isSaved ? 'Remove saved page' : 'Save this page for next time'}
-            color={isSaved ? colors.gold : undefined}
+            color={isSaved ? colors.accent : undefined}
             disabled={!canSave && !isSaved}
             onPress={toggleSave}
           />
@@ -593,7 +593,7 @@ const useStyles = createStyles((c) => ({
     paddingHorizontal: 12,
     height: 34,
     borderRadius: Radius.pill,
-    backgroundColor: c.goldFill,
+    backgroundColor: c.accentFill,
   },
   address: { flex: 1, gap: 1 },
   host: { flexDirection: 'row', alignItems: 'center', gap: 4 },
@@ -605,10 +605,10 @@ const useStyles = createStyles((c) => ({
     height: 30,
     justifyContent: 'center',
     borderRadius: Radius.sm,
-    backgroundColor: c.goldSoft,
+    backgroundColor: c.accentSoft,
   },
   progressTrack: { height: 2.5, backgroundColor: c.surface },
-  progress: { height: '100%', backgroundColor: c.goldFill, borderTopRightRadius: 2, borderBottomRightRadius: 2 },
+  progress: { height: '100%', backgroundColor: c.accentFill, borderTopRightRadius: 2, borderBottomRightRadius: 2 },
   loader: {
     position: 'absolute',
     top: 0,
@@ -640,7 +640,7 @@ const useStyles = createStyles((c) => ({
     borderColor: c.borderStrong,
     boxShadow: c.shadowRaised,
   },
-  hintAction: { paddingHorizontal: 12, height: 30, justifyContent: 'center', borderRadius: Radius.pill, backgroundColor: c.goldFill },
+  hintAction: { paddingHorizontal: 12, height: 30, justifyContent: 'center', borderRadius: Radius.pill, backgroundColor: c.accentFill },
   toast: {
     position: 'absolute',
     alignSelf: 'center',
@@ -663,7 +663,7 @@ const useStyles = createStyles((c) => ({
     paddingHorizontal: 14,
     height: 40,
     borderRadius: Radius.pill,
-    backgroundColor: c.goldFill,
+    backgroundColor: c.accentFill,
     boxShadow: c.shadowRaised,
   },
   syncBanner: {

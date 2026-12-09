@@ -142,7 +142,7 @@ function Block({ block, dataSaver }: { block: ArticleBlock; dataSaver: boolean }
     case 'li':
       return (
         <View style={styles.bullet}>
-          <AppText variant="body" color={colors.gold}>
+          <AppText variant="body" color={colors.accent}>
             •
           </AppText>
           <AppText variant="body" selectable style={styles.flex}>
@@ -177,6 +177,6 @@ const useStyles = createStyles((c) => ({
   paragraph: { lineHeight: 24 },
   blockHeading: { marginTop: Spacing.sm },
   bullet: { flexDirection: 'row', gap: Spacing.sm, paddingLeft: Spacing.xs },
-  quote: { borderLeftWidth: 3, borderLeftColor: c.goldFill, paddingLeft: Spacing.md },
+  quote: { borderLeftWidth: 3, borderLeftColor: c.accentFill, paddingLeft: Spacing.md },
   note: { flexDirection: 'row', gap: 6, alignItems: 'flex-start' },
 }));

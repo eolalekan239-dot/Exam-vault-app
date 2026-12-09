@@ -1,7 +1,7 @@
 import { Platform, ScrollView, View } from 'react-native';
 
 import { AppText } from '@/components/text';
-import { Chip, GhostButton, GoldButton, TextField } from '@/components/ui';
+import { Chip, GhostButton, PrimaryButton, TextField } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import type { LiveFix, LocationAccess } from '@/hooks/use-live-location';
 import type { CampusCategory } from '@/store/types';
@@ -116,7 +116,7 @@ export function PlaceForm({
           accessibilityLabel="Note"
         />
       </ScrollView>
-      <GoldButton label={draft.id ? 'Save changes' : 'Save place'} icon="check" disabled={!ready} onPress={onSave} style={styles.save} />
+      <PrimaryButton label={draft.id ? 'Save changes' : 'Save place'} icon="check" disabled={!ready} onPress={onSave} style={styles.save} />
     </>
   );
 }

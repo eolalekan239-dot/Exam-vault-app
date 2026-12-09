@@ -7,7 +7,7 @@ import { Icon } from '@/components/icon';
 import { Reveal, VaultLoader } from '@/components/motion';
 import { Screen, StackHeader } from '@/components/screen';
 import { AppText } from '@/components/text';
-import { Card, Chip, GhostButton, GoldButton, ListRow, SectionHeader, Tile } from '@/components/ui';
+import { Card, Chip, GhostButton, PrimaryButton, ListRow, SectionHeader, Tile } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useQuestionBank } from '@/hooks/use-question-bank';
 import { examPlan, subjectName, SUBJECTS } from '@/services/questionBank';
@@ -64,7 +64,7 @@ export default function CbtHubScreen() {
       <Reveal>
         <Card gradient style={styles.card}>
           <View style={styles.row}>
-            <Icon name="timer" size={20} color={colors.gold} />
+            <Icon name="timer" size={20} color={colors.accent} />
             <AppText variant="title" style={styles.flex}>
               UTME simulator
             </AppText>
@@ -84,7 +84,7 @@ export default function CbtHubScreen() {
                 {plan.total} questions · {duration(plan.minutes)} ·{' '}
                 {['english', ...electives].map((s) => `${subjectShort(s)} ${plan.counts[s]}`).join(', ')}
               </AppText>
-              <GoldButton
+              <PrimaryButton
                 label="Start simulator"
                 icon="play"
                 disabled={plan.total === 0}
@@ -107,7 +107,7 @@ export default function CbtHubScreen() {
       <Reveal index={1}>
         <Card style={styles.card}>
           <View style={styles.row}>
-            <Icon name="quiz" size={20} color={colors.gold} />
+            <Icon name="quiz" size={20} color={colors.accent} />
             <AppText variant="heading" style={styles.flex}>
               Practise a subject
             </AppText>
@@ -152,7 +152,7 @@ export default function CbtHubScreen() {
                 <Chip label="Timed" icon="clock" selected={timed} onPress={() => setTimed(!timed)} />
               </View>
               {pool ? (
-                <GoldButton
+                <PrimaryButton
                   label={`Start ${practiceCount} ${practiceCount === 1 ? 'question' : 'questions'}${timed ? ` · ${duration(paceMinutes(practiceCount))}` : ''}`}
                   icon="play"
                   onPress={() =>

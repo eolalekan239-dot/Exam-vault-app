@@ -8,7 +8,7 @@ import { Reveal } from '@/components/motion';
 import { Screen, StackHeader } from '@/components/screen';
 import { byLine, StatusNote, StoreBody, type Status } from '@/components/storefront';
 import { AppText } from '@/components/text';
-import { Badge, Card, EmptyState, GhostButton, GoldButton, IconBadge, IconButton } from '@/components/ui';
+import { Badge, Card, EmptyState, GhostButton, PrimaryButton, IconBadge, IconButton } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { getInstitution } from '@/data/institutions';
 import { useSaveNote } from '@/hooks/use-save-note';
@@ -90,7 +90,7 @@ function Viewer({ item, added }: { item: StoreItem; added?: string }) {
     else router.replace('/storefront');
   };
 
-  const ShareButton = item.kind === 'pack' ? GhostButton : GoldButton;
+  const ShareButton = item.kind === 'pack' ? GhostButton : PrimaryButton;
 
   return (
     <Screen
@@ -192,7 +192,7 @@ function PackCard({ pack }: { pack?: PackMeta }) {
       </View>
       {preview.map((question, i) => (
         <View key={question.id} style={styles.preview}>
-          <AppText variant="smallStrong" color={colors.gold}>
+          <AppText variant="smallStrong" color={colors.accent}>
             {i + 1}.
           </AppText>
           <AppText variant="small" color={colors.text} numberOfLines={3} style={styles.flex}>
@@ -200,7 +200,7 @@ function PackCard({ pack }: { pack?: PackMeta }) {
           </AppText>
         </View>
       ))}
-      <GoldButton
+      <PrimaryButton
         label="Practise these questions"
         icon="play"
         onPress={() => router.push({ pathname: '/cbt/exam', params: { mode: 'practice', pack: pack.id, subjects: pack.subjects.join(','), count: '40' } })}

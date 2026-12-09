@@ -47,20 +47,20 @@ export const SchoolRow = memo(function SchoolRow({
       accessibilityLabel={`${school.name}, ${school.acronym}, ${placeOf(school)}${mine ? ', your school' : ''}`}
       accessibilityHint="Shows the school's portal links"
       style={[styles.row, mine && styles.rowMine]}>
-      <IconBadge name={CATEGORY_ICON[school.category]} size={40} tone={mine ? 'gold' : 'muted'} />
+      <IconBadge name={CATEGORY_ICON[school.category]} size={40} tone={mine ? 'accent' : 'muted'} />
       <View style={styles.rowText}>
         <AppText variant="bodyStrong" numberOfLines={2}>
           {school.name}
         </AppText>
         <AppText variant="small" numberOfLines={1}>
-          <AppText variant="smallStrong" color={colors.gold}>
+          <AppText variant="smallStrong" color={colors.accent}>
             {school.acronym}
           </AppText>
           {`  ·  ${placeOf(school)} · ${school.ownership}`}
         </AppText>
       </View>
       {mine ? (
-        <Icon name="checkCircle" size={20} color={colors.gold} />
+        <Icon name="checkCircle" size={20} color={colors.accent} />
       ) : (
         <Icon name="chevronRight" size={16} color={colors.textMuted} />
       )}
@@ -70,7 +70,7 @@ export const SchoolRow = memo(function SchoolRow({
 
 /**
  * The school's five actions as round buttons in one row. Each opens the in-app browser
- * on that page; a gold dot marks an action with a page the student saved.
+ * on that page; an accent dot marks an action with a page the student saved.
  */
 export function SchoolQuickActions({ school, saved }: { school: Institution; saved: SavedLinks }) {
   const colors = useColors();
@@ -91,7 +91,7 @@ export function SchoolQuickActions({ school, saved }: { school: Institution; sav
             accessibilityLabel={`${school.acronym} ${info.label}${hasSaved ? ', saved page' : ''}`}
             style={styles.quick}>
             <View style={styles.quickIcon}>
-              <Icon name={info.icon} size={20} color={colors.gold} />
+              <Icon name={info.icon} size={20} color={colors.accent} />
               {hasSaved ? <View style={styles.savedDot} /> : null}
             </View>
             <AppText variant="small" color={colors.text} numberOfLines={2} maxFontSizeMultiplier={1.3} style={styles.quickLabel}>
@@ -117,7 +117,7 @@ const useStyles = createStyles((c) => ({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: c.border,
   },
-  rowMine: { borderColor: c.goldFill, borderWidth: 1 },
+  rowMine: { borderColor: c.accentFill, borderWidth: 1 },
   rowText: { flex: 1, gap: 2 },
   quickRow: { flexDirection: 'row', justifyContent: 'space-between', gap: Spacing.xs },
   quick: { flex: 1, alignItems: 'center', gap: 6, paddingVertical: Spacing.xs },
@@ -127,7 +127,7 @@ const useStyles = createStyles((c) => ({
     borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: c.goldSoft,
+    backgroundColor: c.accentSoft,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: c.borderStrong,
   },
@@ -138,7 +138,7 @@ const useStyles = createStyles((c) => ({
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: c.goldFill,
+    backgroundColor: c.accentFill,
     borderWidth: 2,
     borderColor: c.surface,
   },

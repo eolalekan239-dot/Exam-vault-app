@@ -9,7 +9,7 @@ import { OutputRow, SourceRow } from '@/components/notebook';
 import { PressableScale } from '@/components/pressable-scale';
 import { Screen, StackHeader } from '@/components/screen';
 import { AppText } from '@/components/text';
-import { Card, EmptyState, GhostButton, GoldButton, IconButton, SectionHeader, TextField } from '@/components/ui';
+import { Card, EmptyState, GhostButton, PrimaryButton, IconButton, SectionHeader, TextField } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { useNotebookAdder, type PickFrom } from '@/hooks/use-notebook-adder';
 import { useNow } from '@/hooks/use-now';
@@ -210,7 +210,7 @@ function NotebookMode({ notebook }: { notebook: Notebook }) {
   const addCard = (
     <Card style={styles.card}>
       <View style={styles.row}>
-        <Icon name="plus" size={16} color={colors.gold} />
+        <Icon name="plus" size={16} color={colors.accent} />
         <AppText variant="bodyStrong" style={styles.flex}>
           {sources.length ? 'Add more' : 'Add to this notebook'}
         </AppText>
@@ -238,7 +238,7 @@ function NotebookMode({ notebook }: { notebook: Notebook }) {
             autoFocus={askedForm === 'link'}
             accessibilityLabel="Website link"
           />
-          <GoldButton label="Add link" icon="plus" disabled={!link.trim()} loading={adder.busy === 'Fetching the page…'} onPress={submitLink} />
+          <PrimaryButton label="Add link" icon="plus" disabled={!link.trim()} loading={adder.busy === 'Fetching the page…'} onPress={submitLink} />
           <AppText variant="caption">
             The page is fetched by this phone. If it can&apos;t be read that way, its link goes to the r.jina.ai reader service, which fetches the text. Google Docs,
             Sheets and Slides work when anyone with the link can open them.
@@ -257,12 +257,12 @@ function NotebookMode({ notebook }: { notebook: Notebook }) {
             inputStyle={styles.pasteInput}
             accessibilityLabel="Text to add"
           />
-          <GoldButton label="Add text" icon="plus" disabled={!pasteText.trim()} onPress={submitText} />
+          <PrimaryButton label="Add text" icon="plus" disabled={!pasteText.trim()} onPress={submitText} />
         </View>
       ) : null}
       {adder.busy ? (
         <View style={styles.row}>
-          <ActivityIndicator color={colors.gold} />
+          <ActivityIndicator color={colors.accent} />
           <AppText variant="small" style={styles.flex}>
             {adder.busy}
           </AppText>
@@ -309,7 +309,7 @@ function NotebookMode({ notebook }: { notebook: Notebook }) {
               }}
               style={styles.flex}
             />
-            <GoldButton label="Save name" icon="check" disabled={!cleanTitle(name)} onPress={saveName} style={styles.flex} />
+            <PrimaryButton label="Save name" icon="check" disabled={!cleanTitle(name)} onPress={saveName} style={styles.flex} />
           </View>
         </Card>
       ) : null}
@@ -319,7 +319,7 @@ function NotebookMode({ notebook }: { notebook: Notebook }) {
       <Reveal index={1}>
         <Card gradient style={styles.card}>
           <View style={styles.row}>
-            <Icon name="sparkles" size={16} color={colors.gold} />
+            <Icon name="sparkles" size={16} color={colors.accent} />
             <AppText variant="bodyStrong" style={styles.flex}>
               Study this notebook with AI
             </AppText>
@@ -337,7 +337,7 @@ function NotebookMode({ notebook }: { notebook: Notebook }) {
           ) : (
             <View style={styles.form}>
               <AppText variant="small">Turn on ExamVault AI to use these: add a free Google Gemini key (or a Pollinations key) in AI settings.</AppText>
-              <GoldButton label="Open AI settings" icon="settings" onPress={() => router.push('/ai-settings')} />
+              <PrimaryButton label="Open AI settings" icon="settings" onPress={() => router.push('/ai-settings')} />
             </View>
           )}
           <View style={styles.tools}>
@@ -349,7 +349,7 @@ function NotebookMode({ notebook }: { notebook: Notebook }) {
                 accessibilityLabel={`${ACTION_INFO[action].label}. ${ACTION_INFO[action].blurb}`}
                 accessibilityState={{ disabled: toolsOff }}
                 style={[styles.tool, toolsOff && styles.toolOff]}>
-                <Icon name={ACTION_INFO[action].icon} size={22} color={toolsOff ? colors.textMuted : colors.gold} />
+                <Icon name={ACTION_INFO[action].icon} size={22} color={toolsOff ? colors.textMuted : colors.accent} />
                 <AppText variant="smallStrong" numberOfLines={2}>
                   {ACTION_INFO[action].label}
                 </AppText>
@@ -372,7 +372,7 @@ function NotebookMode({ notebook }: { notebook: Notebook }) {
             right={
               question.trim() ? (
                 <PressableScale onPress={() => run('ask')} accessibilityLabel="Ask" hitSlop={8}>
-                  <Icon name="send" size={20} color={colors.gold} />
+                  <Icon name="send" size={20} color={colors.accent} />
                 </PressableScale>
               ) : null
             }
@@ -399,7 +399,7 @@ function NotebookMode({ notebook }: { notebook: Notebook }) {
           onPress={() => router.push({ pathname: '/notebook/run', params: { run: r.id } })}
           accessibilityLabel={`${ACTION_INFO[r.action].working} Open`}
           style={styles.running}>
-          <ActivityIndicator color={colors.gold} />
+          <ActivityIndicator color={colors.accent} />
           <View style={styles.flex}>
             <AppText variant="bodyStrong" numberOfLines={1}>
               {ACTION_INFO[r.action].working}
@@ -475,8 +475,8 @@ const useStyles = createStyles((c) => ({
     padding: Spacing.md,
     borderRadius: Radius.lg,
     borderWidth: 1,
-    borderColor: c.goldFill,
-    backgroundColor: c.goldSoft,
+    borderColor: c.accentFill,
+    backgroundColor: c.accentSoft,
   },
   toolOff: { borderColor: c.border, backgroundColor: c.surface, opacity: 0.7 },
   running: {
@@ -486,8 +486,8 @@ const useStyles = createStyles((c) => ({
     padding: Spacing.md,
     borderRadius: Radius.lg,
     borderWidth: 1,
-    borderColor: c.goldFill,
-    backgroundColor: c.goldSoft,
+    borderColor: c.accentFill,
+    backgroundColor: c.accentSoft,
   },
   group: { gap: Spacing.sm },
   groupTitle: { textTransform: 'uppercase', letterSpacing: 0.6, marginTop: Spacing.xs },

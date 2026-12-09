@@ -2,7 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle } from 'react';
 import { View } from 'react-native';
 
 import { AppText } from '@/components/text';
-import { Card, GoldButton } from '@/components/ui';
+import { Card, PrimaryButton } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { createStyles } from '@/theme';
 import { hostOf } from '@/utils/portal';
@@ -43,7 +43,7 @@ export const PortalView = forwardRef<PortalViewHandle, Props>(function PortalVie
         <AppText variant="small">
           On the phone app this page opens right here. In a web browser it opens in a new tab.
         </AppText>
-        <GoldButton label="Open in a new tab" icon="openExternal" onPress={() => window.open(url, '_blank', 'noopener')} />
+        <PrimaryButton label="Open in a new tab" icon="openExternal" onPress={() => window.open(url, '_blank', 'noopener')} />
       </Card>
     </View>
   );

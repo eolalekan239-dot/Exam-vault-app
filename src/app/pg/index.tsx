@@ -124,7 +124,7 @@ function Bullet({ text }: { text: string }) {
   const colors = useColors();
   return (
     <View style={styles.bullet}>
-      <Icon name="check" size={14} color={colors.gold} />
+      <Icon name="check" size={14} color={colors.accent} />
       <AppText variant="small" style={styles.flex}>
         {text}
       </AppText>

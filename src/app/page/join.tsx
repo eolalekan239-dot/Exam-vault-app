@@ -7,7 +7,7 @@ import { Icon } from '@/components/icon';
 import { Reveal, useShake } from '@/components/motion';
 import { Screen, StackHeader } from '@/components/screen';
 import { AppText } from '@/components/text';
-import { GoldButton, IconBadge } from '@/components/ui';
+import { PrimaryButton, IconBadge } from '@/components/ui';
 import { Motion, Radius, Spacing } from '@/constants/theme';
 import { useStore } from '@/store/app-store';
 import { createStyles, useColors, useScheme } from '@/theme';
@@ -74,13 +74,13 @@ export default function JoinPageScreen() {
       ) : null}
 
       <Reveal index={2}>
-        <GoldButton label="Join page" icon="arrowRight" onPress={join} disabled={code.length < LENGTH} />
+        <PrimaryButton label="Join page" icon="arrowRight" onPress={join} disabled={code.length < LENGTH} />
       </Reveal>
     </Screen>
   );
 }
 
-/** Six boxes that fill as the code is typed; the active box has a gold border. */
+/** Six boxes that fill as the code is typed; the active box has an accent border. */
 function CodeInput({
   value,
   invalid,
@@ -152,7 +152,7 @@ const useStyles = createStyles((c) => ({
     boxShadow: c.shadowCard,
   },
   cellFilled: { borderColor: c.borderStrong },
-  cellActive: { borderColor: c.goldFill },
+  cellActive: { borderColor: c.accentFill },
   cellInvalid: { borderColor: c.danger },
   cellChar: { fontSize: 24, fontWeight: 700, color: c.text },
   hiddenInput: { position: 'absolute', opacity: 0, width: 1, height: 1 },

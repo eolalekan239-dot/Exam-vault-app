@@ -85,7 +85,7 @@ export default function AiSettingsScreen() {
               accessibilityLabel={`${info.name}. ${keys[id] ? 'Key saved.' : 'No key yet.'}`}
               style={[styles.provider, selected && styles.providerOn]}>
               <View style={styles.providerHead}>
-                <Icon name={selected ? 'checkCircle' : id === 'gemini' ? 'sparkles' : 'bolt'} size={20} color={selected ? colors.gold : colors.textMuted} />
+                <Icon name={selected ? 'checkCircle' : id === 'gemini' ? 'sparkles' : 'bolt'} size={20} color={selected ? colors.accent : colors.textMuted} />
                 <AppText variant="bodyStrong" style={styles.flex}>
                   {info.name}
                 </AppText>
@@ -113,7 +113,7 @@ export default function AiSettingsScreen() {
               accessibilityState={{ selected }}
               accessibilityLabel={model.label}
               style={[styles.model, selected && styles.modelOn]}>
-              <Icon name={selected ? 'checkCircle' : 'sparkles'} size={18} color={selected ? colors.gold : colors.textMuted} />
+              <Icon name={selected ? 'checkCircle' : 'sparkles'} size={18} color={selected ? colors.accent : colors.textMuted} />
               <View style={styles.flex}>
                 <AppText variant="bodyStrong">{model.label}</AppText>
                 <AppText variant="small" numberOfLines={2}>
@@ -132,7 +132,7 @@ export default function AiSettingsScreen() {
         ) : null}
         {loadingModels ? (
           <View style={styles.loading}>
-            <ActivityIndicator color={colors.gold} />
+            <ActivityIndicator color={colors.accent} />
             <AppText variant="small">Loading models…</AppText>
           </View>
         ) : all?.provider === provider ? (
@@ -176,9 +176,9 @@ const useStyles = createStyles((c) => ({
     backgroundColor: c.surface,
     alignItems: 'flex-start',
   },
-  providerOn: { borderColor: c.goldFill, backgroundColor: c.goldSoft },
+  providerOn: { borderColor: c.accentFill, backgroundColor: c.accentSoft },
   providerHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   model: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, padding: Spacing.sm, borderRadius: Radius.md },
-  modelOn: { backgroundColor: c.goldSoft },
+  modelOn: { backgroundColor: c.accentSoft },
   loading: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
 }));

@@ -7,7 +7,7 @@ import { QuizOption, type OptionState } from '@/components/quiz-option';
 import { RemoteImage } from '@/components/remote-image';
 import { Sheet } from '@/components/sheet';
 import { AppText } from '@/components/text';
-import { Card, GoldButton } from '@/components/ui';
+import { Card, PrimaryButton } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { subjectName, SUBJECTS, type BankQuestion } from '@/services/questionBank';
 import { createStyles, useColors } from '@/theme';
@@ -29,7 +29,7 @@ export function TimerPill({ seconds }: { seconds: number }) {
       style={[styles.timer, low && { backgroundColor: colors.dangerSoft, borderColor: colors.danger }]}
       accessibilityRole="timer"
       accessibilityLabel={`${Math.ceil(seconds / 60)} minutes left`}>
-      <Icon name="clock" size={13} color={low ? colors.danger : colors.gold} />
+      <Icon name="clock" size={13} color={low ? colors.danger : colors.accent} />
       <AppText variant="smallStrong" color={low ? colors.danger : colors.text} style={styles.timerText}>
         {clock(seconds)}
       </AppText>
@@ -53,7 +53,7 @@ export function Passage({ text }: { text: string }) {
       </AppText>
       {long ? (
         <PressableScale onPress={() => setOpen(!open)} hitSlop={8} accessibilityLabel={open ? 'Fold the passage' : 'Show the whole passage'}>
-          <AppText variant="smallStrong" color={colors.gold}>
+          <AppText variant="smallStrong" color={colors.accent}>
             {open ? 'Fold passage' : 'Show the whole passage'}
           </AppText>
         </PressableScale>
@@ -119,7 +119,7 @@ export function SolutionCard({ question, picked }: { question: BankQuestion; pic
   return (
     <Card style={right ? styles.good : styles.neutral}>
       <View style={styles.row}>
-        <Icon name={right ? 'checkCircle' : picked === undefined ? 'info' : 'lightbulb'} size={18} color={right ? colors.success : colors.gold} />
+        <Icon name={right ? 'checkCircle' : picked === undefined ? 'info' : 'lightbulb'} size={18} color={right ? colors.success : colors.accent} />
         <AppText variant="bodyStrong" color={right ? colors.success : colors.text} style={styles.flex}>
           {right ? 'Correct!' : `${picked === undefined ? 'Not answered. ' : ''}The answer is ${letter}: ${question.o[question.k]}`}
         </AppText>
@@ -132,7 +132,7 @@ export function SolutionCard({ question, picked }: { question: BankQuestion; pic
           {question.s.map((line, i) => (
             <View key={i} style={styles.step}>
               <View style={styles.stepDot}>
-                <AppText variant="caption" color={colors.onGold}>
+                <AppText variant="caption" color={colors.onAccent}>
                   {i + 1}
                 </AppText>
               </View>
@@ -201,7 +201,7 @@ export function CalculatorSheet({ visible, onClose }: { visible: boolean; onClos
                   onPress={() => press(key)}
                   accessibilityLabel={KEY_LABELS[key] ?? key}
                   style={[styles.key, op && styles.keyOp, equals && styles.keyEquals]}>
-                  <AppText variant="title" color={equals ? colors.onGold : op ? colors.gold : colors.text}>
+                  <AppText variant="title" color={equals ? colors.onAccent : op ? colors.accent : colors.text}>
                     {key}
                   </AppText>
                 </PressableScale>
@@ -258,7 +258,7 @@ export function QuestionGridSheet({
       visible={visible}
       onClose={onClose}
       title={`${answered} of ${questions.length} answered`}
-      footer={onSubmit ? <GoldButton label={submitLabel} icon="checkCircle" onPress={onSubmit} /> : null}>
+      footer={onSubmit ? <PrimaryButton label={submitLabel} icon="checkCircle" onPress={onSubmit} /> : null}>
       <View style={styles.legend}>
         <Legend swatch={<View style={[styles.swatch, styles.cellAnswered]} />} label="Answered" />
         <Legend swatch={<View style={[styles.swatch, styles.cellFlagged]} />} label="Flagged" />
@@ -288,7 +288,7 @@ export function QuestionGridSheet({
                       onPress={() => onJump(i)}
                       accessibilityLabel={`Question ${i + 1}${isAnswered ? ', answered' : ', not answered'}${flagged ? ', flagged' : ''}`}
                       style={[styles.cell, isAnswered && styles.cellAnswered, flagged && styles.cellFlagged, i === index && styles.cellCurrent]}>
-                      <AppText variant="smallStrong" color={isAnswered ? colors.onGold : colors.text}>
+                      <AppText variant="smallStrong" color={isAnswered ? colors.onAccent : colors.text}>
                         {i + 1}
                       </AppText>
                       {flagged ? (
@@ -333,7 +333,7 @@ const useStyles = createStyles((c) => ({
     borderColor: c.border,
   },
   timerText: { fontVariant: ['tabular-nums'] },
-  passage: { gap: Spacing.sm, padding: Spacing.md, borderRadius: Radius.md, backgroundColor: c.surfaceRaised, borderLeftWidth: 3, borderLeftColor: c.goldFill },
+  passage: { gap: Spacing.sm, padding: Spacing.md, borderRadius: Radius.md, backgroundColor: c.surfaceRaised, borderLeftWidth: 3, borderLeftColor: c.accentFill },
   question: { gap: Spacing.md },
   questionText: { lineHeight: 26 },
   options: { gap: Spacing.sm },
@@ -341,7 +341,7 @@ const useStyles = createStyles((c) => ({
   neutral: { borderColor: c.borderStrong },
   steps: { gap: Spacing.sm },
   step: { flexDirection: 'row', gap: Spacing.sm, alignItems: 'flex-start' },
-  stepDot: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: c.goldFill, marginTop: 1 },
+  stepDot: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accentFill, marginTop: 1 },
   display: { padding: Spacing.md, borderRadius: Radius.md, backgroundColor: c.surfaceRaised, gap: 2 },
   displayText: { flex: 1, textAlign: 'right', fontVariant: ['tabular-nums'] },
   backspace: { padding: Spacing.xs },
@@ -357,8 +357,8 @@ const useStyles = createStyles((c) => ({
     borderWidth: 1,
     borderColor: c.border,
   },
-  keyOp: { backgroundColor: c.goldSoft },
-  keyEquals: { backgroundColor: c.goldFill, borderColor: c.goldFill },
+  keyOp: { backgroundColor: c.accentSoft },
+  keyEquals: { backgroundColor: c.accentFill, borderColor: c.accentFill },
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   swatch: { width: 14, height: 14, borderRadius: 4, borderWidth: 1, borderColor: c.borderStrong, backgroundColor: c.surfaceRaised },
@@ -376,7 +376,7 @@ const useStyles = createStyles((c) => ({
     borderWidth: 1,
     borderColor: c.border,
   },
-  cellAnswered: { backgroundColor: c.goldFill, borderColor: c.goldFill },
+  cellAnswered: { backgroundColor: c.accentFill, borderColor: c.accentFill },
   cellFlagged: { borderColor: c.danger, borderWidth: 2 },
   cellCurrent: { borderColor: c.text, borderWidth: 2 },
   flagDot: { position: 'absolute', top: 2, right: 2 },

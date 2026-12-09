@@ -7,7 +7,7 @@ import { Icon, type IconName } from '@/components/icon';
 import { PressableScale } from '@/components/pressable-scale';
 import { CATEGORY_ICON } from '@/components/school';
 import { AppText } from '@/components/text';
-import { GhostButton, GoldButton, IconBadge, IconButton } from '@/components/ui';
+import { GhostButton, PrimaryButton, IconBadge, IconButton } from '@/components/ui';
 import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { getInstitution, kindOf, placeOf, trackForCategory } from '@/data/institutions';
 import { activeSchoolIdOf } from '@/hooks/use-active-school';
@@ -38,7 +38,7 @@ export default function SchoolSheet() {
         <>
           <AppText variant="heading">School not found</AppText>
           <AppText variant="small">This school isn&apos;t in the School Hub list. Search for it there instead.</AppText>
-          <GoldButton label="Close" onPress={close} />
+          <PrimaryButton label="Close" onPress={close} />
         </>
       );
     }
@@ -75,7 +75,7 @@ export default function SchoolSheet() {
               {school.name}
             </AppText>
             <AppText variant="small" numberOfLines={2}>
-              <AppText variant="smallStrong" color={colors.gold}>
+              <AppText variant="smallStrong" color={colors.accent}>
                 {school.acronym}
               </AppText>
               {`  ·  ${placeOf(school)}`}
@@ -84,7 +84,7 @@ export default function SchoolSheet() {
           <IconButton
             icon="sparkles"
             label={`Ask ExamVault AI about ${school.acronym || school.name}`}
-            color={colors.gold}
+            color={colors.accent}
             size={34}
             onPress={() => {
               // The sheet closes first, so the assistant opens over School Hub, not over a sheet.
@@ -122,15 +122,15 @@ export default function SchoolSheet() {
 
         {mine ? (
           <View style={styles.mine} accessibilityLabel={`${school.acronym} is your school`}>
-            <Icon name="checkCircle" size={18} color={colors.gold} />
+            <Icon name="checkCircle" size={18} color={colors.accent} />
             <AppText variant="bodyStrong">Your school{active ? '' : ` · now browsing ${getInstitution(activeSchoolIdOf(data))?.acronym ?? 'another school'}`}</AppText>
           </View>
         ) : (
-          <GoldButton label="Set as my school" icon="check" onPress={setMine} />
+          <PrimaryButton label="Set as my school" icon="check" onPress={setMine} />
         )}
         {active && !mine ? (
           <View style={styles.mine} accessibilityLabel={`${school.acronym} is your active school`}>
-            <Icon name="layers" size={18} color={colors.gold} />
+            <Icon name="layers" size={18} color={colors.accent} />
             <AppText variant="bodyStrong">Active school: news, map and courses follow {school.acronym}</AppText>
           </View>
         ) : !active ? (
@@ -141,8 +141,8 @@ export default function SchoolSheet() {
           />
         ) : null}
         <PressableScale onPress={report} accessibilityLabel="Report a wrong link" hitSlop={8} style={styles.report}>
-          <Icon name="mail" size={14} color={colors.gold} />
-          <AppText variant="smallStrong" color={colors.gold}>
+          <Icon name="mail" size={14} color={colors.accent} />
+          <AppText variant="smallStrong" color={colors.accent}>
             Report a wrong link
           </AppText>
         </PressableScale>
@@ -190,7 +190,7 @@ function ActionRow({
       accessibilityLabel={`${title}. ${detail}`}
       style={[styles.row, !first && styles.rowDivider]}>
       <View style={styles.rowIcon}>
-        <Icon name={icon} size={18} color={colors.gold} />
+        <Icon name={icon} size={18} color={colors.accent} />
       </View>
       <View style={styles.rowText}>
         <AppText variant="bodyStrong" numberOfLines={1}>
@@ -200,7 +200,7 @@ function ActionRow({
           {detail}
         </AppText>
       </View>
-      {saved ? <Icon name="bookmarkFill" size={16} color={colors.gold} /> : null}
+      {saved ? <Icon name="bookmarkFill" size={16} color={colors.accent} /> : null}
       <Icon name="chevronRight" size={14} color={colors.textMuted} />
     </PressableScale>
   );
@@ -233,7 +233,7 @@ const useStyles = createStyles((c) => ({
     borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: c.goldSoft,
+    backgroundColor: c.accentSoft,
   },
   rowText: { flex: 1, gap: 1 },
   note: { flexDirection: 'row', gap: Spacing.sm, alignItems: 'flex-start', paddingHorizontal: Spacing.xs },
@@ -245,7 +245,7 @@ const useStyles = createStyles((c) => ({
     justifyContent: 'center',
     gap: Spacing.sm,
     borderRadius: Radius.md,
-    backgroundColor: c.goldSoft,
+    backgroundColor: c.accentSoft,
   },
   report: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: Spacing.xs },
 }));

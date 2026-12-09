@@ -1,0 +1,169 @@
+/**
+ * Campus social state that every screen shares: whether it's set up in this build, whether
+ * the phone is online, who is signed in, their campus profile (also kept on the phone, so it
+ * shows offline) and how many in-app notifications are unread. The unread count stays live
+ * through Supabase Realtime and is checked again whenever the app comes back to the front.
+ */
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { AppState } from 'react-native';
+
+import { useOnline } from '@/hooks/use-online';
+import { readCache, writeCache } from '@/services/social/cache';
+import { getSupabase } from '@/services/social/client';
+import { SECRET_KEY_REFUSED, SOCIAL_CONFIGURED } from '@/services/social/config';
+import { countUnread, subscribeToNotifications } from '@/services/social/notifications';
+import { cachedMyProfile, fetchMyProfile } from '@/services/social/profiles';
+import { registerForRemotePush } from '@/services/social/push';
+import type { SocialProfile } from '@/services/social/types';
+
+type SocialContextValue = {
+  /** Supabase settings are in this build. */
+  configured: boolean;
+  /** A secret key was put in the app's settings and refused. */
+  secretKeyRefused: boolean;
+  online: boolean;
+  /** The saved sign-in has been read; until then, don't show "signed out". */
+  ready: boolean;
+  userId: string | null;
+  email: string | null;
+  /** The student's campus profile: from the server, or the copy saved on the phone. */
+  profile: SocialProfile | null;
+  /** The server was asked for this student's profile (so a null profile means "not made yet"). */
+  profileChecked: boolean;
+  /** Unread in-app notifications, for the bell's badge. */
+  unread: number;
+  /** Goes up whenever the notifications change, so an open list can reload. */
+  notificationsVersion: number;
+  setProfile: (profile: SocialProfile | null) => void;
+  setUnread: (count: number) => void;
+  refreshUnread: () => void;
+};
+
+const SocialContext = createContext<SocialContextValue | null>(null);
+
+export function SocialProvider({ children }: { children: ReactNode }) {
+  const online = useOnline();
+  const [ready, setReady] = useState(!SOCIAL_CONFIGURED);
+  const [account, setAccount] = useState<{ userId: string; email: string | null } | null>(null);
+  const [profile, setProfile] = useState<SocialProfile | null>(null);
+  const [checkedFor, setCheckedFor] = useState<string | null>(null);
+  const [unread, setUnread] = useState(0);
+  const [notificationsVersion, setNotificationsVersion] = useState(0);
+  const [unreadCheck, setUnreadCheck] = useState(0);
+  const userId = account?.userId ?? null;
+
+  // The saved sign-in, and every change to it.
+  useEffect(() => {
+    const sb = getSupabase();
+    if (!sb) return;
+    let alive = true;
+    cachedMyProfile().then((saved) => {
+      if (alive && saved) setProfile((current) => current ?? saved);
+    });
+    readCache<number>('unread').then((saved) => {
+      if (alive && saved && typeof saved.value === 'number') setUnread((current) => current || saved.value);
+    });
+    sb.auth
+      .getSession()
+      .then(({ data }) => {
+        if (!alive) return;
+        const user = data.session?.user;
+        if (user) setAccount({ userId: user.id, email: user.email ?? null });
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (alive) setReady(true);
+      });
+    const { data } = sb.auth.onAuthStateChange((event, session) => {
+      // Supabase asks that no other Supabase call runs inside this callback; the effects below do the loading.
+      const user = session?.user;
+      setAccount((current) =>
+        user ? (current?.userId === user.id && current.email === (user.email ?? null) ? current : { userId: user.id, email: user.email ?? null }) : event === 'SIGNED_OUT' ? null : current,
+      );
+      if (event === 'SIGNED_OUT') {
+        setProfile(null);
+        setCheckedFor(null);
+        setUnread(0);
+      }
+      setReady(true);
+    });
+    return () => {
+      alive = false;
+      data.subscription.unsubscribe();
+    };
+  }, []);
+
+  // The student's profile from the server (the saved copy stays when the phone is offline).
+  useEffect(() => {
+    if (!userId || !online) return;
+    let alive = true;
+    fetchMyProfile(userId)
+      .then((fresh) => {
+        if (!alive) return;
+        setProfile(fresh);
+        setCheckedFor(userId);
+      })
+      .catch(() => {});
+    registerForRemotePush().catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [userId, online]);
+
+  // Unread notifications: counted now, live over Realtime, and again when the app comes back.
+  useEffect(() => {
+    if (!userId || !online) return;
+    let alive = true;
+    const count = () =>
+      countUnread()
+        .then((n) => {
+          if (!alive) return;
+          setUnread(n);
+          writeCache('unread', n);
+        })
+        .catch(() => {});
+    count();
+    const stop = subscribeToNotifications(userId, () => {
+      count();
+      setNotificationsVersion((v) => v + 1);
+    });
+    const appState = AppState.addEventListener('change', (state) => {
+      if (state === 'active') count();
+    });
+    return () => {
+      alive = false;
+      stop();
+      appState.remove();
+    };
+  }, [userId, online, unreadCheck]);
+
+  // A saved profile from another account is never shown.
+  const visibleProfile = profile && (!userId || profile.id === userId) ? profile : null;
+
+  const value: SocialContextValue = {
+    configured: SOCIAL_CONFIGURED,
+    secretKeyRefused: SECRET_KEY_REFUSED,
+    online,
+    ready,
+    userId,
+    email: account?.email ?? null,
+    profile: visibleProfile,
+    profileChecked: !!userId && checkedFor === userId,
+    unread: userId ? unread : 0,
+    notificationsVersion,
+    setProfile,
+    setUnread: (count) => {
+      setUnread(count);
+      writeCache('unread', count);
+    },
+    refreshUnread: () => setUnreadCheck((n) => n + 1),
+  };
+
+  return <SocialContext.Provider value={value}>{children}</SocialContext.Provider>;
+}
+
+export function useSocial() {
+  const social = useContext(SocialContext);
+  if (!social) throw new Error('useSocial must be used inside SocialProvider');
+  return social;
+}

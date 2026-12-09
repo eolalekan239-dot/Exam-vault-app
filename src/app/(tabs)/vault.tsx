@@ -179,7 +179,7 @@ function Stat({ icon, value, label }: { icon: 'quiz' | 'trophy' | 'bookmarkFill'
   const colors = useColors();
   return (
     <View style={styles.stat}>
-      <Icon name={icon} size={16} color={colors.gold} />
+      <Icon name={icon} size={16} color={colors.accent} />
       <AppText variant="title" numberOfLines={1}>
         {value}
       </AppText>

@@ -7,7 +7,7 @@ import { Reveal } from '@/components/motion';
 import { Segmented } from '@/components/segmented';
 import { StatusNote, type Status } from '@/components/storefront';
 import { AppText } from '@/components/text';
-import { Card, GhostButton, GoldButton, IconBadge, TextField } from '@/components/ui';
+import { Card, GhostButton, PrimaryButton, IconBadge, TextField } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { aiFetch } from '@/services/ai/http';
 import { checkKey } from '@/services/ai/llm';
@@ -145,7 +145,7 @@ export function AiKeyCard({ provider: initial, choose = false, onClose }: { prov
           onSubmitEditing={save}
         />
         <StatusNote status={status} />
-        <GoldButton label={saving ? 'Checking the key…' : 'Save key'} icon="check" loading={saving} disabled={!value.trim()} onPress={save} />
+        <PrimaryButton label={saving ? 'Checking the key…' : 'Save key'} icon="check" loading={saving} disabled={!value.trim()} onPress={save} />
         <GhostButton label={`Get a key at ${info.keySite}`} icon="openExternal" onPress={() => openPortal(info.keyUrl, info.keySite)} />
         <View style={styles.privacy}>
           <Icon name="info" size={14} color={colors.textMuted} />
@@ -174,8 +174,8 @@ const useStyles = createStyles((c) => ({
     textAlign: 'center',
     lineHeight: 22,
     overflow: 'hidden',
-    backgroundColor: c.goldSoft,
-    color: c.gold,
+    backgroundColor: c.accentSoft,
+    color: c.accent,
   },
   privacy: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.xs },
 }));

@@ -7,6 +7,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { openAssistant } from '@/components/ai';
 import { VaultShield } from '@/components/brand';
 import { CourseCarousel, CourseRow } from '@/components/course-card';
+import { EdgeLightning } from '@/components/edge-lightning';
 import { Icon } from '@/components/icon';
 import { AmbientRipples, Reveal, TouchRippleCard } from '@/components/motion';
 import { PressableScale } from '@/components/pressable-scale';
@@ -130,12 +131,15 @@ function Overview() {
       </Reveal>
 
       <Reveal index={4}>
-        <ListRow
-          icon="sparkles"
-          title="Ask ExamVault AI"
-          subtitle="It knows your courses, timetable, calendar, notes and Study Notebook. Ask it to explain, quiz you or plan your week."
-          onPress={() => openAssistant({ screen: 'Home' })}
-        />
+        {/* The one featured card on Home gets a quiet edge of lightning. */}
+        <EdgeLightning intensity={0.4} speed={0.7}>
+          <ListRow
+            icon="sparkles"
+            title="Ask ExamVault AI"
+            subtitle="It knows your courses, timetable, calendar, notes and Study Notebook. Ask it to explain, quiz you or plan your week."
+            onPress={() => openAssistant({ screen: 'Home' })}
+          />
+        </EdgeLightning>
       </Reveal>
       <Reveal index={4}>
         <ListRow
@@ -163,7 +167,7 @@ function Overview() {
           <Card>
             <View style={styles.classHead}>
               <AppText variant="caption">{upcoming.when === 'Now' ? 'In class now' : `Next class · ${upcoming.when}`}</AppText>
-              <Icon name="clock" size={16} color={colors.gold} />
+              <Icon name="clock" size={16} color={colors.accent} />
             </View>
             <AppText variant="heading">
               {upcoming.entry.code} {upcoming.entry.title}
@@ -232,7 +236,7 @@ function ReadingPill() {
   const running = !!active.runningSince;
   return (
     <PressableScale highlight onPress={() => router.push('/reading')} accessibilityLabel="Open the reading timer" style={styles.pill}>
-      <Icon name="timer" size={18} color={colors.gold} />
+      <Icon name="timer" size={18} color={colors.accent} />
       <View style={styles.flex}>
         <AppText variant="bodyStrong">
           {status.kind === 'break' ? 'Break' : readingTitle(active) || 'Reading'}
@@ -240,7 +244,7 @@ function ReadingPill() {
         </AppText>
         <AppText variant="small">{running ? 'On the clock' : 'Paused'}</AppText>
       </View>
-      <AppText variant="heading" color={colors.gold} style={styles.digits}>
+      <AppText variant="heading" color={colors.accent} style={styles.digits}>
         {clock(Math.ceil(status.remaining))}
       </AppText>
     </PressableScale>
@@ -260,7 +264,7 @@ function ComingUp() {
       <View style={styles.classHead}>
         <AppText variant="caption">Coming up</AppText>
         <PressableScale onPress={() => router.push('/calendar')} hitSlop={10} accessibilityLabel="Open the calendar">
-          <AppText variant="smallStrong" color={colors.gold}>
+          <AppText variant="smallStrong" color={colors.accent}>
             Calendar
           </AppText>
         </PressableScale>
@@ -296,7 +300,7 @@ function SchoolShortcuts({ school, saved }: { school: Institution; saved: SavedL
       <View style={styles.classHead}>
         <AppText variant="caption">{school.acronym} portal</AppText>
         <PressableScale onPress={() => router.navigate('/school-hub')} hitSlop={10} accessibilityLabel="Open School Hub">
-          <AppText variant="smallStrong" color={colors.gold}>
+          <AppText variant="smallStrong" color={colors.accent}>
             School Hub
           </AppText>
         </PressableScale>
@@ -358,9 +362,9 @@ const useStyles = createStyles((c) => ({
     gap: Spacing.md,
     padding: Spacing.lg,
     borderRadius: Radius.lg,
-    backgroundColor: c.goldSoft,
+    backgroundColor: c.accentSoft,
     borderWidth: 1,
-    borderColor: c.goldFill,
+    borderColor: c.accentFill,
   },
   digits: { fontVariant: ['tabular-nums'] },
   event: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },

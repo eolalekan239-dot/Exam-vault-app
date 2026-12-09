@@ -1,0 +1,154 @@
+# Weekly backup of the campus social database. Supabase's free plan has no automatic backups.
+#
+# It dumps roles, schema and data with the Supabase CLI (as Supabase's own backup guide does),
+# encrypts them with BACKUP_PASSPHRASE, keeps the encrypted file as a workflow artifact for 30
+# days, then checks that the backup restores into a throwaway database on the runner.
+# Downloading, decrypting and restoring: docs/backups.md.
+#
+# It needs two repository secrets: SUPABASE_DB_URL (the Session pooler connection string, with
+# the database password in it) and BACKUP_PASSPHRASE. Without them it does nothing and says so.
+# This repository is public, so backups are never committed and are only kept encrypted.
+
+name: Supabase backup
+
+on:
+  schedule:
+    - cron: '23 3 * * 0' # Sundays at 03:23 UTC
+  workflow_dispatch:
+
+concurrency:
+  group: supabase-backup
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    name: Back up the database
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check the secrets
+        id: check
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::notice::Backups are off. Add the SUPABASE_DB_URL and BACKUP_PASSPHRASE repository secrets to turn them on (see docs/backups.md)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          case "$SUPABASE_DB_URL" in
+            postgres://*|postgresql://*) ;;
+            *) echo "::error::SUPABASE_DB_URL must be the postgresql:// connection string (Supabase: Connect, Session pooler)."; exit 1 ;;
+          esac
+          if [ "${#BACKUP_PASSPHRASE}" -lt 16 ]; then
+            echo "::error::BACKUP_PASSPHRASE is too short. Use at least 16 characters, for example five random words."
+            exit 1
+          fi
+          # Hide the database password in the log, in whatever form a tool might print it.
+          python3 -c '
+          import os, urllib.parse
+          password = urllib.parse.urlsplit(os.environ["SUPABASE_DB_URL"]).password or ""
+          for value in {password, urllib.parse.unquote(password)}:
+              if value:
+                  print("::add-mask::" + value)
+          '
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - name: Set up the Supabase CLI
+        if: steps.check.outputs.ready == 'true'
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      # The CLI runs pg_dump in Docker, with the flags Supabase recommends: managed schemas and
+      # reserved roles are left out, and data is written as COPY statements.
+      - name: Dump roles, schema and data
+        if: steps.check.outputs.ready == 'true'
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        working-directory: ${{ runner.temp }}
+        run: |
+          umask 077
+          supabase init --workdir "$RUNNER_TEMP/sb" > /dev/null
+          mkdir -p backup
+          supabase db dump --workdir "$RUNNER_TEMP/sb" --remote="$SUPABASE_DB_URL" -f "$RUNNER_TEMP/backup/roles.sql" --role-only
+          supabase db dump --workdir "$RUNNER_TEMP/sb" --remote="$SUPABASE_DB_URL" -f "$RUNNER_TEMP/backup/schema.sql"
+          supabase db dump --workdir "$RUNNER_TEMP/sb" --remote="$SUPABASE_DB_URL" -f "$RUNNER_TEMP/backup/data.sql" --data-only --use-copy -x "storage.buckets_vectors" -x "storage.vector_indexes"
+          test -s backup/schema.sql || { echo "::error::schema.sql is empty."; exit 1; }
+          test -s backup/data.sql || { echo "::error::data.sql is empty."; exit 1; }
+          ls -l backup
+
+      - name: Encrypt the backup
+        id: encrypt
+        if: steps.check.outputs.ready == 'true'
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        working-directory: ${{ runner.temp }}
+        run: |
+          umask 077
+          name="examvault-db-$(date -u +%Y%m%d-%H%M%SZ)"
+          cp -R backup "$name"
+          tar -czf - "$name" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 \
+            --symmetric --cipher-algo AES256 --output "$name.tar.gz.gpg" 3< <(printf '%s\n' "$BACKUP_PASSPHRASE")
+          rm -rf "$name"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          ls -l "$name.tar.gz.gpg"
+
+      - name: Keep the encrypted backup for 30 days
+        if: steps.check.outputs.ready == 'true'
+        uses: actions/upload-artifact@v6
+        with:
+          name: ${{ steps.encrypt.outputs.name }}
+          path: ${{ runner.temp }}/${{ steps.encrypt.outputs.name }}.tar.gz.gpg
+          retention-days: 30
+          compression-level: 0
+          if-no-files-found: error
+
+      # A dump that finishes can still fail to restore, so load it into a throwaway local
+      # Supabase database. Any error fails this step; the backup above is kept either way.
+      # This repository's logs are public, so psql's own messages, which can quote rows, are
+      # kept off the log and only a summary without values is shown.
+      - name: Check that the backup restores
+        if: steps.check.outputs.ready == 'true'
+        working-directory: ${{ runner.temp }}
+        run: |
+          supabase db start --workdir "$RUNNER_TEMP/sb"
+          if psql \
+            --single-transaction \
+            --variable ON_ERROR_STOP=1 \
+            --variable VERBOSITY=terse \
+            --variable SHOW_CONTEXT=never \
+            --quiet \
+            --file backup/roles.sql \
+            --file backup/schema.sql \
+            --command 'SET session_replication_role = replica' \
+            --file backup/data.sql \
+            --dbname 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' > /dev/null 2> restore-errors.txt; then
+            echo "The backup restores cleanly."
+          else
+            summary=$(grep -m1 'ERROR' restore-errors.txt | sed -E "s/\"[^\"]*\"/\"…\"/g; s/'[^']*'/'…'/g; s/\([^)]*\)/(…)/g" | cut -c1-200)
+            echo "::error::The backup did not restore cleanly (${summary:-no error message}). Restore it locally to see the details (docs/backups.md)."
+            exit 1
+          fi
+
+      - name: Add download steps to the run summary
+        if: steps.check.outputs.ready == 'true' && always()
+        env:
+          NAME: ${{ steps.encrypt.outputs.name }}
+        run: |
+          [ -n "$NAME" ] || exit 0
+          {
+            echo "### Encrypted database backup: \`$NAME\`"
+            echo
+            echo "Download it under **Artifacts** below (kept for 30 days), unzip it, then decrypt it with your BACKUP_PASSPHRASE:"
+            echo
+            echo '```sh'
+            echo "gpg --decrypt $NAME.tar.gz.gpg | tar -xzf -"
+            echo '```'
+            echo
+            echo "Keep a copy somewhere other than GitHub. Restoring: docs/backups.md."
+          } >> "$GITHUB_STEP_SUMMARY"

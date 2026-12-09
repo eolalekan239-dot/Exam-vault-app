@@ -104,7 +104,7 @@ function NoteCard({ note, now, index, onPress }: { note: Note; now: number; inde
     <Reveal index={Math.min(index, 6)}>
       <PressableScale highlight onPress={onPress} accessibilityLabel={`${noteTitle(note)}. Open note`} style={styles.card}>
         <View style={styles.row}>
-          {note.pinned ? <Icon name="bookmarkFill" size={14} color={colors.gold} /> : null}
+          {note.pinned ? <Icon name="bookmarkFill" size={14} color={colors.accent} /> : null}
           <AppText variant="bodyStrong" numberOfLines={1} style={styles.flex}>
             {noteTitle(note)}
           </AppText>
@@ -121,8 +121,8 @@ function NoteCard({ note, now, index, onPress }: { note: Note; now: number; inde
           <View style={styles.badges}>
             {note.audio ? (
               <View style={styles.voice} accessibilityLabel={`Voice note, ${voiceClock(note.audio.seconds)}`}>
-                <Icon name="mic" size={12} color={colors.gold} />
-                <AppText variant="caption" color={colors.gold}>
+                <Icon name="mic" size={12} color={colors.accent} />
+                <AppText variant="caption" color={colors.accent}>
                   {voiceClock(note.audio.seconds)}
                 </AppText>
               </View>
@@ -150,5 +150,5 @@ const useStyles = createStyles((c) => ({
     boxShadow: c.shadowCard,
   },
   badges: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-  voice: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: Spacing.sm, paddingVertical: 2, borderRadius: Radius.pill, backgroundColor: c.goldSoft },
+  voice: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: Spacing.sm, paddingVertical: 2, borderRadius: Radius.pill, backgroundColor: c.accentSoft },
 }));

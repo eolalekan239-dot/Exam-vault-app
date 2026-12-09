@@ -13,7 +13,7 @@ import { PressableScale } from '@/components/pressable-scale';
 import { Backdrop, Screen, StackHeader } from '@/components/screen';
 import { Sheet } from '@/components/sheet';
 import { AppText } from '@/components/text';
-import { Card, Chip, EmptyState, GhostButton, GoldButton, IconButton } from '@/components/ui';
+import { Card, Chip, EmptyState, GhostButton, PrimaryButton, IconButton } from '@/components/ui';
 import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { getInstitution, type Institution } from '@/data/institutions';
 import { useActiveSchool } from '@/hooks/use-active-school';
@@ -694,7 +694,7 @@ function CampusMapScreen({ school }: { school: Institution }) {
                 </View>
                 {fullScreen ? null : (
                   <PressableScale scaleTo={0.94} onPress={enterFullScreen} accessibilityLabel="Full-screen map" hitSlop={4} style={styles.expand}>
-                    <Icon name="expand" size={16} color={colors.gold} />
+                    <Icon name="expand" size={16} color={colors.accent} />
                     <AppText variant="smallStrong">Full screen</AppText>
                   </PressableScale>
                 )}
@@ -723,7 +723,7 @@ function CampusMapScreen({ school }: { school: Institution }) {
                       }}
                       style={styles.flex}
                     />
-                    <GoldButton label="Use this spot" icon="check" onPress={usePicked} style={styles.flex} />
+                    <PrimaryButton label="Use this spot" icon="check" onPress={usePicked} style={styles.flex} />
                   </View>
                 </Card>
               ) : trip ? (
@@ -829,7 +829,7 @@ function ExitButton({ onPress }: { onPress: () => void }) {
   const colors = useColors();
   return (
     <PressableScale scaleTo={0.94} onPress={onPress} accessibilityLabel="Exit full screen" hitSlop={4} style={styles.exit}>
-      <Icon name="collapse" size={18} color={colors.gold} />
+      <Icon name="collapse" size={18} color={colors.accent} />
       <AppText variant="smallStrong">Exit</AppText>
     </PressableScale>
   );
@@ -840,7 +840,7 @@ function Notice({ text }: { text: string }) {
   const colors = useColors();
   return (
     <View style={styles.notice}>
-      <Icon name="info" size={16} color={colors.gold} />
+      <Icon name="info" size={16} color={colors.accent} />
       <AppText variant="small" style={styles.flex}>
         {text}
       </AppText>
@@ -853,7 +853,7 @@ function MapButton({ icon, label, onPress, selected }: { icon: IconName; label: 
   const colors = useColors();
   return (
     <PressableScale scaleTo={0.9} onPress={onPress} accessibilityLabel={label} accessibilityState={{ selected }} hitSlop={4} style={[styles.mapButton, selected && styles.mapButtonOn]}>
-      <Icon name={icon} size={20} color={selected ? colors.onGold : colors.gold} />
+      <Icon name={icon} size={20} color={selected ? colors.onAccent : colors.accent} />
     </PressableScale>
   );
 }
@@ -892,7 +892,7 @@ function LocationPrompt({
   }
   return (
     <View style={styles.prompt}>
-      <Icon name="myLocation" size={18} color={colors.gold} />
+      <Icon name="myLocation" size={18} color={colors.accent} />
       <AppText variant="small" style={styles.flex}>
         {text}
       </AppText>
@@ -911,7 +911,7 @@ function EmptyCampus({ short, onAdd, onImport }: { short: string; onAdd: (preset
         Search finds the buildings OpenStreetMap knows on your campus. Pin your own places too: your faculty, exam halls, the library, your hostel and the
         admin offices. They stay on this phone, work offline, and you can share them with classmates.
       </AppText>
-      <GoldButton label="Add campus location" icon="plus" onPress={() => onAdd()} />
+      <PrimaryButton label="Add campus location" icon="plus" onPress={() => onAdd()} />
       <View style={styles.wrap}>
         {COMMON_PLACES.slice(0, 6).map((place) => (
           <Chip key={place.name} label={place.name} icon={categoryInfo(place.category).icon} onPress={() => onAdd({ name: place.name, category: place.category })} />
@@ -962,7 +962,7 @@ const useStyles = createStyles((c) => ({
     borderColor: c.border,
     boxShadow: c.shadowCard,
   },
-  mapButtonOn: { backgroundColor: c.goldFill, borderColor: c.goldFill },
+  mapButtonOn: { backgroundColor: c.accentFill, borderColor: c.accentFill },
   expand: {
     position: 'absolute',
     top: Spacing.sm,
@@ -991,12 +991,12 @@ const useStyles = createStyles((c) => ({
     boxShadow: c.shadowRaised,
   },
   cross: { position: 'absolute', top: '50%', left: '50%', width: 48, height: 48, marginLeft: -24, marginTop: -24, alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' },
-  crossH: { position: 'absolute', width: 48, height: 3, borderRadius: 2, backgroundColor: c.goldFill, boxShadow: '0 0 2px rgba(0,0,0,0.6)' },
-  crossV: { position: 'absolute', width: 3, height: 48, borderRadius: 2, backgroundColor: c.goldFill, boxShadow: '0 0 2px rgba(0,0,0,0.6)' },
-  crossDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#FFFFFF', borderWidth: 2, borderColor: c.goldFill },
+  crossH: { position: 'absolute', width: 48, height: 3, borderRadius: 2, backgroundColor: c.accentFill, boxShadow: '0 0 2px rgba(0,0,0,0.6)' },
+  crossV: { position: 'absolute', width: 3, height: 48, borderRadius: 2, backgroundColor: c.accentFill, boxShadow: '0 0 2px rgba(0,0,0,0.6)' },
+  crossDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#FFFFFF', borderWidth: 2, borderColor: c.accentFill },
   panelScroll: { flexGrow: 0 },
   panel: { gap: Spacing.sm, paddingBottom: Spacing.sm, paddingHorizontal: Spacing.lg },
-  notice: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, padding: Spacing.md, borderRadius: Radius.md, backgroundColor: c.goldSoft },
+  notice: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, padding: Spacing.md, borderRadius: Radius.md, backgroundColor: c.accentSoft },
   noticeFloat: { position: 'absolute', right: 70, zIndex: 3 },
   prompt: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   card: { gap: Spacing.sm },

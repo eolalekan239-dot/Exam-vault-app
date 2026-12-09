@@ -10,7 +10,7 @@ import { ProgressBar, Reveal, revealEntering, ScoreRing, stepEntering, stepExiti
 import { QuizOption, type OptionState } from '@/components/quiz-option';
 import { Screen, StackHeader } from '@/components/screen';
 import { AppText } from '@/components/text';
-import { Card, EmptyState, GhostButton, GoldButton } from '@/components/ui';
+import { Card, EmptyState, GhostButton, PrimaryButton } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { getCourse, getQuiz } from '@/data/catalog';
 import type { AiFocus } from '@/services/ai/types';
@@ -76,7 +76,7 @@ export default function QuizScreen() {
           </View>
         </Reveal>
         <Reveal index={1} style={styles.actions}>
-          <GoldButton
+          <PrimaryButton
             label="Try again"
             icon="retry"
             onPress={() => {
@@ -203,7 +203,7 @@ export default function QuizScreen() {
             <Animated.View entering={revealEntering(level)}>
               <Card style={correct ? styles.good : styles.bad}>
                 <View style={styles.reviewHead}>
-                  <Icon name={correct ? 'checkCircle' : 'lightbulb'} size={18} color={correct ? colors.success : colors.gold} />
+                  <Icon name={correct ? 'checkCircle' : 'lightbulb'} size={18} color={correct ? colors.success : colors.accent} />
                   <AppText variant="bodyStrong" color={correct ? colors.success : colors.text}>
                     {correct ? 'Correct!' : `The answer is ${item.o[item.k]}`}
                   </AppText>
@@ -224,9 +224,9 @@ export default function QuizScreen() {
       </Screen>
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, Spacing.lg) }]}>
         {submitted ? (
-          <GoldButton label={isLast ? 'See results' : 'Next question'} icon="arrowRight" onPress={next} />
+          <PrimaryButton label={isLast ? 'See results' : 'Next question'} icon="arrowRight" onPress={next} />
         ) : (
-          <GoldButton label="Submit" onPress={submit} disabled={picked === null} />
+          <PrimaryButton label="Submit" onPress={submit} disabled={picked === null} />
         )}
       </View>
     </View>

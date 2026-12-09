@@ -7,7 +7,7 @@ import { Reveal } from '@/components/motion';
 import { Screen, StackHeader } from '@/components/screen';
 import { StatusNote, StoreItemCard, type Status } from '@/components/storefront';
 import { AppText } from '@/components/text';
-import { Card, Chip, EmptyState, GhostButton, GoldButton, IconBadge, IconButton, ListRow, TextField } from '@/components/ui';
+import { Card, Chip, EmptyState, GhostButton, PrimaryButton, IconBadge, IconButton, ListRow, TextField } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useActiveSchool } from '@/hooks/use-active-school';
 import { makePackMeta, parsePackJson, saveQuestions } from '@/services/questionBank';
@@ -126,7 +126,7 @@ export default function StorefrontScreen() {
             </View>
           </View>
           <View style={styles.buttons}>
-            <GoldButton label="Publish" icon="upload" onPress={() => router.push('/storefront/edit')} style={styles.flex} />
+            <PrimaryButton label="Publish" icon="upload" onPress={() => router.push('/storefront/edit')} style={styles.flex} />
             <GhostButton label={busy ? 'Opening…' : 'Import a file'} icon="download" onPress={importFile} style={styles.flex} />
           </View>
         </Card>

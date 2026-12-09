@@ -54,7 +54,7 @@ export function RecordingBar({
         </AppText>
       </View>
       <PressableScale onPress={onDone} accessibilityRole="button" accessibilityLabel={doneLabel} hitSlop={6} style={styles.done}>
-        <Icon name="check" size={18} color={colors.onGold} />
+        <Icon name="check" size={18} color={colors.onAccent} />
       </PressableScale>
     </View>
   );
@@ -89,7 +89,7 @@ export function VoicePlayer({ uri, seconds }: { uri: string; seconds: number }) 
         accessibilityLabel={status.playing ? 'Pause the voice note' : 'Play the voice note'}
         hitSlop={6}
         style={styles.play}>
-        <Icon name={status.playing ? 'pause' : 'play'} size={18} color={colors.onGold} />
+        <Icon name={status.playing ? 'pause' : 'play'} size={18} color={colors.onAccent} />
       </PressableScale>
       <View style={styles.flex}>
         <ProgressBar value={length > 0 ? at / length : 0} height={4} />
@@ -98,7 +98,7 @@ export function VoicePlayer({ uri, seconds }: { uri: string; seconds: number }) 
           <AppText variant="caption">{voiceClock(length)}</AppText>
         </View>
       </View>
-      <Icon name="waveform" size={18} color={colors.gold} />
+      <Icon name="waveform" size={18} color={colors.accent} />
     </View>
   );
 }
@@ -120,8 +120,8 @@ const useStyles = createStyles((c) => ({
   dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: c.danger },
   time: { minWidth: 38, fontVariant: ['tabular-nums'] },
   meter: { flexDirection: 'row', alignItems: 'center', gap: 2, height: 20 },
-  meterBar: { width: 3, borderRadius: 2, backgroundColor: c.gold },
-  done: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: c.gold },
+  meterBar: { width: 3, borderRadius: 2, backgroundColor: c.accent },
+  done: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accent },
   player: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -132,6 +132,6 @@ const useStyles = createStyles((c) => ({
     borderColor: c.borderStrong,
     backgroundColor: c.surfaceRaised,
   },
-  play: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: c.gold },
+  play: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accent },
   times: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 },
 }));

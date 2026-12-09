@@ -9,7 +9,7 @@ import { Reveal } from '@/components/motion';
 import { Avatar, PostCard } from '@/components/post-card';
 import { Screen, StackHeader } from '@/components/screen';
 import { AppText } from '@/components/text';
-import { Badge, Card, EmptyState, GhostButton, GoldButton, IconButton, SectionHeader } from '@/components/ui';
+import { Badge, Card, EmptyState, GhostButton, PrimaryButton, IconButton, SectionHeader } from '@/components/ui';
 import { Motion, Radius, Spacing } from '@/constants/theme';
 import type { FeedPost } from '@/data/official-feed';
 import { useStore } from '@/store/app-store';
@@ -87,7 +87,7 @@ export default function PageScreen() {
       </Reveal>
 
       <Reveal index={2}>
-        <GoldButton label="New post" icon="edit" onPress={() => router.push({ pathname: '/post/create', params: { pageId: page.id } })} />
+        <PrimaryButton label="New post" icon="edit" onPress={() => router.push({ pathname: '/post/create', params: { pageId: page.id } })} />
       </Reveal>
 
       <Reveal index={3}>
@@ -125,7 +125,7 @@ export default function PageScreen() {
   );
 }
 
-/** The invite code in large gold letters, with copy and share. */
+/** The invite code in large accent letters, with copy and share. */
 function InviteCode({ page }: { page: Page }) {
   const styles = useStyles();
   const colors = useColors();
@@ -145,7 +145,7 @@ function InviteCode({ page }: { page: Page }) {
     <Card>
       <View style={styles.codeHead}>
         <AppText variant="caption">Invite code</AppText>
-        <Icon name="key" size={16} color={colors.gold} />
+        <Icon name="key" size={16} color={colors.accent} />
       </View>
       <View style={styles.codeRow} accessible accessibilityLabel={`Invite code ${page.inviteCode.split('').join(' ')}`}>
         {page.inviteCode.split('').map((ch, i) => (
@@ -189,10 +189,10 @@ const useStyles = createStyles((c) => ({
     borderRadius: Radius.sm,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: c.goldSoft,
+    backgroundColor: c.accentSoft,
     borderWidth: 1,
     borderColor: c.border,
   },
-  codeChar: { fontSize: 24, lineHeight: 30, fontWeight: 700, color: c.gold },
+  codeChar: { fontSize: 24, lineHeight: 30, fontWeight: 700, color: c.accent },
   codeActions: { flexDirection: 'row', gap: Spacing.md },
 }));

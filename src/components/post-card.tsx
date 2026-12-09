@@ -45,7 +45,7 @@ export function Avatar({ name, verified, size = 40 }: { name: string; verified?:
   }
   return (
     <View style={[styles.avatar, { width: size, height: size, borderRadius: size / 2 }, verified && styles.avatarVerified]}>
-      <AppText variant="smallStrong" color={colors.gold} style={{ fontSize: Math.round(size * 0.34), lineHeight: Math.round(size * 0.42) }}>
+      <AppText variant="smallStrong" color={colors.accent} style={{ fontSize: Math.round(size * 0.34), lineHeight: Math.round(size * 0.42) }}>
         {initials(name)}
       </AppText>
     </View>
@@ -79,7 +79,7 @@ export function PostCard({
               <AppText variant="bodyStrong" numberOfLines={1} style={styles.name}>
                 {post.pageName}
               </AppText>
-              {post.verified ? <Icon name="verified" size={14} color={colors.gold} /> : null}
+              {post.verified ? <Icon name="verified" size={14} color={colors.accent} /> : null}
             </View>
             <AppText variant="small">
               {post.pinned ? 'Pinned' : post.createdAt ? timeAgo(post.createdAt) : ''} · {KIND_LABEL[post.kind]}
@@ -97,7 +97,7 @@ export function PostCard({
 
       {post.link ? (
         <PressableScale onPress={() => openPortal(post.link!)} accessibilityLabel="Open link" style={styles.attachment}>
-          <Icon name={post.kind === 'class' ? 'video' : 'link'} size={16} color={colors.gold} />
+          <Icon name={post.kind === 'class' ? 'video' : 'link'} size={16} color={colors.accent} />
           <AppText variant="smallStrong" numberOfLines={1} style={styles.flex}>
             {post.kind === 'class' ? 'Join the class' : hostOf(post.link)}
           </AppText>
@@ -107,7 +107,7 @@ export function PostCard({
 
       {course ? (
         <PressableScale onPress={() => openCourse(course)} accessibilityLabel={`Open ${course.code}`} style={styles.attachment}>
-          <Icon name="syllabus" size={16} color={colors.gold} />
+          <Icon name="syllabus" size={16} color={colors.accent} />
           <AppText variant="smallStrong" numberOfLines={1} style={styles.flex}>
             {course.code} · {course.title}
           </AppText>
@@ -138,7 +138,7 @@ export function PostCard({
           <AppText variant="small">Share</AppText>
         </PressableScale>
         <View style={styles.flex} />
-        <Badge label={KIND_LABEL[post.kind]} tone={post.kind === 'announcement' ? 'gold' : 'muted'} />
+        <Badge label={KIND_LABEL[post.kind]} tone={post.kind === 'announcement' ? 'accent' : 'muted'} />
       </View>
     </View>
   );
@@ -167,7 +167,7 @@ const useStyles = createStyles((c) => ({
     borderWidth: 1,
     borderColor: c.borderStrong,
   },
-  avatarVerified: { borderColor: c.goldFill },
+  avatarVerified: { borderColor: c.accentFill },
   attachment: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -10,7 +10,7 @@ import { PressableScale } from '@/components/pressable-scale';
 import { SchoolQuickActions, SchoolRow } from '@/components/school';
 import { AppHeader, Backdrop } from '@/components/screen';
 import { AppText } from '@/components/text';
-import { Card, Chip, GoldButton, IconBadge, ListRow, TextField } from '@/components/ui';
+import { Card, Chip, PrimaryButton, IconBadge, ListRow, TextField } from '@/components/ui';
 import { MaxContentWidth, Motion, Radius, Spacing, TAB_BAR_HEIGHT } from '@/constants/theme';
 import {
   CATEGORY_COUNTS,
@@ -292,7 +292,7 @@ export default function SchoolHubScreen() {
               }}
               accessibilityLabel="Scroll to top"
               style={styles.topButton}>
-              <Icon name="arrowUp" size={22} color={colors.onGold} />
+              <Icon name="arrowUp" size={22} color={colors.onAccent} />
             </PressableScale>
           </Animated.View>
         ) : null}
@@ -390,7 +390,7 @@ function MySchoolCardBody({ school, saved, onChange }: { school: Institution; sa
           </AppText>
         </PressableScale>
         <PressableScale onPress={onChange} accessibilityLabel="Change school" hitSlop={10} style={styles.change}>
-          <AppText variant="smallStrong" color={colors.gold}>
+          <AppText variant="smallStrong" color={colors.accent}>
             Change
           </AppText>
         </PressableScale>
@@ -416,7 +416,7 @@ function PickSchoolCard({ onFind }: { onFind: () => void }) {
       <AppText variant="small">
         Search for it below and tap it. Its portal, course registration, results and news then open right here, one tap each.
       </AppText>
-      <GoldButton label="Find my school" icon="search" onPress={onFind} />
+      <PrimaryButton label="Find my school" icon="search" onPress={onFind} />
     </Card>
   );
 }
@@ -437,7 +437,7 @@ function DataSaverRow({ value, onChange }: { value: boolean; onChange: (value: b
           haptic.select();
           onChange(next);
         }}
-        trackColor={{ true: colors.goldFill, false: colors.surfaceRaised }}
+        trackColor={{ true: colors.accentFill, false: colors.surfaceRaised }}
         thumbColor="#FFFFFF"
         accessibilityLabel="Data saver"
       />
@@ -498,7 +498,7 @@ const useStyles = createStyles((c) => ({
     borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: c.goldFill,
+    backgroundColor: c.accentFill,
     boxShadow: c.shadowRaised,
   },
 }));

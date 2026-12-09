@@ -7,7 +7,7 @@ import { expandLayout, Reveal, revealEntering } from '@/components/motion';
 import { PressableScale } from '@/components/pressable-scale';
 import { Screen, StackHeader } from '@/components/screen';
 import { AppText } from '@/components/text';
-import { Badge, Card, Chip, EmptyState, GoldButton, IconButton, TextField } from '@/components/ui';
+import { Badge, Card, Chip, EmptyState, PrimaryButton, IconButton, TextField } from '@/components/ui';
 import { Motion, Radius, Spacing } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
 import { makeId, useStore } from '@/store/app-store';
@@ -146,10 +146,10 @@ function DayPill({
       accessibilityLabel={`${label}, ${count} classes${today ? ', today' : ''}`}
       accessibilityState={{ selected }}
       style={[styles.day, selected && styles.daySelected]}>
-      <AppText variant="smallStrong" color={selected ? colors.onGold : colors.text}>
+      <AppText variant="smallStrong" color={selected ? colors.onAccent : colors.text}>
         {label}
       </AppText>
-      <AppText variant="small" color={selected ? colors.onGold : colors.textMuted} style={styles.dayCount}>
+      <AppText variant="small" color={selected ? colors.onAccent : colors.textMuted} style={styles.dayCount}>
         {count || '–'}
       </AppText>
       {today ? <View style={[styles.todayDot, selected && styles.todayDotSelected]} /> : null}
@@ -158,14 +158,14 @@ function DayPill({
 }
 
 /**
- * One class. The class happening now is filled gold, like the highlighted lesson of a
- * dashboard schedule; the next one has a gold outline.
+ * One class. The class happening now is filled with the accent, like the highlighted lesson of a
+ * dashboard schedule; the next one has an accent outline.
  */
 function ClassCard({ entry, state, onDelete }: { entry: ClassEntry; state: 'now' | 'next' | 'none'; onDelete: () => void }) {
   const card = (
     <ClassCardBody entry={entry} state={state} onDelete={onDelete} />
   );
-  // The gold "now" card keeps dark text in both modes, so it uses the dark palette's onGold text.
+  // The accent "now" card keeps dark text in both modes, so it uses the dark palette's onAccent text.
   return state === 'now' ? <SchemeProvider scheme="dark">{card}</SchemeProvider> : card;
 }
 
@@ -173,7 +173,7 @@ function ClassCardBody({ entry, state, onDelete }: { entry: ClassEntry; state: '
   const styles = useStyles();
   const colors = useColors();
   const now = state === 'now';
-  const text = now ? colors.onGold : undefined;
+  const text = now ? colors.onAccent : undefined;
   return (
     <View style={[styles.classCard, now && styles.classNow, state === 'next' && styles.classNext]}>
       <View style={styles.times}>
@@ -181,7 +181,7 @@ function ClassCardBody({ entry, state, onDelete }: { entry: ClassEntry; state: '
           {formatTime(entry.start)}
         </AppText>
         <View style={[styles.timeLine, now && styles.timeLineNow]} />
-        <AppText variant="small" color={now ? colors.onGold : undefined}>
+        <AppText variant="small" color={now ? colors.onAccent : undefined}>
           {formatTime(entry.end)}
         </AppText>
       </View>
@@ -193,7 +193,7 @@ function ClassCardBody({ entry, state, onDelete }: { entry: ClassEntry; state: '
           </AppText>
           {now ? (
             <View style={styles.nowBadge}>
-              <AppText variant="caption" color={colors.onGold} style={styles.nowText}>
+              <AppText variant="caption" color={colors.onAccent} style={styles.nowText}>
                 Now
               </AppText>
             </View>
@@ -203,26 +203,26 @@ function ClassCardBody({ entry, state, onDelete }: { entry: ClassEntry; state: '
         </View>
         {entry.venue ? (
           <View style={styles.meta}>
-            <Icon name="location" size={13} color={now ? colors.onGold : colors.textMuted} />
-            <AppText variant="small" color={now ? colors.onGold : undefined} numberOfLines={1}>
+            <Icon name="location" size={13} color={now ? colors.onAccent : colors.textMuted} />
+            <AppText variant="small" color={now ? colors.onAccent : undefined} numberOfLines={1}>
               {entry.venue}
             </AppText>
           </View>
         ) : null}
         {entry.lecturer ? (
           <View style={styles.meta}>
-            <Icon name="person" size={13} color={now ? colors.onGold : colors.textMuted} />
-            <AppText variant="small" color={now ? colors.onGold : undefined} numberOfLines={1}>
+            <Icon name="person" size={13} color={now ? colors.onAccent : colors.textMuted} />
+            <AppText variant="small" color={now ? colors.onAccent : undefined} numberOfLines={1}>
               {entry.lecturer}
             </AppText>
           </View>
         ) : null}
         <View style={styles.classFoot}>
-          <AppText variant="caption" color={now ? colors.onGold : colors.textMuted}>
+          <AppText variant="caption" color={now ? colors.onAccent : colors.textMuted}>
             {KIND_LABEL[entry.kind]}
           </AppText>
           <PressableScale hitSlop={10} onPress={onDelete} accessibilityLabel={`Remove ${entry.code}`}>
-            <Icon name="trash" size={16} color={now ? colors.onGold : colors.textMuted} />
+            <Icon name="trash" size={16} color={now ? colors.onAccent : colors.textMuted} />
           </PressableScale>
         </View>
       </View>
@@ -294,7 +294,7 @@ function AddClassForm({ day, existing, onAdd }: { day: number; existing: ClassEn
         </Animated.View>
       ) : null}
 
-      <GoldButton
+      <PrimaryButton
         label={`Add ${formatTime(startTime)}–${formatTime(endTime)}`}
         icon="plus"
         disabled={!code.trim()}
@@ -331,10 +331,10 @@ const useStyles = createStyles((c) => ({
     borderColor: c.border,
     boxShadow: c.shadowCard,
   },
-  daySelected: { backgroundColor: c.goldFill, borderColor: c.goldFill },
+  daySelected: { backgroundColor: c.accentFill, borderColor: c.accentFill },
   dayCount: { fontSize: 12 },
-  todayDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: c.goldFill, marginTop: 2 },
-  todayDotSelected: { backgroundColor: c.onGold },
+  todayDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: c.accentFill, marginTop: 2 },
+  todayDotSelected: { backgroundColor: c.onAccent },
   classCard: {
     flexDirection: 'row',
     gap: Spacing.md,
@@ -345,8 +345,8 @@ const useStyles = createStyles((c) => ({
     borderColor: c.border,
     boxShadow: c.shadowCard,
   },
-  classNow: { backgroundColor: c.goldFill, borderColor: c.goldFill },
-  classNext: { borderColor: c.goldFill },
+  classNow: { backgroundColor: c.accentFill, borderColor: c.accentFill },
+  classNext: { borderColor: c.accentFill },
   times: { width: 58, alignItems: 'center', gap: 4 },
   timeLine: { flex: 1, width: 2, minHeight: 12, borderRadius: 1, backgroundColor: c.borderStrong },
   timeLineNow: { backgroundColor: 'rgba(26,20,5,0.35)' },

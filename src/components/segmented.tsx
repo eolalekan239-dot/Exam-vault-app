@@ -7,7 +7,7 @@ import { Motion } from '@/constants/theme';
 import { haptic } from '@/utils/haptics';
 import { createStyles, useColors } from '@/theme';
 
-/** Text tabs with a gold underline that slides to the selected one (HOME | QUESTIONS). */
+/** Text tabs with an accent underline that slides to the selected one (HOME | QUESTIONS). */
 export function Segmented<T extends string>({
   options,
   value,
@@ -44,7 +44,7 @@ export function Segmented<T extends string>({
               onChange(o.value);
             }}
             style={styles.item}>
-            <AppText variant="caption" color={selected ? colors.gold : colors.textMuted} style={styles.label}>
+            <AppText variant="caption" color={selected ? colors.accent : colors.textMuted} style={styles.label}>
               {o.label}
             </AppText>
           </Pressable>
@@ -63,5 +63,5 @@ const useStyles = createStyles((c) => ({
   },
   item: { flex: 1, alignItems: 'center', paddingVertical: 12 },
   label: { fontSize: 12 },
-  indicator: { position: 'absolute', left: 0, bottom: -1, height: 2, borderRadius: 1, backgroundColor: c.goldFill },
+  indicator: { position: 'absolute', left: 0, bottom: -1, height: 2, borderRadius: 1, backgroundColor: c.accentFill },
 }));

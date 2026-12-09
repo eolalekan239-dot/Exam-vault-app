@@ -25,7 +25,7 @@ const TAB_LABELS: Record<string, string> = {
 };
 
 /**
- * Icon-only navy tab bar from the mockup: gold active icon, a short gold line that slides
+ * Icon-only navy tab bar from the mockup: silver active icon, a short accent line that slides
  * above it, and the ExamVault shield raised in the middle. It stays navy in light mode too,
  * like the navy sidebar of a light dashboard.
  */
@@ -98,7 +98,7 @@ function TabIcon({ name, focused }: { name: IconName; focused: boolean }) {
   }));
   return (
     <Animated.View style={style}>
-      <Icon name={name} size={24} color={focused ? colors.gold : colors.textMuted} />
+      <Icon name={name} size={24} color={focused ? colors.accent : colors.textMuted} />
     </Animated.View>
   );
 }
@@ -108,7 +108,7 @@ function CenterButton({ focused }: { focused: boolean }) {
   const styles = useStyles();
   const style = useAnimatedStyle(() => ({
     transform: [{ scale: withSpring(focused ? 1.06 : 1, Motion.spring) }],
-    borderColor: withTiming(focused ? colors.goldFill : colors.borderStrong, { duration: Motion.base }),
+    borderColor: withTiming(focused ? colors.accentFill : colors.borderStrong, { duration: Motion.base }),
   }));
   return (
     <Animated.View style={[styles.center, style]}>
@@ -140,7 +140,7 @@ const useStyles = createStyles((c) => ({
     height: 3,
     borderBottomLeftRadius: 3,
     borderBottomRightRadius: 3,
-    backgroundColor: c.goldFill,
+    backgroundColor: c.accentFill,
   },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', height: 44 },
   center: {

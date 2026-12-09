@@ -52,7 +52,7 @@ function Topic({ topic, index, open, onToggle }: { topic: KeyTopic; index: numbe
         accessibilityLabel={`${topic.topic}, ${topic.points.length} key points`}
         style={styles.head}>
         <View style={styles.number}>
-          <AppText variant="smallStrong" color={colors.gold}>
+          <AppText variant="smallStrong" color={colors.accent}>
             {index + 1}
           </AppText>
         </View>
@@ -71,7 +71,7 @@ function Topic({ topic, index, open, onToggle }: { topic: KeyTopic; index: numbe
               <View style={styles.bullet} />
               <View style={styles.pointText}>
                 <AppText variant="body">
-                  {p.n ? <AppText variant="bodyStrong" color={colors.gold}>{`${p.n}: `}</AppText> : null}
+                  {p.n ? <AppText variant="bodyStrong" color={colors.accent}>{`${p.n}: `}</AppText> : null}
                   {p.t}
                 </AppText>
                 {p.f?.map((f, j) => (
@@ -111,12 +111,12 @@ const useStyles = createStyles((c) => ({
     borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: c.goldSoft,
+    backgroundColor: c.accentSoft,
   },
   headText: { flex: 1, gap: 2 },
   points: { paddingHorizontal: Spacing.md, paddingBottom: Spacing.md, gap: Spacing.md },
   point: { flexDirection: 'row', gap: Spacing.sm },
-  bullet: { width: 5, height: 5, borderRadius: 3, backgroundColor: c.goldFill, marginTop: 9 },
+  bullet: { width: 5, height: 5, borderRadius: 3, backgroundColor: c.accentFill, marginTop: 9 },
   pointText: { flex: 1, gap: 6 },
   formula: {
     alignSelf: 'flex-start',

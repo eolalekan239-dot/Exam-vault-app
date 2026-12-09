@@ -11,6 +11,7 @@ import { AppText } from '@/components/text';
 import { IconButton } from '@/components/ui';
 import { MaxContentWidth, Spacing, TAB_BAR_HEIGHT } from '@/constants/theme';
 import type { AiFocus } from '@/services/ai/types';
+import { useSocial } from '@/store/social-store';
 import { createStyles, useGradients } from '@/theme';
 
 /** Navy gradient backdrop used behind every screen. */
@@ -77,9 +78,10 @@ export function Screen({
   );
 }
 
-/** Tab header from the mockup: shield with update dot, gold wordmark, ExamVault AI and the bell. */
+/** Tab header from the mockup: shield with update dot, silver wordmark, ExamVault AI and the bell. */
 export function AppHeader({ unread, onBell }: { unread?: boolean; onBell?: () => void }) {
   const styles = useStyles();
+  const { unread: notifications } = useSocial();
   return (
     <View style={styles.appHeader}>
       <View style={styles.wordmarkWrap} pointerEvents="none">
@@ -95,7 +97,21 @@ export function AppHeader({ unread, onBell }: { unread?: boolean; onBell?: () =>
       </PressableScale>
       <View style={styles.actions}>
         <AskAiButton />
-        <IconButton icon="bell" label="Updates" onPress={onBell ?? (() => router.navigate('/feed'))} size={38} />
+        <View>
+          <IconButton
+            icon="bell"
+            label={notifications ? `Notifications, ${notifications} unread` : 'Notifications'}
+            onPress={onBell ?? (() => router.push('/social/notifications'))}
+            size={38}
+          />
+          {notifications > 0 ? (
+            <View style={styles.bellBadge} pointerEvents="none">
+              <AppText variant="caption" color="#FFFFFF" style={styles.bellBadgeText}>
+                {notifications > 99 ? '99+' : notifications}
+              </AppText>
+            </View>
+          ) : null}
+        </View>
       </View>
     </View>
   );
@@ -178,7 +194,22 @@ const useStyles = createStyles((c) => ({
   },
   wordmarkWrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center', gap: 6 },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  wordmarkAccent: { width: 26, height: 3, borderRadius: 2, backgroundColor: c.goldFill },
+  bellBadge: {
+    position: 'absolute',
+    top: -2,
+    right: -4,
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 4,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: c.notification,
+    borderWidth: 2,
+    borderColor: c.background,
+  },
+  bellBadgeText: { fontSize: 10, lineHeight: 12, letterSpacing: 0 },
+  wordmarkAccent: { width: 26, height: 3, borderRadius: 2, backgroundColor: c.accentFill },
   stackHeader: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -78,7 +78,7 @@ export default function TopicsScreen() {
         />
         {checks.map((check) => (
           <View key={check.text} style={styles.check}>
-            <Icon name={check.ok ? 'checkCircle' : 'info'} size={16} color={check.ok ? colors.success : colors.gold} />
+            <Icon name={check.ok ? 'checkCircle' : 'info'} size={16} color={check.ok ? colors.success : colors.accent} />
             <AppText variant="small" style={styles.flex}>
               {check.text}
             </AppText>
@@ -90,7 +90,7 @@ export default function TopicsScreen() {
         <AppText variant="bodyStrong">A good topic is</AppText>
         {TIPS.map((tip) => (
           <View key={tip} style={styles.check}>
-            <Icon name="lightbulb" size={14} color={colors.gold} />
+            <Icon name="lightbulb" size={14} color={colors.accent} />
             <AppText variant="small" style={styles.flex}>
               {tip}
             </AppText>

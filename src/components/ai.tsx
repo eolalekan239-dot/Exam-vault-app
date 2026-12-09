@@ -24,7 +24,7 @@ export function AskAiButton({ focus, size = 38 }: { focus?: AiFocus; size?: numb
     <IconButton
       icon="sparkles"
       label="Ask ExamVault AI"
-      color={colors.gold}
+      color={colors.accent}
       size={size}
       onPress={() => openAssistant({ screen: screenLabel(pathname), focus })}
     />
@@ -78,7 +78,7 @@ export function TextBlock({ block, first }: { block: Block; first?: boolean }) {
   }
   return (
     <View style={styles.point}>
-      <AppText variant="bodyStrong" color={colors.gold} style={styles.marker}>
+      <AppText variant="bodyStrong" color={colors.accent} style={styles.marker}>
         {block.type === 'bullet' ? '•' : `${block.n}.`}
       </AppText>
       <Inline text={block.text} />
