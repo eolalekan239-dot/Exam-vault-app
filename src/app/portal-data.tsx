@@ -18,8 +18,8 @@ import { haptic } from '@/utils/haptics';
 import { semesterLabel, syncPortal, whenSynced } from '@/utils/portalData';
 
 /**
- * My portal data: the profile details and registered courses ExamVault copied from the
- * school's portal, kept on this phone for the Courses view, the CGPA calculator and ExamVault AI.
+ * My portal data: the profile details and registered courses SchoolVault copied from the
+ * school's portal, kept on this phone for the Courses view, the CGPA calculator and SchoolVault AI.
  */
 export default function PortalDataScreen() {
   const styles = useStyles();
@@ -70,11 +70,11 @@ export default function PortalDataScreen() {
           <View style={styles.head}>
             <Icon name="sync" size={22} color={colors.accent} />
             <View style={styles.flex}>
-              <AppText variant="heading">{snapshot ? 'Synced from your portal' : 'Bring your portal into ExamVault'}</AppText>
+              <AppText variant="heading">{snapshot ? 'Synced from your portal' : 'Bring your portal into SchoolVault'}</AppText>
               <AppText variant="small">
                 {snapshot
                   ? `Updated ${whenSynced(snapshot.syncedAt)}${snapshot.sourceHost ? ` from ${snapshot.sourceHost}` : ''}.`
-                  : `Sign in to ${school.acronym}'s portal in ExamVault and open your course registration or profile page. Your courses and details are copied onto this phone, so you can use them offline.`}
+                  : `Sign in to ${school.acronym}'s portal in SchoolVault and open your course registration or profile page. Your courses and details are copied onto this phone, so you can use them offline.`}
               </AppText>
             </View>
           </View>
@@ -163,7 +163,7 @@ export default function PortalDataScreen() {
       <View style={styles.footer}>
         <Icon name="info" size={14} color={colors.textMuted} />
         <AppText variant="small" color={colors.textMuted} style={styles.flex}>
-          ExamVault only reads the pages you open, only on {school.baseDomain || "your school's portal"}, and keeps what it reads on this phone. Fees and payments stay on the portal.
+          SchoolVault only reads the pages you open, only on {school.baseDomain || "your school's portal"}, and keeps what it reads on this phone. Fees and payments stay on the portal.
         </AppText>
       </View>
     </Screen>

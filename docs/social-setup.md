@@ -2,11 +2,15 @@
 
 Campus social (accounts, profiles, the inter-school feed, comments, likes, reports and blocks,
 room chat, the link directory and in-app notifications) runs on **Supabase**. Feed photos go to
-**Cloudinary**. The app is already connected to the ExamVault Supabase project
+**Cloudinary**. The app is already connected to the SchoolVault Supabase project
 (`https://awfcawylfjctjnlclpzh.supabase.co`): its URL and publishable key are built in
 (`src/services/social/config.ts`), so every build and every Expo Go update connects without any
 settings. Until the SQL below has been run, the app shows "Campus social is almost ready" and
 the rest of the app works as before.
+
+**Status of the SchoolVault project (10 Dec 2026):** the SQL in step 2 has been run (through the
+Supabase Management API), custom SMTP is on, and both email templates send `{{ .Token }}` codes.
+One setting is left: the email code length (step 3c).
 
 | What | Where it lives |
 | --- | --- |
@@ -23,7 +27,7 @@ secret key (`sb_secret_…`), the `service_role` key, the database password or a
 secret in the app, in `.env`, or in an `EXPO_PUBLIC_` variable. If the app is given a Supabase
 secret key, it refuses it and keeps campus social off.
 
-Steps 1 to 6 are one-time. They take about 30 minutes. The ExamVault project already exists,
+Steps 1 to 6 are one-time. They take about 30 minutes. The SchoolVault project already exists,
 so start at step 2.
 
 ---
@@ -31,7 +35,7 @@ so start at step 2.
 ## 1. Create the Supabase project
 
 1. Sign in at [supabase.com/dashboard](https://supabase.com/dashboard) and choose **New project**.
-2. Give it a name (for example `examvault`), and choose a strong **database password**. Save the
+2. Give it a name (for example `schoolvault`), and choose a strong **database password**. Save the
    password in a password manager: backups need it (see [backups.md](backups.md)).
 3. Choose the region closest to your students, then create the project and wait until it's ready.
 
@@ -58,7 +62,7 @@ The file is safe to run again. When a later migration file is added to `supabase
 run only the new file, the same way.
 
 **Tables from an older setup.** If the project already has a table with one of these names
-that came from another setup (in the ExamVault project: `profiles`, `posts` and `chat_messages`,
+that came from another setup (in the SchoolVault project: `profiles`, `posts` and `chat_messages`,
 with columns such as `full_name`, `content` and `message`), the file renames it instead of
 deleting it, for example to `profiles_old_20261210_0915`, rows included. It also removes a
 trigger on `auth.users` that copies new sign-ups into `profiles`, because the app creates each
@@ -85,36 +89,54 @@ hour.** Students outside your team would never get their confirmation or reset e
 
 ### 3b. Put the code in the emails
 
-The app asks for the code from the email, because a link in an email can't open the app in Expo
-Go. Open **Authentication → Emails → Templates** ([direct link](https://supabase.com/dashboard/project/_/auth/templates)):
+Students type a code from the email inside the app: a link in an email would open a browser, and
+can't open the app in Expo Go. So both templates show the code, `{{ .Token }}`, and no link. Open
+**Authentication → Emails → Templates** ([direct link](https://supabase.com/dashboard/project/_/auth/templates)):
 
-- **Confirm signup:** keep the link and add the code. For example:
+- **Confirm signup** (subject, for example: `Your SchoolVault verification code`):
 
   ```html
-  <h2>Confirm your ExamVault email</h2>
-  <p>Your code is:</p>
-  <p style="font-size:28px;font-weight:bold;letter-spacing:4px">{{ .Token }}</p>
-  <p>Type it in ExamVault to finish creating your campus account.</p>
-  <p>Or <a href="{{ .ConfirmationURL }}">confirm with this link</a>, then sign in in the app.</p>
+  <h2>Confirm your SchoolVault email</h2>
+  <p>Your verification code is:</p>
+  <p style="font-size:28px;font-weight:bold;letter-spacing:6px">{{ .Token }}</p>
+  <p>Type it in SchoolVault to finish creating your campus account.</p>
+  <p>If you didn't sign up, ignore this email.</p>
   ```
 
-- **Reset password:** replace the template with the code only:
+- **Reset password** (subject, for example: `Your SchoolVault password reset code`):
 
   ```html
-  <h2>Reset your ExamVault password</h2>
-  <p>Your code is:</p>
-  <p style="font-size:28px;font-weight:bold;letter-spacing:4px">{{ .Token }}</p>
-  <p>Type it in ExamVault, under Campus account → Forgot password, with your new password.</p>
+  <h2>Reset your SchoolVault password</h2>
+  <p>Your password reset code is:</p>
+  <p style="font-size:28px;font-weight:bold;letter-spacing:6px">{{ .Token }}</p>
+  <p>Type it in SchoolVault, under Campus account → Forgot password?, then choose a new password.</p>
   <p>If you didn't ask for this, ignore this email.</p>
   ```
 
 Save each template.
 
+What students see in the app:
+
+- **Sign-up:** after **Create account**, "Check your email" with a box for each digit. Pasting the
+  code, or the keyboard's suggestion from Mail, fills it in and confirms at once. The code is
+  checked with `verifyOtp` type `signup`, which signs the student in; next is their profile.
+- **Signing in before confirming:** instead of an error, the same code screen, with **Resend code**.
+- **Forgot password?:** a code screen first (checked with `verifyOtp` type `recovery`, which signs
+  the student in), then **Choose a new password**, with **Skip for now**.
+- **Resend code** counts down from 60 seconds, because Supabase sends at most one email a minute to
+  an address. A new code replaces the old one. Wrong or expired codes, waits and email limits each
+  get a clear message, and successes are confirmed on screen before the app moves on.
+
 ### 3c. Other Auth settings
 
-- **Site URL** (**Authentication → URL Configuration**): change `http://localhost:3000` to
-  `https://www.examvault.com.ng`. A student who confirms with the link instead of the code lands
-  there; their email is confirmed either way.
+- **Email code length: set it to 6.** Open **Authentication → Sign In / Providers → Email**
+  ([direct link](https://supabase.com/dashboard/project/_/auth/providers)) and set **Email OTP
+  Length** to `6`, then save. The SchoolVault project is set to 8 today, so its emails carry
+  8-digit codes. The app accepts those too (6 to 10 digits), but its screens say "6-digit code".
+  **Email OTP Expiration** is 3600 seconds (an hour), which suits students switching to their email
+  app and back.
+- **Site URL** (**Authentication → URL Configuration**): with code-only emails nothing links to
+  it, so it can stay as it is. If you ever put a link back in a template, set it to your website.
 - Leave **CAPTCHA** protection off. The app doesn't send CAPTCHA answers, so turning it on would
   block every sign-up.
 - Optional: in the Email provider's settings, set the minimum password length to 8, to match the
@@ -122,7 +144,7 @@ Save each template.
 
 ## 4. The keys: already in the app
 
-The app has the ExamVault project's two public values built in (`src/services/social/config.ts`),
+The app has the SchoolVault project's two public values built in (`src/services/social/config.ts`),
 so there is nothing to set for Expo Go, `eas update` or new builds:
 
 | Value | Built in |
@@ -272,7 +294,9 @@ With two test accounts (on two phones, or one after the other):
 | "Campus social is coming" | This build has no Supabase settings: an `EXPO_PUBLIC_SUPABASE_URL` was set without its key (step 4a). Set both, or delete both to use the built-in project. |
 | "This build was given a secret Supabase key" | Replace the key with the publishable (or anon) key, then publish again. |
 | Sign-up or **Forgot password?** says "The email couldn't be sent" | Supabase's built-in email only reaches your team (the project's Auth logs say "Email address not authorized"). Set up custom SMTP (step 3a). |
-| "Too many tries" | The email rate limit was reached. Raise it under **Authentication → Rate Limits** (custom SMTP needed). |
+| "Too many emails were sent just now" | The project's hourly email limit was reached. Raise it under **Authentication → Rate Limits** (custom SMTP needed). |
+| "Wait 42 seconds, then ask for a new code" | Supabase sends one email a minute to an address. **Resend code** counts down and works again after that. |
+| The email has an 8-digit code, the app says 6 | Set **Email OTP Length** to 6 (step 3c). Until then, type all 8 digits: the app accepts them. |
 | The email has no code | Add `{{ .Token }}` to the templates (step 3b). |
 | "Photo posts aren't switched on yet" (with **Post without the photo**) | Cloudinary doesn't know the cloud name, or the `exam-vault` preset is missing or isn't unsigned (step 5). |
 | Room chat or the badge don't update live | Check **Database → Publications → supabase_realtime** includes `chat_messages` and `notifications`. Run the SQL again if not. |

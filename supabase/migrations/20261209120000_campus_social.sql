@@ -1,4 +1,4 @@
--- ExamVault campus social: profiles, the inter-school feed, likes, comments and replies,
+-- SchoolVault campus social: profiles, the inter-school feed, likes, comments and replies,
 -- reports and blocks, room chat, the link directory, notifications and file storage.
 --
 -- Run it once in the Supabase dashboard: SQL Editor -> New query -> paste this whole file -> Run.
@@ -142,7 +142,8 @@ immutable
 set search_path = ''
 as $$
   select name = any (array[
-    'admin', 'administrator', 'examvault', 'exam_vault', 'support', 'help', 'moderator', 'mod',
+    'admin', 'administrator', 'schoolvault', 'school_vault', 'examvault', 'exam_vault', 'support', 'help',
+    'moderator', 'mod',
     'official', 'staff', 'team', 'root', 'system', 'security', 'jamb', 'waec', 'neco', 'nysc',
     'null', 'undefined', 'anonymous', 'everyone', 'here'
   ])
@@ -191,7 +192,7 @@ create table if not exists public.profiles (
   display_name text not null check (char_length(btrim(display_name)) between 1 and 60),
   bio text not null default '' check (char_length(bio) <= 300),
   role text not null default 'student' check (role in ('student', 'lecturer')),
-  -- The school's id in ExamVault's own directory, and its name as shown.
+  -- The school's id in SchoolVault's own directory, and its name as shown.
   school_id text check (school_id ~ '^[a-z0-9][a-z0-9-]{1,99}$'),
   school_name text check (char_length(school_name) <= 160),
   faculty text check (char_length(faculty) <= 120),

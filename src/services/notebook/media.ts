@@ -1,5 +1,5 @@
 /**
- * Photos and videos from the gallery or the camera, for the Study Notebook and ExamVault AI's
+ * Photos and videos from the gallery or the camera, for the Study Notebook and SchoolVault AI's
  * attachments: snapshots of the board, pictures of notes and slides, and lecture clips.
  * https://docs.expo.dev/versions/v58.0.0/sdk/imagepicker/
  */
@@ -66,7 +66,7 @@ function refused(what: 'camera' | 'photos', canAskAgain: boolean): MediaResult {
   const thing = what === 'camera' ? 'the camera' : 'your photos';
   return canAskAgain
     ? { ok: false, problem: `Allow ${thing} to add ${what === 'camera' ? 'pictures and videos you take' : 'your videos'}.` }
-    : { ok: false, problem: `ExamVault isn't allowed to use ${thing}. Allow it in your phone's settings.`, settings: true };
+    : { ok: false, problem: `SchoolVault isn't allowed to use ${thing}. Allow it in your phone's settings.`, settings: true };
 }
 
 /**

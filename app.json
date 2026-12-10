@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Exam Vault",
+    "name": "School Vault",
     "slug": "exam-vault-app",
     "owner": "ejayleycons-team",
     "version": "1.0.0",
@@ -38,7 +38,7 @@
         {
           "backgroundColor": "#070B16",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 409,
+          "imageWidth": 403,
           "dark": {
             "backgroundColor": "#070B16"
           },
@@ -53,13 +53,13 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "ExamVault uses your location to show where you are on your campus map and how far you are from each place."
+          "locationWhenInUsePermission": "SchoolVault uses your location to show where you are on your campus map and how far you are from each place."
         }
       ],
       [
         "expo-audio",
         {
-          "microphonePermission": "ExamVault uses the microphone to record your voice notes, the questions you speak to ExamVault AI, and the sound of lecture videos you record.",
+          "microphonePermission": "SchoolVault uses the microphone to record your voice notes, the questions you speak to SchoolVault AI, and the sound of lecture videos you record.",
           "enableBackgroundPlayback": false,
           "enableBackgroundRecording": false
         }
@@ -67,9 +67,9 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "ExamVault uses your photos so you can add pictures and videos of your notes, slides and lectures to your Study Notebook and ExamVault AI.",
-          "cameraPermission": "ExamVault uses the camera so you can snap the board, your notes or a lecture and study them with ExamVault AI.",
-          "microphonePermission": "ExamVault uses the microphone to record your voice notes, the questions you speak to ExamVault AI, and the sound of lecture videos you record."
+          "photosPermission": "SchoolVault uses your photos so you can add pictures and videos of your notes, slides and lectures to your Study Notebook and SchoolVault AI.",
+          "cameraPermission": "SchoolVault uses the camera so you can snap the board, your notes or a lecture and study them with SchoolVault AI.",
+          "microphonePermission": "SchoolVault uses the microphone to record your voice notes, the questions you speak to SchoolVault AI, and the sound of lecture videos you record."
         }
       ],
       [
@@ -82,8 +82,8 @@
       [
         "expo-media-library",
         {
-          "photosPermission": "Allow ExamVault to save images from the feed to your photos.",
-          "savePhotosPermission": "Allow ExamVault to save images from the feed to your photos.",
+          "photosPermission": "Allow SchoolVault to save images from the feed to your photos.",
+          "savePhotosPermission": "Allow SchoolVault to save images from the feed to your photos.",
           "granularPermissions": [
             "photo"
           ]

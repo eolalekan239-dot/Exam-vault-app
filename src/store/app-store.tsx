@@ -69,7 +69,7 @@ export const INITIAL_DATA: AppData = {
   notebook: { notebooks: [], sources: [], outputs: [], selected: [] },
 };
 
-/** Every change the app makes to its data. ExamVault AI's changes are these too, so each can be undone. */
+/** Every change the app makes to its data. SchoolVault AI's changes are these too, so each can be undone. */
 export type StoreAction =
   | { type: 'load'; data: AppData }
   | { type: 'profile'; patch: Partial<Profile> }
@@ -134,7 +134,7 @@ function toggle(list: string[], id: string) {
   return list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
 }
 
-/** Applies one change to the data. Exported so ExamVault AI can see its own changes before the screen re-renders. */
+/** Applies one change to the data. Exported so SchoolVault AI can see its own changes before the screen re-renders. */
 export function reduceAppData(state: AppData, action: StoreAction): AppData {
   switch (action.type) {
     case 'load':

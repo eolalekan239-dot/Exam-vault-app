@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
+import { CodeField } from '@/components/code-field';
 import { Reveal } from '@/components/motion';
 import { Screen, StackHeader } from '@/components/screen';
 import { Segmented } from '@/components/segmented';
@@ -21,6 +22,7 @@ import {
   verifyResetCode,
 } from '@/services/social/account';
 import { toSocialError } from '@/services/social/client';
+import { EMAIL_CODE_LENGTH, RESEND_CODE_SECONDS } from '@/services/social/config';
 import { fetchBlocked, unblock } from '@/services/social/moderation';
 import type { AuthorSummary } from '@/services/social/types';
 import { useSocial } from '@/store/social-store';
@@ -29,8 +31,12 @@ import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 
 type Mode = 'signin' | 'signup';
-/** After sign-up, a code may confirm the email; after "Forgot password?", a code allows a new password. */
-type Stage = { kind: 'form' } | { kind: 'confirm'; email: string } | { kind: 'reset'; email: string; verified: boolean };
+/**
+ * The steps after the sign-in form. "confirm": a code from the email confirms a new account
+ * (`sent` when one was just sent, not when an unconfirmed account tried to sign in). "reset":
+ * after "Forgot password?", a code signs the student in. "password": then a new password.
+ */
+type Stage = { kind: 'form' } | { kind: 'confirm'; email: string; sent: boolean } | { kind: 'reset'; email: string } | { kind: 'password' };
 
 /** Campus account: sign in or create one; once signed in, the profile, blocked accounts and sign-out. */
 export default function CampusAccountScreen() {
@@ -47,7 +53,7 @@ export default function CampusAccountScreen() {
           body={
             social.secretKeyRefused
               ? 'This build was given a secret Supabase key, so campus social is switched off. Only the public anon key belongs in an app.'
-              : 'Accounts switch on once this build is connected to the ExamVault campus server.'
+              : 'Accounts switch on once this build is connected to the SchoolVault campus server.'
           }
         />
       ) : social.userId && !holding ? (
@@ -59,6 +65,43 @@ export default function CampusAccountScreen() {
   );
 }
 
+/** Counts down to the next "Resend code": Supabase sends one email a minute to an address. */
+function useCooldown() {
+  const [until, setUntil] = useState(0);
+  const [now, setNow] = useState(0);
+  const running = until > now;
+  useEffect(() => {
+    if (!running) return;
+    const id = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(id);
+  }, [running]);
+  return {
+    seconds: running ? Math.ceil((until - now) / 1000) : 0,
+    start(seconds: number) {
+      const t = Date.now();
+      setNow(t);
+      setUntil(t + seconds * 1000);
+    },
+  };
+}
+
+/** Runs one delayed step (like leaving after a success message), cancelled if the screen closes. */
+function useLater() {
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
+  return (run: () => void, ms: number) => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(run, ms);
+  };
+}
+
+const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+
 function SignInForm({ onHold }: { onHold: (hold: boolean) => void }) {
   const styles = useStyles();
   const social = useSocial();
@@ -68,8 +111,11 @@ function SignInForm({ onHold }: { onHold: (hold: boolean) => void }) {
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const cooldown = useCooldown();
+  const later = useLater();
 
   const show = (next: Stage, message: string | null = null) => {
     setStage(next);
@@ -81,7 +127,9 @@ function SignInForm({ onHold }: { onHold: (hold: boolean) => void }) {
 
   const fail = (e: unknown) => {
     haptic.error();
-    setError(toSocialError(e).message);
+    const problem = toSocialError(e);
+    if (problem.retryAfter) cooldown.start(problem.retryAfter);
+    setError(problem.message);
   };
 
   const submit = () => {
@@ -95,7 +143,8 @@ function SignInForm({ onHold }: { onHold: (hold: boolean) => void }) {
         haptic.success();
         if (outcome === 'confirm') {
           setMode('signin');
-          show({ kind: 'confirm', email: address });
+          cooldown.start(RESEND_CODE_SECONDS);
+          show({ kind: 'confirm', email: address, sent: true });
         } else if (outcome === 'signed-up') {
           router.replace('/social/profile-edit');
         } else {
@@ -103,7 +152,11 @@ function SignInForm({ onHold }: { onHold: (hold: boolean) => void }) {
           leave();
         }
       })
-      .catch(fail)
+      .catch((e: unknown) => {
+        // An account that never entered its code: ask for the code instead of a dead end.
+        if (toSocialError(e).kind === 'unconfirmed') show({ kind: 'confirm', email: address, sent: false });
+        else fail(e);
+      })
       .finally(() => setBusy(false));
   };
 
@@ -113,132 +166,183 @@ function SignInForm({ onHold }: { onHold: (hold: boolean) => void }) {
     setNotice(null);
     const address = email.trim();
     sendPasswordReset(address)
-      .then(() => show({ kind: 'reset', email: address, verified: false }))
+      .then(() => {
+        cooldown.start(RESEND_CODE_SECONDS);
+        show({ kind: 'reset', email: address });
+      })
       .catch(fail)
       .finally(() => setBusy(false));
   };
 
-  const confirm = (address: string) => {
+  // A right code signs the student in, so the form holds on until it is done with them.
+  const confirm = (address: string, entered = code) => {
+    if (busy) return;
     setBusy(true);
     setError(null);
+    setNotice(null);
     onHold(true);
-    confirmSignUp(address, code)
+    confirmSignUp(address, entered)
       .then(() => {
         haptic.success();
-        router.replace('/social/profile-edit');
+        setNotice('Email confirmed. Welcome to SchoolVault! Next, your profile.');
+        later(() => router.replace('/social/profile-edit'), 1200);
       })
-      .catch(fail)
-      .finally(() => {
-        setBusy(false);
+      .catch((e: unknown) => {
         onHold(false);
+        setBusy(false);
+        fail(e);
       });
   };
 
-  const saveNewPassword = (address: string, verified: boolean) => {
+  const checkResetCode = (address: string, entered = code) => {
+    if (busy) return;
     setBusy(true);
     setError(null);
+    setNotice(null);
     onHold(true);
-    let signedIn = verified;
-    const checked = verified
-      ? Promise.resolve()
-      : verifyResetCode(address, code).then(() => {
-          signedIn = true;
-          setStage({ kind: 'reset', email: address, verified: true });
-        });
-    checked
-      .then(() => setNewPassword(password))
+    verifyResetCode(address, entered)
       .then(() => {
         haptic.success();
-        onHold(false);
-        leave();
+        show({ kind: 'password' }, 'Code accepted. You’re signed in, so choose your new password.');
       })
       .catch((e: unknown) => {
+        onHold(false);
         fail(e);
-        // A wrong code leaves the student signed out. Once the code worked they are signed in,
-        // so the form stays for another password, or Skip.
-        if (!signedIn) onHold(false);
       })
       .finally(() => setBusy(false));
   };
 
-  const sendAgain = (kind: 'confirm' | 'reset', address: string) => {
+  const saveNewPassword = () => {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    setNewPassword(password)
+      .then(() => {
+        haptic.success();
+        setPassword('');
+        setNotice('Password changed. You’re signed in.');
+        later(() => {
+          onHold(false);
+          leave();
+        }, 1200);
+      })
+      .catch((e: unknown) => {
+        // The code already signed them in, so the step stays for another password, or Skip.
+        setBusy(false);
+        fail(e);
+      });
+  };
+
+  const resend = (kind: 'confirm' | 'reset', address: string) => {
+    setSending(true);
     setError(null);
     setNotice(null);
     (kind === 'confirm' ? resendConfirmation(address) : sendPasswordReset(address))
-      .then(() => setNotice(`A new code is on its way to ${address}. Use the newest email.`))
-      .catch(fail);
+      .then(() => {
+        haptic.success();
+        setCode('');
+        cooldown.start(RESEND_CODE_SECONDS);
+        setNotice(`We sent a new code to ${address}. Use the newest email: older codes stop working.`);
+      })
+      .catch(fail)
+      .finally(() => setSending(false));
   };
+
+  if (stage.kind === 'password') {
+    const done = !!notice && !busy && !error && notice.startsWith('Password changed');
+    return (
+      <>
+        <Reveal>
+          <View style={styles.intro}>
+            <IconBadge name="lock" size={52} />
+            <AppText variant="title">Choose a new password</AppText>
+            <AppText variant="small">Use at least 8 characters. You’ll sign in with it from now on.</AppText>
+          </View>
+        </Reveal>
+        <Reveal index={1} style={styles.form}>
+          {notice ? <Notice text={notice} /> : null}
+          <TextField
+            icon="lock"
+            value={password}
+            onChangeText={setPassword}
+            placeholder="New password (at least 8 characters)"
+            secureTextEntry
+            textContentType="newPassword"
+            autoComplete="new-password"
+            returnKeyType="go"
+            editable={!done}
+            onSubmitEditing={saveNewPassword}
+          />
+          {error ? <ErrorNote message={error} /> : null}
+          <PrimaryButton label="Save new password" icon="lock" loading={busy} disabled={done || !social.online || password.length < 8} onPress={saveNewPassword} />
+          {done ? null : (
+            <GhostButton
+              label="Skip for now"
+              icon="back"
+              onPress={() => {
+                onHold(false);
+                leave();
+              }}
+            />
+          )}
+        </Reveal>
+      </>
+    );
+  }
 
   if (stage.kind !== 'form') {
     const address = stage.email;
     const resetting = stage.kind === 'reset';
-    const verified = stage.kind === 'reset' && stage.verified;
+    const confirmed = !!notice && notice.startsWith('Email confirmed');
+    const check = resetting ? () => checkResetCode(address) : () => confirm(address);
     return (
       <>
         <Reveal>
           <View style={styles.intro}>
             <IconBadge name={resetting ? 'key' : 'mail'} size={52} />
-            <AppText variant="title">{resetting ? 'Choose a new password' : 'Check your email'}</AppText>
+            <AppText variant="title">{resetting ? 'Reset your password' : 'Check your email'}</AppText>
             <AppText variant="small">
-              {verified
-                ? 'Code accepted. Now choose your new password.'
-                : resetting
-                  ? `If ${address} has a campus account, we sent it a code. Type the code and your new password below.`
-                  : `We sent a code to ${address}. Type it here to finish creating your account, or open the link in the email and then sign in.`}
+              {resetting
+                ? `If ${address} has a SchoolVault account, we sent it a ${EMAIL_CODE_LENGTH}-digit code. Enter it below to choose a new password.`
+                : stage.kind === 'confirm' && !stage.sent
+                  ? `Your email isn’t confirmed yet. Enter the code we emailed to ${address}, or tap Resend code for a new one.`
+                  : `We sent a ${EMAIL_CODE_LENGTH}-digit code to ${address}. Enter it below to confirm your email.`}
             </AppText>
           </View>
         </Reveal>
         {!social.online ? <OfflineNote text="You're offline. Connect to use the code." /> : null}
         <Reveal index={1} style={styles.form}>
-          {verified ? null : (
-            <TextField
-              icon="key"
-              value={code}
-              onChangeText={(text) => setCode(text.replace(/[^\d]/g, ''))}
-              placeholder="Code from the email"
-              keyboardType="number-pad"
-              textContentType="oneTimeCode"
-              autoComplete="one-time-code"
-              maxLength={10}
-              returnKeyType={resetting ? 'next' : 'go'}
-              onSubmitEditing={resetting ? undefined : () => confirm(address)}
-            />
-          )}
-          {resetting ? (
-            <TextField
-              icon="lock"
-              value={password}
-              onChangeText={setPassword}
-              placeholder="New password (at least 8 characters)"
-              secureTextEntry
-              textContentType="newPassword"
-              autoComplete="new-password"
-              returnKeyType="go"
-              onSubmitEditing={() => saveNewPassword(address, verified)}
-            />
-          ) : null}
+          <CodeField
+            value={code}
+            onChange={setCode}
+            digits={EMAIL_CODE_LENGTH}
+            editable={!busy && !confirmed}
+            onComplete={(entered) => (resetting ? checkResetCode(address, entered) : confirm(address, entered))}
+            onSubmit={code.length >= EMAIL_CODE_LENGTH ? check : undefined}
+          />
+          <AppText variant="small" style={styles.fine}>
+            Can’t see it? Check your spam or promotions folder. The newest code is the one that works.
+          </AppText>
           {error ? <ErrorNote message={error} /> : null}
           {notice ? <Notice text={notice} /> : null}
           <PrimaryButton
-            label={resetting ? 'Save new password' : 'Confirm email'}
-            icon={resetting ? 'lock' : 'check'}
+            label={resetting ? 'Check code' : 'Confirm email'}
+            icon="check"
             loading={busy}
-            disabled={!social.online || (!verified && code.length < 6) || (resetting && password.length < 8)}
-            onPress={resetting ? () => saveNewPassword(address, verified) : () => confirm(address)}
+            disabled={confirmed || !social.online || code.length < EMAIL_CODE_LENGTH}
+            onPress={check}
           />
-          {verified ? null : <GhostButton label="Send a new code" icon="mail" onPress={() => sendAgain(resetting ? 'reset' : 'confirm', address)} />}
-          <GhostButton
-            label={verified ? 'Skip for now' : 'Back to sign in'}
-            icon="back"
-            onPress={() => {
-              if (verified) {
-                onHold(false);
-                leave();
-              } else {
-                show({ kind: 'form' });
-              }
-            }}
-          />
+          {confirmed ? null : (
+            <>
+              <GhostButton
+                label={cooldown.seconds > 0 ? `Resend code in ${clock(cooldown.seconds)}` : sending ? 'Sending a new code…' : 'Resend code'}
+                icon="mail"
+                disabled={!social.online || sending || cooldown.seconds > 0}
+                onPress={() => resend(resetting ? 'reset' : 'confirm', address)}
+              />
+              <GhostButton label="Back to sign in" icon="back" onPress={() => show({ kind: 'form' })} />
+            </>
+          )}
         </Reveal>
       </>
     );

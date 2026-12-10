@@ -55,7 +55,7 @@ export default function ArticleScreen() {
   const share = () => {
     if (item) Share.share({ message: `${item.title}\n${item.link}` }).catch(() => {});
   };
-  // ExamVault AI reads the saved copy of the story, once it has finished loading.
+  // SchoolVault AI reads the saved copy of the story, once it has finished loading.
   const focus: AiFocus | undefined = item && mine?.done && params.school ? { kind: 'news', schoolId: params.school, id: item.id } : undefined;
 
   return (
@@ -115,7 +115,7 @@ export default function ArticleScreen() {
               <VaultLoader label="Loading the full story…" />
             </View>
           )}
-          {focus ? <AskAiInline label="Summarise with ExamVault AI" prompt="Summarise this story in a few points, and tell me what it means for me." focus={focus} /> : null}
+          {focus ? <AskAiInline label="Summarise with SchoolVault AI" prompt="Summarise this story in a few points, and tell me what it means for me." focus={focus} /> : null}
           <GhostButton label={`Open on ${hostOf(item.link)}`} icon="globe" onPress={() => openPortal(item.link, school?.acronym)} />
           <View style={styles.note}>
             <Icon name="info" size={14} color={colors.textMuted} />

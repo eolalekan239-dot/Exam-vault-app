@@ -166,7 +166,7 @@ export default function VaultScreen() {
       )}
 
       <Reveal index={9 + saved.length + Math.min(history.length, 8)} style={styles.list}>
-        <SectionHeader title="Your ExamVault account" />
+        <SectionHeader title="Your SchoolVault account" />
         <ListRow icon="key" title="My access" subtitle="Unlocked papers and payments on the website" onPress={() => openPortal(Website.myAccess, 'My access')} />
         <ListRow icon="settings" title="Profile and settings" subtitle="School, appearance, animations and data saver" onPress={() => router.push('/settings')} />
       </Reveal>

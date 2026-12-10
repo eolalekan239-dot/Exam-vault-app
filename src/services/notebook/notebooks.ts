@@ -37,7 +37,7 @@ export function notebookToAddTo(book: StudyNotebook, dispatch: Dispatch, now = D
   return notebooksByRecent(book)[0]?.id ?? createNotebook('My notebook', dispatch, now).id;
 }
 
-/** The name of the notebook made for what's attached in an ExamVault AI chat. */
+/** The name of the notebook made for what's attached in an SchoolVault AI chat. */
 export function chatNotebookTitle(now: number) {
   const d = new Date(now);
   const month = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()];
@@ -94,7 +94,7 @@ export function readsByItself(source: Pick<NotebookSource, 'status' | 'format' |
   return source.format !== 'video' || (source.bytes ?? 0) <= AUTO_READ_VIDEO;
 }
 
-/** Today's notebook for what's attached in ExamVault AI's chat, if there is one. */
+/** Today's notebook for what's attached in SchoolVault AI's chat, if there is one. */
 export function chatNotebookToday(book: StudyNotebook, now: number): Notebook | undefined {
   const title = chatNotebookTitle(now);
   return notebooksByRecent(book).find((n) => n.title === title);

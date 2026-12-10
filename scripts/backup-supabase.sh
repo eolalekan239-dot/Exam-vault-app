@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Backs up the ExamVault campus social database from your own computer: roles, schema and data
+# Backs up the SchoolVault campus social database from your own computer: roles, schema and data
 # as three SQL files, made with the Supabase CLI the way Supabase's backup guide does it.
 # See docs/backups.md.
 #

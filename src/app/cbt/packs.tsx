@@ -39,7 +39,7 @@ import { hostOf, openPortal } from '@/utils/portal';
 import { timeAgo } from '@/utils/time';
 
 const SOURCE_LABEL: Record<PackSource, string> = {
-  bundled: 'Ships with ExamVault',
+  bundled: 'Ships with SchoolVault',
   aloc: 'From ALOC',
   url: 'From a link',
   file: 'From a file',
@@ -158,7 +158,7 @@ export default function PacksScreen() {
         // Lecture notes or a PDF of past questions: the Study Notebook can read it and make a quiz from it.
         const add = await confirmAction(
           "That isn't a question pack",
-          `Add "${parsed.name}" to your Study Notebook instead? ExamVault AI can make practice questions from it there.`,
+          `Add "${parsed.name}" to your Study Notebook instead? SchoolVault AI can make practice questions from it there.`,
           'Add to notebook',
           false,
         );
@@ -186,7 +186,7 @@ export default function PacksScreen() {
 
   const sharePack = async (pack: PackMeta) => {
     const questions = await loadQuestions(pack.id);
-    const outcome = await shareJsonFile(`ExamVault ${pack.title}`, { format: 'examvault-pack/1', title: pack.title, questions }, `Share ${pack.title}`);
+    const outcome = await shareJsonFile(`SchoolVault ${pack.title}`, { format: 'examvault-pack/1', title: pack.title, questions }, `Share ${pack.title}`);
     if (outcome === 'unavailable' || outcome === 'failed') setStatus({ tone: 'danger', text: "Sharing isn't available on this device." });
   };
 

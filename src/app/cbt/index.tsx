@@ -240,10 +240,10 @@ export default function CbtHubScreen() {
           </AppText>
         </View>
         <AppText variant="small">
-          The starter pack has original practice questions written for ExamVault in the UTME style. They are not real JAMB papers. Add real past
+          The starter pack has original practice questions written for SchoolVault in the UTME style. They are not real JAMB papers. Add real past
           questions from ALOC with your own free key, or import a pack your lecturer or classmate shared.
         </AppText>
-        <GhostButton label="Full past papers on ExamVault" icon="questions" onPress={() => openPortal(Website.browse, 'ExamVault')} />
+        <GhostButton label="Full past papers on SchoolVault" icon="questions" onPress={() => openPortal(Website.browse, 'SchoolVault')} />
       </Card>
     </Screen>
   );

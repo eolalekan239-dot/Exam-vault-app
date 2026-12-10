@@ -1,5 +1,5 @@
 /**
- * Checks for what ExamVault AI sends to the app's tools, and the JSON the tools send back.
+ * Checks for what SchoolVault AI sends to the app's tools, and the JSON the tools send back.
  * A model can send input that doesn't match the schema, so every tool checks its input with
  * these before it does anything; a BadInput goes back to the model to correct.
  */

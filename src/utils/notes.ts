@@ -8,7 +8,7 @@ export function noteTitle(note: Pick<Note, 'title' | 'body'> & { audio?: NoteAud
   return note.title.trim() || firstLine(note.body).replace(/^#+\s*/, '').slice(0, 80) || (note.audio ? 'Voice note' : 'Untitled note');
 }
 
-/** What ExamVault AI is told about a voice note's recording. */
+/** What SchoolVault AI is told about a voice note's recording. */
 export function voiceSummary(audio: NoteAudio) {
   return { length: voiceClock(audio.seconds), written_out: !!audio.written };
 }

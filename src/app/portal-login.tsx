@@ -93,7 +93,7 @@ export default function PortalLoginScreen() {
       dispatch({ type: 'savedLogin', schoolId: school.id, saved: true });
       setSaved(true);
       haptic.success();
-      setMessage(`Saved. ExamVault fills it in on ${school.acronym}'s sign-in pages.`);
+      setMessage(`Saved. SchoolVault fills it in on ${school.acronym}'s sign-in pages.`);
     } catch {
       setMessage("Your phone's secure storage didn't accept the login. Check that a screen lock is set, then try again.");
     } finally {
@@ -126,7 +126,7 @@ export default function PortalLoginScreen() {
           </View>
           <AppText variant="small">
             Your matric or registration number and portal password are stored in your phone&apos;s secure storage (the iOS
-            Keychain or Android Keystore). They are never sent to ExamVault or anyone else, never backed up, and the in-app
+            Keychain or Android Keystore). They are never sent to SchoolVault or anyone else, never backed up, and the in-app
             browser types them only into pages on {domain || 'the sign-in website you confirm below'}.
           </AppText>
           <AppText variant="small">Anyone who can unlock your phone can use the app, so keep a screen lock on.</AppText>
@@ -137,7 +137,7 @@ export default function PortalLoginScreen() {
         <Reveal index={1}>
           <Card>
             <AppText variant="bodyStrong">Use the phone app to save a login</AppText>
-            <AppText variant="small">Web browsers have no secure storage, so saved logins work only in the ExamVault app on Android and iPhone.</AppText>
+            <AppText variant="small">Web browsers have no secure storage, so saved logins work only in the SchoolVault app on Android and iPhone.</AppText>
           </Card>
         </Reveal>
       ) : (
@@ -198,7 +198,7 @@ export default function PortalLoginScreen() {
           />
           {typedOther && !extraHost ? <AppText variant="small" color={colors.danger}>That doesn&apos;t look like a website address.</AppText> : null}
           {!domain && !extraHost ? (
-            <AppText variant="small">ExamVault doesn&apos;t know {school.acronym}&apos;s website yet. Type the portal&apos;s address above so auto-fill knows where your login belongs.</AppText>
+            <AppText variant="small">SchoolVault doesn&apos;t know {school.acronym}&apos;s website yet. Type the portal&apos;s address above so auto-fill knows where your login belongs.</AppText>
           ) : null}
           {needsConfirm ? (
             <View style={styles.switchRow}>
@@ -276,7 +276,7 @@ export default function PortalLoginScreen() {
       <View style={styles.footer}>
         <Icon name="info" size={14} color={colors.textMuted} />
         <AppText variant="small" color={colors.textMuted} style={styles.flex}>
-          ExamVault is not your school&apos;s portal. Change your password on the portal itself, then update it here.
+          SchoolVault is not your school&apos;s portal. Change your password on the portal itself, then update it here.
         </AppText>
       </View>
     </Screen>

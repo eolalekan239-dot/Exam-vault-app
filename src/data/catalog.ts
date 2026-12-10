@@ -1,5 +1,5 @@
 /**
- * ExamVault catalog, generated from the website's own course catalogue
+ * SchoolVault catalog, generated from the website's own course catalogue
  * (scripts/generate-catalog.py). Tracks, faculties, departments and courses match
  * examvault.com.ng; key points are the free key points shown on the website; the
  * quiz items are fresh practice questions from the website's question templates.

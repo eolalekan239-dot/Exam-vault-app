@@ -2,7 +2,7 @@
  * The offline question bank behind CBT practice, the UTME simulator and Search Past Questions.
  *
  * Questions live in packs. One pack ships with the app (src/data/jambQuestions.json: original
- * practice questions written for ExamVault in the style of the UTME, not real JAMB papers).
+ * practice questions written for SchoolVault in the style of the UTME, not real JAMB papers).
  * Students add more, kept on the phone so they work offline:
  *   - from the ALOC question API, with their own ALOC key (kept in secure storage),
  *   - from a JSON link (any https address that returns questions),
@@ -242,7 +242,7 @@ export function readQuestion(raw: unknown, fallbackSubject: string, index: numbe
   if (!raw || typeof raw !== 'object') return null;
   const item = raw as Loose;
   const q = cleanText(item.q ?? item.question ?? item.text ?? item.body, 2500);
-  // ExamVault's own shape uses "o" and a 0-based "k"; ALOC uses options/option and a letter.
+  // SchoolVault's own shape uses "o" and a 0-based "k"; ALOC uses options/option and a letter.
   const zeroBased = 'k' in item || 'answerIndex' in item;
   const o = readOptions(item.o ?? item.options ?? item.option ?? item.choices);
   const k = readAnswer(item.k ?? item.answerIndex ?? item.correctAnswer ?? item.answer ?? item.correct ?? item.key, o, zeroBased);
@@ -285,7 +285,7 @@ function questionList(json: unknown): unknown[] {
 
 export type ParsedPack = { title?: string; subjects: string[]; questions: BankQuestion[]; skipped: number };
 
-/** Reads questions from JSON text: ExamVault packs, ALOC answers (v1 or v2), or a plain list. */
+/** Reads questions from JSON text: SchoolVault packs, ALOC answers (v1 or v2), or a plain list. */
 export function parsePackJson(text: string, fallbackSubject = ''): ParsedPack {
   let json: unknown;
   try {
@@ -434,7 +434,7 @@ export async function fetchPackFromUrl(url: string): Promise<ParsedPack & { erro
     const text = await res.text();
     if (text.length > 8_000_000) return { subjects: [], questions: [], skipped: 0, error: 'That file is too large (over 8 MB).' };
     const parsed = parsePackJson(text);
-    return parsed.questions.length ? parsed : { ...parsed, error: "No questions ExamVault can read were found at that link." };
+    return parsed.questions.length ? parsed : { ...parsed, error: "No questions SchoolVault can read were found at that link." };
   } catch {
     return { subjects: [], questions: [], skipped: 0, error: "Couldn't reach that link. Check your connection." };
   } finally {
@@ -449,7 +449,7 @@ export async function pickPackFile(): Promise<(ParsedPack & { name: string; erro
   try {
     if (picked.text === undefined) throw new Error('unreadable');
     const parsed = parsePackJson(picked.text);
-    return { ...parsed, name: picked.name, file: picked.file, error: parsed.questions.length ? undefined : "That file has no questions ExamVault can read." };
+    return { ...parsed, name: picked.name, file: picked.file, error: parsed.questions.length ? undefined : "That file has no questions SchoolVault can read." };
   } catch {
     return { subjects: [], questions: [], skipped: 0, name: picked.name, file: picked.file, error: "That file couldn't be opened." };
   }

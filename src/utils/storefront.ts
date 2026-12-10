@@ -117,12 +117,12 @@ export function parseStoreFile(text: string, now: number): { item?: SharedItem; 
   try {
     json = JSON.parse(text);
   } catch {
-    return { error: "That file isn't an ExamVault page." };
+    return { error: "That file isn't an SchoolVault page." };
   }
   const file = json as { format?: unknown; item?: unknown; pack?: unknown } | null;
-  if (!file || typeof file !== 'object') return { error: "That file isn't an ExamVault page." };
+  if (!file || typeof file !== 'object') return { error: "That file isn't an SchoolVault page." };
   if (file.format === 'examvault-pack/1') return { error: 'That is a question pack: add it in CBT practice, under Question packs.' };
-  if (file.format !== STORE_FORMAT || !file.item || typeof file.item !== 'object') return { error: "That file isn't an ExamVault page." };
+  if (file.format !== STORE_FORMAT || !file.item || typeof file.item !== 'object') return { error: "That file isn't an SchoolVault page." };
   const raw = file.item as Record<string, unknown>;
   const kind = KIND_BY_VALUE.has(raw.kind as StoreKind) ? (raw.kind as StoreKind) : null;
   const title = oneLine(raw.title, MAX_TITLE);

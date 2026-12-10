@@ -1,10 +1,10 @@
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { ExvLogo } from '@/components/exv-logo';
+import { SCV_LETTERS_SHARE, ScvLogo, scvLogoSize } from '@/components/scv-logo';
 import { AppText } from '@/components/text';
 import { SPLASH_BACKGROUND, Spacing } from '@/constants/theme';
 import { useStartupUpdate } from '@/hooks/use-startup-update';
@@ -15,18 +15,21 @@ const MIN_SHOW = 1600;
 /** The longest the opening screen waits for a launch update before letting the student in. */
 const UPDATE_WAIT = 8000;
 /**
- * Width of the EXV letters. The phone's own splash on iPhone shows them at the same size
- * (app.json: the splash image is 409 pt wide on iOS, and the letters fill 78.5% of it).
+ * Width of the phone's own splash image, logo and light together (app.json, expo-splash-screen):
+ * on iPhone, and on Android, where it keeps the letters inside the 192 dp circle Android allows.
  */
-const LETTERS = 321;
-/** Width of the letters on Android's own splash, which keeps them inside a 192 dp circle. */
-const ANDROID_SPLASH_LETTERS = 151;
+const IOS_SPLASH_IMAGE = 403;
+const ANDROID_SPLASH_IMAGE = 192;
+/** Width of the SCV letters: on iPhone the phone's own splash shows them at the same size. */
+const LETTERS = IOS_SPLASH_IMAGE * SCV_LETTERS_SHARE;
+/** Width of the letters on Android's own splash. */
+const ANDROID_SPLASH_LETTERS = ANDROID_SPLASH_IMAGE * SCV_LETTERS_SHARE;
 
 /**
- * The opening screen: the large EXV logo, dark, solid leaning letters lit from behind, so blue
- * and white light spills out around their edges. It brightens and dims, with a white light
- * running across behind the letters, for as long as start-up takes (see ExvLogo), on a
- * near-black navy.
+ * The opening screen: the large SCV logo, rounded, solid letters lit from behind, so blue light
+ * spills out around their edges. It brightens and dims, with a brighter blue running across
+ * behind the letters, for as long as start-up takes (see ScvLogo), on a near-black navy. The
+ * app's name fades in under it.
  *
  * It stays while saved data loads and, in an app build, while the launch update check runs,
  * with a status line near the bottom (checking, the download's progress, restarting). It
@@ -58,23 +61,26 @@ function Splash({ ready }: { ready: boolean }) {
   // On iPhone the phone's splash fades out over the same logo at the same size, so it is
   // already in place. Android's splash shows it smaller, so it grows into place; on the web,
   // where there is no splash, it fades in.
-  const letters = Math.round(Math.min(LETTERS, width - 64));
+  const letters = Math.min(LETTERS, width - 48);
+  const logo = scvLogoSize(letters);
   const grows = Platform.OS !== 'ios' && motion !== 'reduced';
   const fadesIn = Platform.OS === 'web';
   const startScale = Platform.OS === 'android' ? Math.min(1, ANDROID_SPLASH_LETTERS / letters) : 0.94;
   const [enter] = useState(() => (grows ? 0 : 1));
   const entered = useSharedValue(enter);
+  const named = useSharedValue(0);
 
   useEffect(() => {
     SplashScreen.hideAsync().catch(() => {});
     if (enter < 1) entered.set(withTiming(1, { duration: fadesIn ? 560 : 720, easing: Easing.out(Easing.cubic) }));
+    named.set(withDelay(enter < 1 ? 380 : 160, withTiming(1, { duration: 620, easing: Easing.out(Easing.quad) })));
     const shown = setTimeout(() => setShownLongEnough(true), MIN_SHOW);
     const waited = setTimeout(() => setWaitedForUpdate(true), UPDATE_WAIT);
     return () => {
       clearTimeout(shown);
       clearTimeout(waited);
     };
-  }, [enter, entered, fadesIn]);
+  }, [enter, entered, named, fadesIn]);
 
   const holding = !ready || !shownLongEnough || (update.busy && !waitedForUpdate);
   useEffect(() => {
@@ -91,6 +97,7 @@ function Splash({ ready }: { ready: boolean }) {
     opacity: fadesIn ? entered.get() : 1,
     transform: [{ scale: startScale + (1 - startScale) * entered.get() }],
   }));
+  const name = useAnimatedStyle(() => ({ opacity: named.get() }));
 
   if (!visible) return null;
   const status = update.label || (ready ? 'Opening your study space…' : 'Loading your study space…');
@@ -100,10 +107,16 @@ function Splash({ ready }: { ready: boolean }) {
       style={[StyleSheet.absoluteFill, styles.screen, cover]}
       pointerEvents={holding ? 'auto' : 'none'}
       accessible
-      accessibilityLabel={`Exam Vault is starting. ${status}`}>
+      accessibilityLabel={`School Vault is starting. ${status}`}>
       <View style={styles.center}>
         <Animated.View style={mark}>
-          <ExvLogo width={letters} active={visible} />
+          <ScvLogo width={letters} active={visible} />
+          {/* Under the letters, outside the layout, so the logo stays exactly where the phone's splash had it. */}
+          <Animated.View style={[styles.name, { top: logo.height / 2 + logo.unit * 150 }, name]}>
+            <AppText style={styles.nameText} numberOfLines={1}>
+              SCHOOL VAULT
+            </AppText>
+          </Animated.View>
         </Animated.View>
       </View>
 
@@ -127,6 +140,8 @@ function Splash({ ready }: { ready: boolean }) {
 const useStyles = createStyles((c) => ({
   screen: { backgroundColor: SPLASH_BACKGROUND },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  name: { position: 'absolute', left: -40, right: -40, alignItems: 'center' },
+  nameText: { fontSize: 13, lineHeight: 18, fontWeight: 700, letterSpacing: 5, color: c.textSecondary },
   status: { position: 'absolute', left: 0, right: 0, bottom: '11%', alignItems: 'center', gap: Spacing.sm, minHeight: 44 },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   track: { width: 180, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.12)', overflow: 'hidden' },

@@ -10,7 +10,7 @@ import { Platform } from 'react-native';
 
 export type ShareOutcome = 'shared' | 'downloaded' | 'unavailable' | 'failed';
 
-/** A safe file name: "ExamVault – PHY 101 notes" → "ExamVault-PHY-101-notes.json". */
+/** A safe file name: "SchoolVault – PHY 101 notes" → "SchoolVault-PHY-101-notes.json". */
 export function jsonFileName(name: string) {
   const base = name
     .normalize('NFKD')
@@ -18,7 +18,7 @@ export function jsonFileName(name: string) {
     .replace(/-+/g, '-')
     .replace(/^[-.]+|[-.]+$/g, '')
     .slice(0, 60);
-  return `${base || 'examvault'}.json`;
+  return `${base || 'schoolvault'}.json`;
 }
 
 /** Saves `data` as a JSON file and opens the share sheet (on the web, downloads it). */
@@ -50,12 +50,12 @@ export async function shareJsonFile(name: string, data: unknown, dialogTitle: st
 /** A file the student picked: where it is on the phone (or, on the web, the file itself). */
 export type PickedFile = { name: string; uri: string; mimeType?: string; size?: number; webFile?: Blob };
 
-/** Files over this size are never an ExamVault file, so they aren't read as text. */
+/** Files over this size are never an SchoolVault file, so they aren't read as text. */
 const MAX_TEXT_FILE = 20 * 1024 * 1024;
 
 /**
  * A file the student picks (a shared pack, page or campus map, or any other file): its name,
- * its text, and the file itself, so a file that isn't an ExamVault file can go to the Study
+ * its text, and the file itself, so a file that isn't an SchoolVault file can go to the Study
  * Notebook. Null if they cancel. `text` is missing when the file couldn't be read as text.
  */
 export async function pickTextFile(): Promise<{ name: string; text?: string; file: PickedFile } | null> {
@@ -74,7 +74,7 @@ export async function pickTextFile(): Promise<{ name: string; text?: string; fil
   }
 }
 
-/** True when a picked file is plainly not an ExamVault file (a PDF, a picture, a Word file…). */
+/** True when a picked file is plainly not an SchoolVault file (a PDF, a picture, a Word file…). */
 export function isOtherDocument(file: Pick<PickedFile, 'name' | 'mimeType'>) {
   if (/\.json$/i.test(file.name) || file.mimeType === 'application/json') return false;
   return /\.(pdf|docx?|pptx?|xlsx?|odt|odp|ods|epub|rtf|txt|md|markdown|csv|html?|jpe?g|png|webp|heic|heif)$/i.test(file.name) || /^(image\/|application\/pdf|text\/)/.test(file.mimeType ?? '');

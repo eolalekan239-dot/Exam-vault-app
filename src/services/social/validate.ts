@@ -5,7 +5,7 @@
 
 /** The same list the database refuses, so nobody can pose as the app or its staff. */
 const RESERVED = new Set([
-  'admin', 'administrator', 'examvault', 'exam_vault', 'support', 'help', 'moderator', 'mod',
+  'admin', 'administrator', 'schoolvault', 'school_vault', 'examvault', 'exam_vault', 'support', 'help', 'moderator', 'mod',
   'official', 'staff', 'team', 'root', 'system', 'security', 'jamb', 'waec', 'neco', 'nysc',
   'null', 'undefined', 'anonymous', 'everyone', 'here',
 ]);

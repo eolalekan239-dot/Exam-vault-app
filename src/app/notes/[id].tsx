@@ -40,7 +40,7 @@ type VoiceHint = { text: string; tone?: 'danger'; action?: { label: string; onPr
 /**
  * Writing a note, or recording one: it saves as the student types and when they leave.
  * `?record=1` opens a new note recording the student's voice (the Notes screen's microphone,
- * or ExamVault AI's "Record a voice note").
+ * or SchoolVault AI's "Record a voice note").
  */
 export default function NoteEditorScreen() {
   const { id, course, record } = useLocalSearchParams<{ id: string; course?: string; record?: string }>();
@@ -142,7 +142,7 @@ function Editor({ initial, course, record }: { initial?: Note; course?: string; 
     else if (started === 'denied') setHint({ text: 'Allow the microphone to record voice notes.', action: { label: 'Try again', onPress: () => void startRecording() } });
     else
       setHint({
-        text: "ExamVault isn't allowed to use the microphone. Allow it in your phone's settings to record voice notes.",
+        text: "SchoolVault isn't allowed to use the microphone. Allow it in your phone's settings to record voice notes.",
         action: { label: 'Open settings', onPress: () => void Linking.openSettings() },
       });
   };
@@ -267,7 +267,7 @@ function Editor({ initial, course, record }: { initial?: Note; course?: string; 
   const empty = isEmpty(draft);
   const playable = draft.audio ? recordingOnPhone(draft.audio.file) : null;
 
-  // ExamVault AI reads the saved note, so what was just typed is saved first.
+  // SchoolVault AI reads the saved note, so what was just typed is saved first.
   const ask = () => {
     saveNow();
     openAssistant({ screen: 'A note', focus: empty ? undefined : { kind: 'note', id: draft.id } });
@@ -286,7 +286,7 @@ function Editor({ initial, course, record }: { initial?: Note; course?: string; 
             ai={false}
             right={
               <View style={styles.actions}>
-                <IconButton icon="sparkles" label="Ask ExamVault AI" color={colors.accent} onPress={ask} size={36} />
+                <IconButton icon="sparkles" label="Ask SchoolVault AI" color={colors.accent} onPress={ask} size={36} />
                 {VOICE_AVAILABLE && !draft.audio && !recording ? <IconButton icon="mic" label="Record your voice" onPress={startRecording} size={36} /> : null}
                 <IconButton
                   icon={draft.pinned ? 'bookmarkFill' : 'bookmark'}

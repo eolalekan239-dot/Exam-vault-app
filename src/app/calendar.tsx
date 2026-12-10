@@ -117,7 +117,7 @@ export default function CalendarScreen() {
                 Turn on reminders
               </AppText>
             </View>
-            <AppText variant="small">Allow notifications and ExamVault reminds you before each exam, test and deadline, even offline.</AppText>
+            <AppText variant="small">Allow notifications and SchoolVault reminds you before each exam, test and deadline, even offline.</AppText>
             <PrimaryButton
               label={permission.state === 'denied' ? 'Open phone settings' : 'Allow notifications'}
               icon="bell"
@@ -211,7 +211,7 @@ export default function CalendarScreen() {
       {next.length ? (
         next.map((event) => <EventRow key={event.id} event={event} today={today} showDate onPress={() => setDraft(event)} onToggle={() => toggleDone(event)} />)
       ) : (
-        <EmptyState icon="calendar" title="Nothing planned yet" body="Add your exam dates, tests and deadlines. ExamVault reminds you before each one." action="Add to calendar" onAction={() => setDraft(newDraft())} />
+        <EmptyState icon="calendar" title="Nothing planned yet" body="Add your exam dates, tests and deadlines. SchoolVault reminds you before each one." action="Add to calendar" onAction={() => setDraft(newDraft())} />
       )}
 
       <Sheet visible={!!draft} onClose={() => setDraft(null)} title={draft?.id ? 'Edit' : 'Add to calendar'}>

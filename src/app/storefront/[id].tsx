@@ -25,7 +25,7 @@ import { timeAgo } from '@/utils/time';
 const ADDED: Record<string, string> = {
   new: 'Added to your storefront. It works offline now.',
   updated: 'Updated to the newer copy from its author.',
-  published: 'Published. Share it with your classmates: it goes as a small file they open in ExamVault.',
+  published: 'Published. Share it with your classmates: it goes as a small file they open in SchoolVault.',
 };
 
 /** One storefront page: read it, practise its questions, save it to notes or pass it on. */
@@ -61,7 +61,7 @@ function Viewer({ item, added }: { item: StoreItem; added?: string }) {
       setStatus({ tone: 'danger', text: "This pack's questions aren't on this phone any more." });
       return;
     }
-    const outcome = await shareJsonFile(`ExamVault ${item.title}`, storeFile(item, questions), `Share ${item.title}`);
+    const outcome = await shareJsonFile(`SchoolVault ${item.title}`, storeFile(item, questions), `Share ${item.title}`);
     if (outcome === 'downloaded') {
       setStatus({ tone: 'success', text: 'Downloaded. Send the file to your classmates: they open it in Course storefront, Import a file.' });
     } else if (outcome !== 'shared') {
@@ -142,7 +142,7 @@ function Viewer({ item, added }: { item: StoreItem; added?: string }) {
       </Reveal>
 
       <Reveal index={2} style={styles.buttons}>
-        <AskAiInline label={item.kind === 'pack' ? 'Go through it with ExamVault AI' : 'Study it with ExamVault AI'} focus={{ kind: 'storefront', id: item.id }} />
+        <AskAiInline label={item.kind === 'pack' ? 'Go through it with SchoolVault AI' : 'Study it with SchoolVault AI'} focus={{ kind: 'storefront', id: item.id }} />
         <ShareButton label="Share with classmates" icon="share" onPress={share} />
         <View style={styles.row}>
           <GhostButton label="Save to my notes" icon="note" onPress={saveToNotes} style={styles.flex} />

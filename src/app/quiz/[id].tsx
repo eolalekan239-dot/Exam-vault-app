@@ -93,7 +93,7 @@ export default function QuizScreen() {
           <Card>
             <AppText variant="heading">Want the real papers?</AppText>
             <AppText variant="small">
-              Full past questions and marking schemes are on ExamVault. ₦{CODE_PRICE_NAIRA} opens {CODE_USES} papers.
+              Full past questions and marking schemes are on SchoolVault. ₦{CODE_PRICE_NAIRA} opens {CODE_USES} papers.
             </AppText>
             <GhostButton label="Unlock papers" icon="lockOpen" onPress={() => openPortal(Website.course(course.slug), course.code)} />
           </Card>
@@ -131,7 +131,7 @@ export default function QuizScreen() {
   const item = items[order[step]];
   const isLast = step === items.length - 1;
   const correct = picked === item.k;
-  // What ExamVault AI sees: the answer only once it's submitted.
+  // What SchoolVault AI sees: the answer only once it's submitted.
   const focus: AiFocus = {
     kind: 'quiz',
     courseId: course.id,
@@ -216,7 +216,7 @@ export default function QuizScreen() {
                     <AppText variant="mono">{line}</AppText>
                   </Animated.View>
                 ))}
-                <AskAiInline label="Explain it with ExamVault AI" prompt="Explain this question step by step." focus={focus} />
+                <AskAiInline label="Explain it with SchoolVault AI" prompt="Explain this question step by step." focus={focus} />
               </Card>
             </Animated.View>
           ) : null}

@@ -1,5 +1,5 @@
 /**
- * ExamVault design tokens: navy with a clean gray accent, in a dark and a light palette.
+ * SchoolVault design tokens: navy with a clean gray accent, in a dark and a light palette.
  *
  * The app follows the phone's light or dark setting (or the choice in Settings).
  * Brand surfaces (tab bar, hero cards) stay navy in both, like the navy sidebar of a
@@ -35,7 +35,7 @@ const dark = {
   formula: '#D7E0EE',
   /**
    * Bright, saturated ocean blue and a cool white for the edge-lightning glow (AI and loading
-   * moments), the same light as the EXV logo's. Blue text on a surface stays readable (AA).
+   * moments). Blue text on a surface stays readable (AA).
    */
   electric: '#1E9BFF',
   electricLight: '#E8F4FF',

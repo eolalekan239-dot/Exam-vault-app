@@ -69,7 +69,7 @@ export function KeySteps({ provider }: { provider: ProviderId }) {
 
 /**
  * Adding or changing the key for one service. With `choose`, the student can switch between
- * Gemini and Pollinations here, and the one they save becomes the service ExamVault AI uses.
+ * Gemini and Pollinations here, and the one they save becomes the service SchoolVault AI uses.
  */
 export function AiKeyCard({ provider: initial, choose = false, onClose }: { provider: ProviderId; choose?: boolean; onClose?: () => void }) {
   const styles = useStyles();
@@ -96,7 +96,7 @@ export function AiKeyCard({ provider: initial, choose = false, onClose }: { prov
   };
 
   const remove = async () => {
-    if (!(await confirmAction(`Remove your ${info.keyName}?`, 'It is deleted from this phone. ExamVault AI needs a key to answer.', 'Remove'))) return;
+    if (!(await confirmAction(`Remove your ${info.keyName}?`, 'It is deleted from this phone. SchoolVault AI needs a key to answer.', 'Remove'))) return;
     await setAiKey(provider, null);
     setStatus(null);
   };
@@ -107,9 +107,9 @@ export function AiKeyCard({ provider: initial, choose = false, onClose }: { prov
         <View style={styles.head}>
           <IconBadge name="sparkles" />
           <View style={styles.flex}>
-            <AppText variant="heading">{current ? `Your ${info.keyName}` : 'Turn on ExamVault AI'}</AppText>
+            <AppText variant="heading">{current ? `Your ${info.keyName}` : 'Turn on SchoolVault AI'}</AppText>
             <AppText variant="small">
-              ExamVault AI answers with {choose ? 'Google Gemini (free) or Pollinations' : info.name}, on your own key. The key stays in this phone&apos;s secure storage
+              SchoolVault AI answers with {choose ? 'Google Gemini (free) or Pollinations' : info.name}, on your own key. The key stays in this phone&apos;s secure storage
               and goes only to {info.short}.
             </AppText>
           </View>

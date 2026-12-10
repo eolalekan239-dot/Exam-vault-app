@@ -195,12 +195,14 @@ export function GhostButton({
   icon,
   style,
   tone = 'default',
+  disabled,
 }: {
   label: string;
   onPress: () => void;
   icon?: IconName;
   style?: StyleProp<ViewStyle>;
   tone?: 'default' | 'danger';
+  disabled?: boolean;
 }) {
   const colors = useColors();
   const styles = useStyles();
@@ -211,8 +213,10 @@ export function GhostButton({
         haptic.tap();
         onPress();
       }}
+      disabled={disabled}
       accessibilityLabel={label}
-      style={[styles.ghost, style]}>
+      accessibilityState={{ disabled: !!disabled }}
+      style={[styles.ghost, disabled && styles.disabled, style]}>
       {icon ? <Icon name={icon} size={18} color={tone === 'danger' ? colors.danger : colors.accent} /> : null}
       <AppText variant="bodyStrong" color={color}>
         {label}

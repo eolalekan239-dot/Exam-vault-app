@@ -1,5 +1,5 @@
 /**
- * Voice: the recordings behind voice notes and spoken questions to ExamVault AI, where they are
+ * Voice: the recordings behind voice notes and spoken questions to SchoolVault AI, where they are
  * kept, and writing them out with Gemini (on the student's Gemini key, whichever AI service they
  * chose: only Gemini listens to audio).
  *
@@ -130,7 +130,7 @@ export type VoiceKind = keyof typeof PROMPTS;
 export type TranscribeResult = { ok: true; text: string } | ({ ok: false } & FailureText);
 
 /**
- * Gemini writes out a recording: what the student said to ExamVault AI (`message`) or a voice
+ * Gemini writes out a recording: what the student said to SchoolVault AI (`message`) or a voice
  * note, tidied for reading (`note`). `onText` gets the text so far as it streams in.
  */
 export async function transcribe(

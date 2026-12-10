@@ -128,7 +128,7 @@ export async function readVideoWithAi(
   } else {
     const onPhone = originalOnPhone(source.id, source.ext);
     if (!onPhone) {
-      if (Platform.OS === 'web') return { ok: false, text: 'In the browser, AI writes out videos up to 14 MB. Open ExamVault on your phone for longer videos.' };
+      if (Platform.OS === 'web') return { ok: false, text: 'In the browser, AI writes out videos up to 14 MB. Open SchoolVault on your phone for longer videos.' };
       return gone();
     }
     const uploaded = await uploadVideo(onPhone, { mimeType, title: source.title, key: setup.key, fetch: fetchImpl, signal: context.signal, onStep: context.onStep });

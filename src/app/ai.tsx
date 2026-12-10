@@ -52,7 +52,7 @@ const ATTACH_OPTIONS: AttachOption[] = ['photos', 'camera', 'video', 'record', '
 type Tray = 'none' | 'menu' | 'link' | 'saved';
 
 /**
- * ExamVault AI: a study assistant and agent that knows the screen it was opened from and the
+ * SchoolVault AI: a study assistant and agent that knows the screen it was opened from and the
  * student's data on the phone, tutors, makes changes in the app, and opens and starts the app's
  * features (the campus map, reading timer, CBT practice, Study Notebook and more) when asked.
  * What it opens or offers shows as tappable cards inside its replies.
@@ -292,7 +292,7 @@ function Assistant() {
   }, [showKey]);
 
   const newChat = async () => {
-    if (!(await confirmAction('Start a new chat?', 'This chat will be cleared. Changes ExamVault AI made in the app and answers you saved stay.', 'New chat', false))) return;
+    if (!(await confirmAction('Start a new chat?', 'This chat will be cleared. Changes SchoolVault AI made in the app and answers you saved stay.', 'New chat', false))) return;
     if (runTimer.current) clearTimeout(runTimer.current);
     runTimer.current = null;
     assistant.newChat();
@@ -328,8 +328,8 @@ function Assistant() {
       <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={-insets.bottom} style={styles.flex}>
         <View style={[styles.flex, { paddingTop: insets.top }]}>
           <StackHeader
-            title="ExamVault AI"
-            subtitle={launch.screen !== 'ExamVault' ? `From ${launch.screen}` : 'Your study assistant'}
+            title="SchoolVault AI"
+            subtitle={launch.screen !== 'SchoolVault' ? `From ${launch.screen}` : 'Your study assistant'}
             backIcon="close"
             ai={false}
             right={
@@ -352,7 +352,7 @@ function Assistant() {
             }}>
             {!assistant.loaded ? (
               <View style={styles.loader}>
-                <VaultLoader label="Opening ExamVault AI…" />
+                <VaultLoader label="Opening SchoolVault AI…" />
               </View>
             ) : showKey ? (
               <AiKeyCard
@@ -520,7 +520,7 @@ function Assistant() {
                     multiline
                     style={styles.flex}
                     inputStyle={styles.input}
-                    accessibilityLabel="Message ExamVault AI"
+                    accessibilityLabel="Message SchoolVault AI"
                   />
                   {assistant.busy ? (
                     <IconButton icon="stop" label="Stop" onPress={assistant.stop} size={44} color={colors.danger} />
@@ -603,7 +603,7 @@ function useDictation(config: AiConfig, onWritten: (text: string) => void) {
     setHint(null);
     if (!geminiSetup(config)) {
       setHint({
-        text: 'Gemini writes out what you say. Add your free Gemini key in AI settings to speak to ExamVault AI, even if Pollinations answers.',
+        text: 'Gemini writes out what you say. Add your free Gemini key in AI settings to speak to SchoolVault AI, even if Pollinations answers.',
         action: { label: 'AI settings', onPress: () => router.push('/ai-settings') },
       });
       return;
@@ -615,7 +615,7 @@ function useDictation(config: AiConfig, onWritten: (text: string) => void) {
     else if (started === 'denied') setHint({ text: 'Allow the microphone to speak your questions. You can still type them.' });
     else
       setHint({
-        text: "ExamVault isn't allowed to use the microphone. Allow it in your phone's settings to speak your questions.",
+        text: "SchoolVault isn't allowed to use the microphone. Allow it in your phone's settings to speak your questions.",
         action: { label: 'Open settings', onPress: () => void Linking.openSettings() },
       });
   };

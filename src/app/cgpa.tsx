@@ -350,7 +350,7 @@ function TargetCard({ scale, current }: { scale: GradeScale; current: { units: n
   const colors = useColors();
   const { data, dispatch } = useStore();
   const targets = TARGETS[scale];
-  // Saved with the app's data, so the target follows the student (ExamVault AI reads it too).
+  // Saved with the app's data, so the target follows the student (SchoolVault AI reads it too).
   const picked = data.targetCgpa ?? targets[0].value;
   const [remaining, setRemaining] = useState('');
   const target = targets.some((t) => t.value === picked) ? picked : targets[0].value;

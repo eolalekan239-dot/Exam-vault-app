@@ -1,5 +1,5 @@
 /**
- * Pinned posts from ExamVault itself, built from real catalog content
+ * Pinned posts from SchoolVault itself, built from real catalog content
  * (today's question, free courses, key points), so the feed is useful from day one.
  */
 import { FREE_COURSES, getTrack, questionOfTheDay, COURSES } from '@/data/catalog';
@@ -20,7 +20,7 @@ export type FeedPost = {
   own?: boolean;
 };
 
-export const OFFICIAL_PAGE = { id: 'examvault', name: 'ExamVault' };
+export const OFFICIAL_PAGE = { id: 'examvault', name: 'SchoolVault' };
 
 function dayIndex(date: Date) {
   return Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000);
@@ -65,7 +65,7 @@ export function officialPosts(track?: string, date = new Date()): FeedPost[] {
       pageName: OFFICIAL_PAGE.name,
       verified: true,
       kind: 'material',
-      text: `${freePick.code} ${freePick.title} is free in full on ExamVault (${getTrack(freePick.track)?.short}). Every paper and marking scheme, no code needed.`,
+      text: `${freePick.code} ${freePick.title} is free in full on SchoolVault (${getTrack(freePick.track)?.short}). Every paper and marking scheme, no code needed.`,
       courseId: freePick.id,
       pinned: true,
     });

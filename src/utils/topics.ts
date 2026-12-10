@@ -1,7 +1,7 @@
 /**
  * Research topic ideas from the student's own variables, in the forms supervisors expect
  * ("Effect of X on Y in Z"), plus quick checks on a topic they already have. Works offline;
- * ExamVault AI can go further.
+ * SchoolVault AI can go further.
  */
 
 export type TopicInput = {

@@ -3,7 +3,7 @@ import type { StoreAction } from '@/store/app-store';
 import type { AppData, NotebookFormat } from '@/store/types';
 import type { PortalAction } from '@/utils/portalResolver';
 
-/** What the student was looking at when they asked: the screen passes it to ExamVault AI. */
+/** What the student was looking at when they asked: the screen passes it to SchoolVault AI. */
 export type AiFocus =
   /** A question in CBT practice. `chosen` is the option the student picked, if any. */
   | { kind: 'question'; packId: string; questionId: string; position?: string; chosen?: number; revealed?: boolean }
@@ -19,7 +19,7 @@ export type AiFocus =
   | { kind: 'notebook_source'; id: string }
   | { kind: 'notebook_output'; id: string };
 
-/** The app's screens, by the names ExamVault AI uses for them (open_screen). */
+/** The app's screens, by the names SchoolVault AI uses for them (open_screen). */
 export const APP_SCREENS = [
   'home',
   'courses',
@@ -63,7 +63,7 @@ export const SCREENS_WITH_ID: readonly AppScreen[] = ['school', 'note', 'noteboo
 export type NotebookAddMode = 'photos' | 'camera' | 'video' | 'record' | 'file' | 'link' | 'text';
 
 /**
- * Something the app does for the student from ExamVault AI's chat: open a screen, or open one
+ * Something the app does for the student from SchoolVault AI's chat: open a screen, or open one
  * and start something there. It's kept with the chat and checked again each time it runs,
  * since what it points at can have changed (see aiActionExecutor.ts).
  */
@@ -86,7 +86,7 @@ export type AppAction =
 /** A tappable chip in the chat that does an AppAction. */
 export type AppChip = { action: AppAction; label: string };
 
-/** A change ExamVault AI made, as a card in the chat. Undo replays `undo` in order. */
+/** A change SchoolVault AI made, as a card in the chat. Undo replays `undo` in order. */
 export type AiAction = {
   icon: 'note' | 'calendar' | 'clock' | 'calculator' | 'flame' | 'quiz' | 'store' | 'school';
   title: string;
@@ -140,7 +140,7 @@ export type ChatItem =
   /** `fix`: a button to the AI settings, or to the key, fixes it. */
   | { id: string; type: 'notice'; tone: 'info' | 'danger'; text: string; fix?: 'key' | 'settings' };
 
-/** What ExamVault AI's tools work on: the app's data now, a way to change it, ids and the clock. */
+/** What SchoolVault AI's tools work on: the app's data now, a way to change it, ids and the clock. */
 export type ToolEnv = {
   data: () => AppData;
   dispatch: (action: StoreAction) => void;

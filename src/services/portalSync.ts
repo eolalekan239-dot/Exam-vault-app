@@ -1,6 +1,6 @@
 /**
  * Portal sync: reads the student's details and registered courses from the portal page that's
- * open in the in-app browser, so Courses, the CGPA calculator and ExamVault AI can use them
+ * open in the in-app browser, so Courses, the CGPA calculator and SchoolVault AI can use them
  * offline. Nothing is sent anywhere; the snapshot is saved on the phone with the rest of the
  * app's data.
  *

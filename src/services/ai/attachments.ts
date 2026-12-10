@@ -1,5 +1,5 @@
 /**
- * What the student attaches to a message in ExamVault AI's chat with the + button: photos,
+ * What the student attaches to a message in SchoolVault AI's chat with the + button: photos,
  * videos, documents and website links (each added to a notebook first, so AI reads it once and
  * it's kept to study later), whole notebooks, and notes. Their text goes with the message in an
  * <attachments> block, after the app's context and before the student's words.

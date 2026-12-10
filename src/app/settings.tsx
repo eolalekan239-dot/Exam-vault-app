@@ -236,7 +236,7 @@ export default function SettingsScreen() {
       </Reveal>
 
       <Reveal index={6} style={styles.group}>
-        <SectionHeader title="ExamVault account" />
+        <SectionHeader title="SchoolVault account" />
         <ListRow icon="login" title="Sign in on the website" subtitle="Your unlocked papers follow your account" onPress={() => openPortal(Website.login, 'Sign in')} />
         <ListRow icon="person" title="Create an account" onPress={() => openPortal(Website.signup, 'Create account')} />
         <ListRow icon="key" title="My access" subtitle="Unlocked papers and payment references" onPress={() => openPortal(Website.myAccess, 'My access')} />
@@ -250,7 +250,7 @@ export default function SettingsScreen() {
           icon="mail"
           title="Contact support"
           subtitle={SUPPORT_EMAIL}
-          onPress={() => Linking.openURL(`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('ExamVault app')}`).catch(() => {})}
+          onPress={() => Linking.openURL(`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('SchoolVault app')}`).catch(() => {})}
         />
       </Reveal>
 
@@ -261,7 +261,7 @@ export default function SettingsScreen() {
           tone="danger"
           onPress={() =>
             confirmAction(
-              'Reset ExamVault on this phone?',
+              'Reset SchoolVault on this phone?',
               'Your profile, saved courses, quiz scores, CGPA, timetable, notes and voice notes, saved portal logins and pages will be deleted. Your website account is not affected.',
               'Reset',
             ).then(async (ok) => {
@@ -275,7 +275,7 @@ export default function SettingsScreen() {
         />
         <View style={styles.about}>
           <Icon name="verified" size={14} color={colors.textMuted} />
-          <AppText variant="small">ExamVault {Constants.expoConfig?.version ?? ''} · examvault.com.ng</AppText>
+          <AppText variant="small">SchoolVault {Constants.expoConfig?.version ?? ''} · examvault.com.ng</AppText>
         </View>
       </Reveal>
     </Screen>

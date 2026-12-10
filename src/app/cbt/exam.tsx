@@ -350,7 +350,7 @@ export default function CbtSessionScreen() {
   const item = session.questions[Math.min(index, total - 1)];
   const picked = answers[item.key];
   const isRevealed = !exam && revealed.includes(item.key);
-  // ExamVault AI tutors in practice; it is hidden in the timed UTME simulator.
+  // SchoolVault AI tutors in practice; it is hidden in the timed UTME simulator.
   const focus: AiFocus = {
     kind: 'question',
     packId: item.pack.id,
@@ -440,7 +440,7 @@ export default function CbtSessionScreen() {
         <Animated.View key={item.key} entering={stepEntering(level)} style={styles.question}>
           <QuestionView item={item} number={index + 1} total={total} picked={picked} reveal={isRevealed} onPick={choose} dataSaver={data.dataSaver} />
           {isRevealed ? <SolutionCard question={item.question} picked={picked} /> : null}
-          {isRevealed ? <AskAiInline label="Explain it with ExamVault AI" prompt="Explain this question step by step." focus={focus} /> : null}
+          {isRevealed ? <AskAiInline label="Explain it with SchoolVault AI" prompt="Explain this question step by step." focus={focus} /> : null}
         </Animated.View>
       </Screen>
 

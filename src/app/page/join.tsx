@@ -29,7 +29,7 @@ export default function JoinPageScreen() {
       haptic.error();
       shake.shake();
       setError(
-        'No page with this code on this phone yet. Codes from other phones start working once the ExamVault campus server is live.',
+        'No page with this code on this phone yet. Codes from other phones start working once the SchoolVault campus server is live.',
       );
       return;
     }

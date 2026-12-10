@@ -132,7 +132,7 @@ function OutputReader({ output }: { output: NotebookOutput }) {
         <GhostButton label={copied ? 'Copied' : 'Copy'} icon={copied ? 'check' : 'copy'} onPress={copy} />
         <GhostButton label="Share" icon="share" onPress={() => text && Share.share({ message: `${output.title}\n\n${text}` }).catch(() => {})} />
       </View>
-      <AskAiInline label="Ask ExamVault AI about this" focus={{ kind: 'notebook_output', id: output.id }} />
+      <AskAiInline label="Ask SchoolVault AI about this" focus={{ kind: 'notebook_output', id: output.id }} />
     </Card>
   );
 

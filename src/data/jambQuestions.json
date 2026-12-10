@@ -1,7 +1,7 @@
 {
  "format": "examvault-pack/1",
- "title": "ExamVault UTME practice (starter pack)",
- "note": "Original practice questions written for ExamVault in the style of the UTME. They are not real JAMB past papers.",
+ "title": "SchoolVault UTME practice (starter pack)",
+ "note": "Original practice questions written for SchoolVault in the style of the UTME. They are not real JAMB past papers.",
  "questions": [
   {
    "id": "eng-01",

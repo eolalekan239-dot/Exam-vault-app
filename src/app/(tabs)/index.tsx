@@ -135,7 +135,7 @@ function Overview() {
         <EdgeLightning intensity={0.4} speed={0.7}>
           <ListRow
             icon="sparkles"
-            title="Ask ExamVault AI"
+            title="Ask SchoolVault AI"
             subtitle="It knows your courses, timetable, calendar, notes and Study Notebook. Ask it to explain, quiz you or plan your week."
             onPress={() => openAssistant({ screen: 'Home' })}
           />

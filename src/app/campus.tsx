@@ -141,7 +141,7 @@ function CampusMapScreen({ school }: { school: Institution }) {
   const [searchBottom, setSearchBottom] = useState(0);
   const [barHeight, setBarHeight] = useState(0);
 
-  // A place asked for from elsewhere, like ExamVault AI's "Directions to the library". `go` is new
+  // A place asked for from elsewhere, like SchoolVault AI's "Directions to the library". `go` is new
   // each time, so a map that's already open takes the new place too.
   const asked = useLocalSearchParams<{ q?: string; to?: string; walk?: string; go?: string }>();
   const [seenGo, setSeenGo] = useState<string>();
@@ -513,7 +513,7 @@ function CampusMapScreen({ school }: { school: Institution }) {
   };
 
   const shareMap = async () => {
-    const outcome = await shareJsonFile(`ExamVault ${short} campus map`, campusFile(school.id, school.name, pins), `Share the ${short} campus map`);
+    const outcome = await shareJsonFile(`SchoolVault ${short} campus map`, campusFile(school.id, school.name, pins), `Share the ${short} campus map`);
     if (outcome === 'downloaded') setNotice('Saved the campus map file. Send it to classmates so they can import it.');
     else if (outcome === 'unavailable') setNotice("Sharing files isn't available on this phone.");
     else if (outcome === 'failed') setNotice("The campus map couldn't be shared. Try again.");
@@ -885,7 +885,7 @@ function LocationPrompt({
     text =
       Platform.OS === 'web'
         ? 'Location is blocked for this site. Allow it in your browser to see distances.'
-        : 'Location is off for ExamVault. Turn it on in your phone’s settings to see distances and directions.';
+        : 'Location is off for SchoolVault. Turn it on in your phone’s settings to see distances and directions.';
     action = Platform.OS === 'web' ? undefined : 'Settings';
   } else {
     return null;

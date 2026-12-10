@@ -170,7 +170,7 @@ export default function SchoolHubScreen() {
       case 'address':
         return (
           <View style={styles.cell}>
-            <ListRow icon="globe" title={`Open ${hostOf(item.url)}`} subtitle="In ExamVault's browser" onPress={() => openPortal(item.url)} />
+            <ListRow icon="globe" title={`Open ${hostOf(item.url)}`} subtitle="In SchoolVault's browser" onPress={() => openPortal(item.url)} />
           </View>
         );
       case 'empty':
@@ -192,7 +192,7 @@ export default function SchoolHubScreen() {
             <ListRow
               icon="search"
               title={`Search the web for “${item.query}”`}
-              subtitle="Opens in ExamVault's browser"
+              subtitle="Opens in SchoolVault's browser"
               onPress={() => openPortal(normalizeUrl(item.query) ?? Website.home)}
             />
           </View>
@@ -220,9 +220,9 @@ export default function SchoolHubScreen() {
         ) : null}
         <ListRow
           icon="vault"
-          title="ExamVault website"
+          title="SchoolVault website"
           subtitle="Browse papers, redeem or buy codes, and My access"
-          onPress={() => openPortal(Website.browse, 'ExamVault')}
+          onPress={() => openPortal(Website.browse, 'SchoolVault')}
         />
         <DataSaverRow value={data.dataSaver} onChange={(value) => dispatch({ type: 'dataSaver', value })} />
       </Reveal>

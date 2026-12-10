@@ -1,7 +1,7 @@
 /**
  * Campus social settings.
  *
- * The app connects to the ExamVault campus server below. Both values are public by design:
+ * The app connects to the SchoolVault campus server below. Both values are public by design:
  * Supabase says a publishable key is safe in apps and source code, because it reaches only
  * what row level security allows (https://supabase.com/docs/guides/api/api-keys). Builds and
  * updates therefore need no settings to connect.
@@ -69,6 +69,16 @@ export function cloudinaryUploadUrl() {
 }
 
 /** Avatars and small files go to this Supabase Storage bucket. */
+/**
+ * The length of the codes in the sign-up and password reset emails: Supabase's "Email OTP
+ * length" (Authentication -> Sign In / Providers -> Email). The code field accepts up to 10
+ * digits, so a project set to a longer code still works; only the wording says 6.
+ */
+export const EMAIL_CODE_LENGTH = 6;
+
+/** Supabase sends at most one email a minute to the same address, so "Resend code" waits that long. */
+export const RESEND_CODE_SECONDS = 60;
+
 export const STORAGE_BUCKET = 'campus-files';
 /** 10 MB: the bucket refuses anything bigger, so the app checks before uploading. */
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;

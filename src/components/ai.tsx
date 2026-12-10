@@ -10,20 +10,20 @@ import type { AiFocus } from '@/services/ai/types';
 import { createStyles, useColors } from '@/theme';
 import { bodyBlocks } from '@/utils/storefront';
 
-/** Opens ExamVault AI about a screen, and what's on it; with `prompt`, asks that at once. */
+/** Opens SchoolVault AI about a screen, and what's on it; with `prompt`, asks that at once. */
 export function openAssistant(options: { screen: string; focus?: AiFocus; prompt?: string }) {
   setLaunch(options);
   router.push('/ai');
 }
 
-/** The sparkle button in every header: ExamVault AI, knowing which screen it was opened from. */
+/** The sparkle button in every header: SchoolVault AI, knowing which screen it was opened from. */
 export function AskAiButton({ focus, size = 38 }: { focus?: AiFocus; size?: number }) {
   const colors = useColors();
   const pathname = usePathname();
   return (
     <IconButton
       icon="sparkles"
-      label="Ask ExamVault AI"
+      label="Ask SchoolVault AI"
       color={colors.accent}
       size={size}
       onPress={() => openAssistant({ screen: screenLabel(pathname), focus })}
@@ -31,7 +31,7 @@ export function AskAiButton({ focus, size = 38 }: { focus?: AiFocus; size?: numb
   );
 }
 
-/** A button under a question, story or page that opens ExamVault AI about it, and with `prompt` asks that straight away. */
+/** A button under a question, story or page that opens SchoolVault AI about it, and with `prompt` asks that straight away. */
 export function AskAiInline({ label, prompt, focus, style }: { label: string; prompt?: string; focus?: AiFocus; style?: StyleProp<ViewStyle> }) {
   const pathname = usePathname();
   return <GhostButton label={label} icon="sparkles" onPress={() => openAssistant({ screen: screenLabel(pathname), focus, prompt })} style={style} />;
@@ -86,7 +86,7 @@ export function TextBlock({ block, first }: { block: Block; first?: boolean }) {
   );
 }
 
-/** An answer from ExamVault AI, laid out: headings, points, steps and paragraphs that keep their line breaks. */
+/** An answer from SchoolVault AI, laid out: headings, points, steps and paragraphs that keep their line breaks. */
 export function ChatText({ text }: { text: string }) {
   const styles = useStyles();
   return (

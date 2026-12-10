@@ -1,5 +1,5 @@
 /**
- * What ExamVault AI is told about the moment: the <app_context> block the app adds to each
+ * What SchoolVault AI is told about the moment: the <app_context> block the app adds to each
  * question (time, screen, student) and the <on_screen> block for what the student is looking at.
  */
 import { getCourse, getKeyPoints, getQuiz } from '@/data/catalog';
@@ -64,8 +64,8 @@ const SCREENS: [RegExp, string][] = [
 
 /** A short name for the screen at this path, for the student and for the model. */
 export function screenLabel(pathname: string | undefined) {
-  if (!pathname) return 'ExamVault';
-  return SCREENS.find(([pattern]) => pattern.test(pathname))?.[1] ?? 'ExamVault';
+  if (!pathname) return 'SchoolVault';
+  return SCREENS.find(([pattern]) => pattern.test(pathname))?.[1] ?? 'SchoolVault';
 }
 
 /* ------------------------------------------------------------ context message */
@@ -128,7 +128,7 @@ export type FocusContent = { label: string; text: string };
 export function packSource(pack: PackMeta | undefined) {
   switch (pack?.source) {
     case 'bundled':
-      return 'the starter pack that ships with ExamVault';
+      return 'the starter pack that ships with SchoolVault';
     case 'written':
       return 'a pack the student wrote';
     case 'aloc':
@@ -216,7 +216,7 @@ export async function describeFocus(focus: AiFocus, data: AppData): Promise<Focu
         if (item.s.length) lines.push(`Worked solution given: ${item.s.join(' ')}`);
       }
       lines.push(answerState(focus.chosen, focus.revealed, item.k));
-      return { label: `${course.code} quiz question ${number}`, text: wrap('course quiz question', 'ExamVault practice quiz', lines.join('\n')) };
+      return { label: `${course.code} quiz question ${number}`, text: wrap('course quiz question', 'SchoolVault practice quiz', lines.join('\n')) };
     }
     case 'news': {
       const cache = await readNewsCache(focus.schoolId);
@@ -268,14 +268,14 @@ export async function describeFocus(focus: AiFocus, data: AppData): Promise<Focu
         papers ? `Past papers on examvault.com.ng (paid, open on the website): ${papers}` : 'No past papers listed on the website yet.',
         topics.length ? `Key points by topic:\n${topics.join('\n')}` : '',
       ].filter(Boolean);
-      return { label: `${course.code}: ${clip(course.title, 36)}`, text: wrap('course page', 'ExamVault catalogue', body.join('\n')) };
+      return { label: `${course.code}: ${clip(course.title, 36)}`, text: wrap('course page', 'SchoolVault catalogue', body.join('\n')) };
     }
     case 'school': {
       const school = getInstitution(focus.id);
       if (!school) return null;
       const site = websiteOf(school);
       const body = `${schoolLine(school.id)}.\nWebsite: ${site || 'not confirmed'}`;
-      return { label: school.acronym || clip(school.name, 40), text: wrap('school', 'ExamVault school directory', body) };
+      return { label: school.acronym || clip(school.name, 40), text: wrap('school', 'SchoolVault school directory', body) };
     }
     case 'notebook_source': {
       const source = data.notebook.sources.find((s) => s.id === focus.id);
@@ -289,7 +289,7 @@ export async function describeFocus(focus: AiFocus, data: AppData): Promise<Focu
       const output = data.notebook.outputs.find((o) => o.id === focus.id);
       if (!output) return null;
       const text = (await loadText('output', output.id)) ?? output.preview;
-      const from = output.sourceTitles.length ? `Made from: ${output.sourceTitles.join('; ')}` : 'Saved from ExamVault AI';
+      const from = output.sourceTitles.length ? `Made from: ${output.sourceTitles.join('; ')}` : 'Saved from SchoolVault AI';
       return { label: `Saved: ${clip(output.title, 40)}`, text: wrap('saved notebook write-up', 'written by AI earlier', `${output.title}\n${from}\n\n${text}`) };
     }
     case 'notebook': {

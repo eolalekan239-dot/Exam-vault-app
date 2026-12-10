@@ -102,7 +102,7 @@ export type AppData = {
   /** Where each campus is, found once from the school's name so its map opens there. */
   campusCenters: Record<string, { lat: number; lon: number }>;
   notifications: NotificationPrefs;
-  /** The CGPA the student is aiming for, used by the CGPA calculator and ExamVault AI. */
+  /** The CGPA the student is aiming for, used by the CGPA calculator and SchoolVault AI. */
   targetCgpa?: number;
   /** The Study Notebook: the student's notebooks of files, photos, videos and web pages, and what AI made from them. Texts live in files. */
   notebook: StudyNotebook;
@@ -177,7 +177,7 @@ export type NotebookSource = {
 
 export type NotebookOutputKind = 'breakdown' | 'keypoints' | 'quiz' | 'ask' | 'answer';
 
-/** Something AI wrote from notebook sources, or an answer saved from ExamVault AI. Its text is saved in a file. */
+/** Something AI wrote from notebook sources, or an answer saved from SchoolVault AI. Its text is saved in a file. */
 export type NotebookOutput = {
   id: string;
   kind: NotebookOutputKind;

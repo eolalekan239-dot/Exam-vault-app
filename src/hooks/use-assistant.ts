@@ -24,7 +24,7 @@ export type SendResult = { sent: true; run?: { id: string; chip: AppChip } } | {
 type AssistantItem = Extract<ChatItem, { type: 'assistant' }>;
 
 /**
- * ExamVault AI's chat: the saved conversation, the answer being written, and sending,
+ * SchoolVault AI's chat: the saved conversation, the answer being written, and sending,
  * stopping, undoing, saving answers to the Study Notebook and starting over. The service,
  * model and key come from AI settings.
  *

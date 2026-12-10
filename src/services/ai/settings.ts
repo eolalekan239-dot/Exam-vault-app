@@ -7,7 +7,7 @@ import { wakeModels, type Setup } from '@/services/ai/llm';
 import { PROVIDERS, type ProviderId } from '@/services/ai/providers';
 
 /**
- * ExamVault AI's settings: which service answers, which model, and the student's own keys.
+ * SchoolVault AI's settings: which service answers, which model, and the student's own keys.
  * Keys live in the phone's secure storage and are sent only to their own service. The web has
  * no secure storage, so there a key is kept only until the page closes.
  */
@@ -23,7 +23,7 @@ export type AiConfig = { loaded: boolean; settings: AiSettings; keys: Record<Pro
 
 const SETTINGS_KEY = 'examvault:ai:settings';
 const SECURE_KEYS: Record<ProviderId, string> = { gemini: 'ai-key-gemini', pollinations: 'ai-key-pollinations' };
-/** Where an earlier version kept a Claude key. ExamVault AI no longer uses it, so it is removed from the phone. */
+/** Where an earlier version kept a Claude key. SchoolVault AI no longer uses it, so it is removed from the phone. */
 const RETIRED_KEYS = ['claude-api-key'];
 
 export const DEFAULT_AI_SETTINGS: AiSettings = {

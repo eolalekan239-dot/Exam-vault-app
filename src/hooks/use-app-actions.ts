@@ -14,7 +14,7 @@ import { openPortal } from '@/utils/portal';
 const TAB_ROUTES = new Set(['/', '/questions', '/vault', '/school-hub', '/feed']);
 
 /**
- * Does AppActions (ExamVault AI's chips, and the app's own "practise this pack" buttons) with
+ * Does AppActions (SchoolVault AI's chips, and the app's own "practise this pack" buttons) with
  * the app's navigator, store, reading alarms and Study Notebook runs.
  *
  * Screens open on top of the one asking, so from the chat, Back comes back to the chat. Tabs

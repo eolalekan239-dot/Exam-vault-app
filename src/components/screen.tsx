@@ -1,7 +1,15 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import type { ReactNode, Ref } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, View, type ScrollViewInstance, type ScrollViewProps } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  useWindowDimensions,
+  View,
+  type ScrollViewInstance,
+  type ScrollViewProps,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AskAiButton } from '@/components/ai';
@@ -78,14 +86,17 @@ export function Screen({
   );
 }
 
-/** Tab header from the mockup: shield with update dot, silver wordmark, ExamVault AI and the bell. */
+/** Tab header from the mockup: shield with update dot, silver wordmark, SchoolVault AI and the bell. */
 export function AppHeader({ unread, onBell }: { unread?: boolean; onBell?: () => void }) {
   const styles = useStyles();
   const { unread: notifications } = useSocial();
+  // "SchoolVault" is centred between the shield and the two buttons: smaller on the narrowest
+  // phones, so it never runs into them.
+  const { width } = useWindowDimensions();
   return (
     <View style={styles.appHeader}>
       <View style={styles.wordmarkWrap} pointerEvents="none">
-        <Wordmark size={20} />
+        <Wordmark size={width < 350 ? 17 : 20} />
         <View style={styles.wordmarkAccent} />
       </View>
       <PressableScale
@@ -118,7 +129,7 @@ export function AppHeader({ unread, onBell }: { unread?: boolean; onBell?: () =>
 }
 
 /**
- * Header for pushed screens: back button, title, optional right action, and the ExamVault AI
+ * Header for pushed screens: back button, title, optional right action, and the SchoolVault AI
  * button. `ai` tells the assistant what's on screen; false hides it (timed exams, the assistant itself).
  */
 export function StackHeader({

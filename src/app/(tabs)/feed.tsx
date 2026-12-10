@@ -95,7 +95,7 @@ export default function FeedScreen() {
         <Reveal>
           <View style={styles.title}>
             <AppText variant="display">Campus Feed</AppText>
-            <AppText variant="small">Students from every school, plus ExamVault updates, school news and your pages.</AppText>
+            <AppText variant="small">Students from every school, plus SchoolVault updates, school news and your pages.</AppText>
           </View>
         </Reveal>
         <Reveal index={1}>
@@ -147,7 +147,7 @@ export default function FeedScreen() {
               />
             </Reveal>
             <Reveal index={3 + pagePosts.length}>
-              <SectionHeader title="From ExamVault" />
+              <SectionHeader title="From SchoolVault" />
             </Reveal>
             {official.map((post, i) => (
               <Reveal key={post.id} index={4 + pagePosts.length + i}>
@@ -246,7 +246,7 @@ function MyPages({ pages, postCount }: { pages: Page[]; postCount: (id: string) 
         <View style={styles.note}>
           <Icon name="info" size={16} color={colors.textMuted} />
           <AppText variant="small" style={styles.flex}>
-            Pages and posts are saved on this phone for now. Classmates will see them once the ExamVault campus
+            Pages and posts are saved on this phone for now. Classmates will see them once the SchoolVault campus
             server is live.
           </AppText>
         </View>

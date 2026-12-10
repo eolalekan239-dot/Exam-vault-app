@@ -52,7 +52,7 @@ export default function NotificationsScreen() {
   };
 
   const sendTest = async () => {
-    const id = await notifyNow('study', 'ExamVault reminders are on', 'Class, calendar and reading reminders will look like this.', { route: 'calendar' });
+    const id = await notifyNow('study', 'SchoolVault reminders are on', 'Class, calendar and reading reminders will look like this.', { route: 'calendar' });
     setTest(id ? 'sent' : 'blocked');
     if (id) haptic.success();
   };
@@ -67,7 +67,7 @@ export default function NotificationsScreen() {
               Reminders ring in the phone app
             </AppText>
           </View>
-          <AppText variant="small">Your choices here are saved and take effect when you open ExamVault on your phone.</AppText>
+          <AppText variant="small">Your choices here are saved and take effect when you open SchoolVault on your phone.</AppText>
         </Card>
       ) : permission.askable ? (
         <Reveal>
@@ -75,7 +75,7 @@ export default function NotificationsScreen() {
             <AppText variant="caption">Notifications are off</AppText>
             <AppText variant="small">
               {permission.state === 'denied'
-                ? 'Your phone is blocking ExamVault notifications. Turn them on in the phone’s settings to get reminders and school news.'
+                ? 'Your phone is blocking SchoolVault notifications. Turn them on in the phone’s settings to get reminders and school news.'
                 : 'Allow notifications to get class reminders, exam and deadline alerts, reading alarms and school news.'}
             </AppText>
             <PrimaryButton

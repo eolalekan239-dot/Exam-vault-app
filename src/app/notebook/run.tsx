@@ -163,7 +163,7 @@ export default function NotebookRunScreen() {
       {run.phase === 'done' && run.outputId ? (
         <View style={styles.form}>
           <GhostButton
-            label="Ask ExamVault AI about this"
+            label="Ask SchoolVault AI about this"
             icon="sparkles"
             onPress={() => openAssistant({ screen: 'Study Notebook', focus: { kind: 'notebook_output', id: run.outputId as string } })}
           />

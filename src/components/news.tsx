@@ -128,8 +128,8 @@ export function SchoolNews({
           body={
             NEWS_AVAILABLE
               ? school.baseDomain
-                ? `${school.baseDomain} doesn't share its news in a form ExamVault can read, or the site is down. Open its news page instead, or pull down to try again.`
-                : "ExamVault doesn't know this school's website yet."
+                ? `${school.baseDomain} doesn't share its news in a form SchoolVault can read, or the site is down. Open its news page instead, or pull down to try again.`
+                : "SchoolVault doesn't know this school's website yet."
               : 'Web browsers block reading other sites, so open the school news page instead.'
           }
           action="Open news page"
@@ -151,7 +151,7 @@ export function SchoolNews({
       <View style={styles.note}>
         <Icon name="info" size={14} color={colors.textMuted} />
         <AppText variant="small" color={colors.textMuted} style={styles.flex}>
-          Stories come from {school.baseDomain || "the school's website"}. ExamVault keeps a copy on your phone so you can read them offline.
+          Stories come from {school.baseDomain || "the school's website"}. SchoolVault keeps a copy on your phone so you can read them offline.
         </AppText>
       </View>
     </View>

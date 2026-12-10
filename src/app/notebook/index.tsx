@@ -33,7 +33,7 @@ export default function NotebookScreen() {
   const [name, setName] = useState('');
   const { sources, outputs } = data.notebook;
   const notebooks = notebooksByRecent(data.notebook);
-  // Write-ups whose notebook is gone, and answers saved from ExamVault AI's chat.
+  // Write-ups whose notebook is gone, and answers saved from SchoolVault AI's chat.
   const loose = outputs.filter((o) => !o.notebookId || !data.notebook.notebooks.some((n) => n.id === o.notebookId));
 
   const create = () => {
@@ -88,7 +88,7 @@ export default function NotebookScreen() {
           ) : (
             <PrimaryButton label="New notebook" icon="plus" onPress={() => setNaming(true)} />
           )}
-          <AppText variant="caption">You can also attach photos, videos, files and links in ExamVault AI&apos;s chat: they&apos;re kept in a notebook too.</AppText>
+          <AppText variant="caption">You can also attach photos, videos, files and links in SchoolVault AI&apos;s chat: they&apos;re kept in a notebook too.</AppText>
         </Card>
       </Reveal>
 
@@ -148,13 +148,13 @@ export default function NotebookScreen() {
 
       {loose.length ? (
         <Reveal index={3}>
-          <SectionHeader title="Saved from ExamVault AI" />
+          <SectionHeader title="Saved from SchoolVault AI" />
         </Reveal>
       ) : null}
       {loose.map((output) => (
         <OutputRow key={output.id} output={output} now={now} />
       ))}
-      {loose.length ? <AppText variant="caption">Tap Save under an answer in ExamVault AI to keep it here for offline reading.</AppText> : null}
+      {loose.length ? <AppText variant="caption">Tap Save under an answer in SchoolVault AI to keep it here for offline reading.</AppText> : null}
     </Screen>
   );
 }

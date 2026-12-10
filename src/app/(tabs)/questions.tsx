@@ -58,7 +58,7 @@ export default function PastQuestionsScreen() {
         <View style={styles.title}>
           <AppText variant="display">Past Questions</AppText>
           <AppText variant="small">
-            {STATS.courses} courses · {STATS.papers} papers with marking schemes on ExamVault
+            {STATS.courses} courses · {STATS.papers} papers with marking schemes on SchoolVault
           </AppText>
         </View>
       </Reveal>
@@ -175,16 +175,16 @@ export default function PastQuestionsScreen() {
         <EmptyState
           icon="search"
           title="No courses match"
-          body="Try fewer filters, or search the whole ExamVault website."
-          action="Search on ExamVault"
-          onAction={() => openPortal(query ? Website.search(query) : Website.browse, 'ExamVault')}
+          body="Try fewer filters, or search the whole SchoolVault website."
+          action="Search on SchoolVault"
+          onAction={() => openPortal(query ? Website.search(query) : Website.browse, 'SchoolVault')}
         />
       )}
 
       <ListRow
         icon="lockOpen"
         title={`₦${CODE_PRICE_NAIRA} opens ${CODE_USES} papers`}
-        subtitle="Pay with OPay, card or transfer, or redeem an access code. Papers open in ExamVault's secure reader."
+        subtitle="Pay with OPay, card or transfer, or redeem an access code. Papers open in SchoolVault's secure reader."
         onPress={() => openPortal(Website.plans, 'Unlock papers')}
       />
     </Screen>

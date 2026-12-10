@@ -78,5 +78,5 @@ export function notificationText(n: Pick<AppNotification, 'type' | 'actor'>) {
   if (n.type === 'like') return `${who} liked your post`;
   if (n.type === 'comment') return `${who} commented on your post`;
   if (n.type === 'reply') return `${who} replied to your comment`;
-  return 'ExamVault';
+  return 'SchoolVault';
 }

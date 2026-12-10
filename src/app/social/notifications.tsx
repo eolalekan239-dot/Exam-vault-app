@@ -114,7 +114,7 @@ function NotificationList() {
       ) : null}
       {items?.map((item, i) => {
         const unread = !item.read_at;
-        const name = item.actor?.display_name || item.actor?.username || 'ExamVault';
+        const name = item.actor?.display_name || item.actor?.username || 'SchoolVault';
         return (
           <Reveal key={item.id} index={Math.min(i, 8)}>
             <PressableScale highlight onPress={() => open(item)} accessibilityLabel={notificationText(item)} style={[styles.row, unread && styles.rowUnread]}>

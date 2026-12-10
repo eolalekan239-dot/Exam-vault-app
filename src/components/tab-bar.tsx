@@ -26,7 +26,7 @@ const TAB_LABELS: Record<string, string> = {
 
 /**
  * Icon-only navy tab bar from the mockup: silver active icon, a short accent line that slides
- * above it, and the ExamVault shield raised in the middle. It stays navy in light mode too,
+ * above it, and the SchoolVault shield raised in the middle. It stays navy in light mode too,
  * like the navy sidebar of a light dashboard.
  */
 export function TabBar(props: BottomTabBarProps) {

@@ -1,5 +1,5 @@
 /**
- * ExamVault AI's agent loop: one student message in, the model's answer out, with as many tool
+ * SchoolVault AI's agent loop: one student message in, the model's answer out, with as many tool
  * rounds as it needs in between. The tools run here on the phone, on the phone's own data.
  *
  * The conversation only grows: earlier turns, the instructions and the tool list are sent the
@@ -117,11 +117,11 @@ export async function runTurn(options: {
 export function describeFailure(reason: TurnFailure, error?: unknown): FailureText {
   switch (reason) {
     case 'refusal':
-      return { text: "ExamVault AI can't help with that request. Try asking another way, or about something else." };
+      return { text: "SchoolVault AI can't help with that request. Try asking another way, or about something else." };
     case 'too-long':
       return { text: 'That was too much to do in one go. Ask for a smaller part, like fewer questions at a time.' };
     case 'limit':
-      return { text: 'That took too many steps, so ExamVault AI stopped. Try a simpler request. Anything it already changed shows above.' };
+      return { text: 'That took too many steps, so SchoolVault AI stopped. Try a simpler request. Anything it already changed shows above.' };
     case 'empty':
       return { text: 'No answer came back. Try again, or ask another way.' };
     case 'aborted':

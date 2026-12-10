@@ -150,7 +150,7 @@ export async function extractFile(
     } catch {
       return { status: 'failed', format: guess, problem: "That file couldn't be opened. It may be damaged." };
     }
-    if (!result) return { status: 'failed', format: 'other', problem: "That's a zip file ExamVault can't read. Unzip it and add the documents inside." };
+    if (!result) return { status: 'failed', format: 'other', problem: "That's a zip file SchoolVault can't read. Unzip it and add the documents inside." };
     const format = ZIP_FORMATS[result.kind];
     if (!result.text.trim()) return { status: 'failed', format, problem: 'That document has no text in it.' };
     return { status: 'ready', format, ...capped(result.text), title: result.title, pages: result.pages };
@@ -197,6 +197,6 @@ export async function extractFile(
   return {
     status: 'failed',
     format: 'other',
-    problem: "ExamVault can't read this kind of file. Add PDFs, Word, PowerPoint or Excel files, text, Markdown, CSV or JSON files, or pictures of your notes.",
+    problem: "SchoolVault can't read this kind of file. Add PDFs, Word, PowerPoint or Excel files, text, Markdown, CSV or JSON files, or pictures of your notes.",
   };
 }

@@ -1,5 +1,5 @@
 /**
- * ExamVault AI's tools: how the model reads the student's data on the phone and acts in the app.
+ * SchoolVault AI's tools: how the model reads the student's data on the phone and acts in the app.
  * They are the same for Gemini and Pollinations.
  *
  * Every input is checked here before anything runs: a model can send input that doesn't match
@@ -70,7 +70,7 @@ const DEFINITIONS: ToolSpec[] = [
   {
     name: 'search',
     description:
-      "Searches the app by words: the student's notes, the text of their Study Notebook files and web pages, storefront pages, saved school news, the ExamVault course catalogue (codes and titles), and the questions in every question pack on the phone. Use a scope to search one of them.",
+      "Searches the app by words: the student's notes, the text of their Study Notebook files and web pages, storefront pages, saved school news, the SchoolVault course catalogue (codes and titles), and the questions in every question pack on the phone. Use a scope to search one of them.",
     parameters: obj({ query: str('Words to look for.'), scope: oneOf(SEARCH_SCOPES, 'Where to search.') }, ['query', 'scope']),
   },
   {
@@ -631,7 +631,7 @@ async function readItem(input: Input, env: ToolEnv): Promise<ToolOutcome> {
     }
     case 'course': {
       const course = getCourse(id) ?? findCourseByCode(id, data.profile.track);
-      if (!course) return { content: `"${id}" isn't in the ExamVault catalogue. Try search with scope courses.`, isError: true };
+      if (!course) return { content: `"${id}" isn't in the SchoolVault catalogue. Try search with scope courses.`, isError: true };
       return {
         content: json({
           id: course.id,

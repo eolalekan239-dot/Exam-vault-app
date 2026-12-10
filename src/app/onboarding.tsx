@@ -150,7 +150,7 @@ function AboutYou({ draft, onChange, onNext }: { draft: Profile; onChange: (p: P
   return (
     <StepShell
       title="About you"
-      body="ExamVault shapes Home and the Feed around you. You can change this later."
+      body="SchoolVault shapes Home and the Feed around you. You can change this later."
       footer={<PrimaryButton label="Continue" icon="arrowRight" onPress={onNext} />}>
       <Reveal index={1} style={styles.row}>
         {roles.map((r) => (

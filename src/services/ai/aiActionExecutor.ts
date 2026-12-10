@@ -1,5 +1,5 @@
 /**
- * ExamVault AI's app actions: how the assistant opens and drives the app's features from the
+ * SchoolVault AI's app actions: how the assistant opens and drives the app's features from the
  * chat, so "open the campus map", "start a 45-minute reading timer" or "practise JAMB Use of
  * English" are done, not only talked about.
  *
@@ -55,7 +55,7 @@ const SCREENS: Record<AppScreen, ScreenInfo> = {
   school: { title: 'School page', icon: 'school', route: '/school/[id]' },
   social_feed: { title: 'Campus feed', icon: 'feed', route: '/feed', params: { tab: 'feed' } },
   school_news: { title: 'School news', icon: 'news', route: '/feed', params: { tab: 'news' } },
-  chat: { title: 'ExamVault AI chat', icon: 'sparkles' },
+  chat: { title: 'SchoolVault AI chat', icon: 'sparkles' },
   cbt_practice: { title: 'CBT practice', icon: 'quiz', route: '/cbt' },
   question_packs: { title: 'Question packs', icon: 'layers', route: '/cbt/packs' },
   notes: { title: 'Notes', icon: 'note', route: '/notes' },
@@ -78,7 +78,7 @@ const SCREENS: Record<AppScreen, ScreenInfo> = {
   notifications: { title: 'Notifications', icon: 'bell', route: '/notifications' },
   ai_settings: { title: 'AI settings', icon: 'settings', route: '/ai-settings' },
   website_past_papers: { title: 'Past papers on examvault.com.ng', icon: 'globe' },
-  website_plans: { title: 'ExamVault plans', icon: 'globe' },
+  website_plans: { title: 'SchoolVault plans', icon: 'globe' },
 };
 
 const activeSchoolId = (data: AppData) => data.activeSchoolId ?? data.profile.schoolId;
@@ -121,7 +121,7 @@ export function openTarget(screen: AppScreen, id: string | undefined, data: AppD
     case 'website_past_papers':
       return { kind: 'web', url: Website.pastQuestions, title: 'Past questions' };
     case 'website_plans':
-      return { kind: 'web', url: Website.plans, title: 'ExamVault plans' };
+      return { kind: 'web', url: Website.plans, title: 'SchoolVault plans' };
     case 'school':
       return getInstitution(key) ? route('/school/[id]', { id: key }, true) : missing("That school isn't in the app's list.");
     case 'note':
@@ -459,7 +459,7 @@ export const ACTION_TOOLS: ToolSpec[] = [
   {
     name: 'open_screen',
     description:
-      "Opens a screen of the app. run true: the student asked to open or go to it, so the app opens it as soon as your answer is written. run false: a button for them to tap, for an offer or a next step. Screens: home; courses (course catalogue and past questions); my_vault (saved courses, study tools, quiz history); school_hub (every Nigerian school's website and portals); school (id: a school id: its page with website and portal links); social_feed (campus feed and class pages); school_news (the followed school's news); chat (this chat); cbt_practice (CBT practice and the UTME simulator); question_packs; notes; note (id); voice_note (a new note that starts recording the student's voice as it opens: a lecture, an idea, a reading aloud; they can then have AI write it out); study_notebook; notebook_source (id); notebook_output (id: a saved write-up); calendar; timetable; cgpa; reading_timer; campus_map (id optional: a school id); storefront; storefront_page (id); news_article (id); course (id: catalogue course id); pg_research (postgraduate entrance prep, thesis templates, research topics and citations); profile (profile and settings); notifications; ai_settings (AI service, model and key); website_past_papers (paid past papers on examvault.com.ng); website_plans (ExamVault access plans). To start something on a screen, use navigate_campus_location, start_reading_timer, start_practice or open_notebook_mode instead.",
+      "Opens a screen of the app. run true: the student asked to open or go to it, so the app opens it as soon as your answer is written. run false: a button for them to tap, for an offer or a next step. Screens: home; courses (course catalogue and past questions); my_vault (saved courses, study tools, quiz history); school_hub (every Nigerian school's website and portals); school (id: a school id: its page with website and portal links); social_feed (campus feed and class pages); school_news (the followed school's news); chat (this chat); cbt_practice (CBT practice and the UTME simulator); question_packs; notes; note (id); voice_note (a new note that starts recording the student's voice as it opens: a lecture, an idea, a reading aloud; they can then have AI write it out); study_notebook; notebook_source (id); notebook_output (id: a saved write-up); calendar; timetable; cgpa; reading_timer; campus_map (id optional: a school id); storefront; storefront_page (id); news_article (id); course (id: catalogue course id); pg_research (postgraduate entrance prep, thesis templates, research topics and citations); profile (profile and settings); notifications; ai_settings (AI service, model and key); website_past_papers (paid past papers on examvault.com.ng); website_plans (SchoolVault access plans). To start something on a screen, use navigate_campus_location, start_reading_timer, start_practice or open_notebook_mode instead.",
     parameters: obj(
       {
         screen: oneOf(APP_SCREENS, 'The screen.'),

@@ -12,7 +12,7 @@ import { haptic } from '@/utils/haptics';
 
 /**
  * What can be added to a notebook or attached to a message: photos and videos from the gallery
- * or the camera, documents of any kind, a website link, pasted text, and (in ExamVault AI's
+ * or the camera, documents of any kind, a website link, pasted text, and (in SchoolVault AI's
  * chat) a saved notebook or note.
  */
 export type AttachOption = 'photos' | 'camera' | 'video' | 'record' | 'file' | 'link' | 'text' | 'saved';

@@ -19,7 +19,7 @@ import { createStyles, useColors } from '@/theme';
 import { haptic } from '@/utils/haptics';
 
 /**
- * AI settings: which service ExamVault AI answers with (Google Gemini's free tier or
+ * AI settings: which service SchoolVault AI answers with (Google Gemini's free tier or
  * Pollinations), the student's key for each, and the model.
  */
 export default function AiSettingsScreen() {
@@ -68,7 +68,7 @@ export default function AiSettingsScreen() {
   };
 
   return (
-    <Screen header={<StackHeader title="AI settings" subtitle="ExamVault AI" ai={false} />}>
+    <Screen header={<StackHeader title="AI settings" subtitle="SchoolVault AI" ai={false} />}>
       <Reveal>
         <SectionHeader title="Answer with" />
       </Reveal>
@@ -142,7 +142,7 @@ export default function AiSettingsScreen() {
         )}
         <AppText variant="caption">
           {provider === 'gemini'
-            ? 'When a free model reaches its limit, ExamVault AI answers with the next free model and tells you.'
+            ? 'When a free model reaches its limit, SchoolVault AI answers with the next free model and tells you.'
             : 'Models marked "Chat only" can’t add notes, calendar items or practice packs for you.'}
         </AppText>
       </Card>
@@ -152,8 +152,8 @@ export default function AiSettingsScreen() {
       </Reveal>
       <Card style={styles.card}>
         <AppText variant="small">
-          ExamVault AI sends your question, what you were looking at and the parts of your study data it needs to the service you chose, from this phone. There is
-          no ExamVault server in between. Your portal login is never sent.
+          SchoolVault AI sends your question, what you were looking at and the parts of your study data it needs to the service you chose, from this phone. There is
+          no SchoolVault server in between. Your portal login is never sent.
         </AppText>
         <AppText variant="small">Reading pictures and scanned PDFs in the Study Notebook uses Gemini, so it needs a Gemini key.</AppText>
       </Card>

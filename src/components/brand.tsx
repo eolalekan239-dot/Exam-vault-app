@@ -3,7 +3,7 @@ import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 
 import { createStyles } from '@/theme';
 
-/** The ExamVault shield with its silver "V". The logo looks the same in light and dark mode. */
+/** The SchoolVault shield with its silver "V". The logo looks the same in light and dark mode. */
 export function VaultShield({ size = 32 }: { size?: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 64 64">
@@ -30,12 +30,12 @@ export function VaultShield({ size = 32 }: { size?: number }) {
   );
 }
 
-/** "ExamVault" wordmark: white and silver on navy, navy and graphite on light backgrounds. */
+/** "SchoolVault" wordmark: white and silver on navy, navy and graphite on light backgrounds. */
 export function Wordmark({ size = 20 }: { size?: number }) {
   const styles = useStyles();
   return (
     <Text style={[styles.wordmark, { fontSize: size }]} accessibilityRole="header" maxFontSizeMultiplier={1.2}>
-      Exam<Text style={styles.vault}>Vault</Text>
+      School<Text style={styles.vault}>Vault</Text>
     </Text>
   );
 }

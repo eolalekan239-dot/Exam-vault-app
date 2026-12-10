@@ -1,9 +1,9 @@
 import type { AiFocus } from '@/services/ai/types';
 
-/** How ExamVault AI was opened: from which screen, about what, and maybe with a question to ask at once. */
+/** How SchoolVault AI was opened: from which screen, about what, and maybe with a question to ask at once. */
 export type Launch = { id: number; screen: string; focus?: AiFocus; prompt?: string };
 
-let current: Launch = { id: 0, screen: 'ExamVault' };
+let current: Launch = { id: 0, screen: 'SchoolVault' };
 
 /** Remembers how the assistant is being opened, just before the screen opens. */
 export function setLaunch(launch: Omit<Launch, 'id'>) {

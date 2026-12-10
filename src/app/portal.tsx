@@ -66,13 +66,13 @@ function titleOf(run: Run, school: Institution | undefined, fallback?: string) {
 }
 
 /**
- * In-app browser for school portals and ExamVault pages.
+ * In-app browser for school portals and SchoolVault pages.
  *
  * For a school it opens the page the student asked for (login, course registration,
  * results, news, website) and a bar at the top switches between them with one tap. When a
  * guessed address doesn't exist it moves on to the next one by itself, ending at a search
  * of the school's site, and the student can save the right page so it opens directly
- * next time. ExamVault pages get the same bar for the website's main sections.
+ * next time. SchoolVault pages get the same bar for the website's main sections.
  */
 export default function PortalScreen() {
   const colors = useColors();
@@ -276,7 +276,7 @@ export default function PortalScreen() {
     lastSync.current = signature;
     dispatch({ type: 'portalSnapshot', snapshot: mergeSnapshot(school.id, data.portal[school.id], synced) });
     haptic.success();
-    setToast(`Synced ${found}. Courses, CGPA and ExamVault AI now use it.`);
+    setToast(`Synced ${found}. Courses, CGPA and SchoolVault AI now use it.`);
   };
   const onNotFound = () => {
     if (live.current !== run) return;
@@ -348,7 +348,7 @@ export default function PortalScreen() {
             haptic.tap();
             router.back();
           }}
-          accessibilityLabel="Close portal and return to ExamVault"
+          accessibilityLabel="Close portal and return to SchoolVault"
           style={styles.close}>
           <Icon name="close" size={14} color={colors.onAccent} />
           <AppText variant="smallStrong" color={colors.onAccent}>
@@ -376,7 +376,7 @@ export default function PortalScreen() {
           showsHorizontalScrollIndicator={false}
           style={styles.switchBar}
           contentContainerStyle={styles.switchContent}
-          accessibilityLabel={school ? `${school.acronym} pages` : 'ExamVault pages'}>
+          accessibilityLabel={school ? `${school.acronym} pages` : 'SchoolVault pages'}>
           {school ? (
             <>
               <View style={styles.switchLabel}>
@@ -513,7 +513,7 @@ export default function PortalScreen() {
           <View style={styles.syncBanner}>
             <Icon name="sync" size={16} color={colors.accent} />
             <AppText variant="small" color={colors.text} style={styles.flexText}>
-              Sign in, then open your registered courses or profile page. ExamVault copies them when they appear.
+              Sign in, then open your registered courses or profile page. SchoolVault copies them when they appear.
             </AppText>
             <PressableScale onPress={() => router.back()} accessibilityLabel="Finish syncing" hitSlop={6} style={styles.hintAction}>
               <AppText variant="smallStrong" color={colors.onAccent}>

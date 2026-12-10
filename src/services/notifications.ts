@@ -153,7 +153,7 @@ export function planStudyReminders(data: Pick<AppData, 'timetable' | 'calendar' 
     const minutes = minutesOf(prefs.dailyStudy);
     plan.push({
       title: 'Study time',
-      body: 'Your daily study session is due. Open ExamVault to start the reading timer.',
+      body: 'Your daily study session is due. Open SchoolVault to start the reading timer.',
       data: { route: 'reading' },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: Math.floor(minutes / 60), minute: minutes % 60, channelId },
       when: 0,
@@ -179,7 +179,7 @@ export function planStudyReminders(data: Pick<AppData, 'timetable' | 'calendar' 
         if (eve.getTime() > now.getTime()) {
           dated.push({
             title: `${event.kind === 'exam' ? 'Exam' : 'Test'} tomorrow: ${event.title}`,
-            body: 'A short revision session tonight helps. Your notes and past questions are in ExamVault.',
+            body: 'A short revision session tonight helps. Your notes and past questions are in SchoolVault.',
             data: { route: 'calendar' },
             trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: eve, channelId },
             when: eve.getTime(),

@@ -123,7 +123,7 @@ export function SocialGate({ children, needProfile = true, intro }: { children: 
         body={
           social.secretKeyRefused
             ? "This build was given a secret Supabase key, which must never be in an app, so campus social is switched off. Use the public anon key instead."
-            : 'Posts, chat rooms, link directories and notifications switch on once this build is connected to the ExamVault campus server.'
+            : 'Posts, chat rooms, link directories and notifications switch on once this build is connected to the SchoolVault campus server.'
         }
       />
     );
@@ -133,7 +133,7 @@ export function SocialGate({ children, needProfile = true, intro }: { children: 
       <GateCard
         icon="clock"
         title="Campus social is almost ready"
-        body="The campus server is still being set up. Your courses, CBT practice, notes and ExamVault AI work as usual. Check back soon."
+        body="The campus server is still being set up. Your courses, CBT practice, notes and SchoolVault AI work as usual. Check back soon."
         action="Check again"
         onAction={social.recheckServer}
       />
@@ -382,7 +382,7 @@ export function CampusPostCard({
         </PressableScale>
         <PressableScale
           onPress={() =>
-            Share.share({ message: `${name} on ExamVault: ${post.body}${post.link_url ? `\n${post.link_url}` : ''}${post.media_url ? `\n${post.media_url}` : ''}` }).catch(() => {})
+            Share.share({ message: `${name} on SchoolVault: ${post.body}${post.link_url ? `\n${post.link_url}` : ''}${post.media_url ? `\n${post.media_url}` : ''}` }).catch(() => {})
           }
           accessibilityLabel="Share post"
           style={styles.action}>

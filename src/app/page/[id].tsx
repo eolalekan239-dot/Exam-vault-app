@@ -20,7 +20,7 @@ import { haptic } from '@/utils/haptics';
 import { PAGE_KIND_LABEL } from '@/utils/pages';
 
 function inviteMessage(page: Page) {
-  return `Join "${page.name}" on ExamVault: open Feed → Join with a code and enter ${page.inviteCode}.`;
+  return `Join "${page.name}" on SchoolVault: open Feed → Join with a code and enter ${page.inviteCode}.`;
 }
 
 export default function PageScreen() {

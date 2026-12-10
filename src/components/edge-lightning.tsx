@@ -3,9 +3,9 @@
  * edge, white-hot right at the edge and saturated blue beyond. It brightens and dims in a smooth,
  * endless loop, with two white-hot sparks sweeping along the edge.
  *
- * It marks moments, not furniture: ExamVault AI while it works, a study tool that is
+ * It marks moments, not furniture: SchoolVault AI while it works, a study tool that is
  * generating, an upload in progress, one featured card. Keep it off list rows and form fields.
- * (The opening screen has its own light, the same blue and white behind the EXV logo; see ExvLogo.)
+ * (The opening screen has its own light, blue only, behind the SCV logo; see ScvLogo.)
  *
  * Motion follows the phone (see `useMotion`):
  * - full: breathing glow, sweeping sparks and a soft shimmer.

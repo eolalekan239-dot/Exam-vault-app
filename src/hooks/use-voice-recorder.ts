@@ -73,7 +73,7 @@ function startRecorder(recorder: AudioRecorder, seconds: number): boolean {
 
 /**
  * Records one clip at a time from the microphone, for voice notes and spoken questions to
- * ExamVault AI. It stops by itself at `maxSeconds`, and hands the clip to `onLimit` then.
+ * SchoolVault AI. It stops by itself at `maxSeconds`, and hands the clip to `onLimit` then.
  */
 export function useVoiceRecorder({ maxSeconds, onLimit }: { maxSeconds: number; onLimit?: (clip: VoiceClip | null) => void }) {
   const onStatus = useRef<(status: RecordingStatus) => void>(() => {});

@@ -168,7 +168,7 @@ function SourceReader({ source }: { source: NotebookSource }) {
           <View style={styles.form}>
             <GhostButton label={ticked ? 'Untick it' : 'Tick it for study tools'} icon={ticked ? 'box' : 'boxChecked'} onPress={toggleTick} />
             <GhostButton label="Complete breakdown of this source" icon="layers" onPress={breakdown} />
-            <AskAiInline label="Ask ExamVault AI about this source" focus={{ kind: 'notebook_source', id: source.id }} />
+            <AskAiInline label="Ask SchoolVault AI about this source" focus={{ kind: 'notebook_source', id: source.id }} />
           </View>
         ) : null}
       </Card>
@@ -210,7 +210,7 @@ function SourceReader({ source }: { source: NotebookSource }) {
                 <PrimaryButton label="Add a Gemini key to write it out" icon="key" onPress={() => router.push('/ai-settings')} />
               )}
               {webTooBig ? (
-                <AppText variant="caption">In the browser, AI writes out videos up to 14 MB. Open ExamVault on your phone for this one.</AppText>
+                <AppText variant="caption">In the browser, AI writes out videos up to 14 MB. Open SchoolVault on your phone for this one.</AppText>
               ) : bigVideo && source.bytes ? (
                 <AppText variant="caption">This video is {fileSize(source.bytes)}. It&apos;s uploaded to Google from this phone, so use Wi-Fi if you can.</AppText>
               ) : (

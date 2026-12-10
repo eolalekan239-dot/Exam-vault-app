@@ -91,7 +91,7 @@ export function parseCampusFile(source: string): ParsedCampusFile {
   }
   const file = json as Partial<Record<keyof CampusFile, unknown>> | null;
   if (!file || typeof file !== 'object' || file.format !== CAMPUS_FORMAT || !Array.isArray(file.places)) {
-    return { places: [], skipped: 0, error: "That file isn't an ExamVault campus map." };
+    return { places: [], skipped: 0, error: "That file isn't an SchoolVault campus map." };
   }
   const places = file.places.map(readPlace).filter((p): p is CampusPlace => !!p);
   return {

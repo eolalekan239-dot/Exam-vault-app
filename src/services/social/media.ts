@@ -37,8 +37,8 @@ const AVATAR_EDGE = 512;
 function refused(thing: 'camera' | 'photos', canAskAgain: boolean): PickOutcome<never> {
   const name = thing === 'camera' ? 'the camera' : 'your photos';
   return canAskAgain
-    ? { ok: false, problem: `Allow ExamVault to use ${name} to add a picture.` }
-    : { ok: false, problem: `ExamVault isn't allowed to use ${name}. Allow it in your phone's settings.`, settings: true };
+    ? { ok: false, problem: `Allow SchoolVault to use ${name} to add a picture.` }
+    : { ok: false, problem: `SchoolVault isn't allowed to use ${name}. Allow it in your phone's settings.`, settings: true };
 }
 
 /**
@@ -269,10 +269,10 @@ export async function saveImageToPhone(url: string): Promise<SaveOutcome> {
     const permission = await requestPermissionsAsync(true, ['photo']);
     if (!permission.granted) {
       return permission.canAskAgain
-        ? { ok: false, problem: 'Allow ExamVault to add photos to your gallery to save images.' }
-        : { ok: false, problem: "ExamVault isn't allowed to save to your photos. Allow it in your phone's settings.", settings: true };
+        ? { ok: false, problem: 'Allow SchoolVault to add photos to your gallery to save images.' }
+        : { ok: false, problem: "SchoolVault isn't allowed to save to your photos. Allow it in your phone's settings.", settings: true };
     }
-    const target = new File(downloadsFolder(), fileNameFromUrl(url, `examvault-${Date.now()}.jpg`));
+    const target = new File(downloadsFolder(), fileNameFromUrl(url, `schoolvault-${Date.now()}.jpg`));
     const file = await File.downloadFileAsync(url, target, { idempotent: true });
     await Asset.create(file.uri);
     if (file.exists) file.delete();

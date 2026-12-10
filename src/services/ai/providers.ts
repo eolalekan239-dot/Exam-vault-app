@@ -1,7 +1,7 @@
 /**
- * The AI services ExamVault AI can answer with. Each student brings their own key: Google
+ * The AI services SchoolVault AI can answer with. Each student brings their own key: Google
  * Gemini's free tier by default, or Pollinations, which bills each answer in "pollen" credits.
- * Requests go from the phone straight to the provider; there is no ExamVault server in between.
+ * Requests go from the phone straight to the provider; there is no SchoolVault server in between.
  */
 export type ProviderId = 'gemini' | 'pollinations';
 
@@ -71,7 +71,7 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
   },
 };
 
-/** The free Gemini models, in the order ExamVault AI tries them when one reaches its limit. */
+/** The free Gemini models, in the order SchoolVault AI tries them when one reaches its limit. */
 export const GEMINI_FREE_MODELS = PROVIDERS.gemini.models.map((m) => m.id);
 
 /** "Gemini 4 Hydrogen" for a known model; a readable form of any other id. */

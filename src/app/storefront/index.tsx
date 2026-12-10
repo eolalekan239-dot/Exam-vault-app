@@ -71,7 +71,7 @@ export default function StorefrontScreen() {
       const parsed = parseStoreFile(picked.text, Date.now());
       const shared = parsed.item;
       if (!shared) {
-        setStatus({ tone: 'danger', text: parsed.error ?? "That file isn't an ExamVault page." });
+        setStatus({ tone: 'danger', text: parsed.error ?? "That file isn't an SchoolVault page." });
         return;
       }
       // The same page again (a newer copy from its author) replaces the old one.
@@ -84,7 +84,7 @@ export default function StorefrontScreen() {
       if (shared.kind === 'pack') {
         const pack = parsePackJson(picked.text, shared.courseCode ?? '');
         if (!pack.questions.length) {
-          setStatus({ tone: 'danger', text: 'That question pack has no questions ExamVault can read.' });
+          setStatus({ tone: 'danger', text: 'That question pack has no questions SchoolVault can read.' });
           return;
         }
         packId = packId ?? makeId();

@@ -1,6 +1,8 @@
 /**
- * Campus accounts: email and password through Supabase Auth. New projects confirm email
- * addresses by default, so a new account may need its email confirmed before signing in.
+ * Campus accounts: email and password through Supabase Auth. Email addresses are confirmed,
+ * and passwords reset, with a short code that Supabase emails and the student types in the
+ * app: the "Confirm signup" and "Reset password" email templates show {{ .Token }}, never a
+ * link (a link would open a browser, and can't open Expo Go). See docs/social-setup.md.
  */
 import { clearSocialCache } from '@/services/social/cache';
 import { requireSupabase, run, SocialError, toSocialError } from '@/services/social/client';
@@ -18,9 +20,20 @@ function authError(error: unknown): SocialError {
   const message = String((error as { message?: string })?.message ?? '');
   const code = String((error as { code?: string })?.code ?? '');
   if (/invalid login credentials/i.test(message)) return new SocialError('invalid', 'That email and password don’t match an account.');
-  if (/email not confirmed/i.test(message)) return new SocialError('invalid', 'Confirm your email first: open the link we sent you, then sign in.');
+  if (code === 'email_not_confirmed' || /email not confirmed/i.test(message)) {
+    return new SocialError('unconfirmed', 'Confirm your email first: enter the code we emailed you.');
+  }
   if (/already registered|already exists/i.test(message)) return new SocialError('taken', 'There is already an account with that email. Sign in instead.');
   if (/password/i.test(message) && /weak|short|characters/i.test(message)) return new SocialError('invalid', 'Choose a stronger password (at least 8 characters, mixing letters and numbers).');
+  // "For security purposes, you can only request this after 42 seconds."
+  const wait = /after (\d+) seconds?/i.exec(message);
+  if (wait) {
+    const seconds = Number(wait[1]);
+    return new SocialError('rate_limited', `Wait ${seconds} second${seconds === 1 ? '' : 's'}, then ask for a new code.`, seconds);
+  }
+  if (code === 'over_email_send_rate_limit' || /email rate limit/i.test(message)) {
+    return new SocialError('rate_limited', 'Too many emails were sent just now. Wait a while, then ask for a new code.');
+  }
   if (/rate limit|too many/i.test(message)) return new SocialError('rate_limited', 'Too many tries. Wait a few minutes and try again.');
   // Supabase's built-in email only reaches the project's own team; students need custom SMTP.
   if (code === 'email_address_not_authorized' || /address not authori[sz]ed|error sending|smtp/i.test(message)) {
@@ -29,12 +42,20 @@ function authError(error: unknown): SocialError {
   return toSocialError(error, 'Signing in didn’t work. Try again.');
 }
 
-/** Creates an account. `confirm` is true when the student must confirm their email first. */
+/**
+ * Creates an account. `confirm` is true when the student must confirm their email first, with
+ * the code from the "Confirm signup" email.
+ */
 export async function signUp(email: string, password: string): Promise<{ confirm: boolean }> {
   check(email, password);
   const sb = requireSupabase();
   const { data, error } = await sb.auth.signUp({ email: email.trim().toLowerCase(), password }).catch((e: unknown) => ({ data: null, error: e }));
   if (error) throw authError(error);
+  // With email confirmation on, Supabase answers a sign-up for an address that already has a
+  // confirmed account with a stand-in user that has no identities, and sends no email.
+  if (data?.user && !data.session && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+    throw new SocialError('taken', 'There is already an account with that email. Sign in, or use “Forgot password?”.');
+  }
   return { confirm: !data?.session };
 }
 
@@ -68,7 +89,10 @@ function cleanCode(code: string) {
 
 function codeError(error: unknown): SocialError {
   const message = String((error as { message?: string })?.message ?? '');
-  if (/expired|invalid|otp|token/i.test(message)) return new SocialError('invalid', 'That code is wrong or has expired. Ask for a new one.');
+  const code = String((error as { code?: string })?.code ?? '');
+  if (code === 'otp_expired' || /expired|invalid|otp|token/i.test(message)) {
+    return new SocialError('invalid', 'That code is wrong or has expired. Check the newest email, or tap Resend code.');
+  }
   return authError(error);
 }
 
@@ -76,11 +100,11 @@ function codeError(error: unknown): SocialError {
 export async function confirmSignUp(email: string, code: string): Promise<void> {
   const token = cleanCode(code);
   const sb = requireSupabase();
-  const { error } = await sb.auth.verifyOtp({ email: email.trim().toLowerCase(), token, type: 'email' }).catch((e: unknown) => ({ error: e }));
+  const { error } = await sb.auth.verifyOtp({ email: email.trim().toLowerCase(), token, type: 'signup' }).catch((e: unknown) => ({ error: e }));
   if (error) throw codeError(error);
 }
 
-/** Sends the "Confirm signup" email again. */
+/** Sends the "Confirm signup" email again, with a new code (the old one stops working). */
 export async function resendConfirmation(email: string): Promise<void> {
   const sb = requireSupabase();
   const { error } = await sb.auth.resend({ type: 'signup', email: email.trim().toLowerCase() }).catch((e: unknown) => ({ error: e }));

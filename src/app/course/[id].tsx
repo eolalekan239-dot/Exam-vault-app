@@ -39,7 +39,7 @@ export default function CourseScreen() {
   if (!course) {
     return (
       <Screen header={<StackHeader title="Course" />}>
-        <EmptyState icon="questions" title="Course not found" body="It may have been renamed on ExamVault." />
+        <EmptyState icon="questions" title="Course not found" body="It may have been renamed on SchoolVault." />
       </Screen>
     );
   }
@@ -110,14 +110,14 @@ export default function CourseScreen() {
                   Key points from the {track?.curriculum ?? 'official'} syllabus. Free for everyone.
                 </AppText>
                 <KeyPointsList topics={topics} />
-                <AskAiInline label="Study this course with ExamVault AI" focus={{ kind: 'course', id: course.id }} />
+                <AskAiInline label="Study this course with SchoolVault AI" focus={{ kind: 'course', id: course.id }} />
               </>
             ) : (
               <EmptyState
                 icon="syllabus"
                 title="Key points coming soon"
-                body="ExamVault hasn't published key points for this course yet."
-                action="Open course on ExamVault"
+                body="SchoolVault hasn't published key points for this course yet."
+                action="Open course on SchoolVault"
                 onAction={openOnSite}
               />
             )
@@ -127,8 +127,8 @@ export default function CourseScreen() {
             <>
               <AppText variant="small">
                 {course.free
-                  ? 'This course is free: open any paper with a free ExamVault account.'
-                  : `Papers open in ExamVault's secure reader. ₦${CODE_PRICE_NAIRA} opens ${CODE_USES} papers.`}
+                  ? 'This course is free: open any paper with a free SchoolVault account.'
+                  : `Papers open in SchoolVault's secure reader. ₦${CODE_PRICE_NAIRA} opens ${CODE_USES} papers.`}
               </AppText>
               {course.papers.length ? (
                 course.papers.map((paper, i) => (
@@ -146,8 +146,8 @@ export default function CourseScreen() {
                 <EmptyState
                   icon="paper"
                   title="No papers yet"
-                  body="ExamVault adds papers as they are uploaded. Check the course page for the latest."
-                  action="Open course on ExamVault"
+                  body="SchoolVault adds papers as they are uploaded. Check the course page for the latest."
+                  action="Open course on SchoolVault"
                   onAction={openOnSite}
                 />
               )}
@@ -157,7 +157,7 @@ export default function CourseScreen() {
           {section === 'solutions' ? (
             <>
               <AppText variant="small">
-                Every ExamVault paper comes with a worked marking scheme, checked before it is published.
+                Every SchoolVault paper comes with a worked marking scheme, checked before it is published.
               </AppText>
               {schemes.map((paper, i) => (
                 <Reveal key={paper.label} index={i}>
@@ -179,7 +179,7 @@ export default function CourseScreen() {
                 />
               ) : null}
               {!schemes.length && !course.quiz ? (
-                <EmptyState icon="solutions" title="No solutions yet" action="Open course on ExamVault" onAction={openOnSite} />
+                <EmptyState icon="solutions" title="No solutions yet" action="Open course on SchoolVault" onAction={openOnSite} />
               ) : null}
             </>
           ) : null}
@@ -194,7 +194,7 @@ export default function CourseScreen() {
             onPress={() => router.push({ pathname: '/quiz/[id]', params: { id: course.id } })}
           />
         ) : (
-          <GhostButton label="Open course on ExamVault" icon="globe" onPress={openOnSite} />
+          <GhostButton label="Open course on SchoolVault" icon="globe" onPress={openOnSite} />
         )}
       </View>
     </View>

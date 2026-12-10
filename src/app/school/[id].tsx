@@ -83,7 +83,7 @@ export default function SchoolSheet() {
           </View>
           <IconButton
             icon="sparkles"
-            label={`Ask ExamVault AI about ${school.acronym || school.name}`}
+            label={`Ask SchoolVault AI about ${school.acronym || school.name}`}
             color={colors.accent}
             size={34}
             onPress={() => {

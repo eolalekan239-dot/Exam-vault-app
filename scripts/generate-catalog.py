@@ -1,4 +1,4 @@
-"""Builds the app's bundled catalog from the ExamVault website source.
+"""Builds the app's bundled catalog from the SchoolVault website source.
 
 Usage: python3 -I scripts/generate-catalog.py <website_root> <bank_manifest> src/data/generated
 Reads catalog/bank/catalogue.py (courses, key points) and catalog/bank/items.py

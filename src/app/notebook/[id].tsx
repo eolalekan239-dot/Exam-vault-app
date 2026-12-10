@@ -43,7 +43,7 @@ const isPicker = (value: string | undefined): value is PickFrom => PICKERS.inclu
  * Notebook Mode: one notebook's photos, videos, documents, links and text, with one-tap AI
  * study tools on them: a complete breakdown, exam key points, a practice quiz, and answers to
  * the student's questions taken only from the notebook. Opened from the Study Notebook, from a
- * notebook attached in ExamVault AI's chat, or by asking ExamVault AI to study a notebook.
+ * notebook attached in SchoolVault AI's chat, or by asking SchoolVault AI to study a notebook.
  */
 export default function NotebookModeScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -79,7 +79,7 @@ function NotebookMode({ notebook }: { notebook: Notebook }) {
   const [name, setName] = useState(notebook.title);
   const [toolNote, setToolNote] = useState<string | null>(null);
 
-  // Opened to add something (ExamVault AI's "Add photos to CHM 101", or the chat's attach
+  // Opened to add something (SchoolVault AI's "Add photos to CHM 101", or the chat's attach
   // options): the link or text box opens, or the picker. `go` is new each time.
   const asked = useLocalSearchParams<{ add?: string; go?: string }>();
   const [seenGo, setSeenGo] = useState<string>();
@@ -336,7 +336,7 @@ function NotebookMode({ notebook }: { notebook: Notebook }) {
             </AppText>
           ) : (
             <View style={styles.form}>
-              <AppText variant="small">Turn on ExamVault AI to use these: add a free Google Gemini key (or a Pollinations key) in AI settings.</AppText>
+              <AppText variant="small">Turn on SchoolVault AI to use these: add a free Google Gemini key (or a Pollinations key) in AI settings.</AppText>
               <PrimaryButton label="Open AI settings" icon="settings" onPress={() => router.push('/ai-settings')} />
             </View>
           )}

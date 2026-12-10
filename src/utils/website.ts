@@ -1,5 +1,5 @@
 /**
- * Links into the ExamVault website, the foundation the app is built on.
+ * Links into the SchoolVault website, the foundation the app is built on.
  * Paid papers, unlocks, payments and sign-in all stay on the website, so the
  * app opens these pages in its in-app browser and the website keeps controlling access.
  */
@@ -31,7 +31,7 @@ export const Website = {
   help: url('/help/'),
 };
 
-/** ExamVault pages the in-app browser can switch between with one tap. */
+/** SchoolVault pages the in-app browser can switch between with one tap. */
 export const WEBSITE_SECTIONS: { key: string; label: string; url: string }[] = [
   { key: 'browse', label: 'Browse', url: Website.browse },
   { key: 'free', label: 'Free papers', url: Website.free },

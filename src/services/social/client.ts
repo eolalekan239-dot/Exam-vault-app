@@ -51,6 +51,8 @@ export type SocialErrorKind =
   | 'photos_off'
   | 'offline'
   | 'signed_out'
+  /** The account exists but its email address hasn't been confirmed with the emailed code yet. */
+  | 'unconfirmed'
   | 'taken'
   | 'not_allowed'
   | 'invalid'
@@ -64,6 +66,8 @@ export class SocialError extends Error {
   constructor(
     readonly kind: SocialErrorKind,
     message: string,
+    /** For rate limits that say how long to wait: the seconds before trying again. */
+    readonly retryAfter?: number,
   ) {
     super(message);
     this.name = 'SocialError';
@@ -72,7 +76,7 @@ export class SocialError extends Error {
 
 type PgError = { code?: string; message?: string; details?: string; hint?: string; status?: number };
 
-export const NOT_READY_MESSAGE = 'Campus social is still being set up. Everything else in ExamVault works as usual. Try again a little later.';
+export const NOT_READY_MESSAGE = 'Campus social is still being set up. Everything else in SchoolVault works as usual. Try again a little later.';
 
 /**
  * Errors that mean the server's tables don't match the app yet: a table, view, column,

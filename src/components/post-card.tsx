@@ -36,7 +36,7 @@ export function initials(name: string) {
 export function Avatar({ name, verified, size = 40 }: { name: string; verified?: boolean; size?: number }) {
   const colors = useColors();
   const styles = useStyles();
-  if (verified && name === 'ExamVault') {
+  if (verified && name === 'SchoolVault') {
     return (
       <View style={[styles.avatar, { width: size, height: size, borderRadius: size / 2 }]}>
         <VaultShield size={size * 0.62} />
@@ -131,7 +131,7 @@ export function PostCard({
           <AppText variant="small">{liked ? 'Liked' : 'Like'}</AppText>
         </PressableScale>
         <PressableScale
-          onPress={() => Share.share({ message: `${post.pageName} on ExamVault: ${post.text}${post.link ? `\n${post.link}` : ''}` }).catch(() => {})}
+          onPress={() => Share.share({ message: `${post.pageName} on SchoolVault: ${post.text}${post.link ? `\n${post.link}` : ''}` }).catch(() => {})}
           accessibilityLabel="Share post"
           style={styles.action}>
           <Icon name="share" size={17} color={colors.textSecondary} />

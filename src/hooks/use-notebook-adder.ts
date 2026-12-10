@@ -21,7 +21,7 @@ type Item = { kind: 'file'; file: PickedFile } | { kind: 'media'; pick: MediaPic
  * Adding to a notebook: photos and videos from the gallery or the camera, files of any kind,
  * website links and pasted text. Photos, scanned pages and short videos go to Gemini to read
  * as soon as they're added. `target` gives the notebook to add to at that moment (it may make
- * one, like ExamVault AI's chat notebook). With `reuse`, something already in the notebook
+ * one, like SchoolVault AI's chat notebook). With `reuse`, something already in the notebook
  * counts as added (the chat attaches it again) instead of being a problem.
  */
 export function useNotebookAdder(target: () => string, options: { reuse?: boolean } = {}) {
