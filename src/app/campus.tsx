@@ -1,6 +1,6 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { BackHandler, Keyboard, Platform, ScrollView, Share, View, useWindowDimensions, type TextInputInstance } from 'react-native';
+import { BackHandler, Keyboard, Platform, ScrollView, Share, StyleSheet, View, useWindowDimensions, type TextInputInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CAN_PICK_ON_MAP, CampusMap, MAPS_READY } from '@/components/campus/campus-map';
@@ -9,12 +9,10 @@ import { PlaceForm, pointOf, type PlaceDraft, type Where } from '@/components/ca
 import { CampusDataRow, CampusSearchBar, DestinationRow, OsmCredit, SearchResults } from '@/components/campus/search';
 import type { CampusMapHandle, MapPadding } from '@/components/campus/types';
 import { Icon, type IconName } from '@/components/icon';
-import { PressableScale } from '@/components/pressable-scale';
 import { Backdrop, Screen, StackHeader } from '@/components/screen';
 import { Sheet } from '@/components/sheet';
 import { AppText } from '@/components/text';
-import { Card, Chip, EmptyState, GhostButton, PrimaryButton, IconButton } from '@/components/ui';
-import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { EmptyState } from '@/components/ui';
 import { getInstitution, type Institution } from '@/data/institutions';
 import { useActiveSchool } from '@/hooks/use-active-school';
 import { useKeyboardHeight } from '@/hooks/use-keyboard-height';
@@ -24,7 +22,10 @@ import { findCampus } from '@/services/campusLocate';
 import { pickTextFile, shareJsonFile } from '@/services/sharing';
 import { makeId, useStore } from '@/store/app-store';
 import type { CampusCategory, CampusPin } from '@/store/types';
-import { createStyles, useColors } from '@/theme';
+import { alpha, color, mapColor, radius, size, space } from '@/theme/tokens';
+import { Button, IconButton } from '@/ui/button';
+import { Chip } from '@/ui/chip';
+import { PressableScale } from '@/ui/pressable-scale';
 import { CAMPUS_CATEGORIES, COMMON_PLACES, MAX_NAME, MAX_NOTE, campusFile, categoryInfo, newPlaces, parseCampusFile } from '@/utils/campus';
 import { allDestinations, bestDestination, searchDestinations, type Destination, type SearchResult } from '@/utils/campus-places';
 import { EMPTY_NETWORK, buildGraph, planWalk } from '@/utils/campus-route';
@@ -108,8 +109,6 @@ export default function CampusScreen() {
 }
 
 function CampusMapScreen({ school }: { school: Institution }) {
-  const styles = useStyles();
-  const colors = useColors();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const keyboard = useKeyboardHeight();
@@ -139,7 +138,12 @@ function CampusMapScreen({ school }: { school: Institution }) {
   // Sizes of the floating pieces, so the results stop above the keyboard and the map keeps clear of them.
   const [bodyHeight, setBodyHeight] = useState(0);
   const [searchBottom, setSearchBottom] = useState(0);
+  /** Where the floating search (and the kinds of place under it) end: the map keeps its focus below. */
+  const [topBottom, setTopBottom] = useState(0);
   const [barHeight, setBarHeight] = useState(0);
+  /** The bottom sheet's height (changes under 24 pt are ignored, so the map doesn't twitch as its text updates). */
+  const [panelHeight, setPanelHeight] = useState(0);
+  const [sheetOpen, setSheetOpen] = useState(true);
 
   // A place asked for from elsewhere, like SchoolVault AI's "Directions to the library". `go` is new
   // each time, so a map that's already open takes the new place too.
@@ -342,6 +346,7 @@ function CampusMapScreen({ school }: { school: Institution }) {
     setWalking(false);
     setFollowing(false);
     if (id) {
+      setSheetOpen(true);
       closeSearch();
       haptic.select();
     } else if (fullScreenBy === 'walk') {
@@ -458,6 +463,7 @@ function CampusMapScreen({ school }: { school: Institution }) {
   const pickOnMap = (draft: PlaceDraft) => {
     setForm(null);
     setPicking(draft);
+    setSheetOpen(true);
     // The cross sits in the middle of the map as laid out on the normal screen.
     setFullScreenBy(null);
     const start = draft.point ?? fix;
@@ -590,34 +596,66 @@ function CampusMapScreen({ school }: { school: Institution }) {
   };
 
   const hasTrip = !!trip;
-  const padding: MapPadding = fullScreen
-    ? { top: searchBottom + Spacing.xs, right: 0, bottom: insets.bottom + Spacing.sm + (hasTrip ? barHeight + Spacing.md : 0), left: 0 }
-    : NO_PADDING;
-  const resultsTop = searchBottom + Spacing.xs;
-  const resultsMax = Math.max(140, bodyHeight - resultsTop - keyboard - Spacing.sm);
+  // Room taken by what floats over the map, so a place or route it shows stays in view. None while
+  // picking a spot: the cross is in the middle of the whole map.
+  const padding: MapPadding = picking
+    ? NO_PADDING
+    : fullScreen
+      ? { top: topBottom + space.xs, right: 0, bottom: insets.bottom + space.sm + (hasTrip ? barHeight + space.md : 0), left: 0 }
+      : { top: topBottom + space.xs, right: 0, bottom: panelHeight, left: 0 };
+  const resultsTop = searchBottom + space.xs;
+  const resultsMax = Math.max(140, bodyHeight - resultsTop - keyboard - space.sm);
   const markerCount = shownPins.length + categoryPlaces.length;
+  const side = { paddingLeft: insets.left + space.md, paddingRight: insets.right + space.md };
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
   return (
     <Backdrop>
       {/* No swipe back while the map fills the screen: the swipe is for moving the map. */}
       <Stack.Screen options={{ gestureEnabled: !fullScreen }} />
-      <View style={[styles.flex, { paddingTop: fullScreen ? 0 : insets.top }]}>
-        {fullScreen ? null : (
-          <StackHeader
-            title="Campus map"
-            subtitle={`${short}${pins.length ? ` · ${pins.length} saved ${pins.length === 1 ? 'place' : 'places'}` : ''}`}
-            right={<IconButton icon="plus" label="Add campus location" onPress={() => openAdd()} size={38} />}
+      <View style={styles.flex} onLayout={(e) => setBodyHeight(e.nativeEvent.layout.height)}>
+        {/* The map fills the screen; search, controls and the sheet float over it. */}
+        <View style={styles.mapFull}>
+          <CampusMap
+            ref={map}
+            pins={shownPins}
+            places={categoryPlaces}
+            destination={selected ?? null}
+            selectedId={selectedId}
+            user={fix}
+            route={route && !arrived ? route.points : null}
+            routeKind={route?.kind}
+            initialRegion={initialRegion}
+            satellite={satellite}
+            showsUser={location.access === 'granted'}
+            padding={padding}
+            onSelect={onMapSelect}
+            onLongPress={(point) => {
+              if (!picking) openAdd({ where: 'picked', point });
+            }}
+            onPan={() => {
+              if (isWalking && following) setFollowing(false);
+            }}
           />
-        )}
-        <View style={fullScreen ? styles.bodyFull : [styles.body, { paddingBottom: insets.bottom }]} onLayout={(e) => setBodyHeight(e.nativeEvent.layout.height)}>
-          <View
-            style={fullScreen ? [styles.searchFloat, { top: insets.top + Spacing.sm, left: insets.left + Spacing.md, right: insets.right + Spacing.md }] : styles.searchRow}
-            onLayout={(e) => setSearchBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
+          {picking ? (
+            <View style={styles.cross}>
+              <View style={styles.crossH} />
+              <View style={styles.crossV} />
+              <View style={styles.crossDot} />
+            </View>
+          ) : null}
+        </View>
+
+        {/* The status bar stays readable over the map. */}
+        <View style={[styles.scrim, { height: insets.top }]} />
+
+        <View style={[styles.top, { paddingTop: insets.top + space.sm }]} pointerEvents="box-none" onLayout={(e) => setTopBottom(e.nativeEvent.layout.height)}>
+          <View style={[styles.searchRow, side]} onLayout={(e) => setSearchBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
             {fullScreen ? <ExitButton onPress={exitFullScreen} /> : null}
             <CampusSearchBar
               ref={searchBox}
               value={query}
-              placeholder={fullScreen ? 'Search campus' : 'Search buildings, halls, hostels…'}
+              placeholder={fullScreen ? 'Search campus' : `Search ${short}: buildings, halls…`}
               onChangeText={(text) => {
                 setQuery(text);
                 setSearching(true);
@@ -627,19 +665,25 @@ function CampusMapScreen({ school }: { school: Institution }) {
                 if (!query.trim()) setSearching(false);
               }}
               onSubmit={submitSearch}
-              onClear={() => setQuery('')}
-              style={[styles.flex, fullScreen && styles.raised]}
+              leading={
+                fullScreen ? undefined : (
+                  <PressableScale scaleTo={0.9} onPress={goBack} accessibilityLabel="Back" hitSlop={8} style={styles.back}>
+                    <Icon name="back" size={20} color={color.text} />
+                  </PressableScale>
+                )
+              }
+              style={styles.flex}
             />
+            {fullScreen || picking ? null : <IconButton icon="plus" label="Add campus location" variant="primary" size={52} onPress={() => openAdd()} />}
           </View>
-
-          {fullScreen ? null : (
+          {fullScreen || picking ? null : (
             <ScrollView
               horizontal
               keyboardShouldPersistTaps="handled"
               showsHorizontalScrollIndicator={false}
               style={styles.chipStrip}
-              contentContainerStyle={styles.chips}>
-              <Chip label="All" selected={category === 'all'} onPress={() => pickCategory('all')} count={destinations.length} />
+              contentContainerStyle={[styles.chips, side]}>
+              <Chip label="All" icon="filter" selected={category === 'all'} onPress={() => pickCategory('all')} count={destinations.length} />
               {CAMPUS_CATEGORIES.map((c) => (
                 <Chip
                   key={c.value}
@@ -652,158 +696,164 @@ function CampusMapScreen({ school }: { school: Institution }) {
               ))}
             </ScrollView>
           )}
-
-          <View style={fullScreen ? styles.mapFull : styles.mapBox}>
-            <CampusMap
-              ref={map}
-              pins={shownPins}
-              places={categoryPlaces}
-              destination={selected ?? null}
-              selectedId={selectedId}
-              user={fix}
-              route={route && !arrived ? route.points : null}
-              routeKind={route?.kind}
-              initialRegion={initialRegion}
-              satellite={satellite}
-              showsUser={location.access === 'granted'}
-              padding={padding}
-              onSelect={onMapSelect}
-              onLongPress={(point) => {
-                if (!picking) openAdd({ where: 'picked', point });
-              }}
-              onPan={() => {
-                if (isWalking && following) setFollowing(false);
-              }}
-            />
-            {picking ? (
-              <View style={styles.cross}>
-                <View style={styles.crossH} />
-                <View style={styles.crossV} />
-                <View style={styles.crossDot} />
-              </View>
-            ) : (
-              <>
-                <View style={[styles.mapButtons, fullScreen && { top: searchBottom + Spacing.sm, right: insets.right + Spacing.md }]}>
-                  {isWalking && !following ? (
-                    <MapButton icon="navigate" label="Follow me again" selected onPress={recentre} />
-                  ) : (
-                    <MapButton icon="myLocation" label="Show where I am" onPress={showMe} />
-                  )}
-                  {!fullScreen && markerCount > 1 ? <MapButton icon="map" label="Show all places" onPress={showAll} /> : null}
-                  {MAPS_READY ? <MapButton icon="layers" label={satellite ? 'Street map' : 'Satellite map'} selected={satellite} onPress={() => setSatellite((s) => !s)} /> : null}
-                </View>
-                {fullScreen ? null : (
-                  <PressableScale scaleTo={0.94} onPress={enterFullScreen} accessibilityLabel="Full-screen map" hitSlop={4} style={styles.expand}>
-                    <Icon name="expand" size={16} color={colors.accent} />
-                    <AppText variant="smallStrong">Full screen</AppText>
-                  </PressableScale>
-                )}
-              </>
-            )}
-          </View>
-
-          {fullScreen ? null : (
-            <ScrollView
-              style={[styles.panelScroll, { maxHeight: Math.round(height * (destinations.length || trip ? 0.42 : 0.55)) }]}
-              contentContainerStyle={styles.panel}
-              keyboardShouldPersistTaps="handled"
-              showsVerticalScrollIndicator={false}>
-              {notice ? <Notice text={notice} /> : null}
-
-              {picking ? (
-                <Card style={styles.card}>
-                  <AppText variant="bodyStrong">Move the map until the cross is on the place</AppText>
-                  <AppText variant="small">Pinch to zoom in close; the satellite view helps you spot buildings.</AppText>
-                  <View style={styles.row}>
-                    <GhostButton
-                      label="Cancel"
-                      onPress={() => {
-                        setForm(picking);
-                        setPicking(null);
-                      }}
-                      style={styles.flex}
-                    />
-                    <PrimaryButton label="Use this spot" icon="check" onPress={usePicked} style={styles.flex} />
-                  </View>
-                </Card>
-              ) : trip ? (
-                <DirectionsCard
-                  trip={trip}
-                  fix={fix}
-                  heading={location.heading}
-                  access={location.access}
-                  walking={isWalking}
-                  onClose={() => select(undefined)}
-                  onWalk={toggleWalk}
-                  onFullScreen={enterFullScreen}
-                  onAllow={location.request}
-                  onSave={trip.destination.saved ? undefined : () => keep(trip.destination)}
-                  onShare={() => shareDestination(trip.destination)}
-                  onEdit={selectedPin ? () => openEdit(selectedPin) : undefined}
-                  onDelete={selectedPin ? () => remove(selectedPin) : undefined}
-                />
-              ) : (
-                <>
-                  <LocationPrompt access={location.access} servicesOff={location.servicesOff} onAllow={location.request} onServices={location.enableServices} />
-                  {!destinations.length && category === 'all' ? <EmptyCampus short={short} onAdd={openAdd} onImport={importMap} /> : null}
-                  {listed.length ? (
-                    <>
-                      <AppText variant="caption">{category === 'all' ? 'Your places' : categoryInfo(category).label}</AppText>
-                      {listed.slice(0, shown).map((r) => (
-                        <DestinationRow key={r.destination.id} destination={r.destination} meters={r.meters} onPress={() => select(r.destination.id)} />
-                      ))}
-                      {listed.length > shown ? <Chip label={`Show more (${listed.length - shown})`} onPress={() => setShown((n) => n + LIST_PAGE * 2)} /> : null}
-                    </>
-                  ) : category !== 'all' ? (
-                    <AppText variant="small">Nothing under {categoryInfo(category).label} yet. Search above, or add your own place.</AppText>
-                  ) : destinations.length ? (
-                    <AppText variant="small">Search above or pick a kind of place to get directions. Save the places you use most and they’ll show here.</AppText>
-                  ) : null}
-                  <CampusDataRow state={campus} loadHereLabel={loadHereLabel} onRetry={refresh} onLoadHere={loadHere} />
-                  {destinations.length ? (
-                    <View style={styles.row}>
-                      {pins.length ? <GhostButton label="Share my places" icon="share" onPress={shareMap} style={styles.flex} /> : null}
-                      <GhostButton label="Import" icon="download" onPress={importMap} style={styles.flex} />
-                    </View>
-                  ) : null}
-                  {places.length ? <OsmCredit /> : null}
-                </>
-              )}
-            </ScrollView>
-          )}
-
-          {fullScreen ? <View style={[styles.scrim, { height: insets.top }]} /> : null}
-
-          {fullScreen && notice ? (
-            <View style={[styles.noticeFloat, { top: searchBottom + Spacing.sm, left: insets.left + Spacing.md }]}>
-              <Notice text={notice} />
-            </View>
-          ) : null}
-
-          {fullScreen && trip && !picking ? (
-            <View
-              style={[styles.barFloat, { bottom: insets.bottom + Spacing.md, left: insets.left + Spacing.md, right: insets.right + Spacing.md }]}
-              onLayout={(e) => setBarHeight(e.nativeEvent.layout.height)}>
-              <DirectionsBar trip={trip} fix={fix} heading={location.heading} walking={isWalking} onWalk={toggleWalk} onClose={() => select(undefined)} />
-            </View>
-          ) : null}
-
-          {showResults ? (
-            <SearchResults
-              query={query}
-              results={results}
-              mine={own.slice(0, 5)}
-              data={campus}
-              loadHereLabel={loadHereLabel}
-              maxHeight={resultsMax}
-              onPick={pickResult}
-              onAdd={(name) => openAdd({ name: name.slice(0, MAX_NAME) })}
-              onRetry={refresh}
-              onLoadHere={loadHere}
-              style={[styles.resultsFloat, { top: resultsTop }, fullScreen ? { left: insets.left + Spacing.md, right: insets.right + Spacing.md } : null]}
-            />
-          ) : null}
         </View>
+
+        {picking ? null : (
+          <View style={[styles.mapButtons, { top: topBottom + space.sm, right: insets.right + space.md }]}>
+            {isWalking && !following ? (
+              <MapButton icon="navigate" label="Follow me again" selected onPress={recentre} />
+            ) : (
+              <MapButton icon="myLocation" label="Show where I am" onPress={showMe} />
+            )}
+            {!fullScreen && markerCount > 1 ? <MapButton icon="map" label="Show all places" onPress={showAll} /> : null}
+            {MAPS_READY ? <MapButton icon="layers" label={satellite ? 'Street map' : 'Satellite map'} selected={satellite} onPress={() => setSatellite((on) => !on)} /> : null}
+            {fullScreen ? null : <MapButton icon="expand" label="Full-screen map" onPress={enterFullScreen} />}
+          </View>
+        )}
+
+        {fullScreen ? null : (
+          <View style={styles.sheetWrap} pointerEvents="box-none">
+            <View
+              style={[styles.sheet, { paddingBottom: insets.bottom + space.sm }]}
+              onLayout={(e) => {
+                const next = Math.round(e.nativeEvent.layout.height);
+                setPanelHeight((old) => (Math.abs(old - next) > 24 ? next : old));
+              }}>
+              <PressableScale
+                scaleTo={1}
+                onPress={() => setSheetOpen((open) => !open)}
+                accessibilityLabel={sheetOpen ? 'Shrink the panel' : 'Show the panel'}
+                accessibilityState={{ expanded: sheetOpen }}
+                style={styles.grabberHit}>
+                <View style={styles.grabber} />
+              </PressableScale>
+              {sheetOpen ? (
+                <ScrollView
+                  style={{ maxHeight: Math.round(height * (destinations.length || trip ? 0.42 : 0.55)) }}
+                  contentContainerStyle={[styles.panel, side]}
+                  keyboardShouldPersistTaps="handled"
+                  showsVerticalScrollIndicator={false}>
+                  {notice ? <Notice text={notice} /> : null}
+
+                  {picking ? (
+                    <View style={styles.card}>
+                      <AppText variant="headline">Move the map until the cross is on the place</AppText>
+                      <AppText variant="caption" color={color.textMuted}>
+                        Pinch to zoom in close; the satellite view helps you spot buildings.
+                      </AppText>
+                      <View style={styles.row}>
+                        <Button
+                          label="Cancel"
+                          variant="secondary"
+                          onPress={() => {
+                            setForm(picking);
+                            setPicking(null);
+                          }}
+                          style={styles.flex}
+                        />
+                        <Button label="Use this spot" icon="check" onPress={usePicked} style={styles.flex} />
+                      </View>
+                    </View>
+                  ) : trip ? (
+                    <DirectionsCard
+                      trip={trip}
+                      fix={fix}
+                      heading={location.heading}
+                      access={location.access}
+                      walking={isWalking}
+                      onClose={() => select(undefined)}
+                      onWalk={toggleWalk}
+                      onFullScreen={enterFullScreen}
+                      onAllow={location.request}
+                      onSave={trip.destination.saved ? undefined : () => keep(trip.destination)}
+                      onShare={() => shareDestination(trip.destination)}
+                      onEdit={selectedPin ? () => openEdit(selectedPin) : undefined}
+                      onDelete={selectedPin ? () => remove(selectedPin) : undefined}
+                    />
+                  ) : (
+                    <>
+                      <LocationPrompt access={location.access} servicesOff={location.servicesOff} onAllow={location.request} onServices={location.enableServices} />
+                      {!destinations.length && category === 'all' ? <EmptyCampus short={short} onAdd={openAdd} onImport={importMap} /> : null}
+                      {listed.length ? (
+                        <>
+                          <View style={styles.listHead}>
+                            <AppText variant="label" color={color.textMuted}>
+                              {category === 'all' ? 'Your places' : categoryInfo(category).label}
+                            </AppText>
+                            <AppText variant="caption" color={color.textFaint} tabular>
+                              {listed.length} {listed.length === 1 ? 'place' : 'places'}
+                              {fix ? ' · nearest first' : ''}
+                            </AppText>
+                          </View>
+                          {listed.slice(0, shown).map((r) => (
+                            <DestinationRow key={r.destination.id} destination={r.destination} meters={r.meters} onPress={() => select(r.destination.id)} />
+                          ))}
+                          {listed.length > shown ? (
+                            <Button label={`Show more (${listed.length - shown})`} variant="ghost" compact onPress={() => setShown((n) => n + LIST_PAGE * 2)} />
+                          ) : null}
+                        </>
+                      ) : category !== 'all' ? (
+                        <AppText variant="caption" color={color.textMuted}>
+                          Nothing under {categoryInfo(category).label} yet. Search above, or add your own place.
+                        </AppText>
+                      ) : destinations.length ? (
+                        <AppText variant="caption" color={color.textMuted}>
+                          Search above or pick a kind of place to get directions. Save the places you use most and they’ll show here.
+                        </AppText>
+                      ) : null}
+                      <CampusDataRow state={campus} loadHereLabel={loadHereLabel} onRetry={refresh} onLoadHere={loadHere} />
+                      {destinations.length ? (
+                        <View style={styles.row}>
+                          {pins.length ? <Button label="Share my places" icon="share" variant="secondary" compact onPress={shareMap} /> : null}
+                          <Button label="Import" icon="download" variant="secondary" compact onPress={importMap} />
+                        </View>
+                      ) : null}
+                      {places.length ? <OsmCredit /> : null}
+                    </>
+                  )}
+                </ScrollView>
+              ) : (
+                <PressableScale onPress={() => setSheetOpen(true)} accessibilityLabel="Show the panel" style={[styles.peek, side]}>
+                  <Icon name={trip ? categoryInfo(trip.destination.category).icon : 'map'} size={18} color={color.accent} />
+                  <AppText variant="label" numberOfLines={1} style={styles.flex}>
+                    {trip ? trip.destination.name : `${short} · ${destinations.length} ${destinations.length === 1 ? 'place' : 'places'}`}
+                  </AppText>
+                  <Icon name="chevronUp" size={18} color={color.textMuted} />
+                </PressableScale>
+              )}
+            </View>
+          </View>
+        )}
+
+        {fullScreen && notice ? (
+          <View style={[styles.noticeFloat, { top: topBottom + space.sm, left: insets.left + space.md }]}>
+            <Notice text={notice} />
+          </View>
+        ) : null}
+
+        {fullScreen && trip && !picking ? (
+          <View
+            style={[styles.barFloat, { bottom: insets.bottom + space.md, left: insets.left + space.md, right: insets.right + space.md }]}
+            onLayout={(e) => setBarHeight(e.nativeEvent.layout.height)}>
+            <DirectionsBar trip={trip} fix={fix} heading={location.heading} walking={isWalking} onWalk={toggleWalk} onClose={() => select(undefined)} />
+          </View>
+        ) : null}
+
+        {showResults ? (
+          <SearchResults
+            query={query}
+            results={results}
+            mine={own.slice(0, 5)}
+            data={campus}
+            loadHereLabel={loadHereLabel}
+            maxHeight={resultsMax}
+            onPick={pickResult}
+            onAdd={(name) => openAdd({ name: name.slice(0, MAX_NAME) })}
+            onRetry={refresh}
+            onLoadHere={loadHere}
+            style={[styles.resultsFloat, { top: resultsTop, left: insets.left + space.md, right: insets.right + space.md }]}
+          />
+        ) : null}
       </View>
 
       <Sheet visible={!!form} onClose={() => setForm(null)} title={form?.id ? 'Edit place' : 'Add campus location'}>
@@ -825,23 +875,19 @@ function CampusMapScreen({ school }: { school: Institution }) {
 
 /** The floating button that takes the map out of full screen. */
 function ExitButton({ onPress }: { onPress: () => void }) {
-  const styles = useStyles();
-  const colors = useColors();
   return (
     <PressableScale scaleTo={0.94} onPress={onPress} accessibilityLabel="Exit full screen" hitSlop={4} style={styles.exit}>
-      <Icon name="collapse" size={18} color={colors.accent} />
-      <AppText variant="smallStrong">Exit</AppText>
+      <Icon name="collapse" size={18} color={color.accent} />
+      <AppText variant="label">Exit</AppText>
     </PressableScale>
   );
 }
 
 function Notice({ text }: { text: string }) {
-  const styles = useStyles();
-  const colors = useColors();
   return (
     <View style={styles.notice}>
-      <Icon name="info" size={16} color={colors.accent} />
-      <AppText variant="small" style={styles.flex}>
+      <Icon name="info" size={16} color={color.accent} />
+      <AppText variant="caption" color={color.text} style={styles.flex}>
         {text}
       </AppText>
     </View>
@@ -849,13 +895,7 @@ function Notice({ text }: { text: string }) {
 }
 
 function MapButton({ icon, label, onPress, selected }: { icon: IconName; label: string; onPress: () => void; selected?: boolean }) {
-  const styles = useStyles();
-  const colors = useColors();
-  return (
-    <PressableScale scaleTo={0.9} onPress={onPress} accessibilityLabel={label} accessibilityState={{ selected }} hitSlop={4} style={[styles.mapButton, selected && styles.mapButtonOn]}>
-      <Icon name={icon} size={20} color={selected ? colors.onAccent : colors.accent} />
-    </PressableScale>
-  );
+  return <IconButton icon={icon} label={label} variant={selected ? 'primary' : 'glass'} onPress={onPress} />;
 }
 
 function LocationPrompt({
@@ -869,8 +909,6 @@ function LocationPrompt({
   onAllow: () => void;
   onServices: () => void;
 }) {
-  const styles = useStyles();
-  const colors = useColors();
   let text: string;
   let action: string | undefined;
   let onPress = onAllow;
@@ -892,8 +930,8 @@ function LocationPrompt({
   }
   return (
     <View style={styles.prompt}>
-      <Icon name="myLocation" size={18} color={colors.accent} />
-      <AppText variant="small" style={styles.flex}>
+      <Icon name="myLocation" size={18} color={color.accent} />
+      <AppText variant="caption" color={color.textMuted} style={styles.flex}>
         {text}
       </AppText>
       {action ? <Chip label={action} onPress={onPress} /> : null}
@@ -902,102 +940,89 @@ function LocationPrompt({
 }
 
 function EmptyCampus({ short, onAdd, onImport }: { short: string; onAdd: (preset?: Partial<PlaceDraft>) => void; onImport: () => void }) {
-  const styles = useStyles();
   return (
-    <Card style={styles.card}>
-      <AppText variant="caption">Your campus, your way</AppText>
-      <AppText variant="heading">Map {short}</AppText>
-      <AppText variant="small">
+    <View style={styles.card}>
+      <AppText variant="caption" color={color.accent}>
+        Your campus, your way
+      </AppText>
+      <AppText variant="title">Map {short}</AppText>
+      <AppText variant="caption" color={color.textMuted}>
         Search finds the buildings OpenStreetMap knows on your campus. Pin your own places too: your faculty, exam halls, the library, your hostel and the
         admin offices. They stay on this phone, work offline, and you can share them with classmates.
       </AppText>
-      <PrimaryButton label="Add campus location" icon="plus" onPress={() => onAdd()} />
+      <Button label="Add campus location" icon="plus" onPress={() => onAdd()} />
       <View style={styles.wrap}>
         {COMMON_PLACES.slice(0, 6).map((place) => (
           <Chip key={place.name} label={place.name} icon={categoryInfo(place.category).icon} onPress={() => onAdd({ name: place.name, category: place.category })} />
         ))}
       </View>
-      <GhostButton label="Import a classmate's map" icon="download" onPress={onImport} />
+      <Button label="Import a classmate's map" icon="download" variant="ghost" onPress={onImport} />
       {MAPS_READY ? (
-        <AppText variant="small" style={styles.center}>
+        <AppText variant="caption" color={color.textFaint} style={styles.center}>
           Tip: press and hold on the map to drop a pin there.
         </AppText>
       ) : null}
-    </Card>
+    </View>
   );
 }
 
-const useStyles = createStyles((c) => ({
+const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { textAlign: 'center' },
-  body: { flex: 1, gap: Spacing.sm, paddingTop: Spacing.xs, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
-  bodyFull: { flex: 1 },
-  searchRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, marginHorizontal: Spacing.lg },
-  searchFloat: { position: 'absolute', flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, zIndex: 3 },
-  raised: {},
-  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  mapFull: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: mapColor.ground },
+  scrim: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: alpha(color.bg, 0.85), zIndex: 2, pointerEvents: 'none' },
+  top: { position: 'absolute', top: 0, left: 0, right: 0, gap: space.sm, zIndex: 3 },
+  searchRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, width: '100%', maxWidth: size.maxContent, alignSelf: 'center' },
+  back: { width: 32, height: 32, marginLeft: -space.xs, alignItems: 'center', justifyContent: 'center' },
   chipStrip: { flexGrow: 0 },
-  chips: { gap: Spacing.sm, paddingHorizontal: Spacing.lg },
-  mapBox: {
-    flex: 1,
-    minHeight: 220,
-    marginHorizontal: Spacing.lg,
-    borderRadius: Radius.lg,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: c.border,
-    backgroundColor: c.surface,
-  },
-  mapFull: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: c.surface },
-  mapButtons: { position: 'absolute', top: Spacing.sm, right: Spacing.sm, gap: Spacing.sm },
-  mapButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: c.surface,
-    borderWidth: 1,
-    borderColor: c.border,
-  },
-  mapButtonOn: { backgroundColor: c.accentFill, borderColor: c.accentFill },
-  expand: {
-    position: 'absolute',
-    top: Spacing.sm,
-    left: Spacing.sm,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    height: 36,
-    paddingHorizontal: Spacing.md,
-    borderRadius: Radius.pill,
-    backgroundColor: c.surface,
-    borderWidth: 1,
-    borderColor: c.border,
-  },
+  chips: { gap: space.sm },
+  mapButtons: { position: 'absolute', gap: space.sm, zIndex: 2 },
   exit: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    height: 48,
-    paddingHorizontal: Spacing.md,
-    borderRadius: Radius.pill,
-    backgroundColor: c.surfaceRaised,
-    borderWidth: 1,
-    borderColor: c.border,
+    height: 52,
+    paddingHorizontal: space.lg,
+    borderRadius: radius.button + 2,
+    backgroundColor: alpha(color.surface, 0.96),
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: color.borderStrong,
   },
   cross: { position: 'absolute', top: '50%', left: '50%', width: 48, height: 48, marginLeft: -24, marginTop: -24, alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' },
-  crossH: { position: 'absolute', width: 48, height: 3, borderRadius: 2, backgroundColor: c.accentFill, boxShadow: '0 0 2px rgba(0,0,0,0.6)' },
-  crossV: { position: 'absolute', width: 3, height: 48, borderRadius: 2, backgroundColor: c.accentFill, boxShadow: '0 0 2px rgba(0,0,0,0.6)' },
-  crossDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#FFFFFF', borderWidth: 2, borderColor: c.accentFill },
-  panelScroll: { flexGrow: 0 },
-  panel: { gap: Spacing.sm, paddingBottom: Spacing.sm, paddingHorizontal: Spacing.lg },
-  notice: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, padding: Spacing.md, borderRadius: Radius.md, backgroundColor: c.accentSoft },
+  crossH: { position: 'absolute', width: 48, height: 3, borderRadius: 2, backgroundColor: color.primary, boxShadow: `0 0 2px ${alpha(color.black, 0.6)}` },
+  crossV: { position: 'absolute', width: 3, height: 48, borderRadius: 2, backgroundColor: color.primary, boxShadow: `0 0 2px ${alpha(color.black, 0.6)}` },
+  crossDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: color.white, borderWidth: 2, borderColor: color.primary },
+  sheetWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center', zIndex: 3 },
+  sheet: {
+    width: '100%',
+    maxWidth: size.maxContent,
+    backgroundColor: color.surface,
+    borderTopLeftRadius: radius.sheet,
+    borderTopRightRadius: radius.sheet,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: 0,
+    borderColor: color.borderStrong,
+  },
+  grabberHit: { alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', height: 24 },
+  grabber: { width: 40, height: 5, borderRadius: 3, backgroundColor: color.borderStrong },
+  peek: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: size.touch, paddingBottom: space.xs },
+  panel: { gap: space.md, paddingBottom: space.sm },
+  listHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: space.sm },
+  notice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    padding: space.md,
+    borderRadius: radius.input,
+    backgroundColor: color.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: alpha(color.accent, 0.4),
+  },
   noticeFloat: { position: 'absolute', right: 70, zIndex: 3 },
-  prompt: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-  card: { gap: Spacing.sm },
-  scrim: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: c.background, opacity: 0.85, zIndex: 2, pointerEvents: 'none' },
+  prompt: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.input, backgroundColor: color.card },
+  card: { gap: space.md },
   barFloat: { position: 'absolute', zIndex: 3 },
-  resultsFloat: { position: 'absolute', left: Spacing.lg, right: Spacing.lg, zIndex: 4 },
-}));
+  resultsFloat: { position: 'absolute', zIndex: 4, maxWidth: size.maxContent, alignSelf: 'center' },
+});

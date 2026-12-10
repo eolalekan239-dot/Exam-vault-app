@@ -86,8 +86,8 @@ export function Avatar({
 export type ClusterPerson = { id: string; name: string; url?: string | null };
 
 /**
- * A compact cluster of faces with a "+N" bubble: one larger face and up to two smaller ones in
- * a square, like a room's participants. `layout="row"` overlaps them in a line instead.
+ * A compact cluster of faces with a "+N" bubble: up to three faces and the count in an even
+ * 2 × 2 square, like a room's participants. `layout="row"` overlaps them in a line instead.
  */
 export function AvatarCluster({
   people,
@@ -126,22 +126,54 @@ export function AvatarCluster({
     );
   }
 
-  const big = size * 0.58;
-  const small = size * 0.42;
-  const [a, b, c] = people;
-  const extra = count - Math.min(people.length, 3);
+  // An even 2 × 2 grid: up to three faces and a "+N" bubble (or a fourth face), with equal gaps.
+  // Fewer than four sit evenly too: one fills the square, two overlap corner to corner like a
+  // group chat's picture, three make a triangle with the third centred underneath.
+  const gap = Math.max(2, Math.round(size * 0.06));
+  const cell = (size - gap) / 2;
+  const far = cell + gap;
+  const shown = people.slice(0, count > 4 ? 3 : 4);
+  const extra = count - shown.length;
+  const items: ({ kind: 'face'; person: ClusterPerson } | { kind: 'more' })[] = [
+    ...shown.map((person) => ({ kind: 'face' as const, person })),
+    ...(extra > 0 ? [{ kind: 'more' as const }] : []),
+  ];
+  const corner = { topLeft: { left: 0, top: 0 }, topRight: { left: far, top: 0 }, bottomLeft: { left: 0, top: far }, bottomRight: { left: far, top: far } };
+  const spots =
+    items.length === 3
+      ? [corner.topLeft, corner.topRight, { left: far / 2, top: far }]
+      : [corner.topLeft, corner.topRight, corner.bottomLeft, corner.bottomRight];
+  const piece = (item: (typeof items)[number], side: number, spot?: StyleProp<ViewStyle>) =>
+    item.kind === 'face' ? (
+      <Avatar key={item.person.id} name={item.person.name} url={item.person.url} size={side} shape="squircle" style={spot} />
+    ) : (
+      <View key="more" style={[styles.more, spot, { width: side, height: side, borderRadius: side * 0.38 }]}>
+        <AppText variant="caption" color={color.textMuted} tabular maxFontSizeMultiplier={1}>
+          +{extra > 99 ? 99 : extra}
+        </AppText>
+      </View>
+    );
+
+  if (items.length === 2) {
+    // Two bigger faces overlapping corner to corner; the front one sits in a ring of the card's
+    // colour so the two stay apart.
+    const ring = Math.max(2, Math.round(size * 0.04));
+    const side = Math.round(size * 0.58);
+    const outer = side + ring * 2;
+    return (
+      <View style={{ width: size, height: size }} accessible accessibilityLabel={label}>
+        {piece(items[0], side, [styles.spot, { left: 0, top: 0 }])}
+        <View style={[styles.spot, styles.front, { left: size - outer, top: size - outer, padding: ring, borderRadius: outer * 0.38 }]}>
+          {piece(items[1], side)}
+        </View>
+      </View>
+    );
+  }
+
+  const side = items.length === 1 ? size : cell;
   return (
     <View style={{ width: size, height: size }} accessible accessibilityLabel={label}>
-      {a ? <Avatar name={a.name} url={a.url} size={big} shape="squircle" style={styles.topLeft} /> : null}
-      {b ? <Avatar name={b.name} url={b.url} size={small} shape="squircle" style={styles.topRight} /> : null}
-      {c ? <Avatar name={c.name} url={c.url} size={small} shape="squircle" style={styles.bottomLeft} /> : null}
-      {extra > 0 ? (
-        <View style={[styles.more, styles.bottomRight, { width: small, height: small, borderRadius: small * 0.38 }]}>
-          <AppText variant="caption" color={color.textMuted} tabular maxFontSizeMultiplier={1}>
-            +{extra > 99 ? 99 : extra}
-          </AppText>
-        </View>
-      ) : null}
+      {items.map((item, i) => piece(item, side, [styles.spot, spots[i]]))}
     </View>
   );
 }
@@ -152,8 +184,6 @@ const styles = StyleSheet.create({
   rowCluster: { flexDirection: 'row', alignItems: 'center' },
   overlap: { borderWidth: 2, borderColor: color.card },
   more: { alignItems: 'center', justifyContent: 'center', backgroundColor: color.cardHigh },
-  topLeft: { position: 'absolute', top: 0, left: 0 },
-  topRight: { position: 'absolute', top: 0, right: 0 },
-  bottomLeft: { position: 'absolute', bottom: 0, left: 2 },
-  bottomRight: { position: 'absolute', bottom: 0, right: 0 },
+  spot: { position: 'absolute' },
+  front: { backgroundColor: color.card },
 });

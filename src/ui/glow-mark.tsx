@@ -99,11 +99,13 @@ export function ThinkingIndicator({
   label = 'Thinking',
   size = 44,
   showLabel = true,
+  style: containerStyle,
 }: {
   label?: string;
   /** Width of the mark. */
   size?: number;
   showLabel?: boolean;
+  style?: StyleProp<ViewStyle>;
 }) {
   const level = useMotion();
   const pulse = useSharedValue(1);
@@ -121,7 +123,7 @@ export function ThinkingIndicator({
   }));
 
   return (
-    <View style={styles.thinking} accessible accessibilityRole="progressbar" accessibilityLabel={`${label}…`}>
+    <View style={[styles.thinking, containerStyle]} accessible accessibilityRole="progressbar" accessibilityLabel={`${label}…`}>
       <Animated.View style={style}>
         <ScvMark width={size} fill={color.textMuted} />
       </Animated.View>

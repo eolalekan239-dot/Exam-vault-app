@@ -1,20 +1,35 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { Reveal, VaultLoader } from '@/components/motion';
-import { PressableScale } from '@/components/pressable-scale';
+import { Icon } from '@/components/icon';
+import { Reveal } from '@/components/motion';
 import { Screen, StackHeader } from '@/components/screen';
-import { ErrorNote, LinkCard, MenuSheet, OfflineNote, ReportSheet, SocialGate, type MenuItem } from '@/components/social';
+import { ErrorNote, MenuSheet, OfflineNote, ReportSheet, SocialGate, whenAgo, type MenuItem } from '@/components/social';
 import { AppText } from '@/components/text';
-import { Badge, Chip, EmptyState, IconButton, TextField } from '@/components/ui';
-import { Radius, Spacing } from '@/constants/theme';
+import { EmptyState } from '@/components/ui';
+import { getInstitution } from '@/data/institutions';
 import { toSocialError } from '@/services/social/client';
 import { deleteLink, loadLinks } from '@/services/social/directory';
 import { LINK_CATEGORIES, type DirectoryLink, type LinkCategory, type ReportTarget, type Scope } from '@/services/social/types';
+import { isVideoLink, linkHost } from '@/services/social/validate';
 import { useSocial } from '@/store/social-store';
-import { createStyles, useColors } from '@/theme';
+import { alpha, color, radius, space } from '@/theme/tokens';
+import { StatusPill, TrustBadge } from '@/ui/badges';
+import { IconButton } from '@/ui/button';
+import { Chip, ChipBar, type ChipBarItem } from '@/ui/chip';
+import { PressableScale } from '@/ui/pressable-scale';
+import { SearchBar } from '@/ui/search-bar';
+import { SkeletonList } from '@/ui/skeleton';
 import { confirmAction } from '@/utils/confirm';
+import { openPortal } from '@/utils/portal';
+
+type CategoryChoice = LinkCategory | 'all';
+
+const CATEGORY_ITEMS: ChipBarItem<CategoryChoice>[] = [
+  { value: 'all', label: 'All', icon: 'filter' },
+  ...LINK_CATEGORIES.map((c) => ({ value: c.value as CategoryChoice, label: c.label, icon: c.icon })),
+];
 
 /** Links and directories: lecture videos, past questions, notes, portals and tools, shared as checked web links. */
 export default function LinksScreen() {
@@ -24,7 +39,7 @@ export default function LinksScreen() {
         <StackHeader
           title="Links & directories"
           ai={false}
-          right={<IconButton icon="plus" label="Add a link" onPress={() => router.push('/social/add-link')} size={38} />}
+          right={<IconButton icon="plus" label="Add a link" variant="primary" onPress={() => router.push('/social/add-link')} />}
         />
       }>
       <SocialGate>
@@ -35,8 +50,6 @@ export default function LinksScreen() {
 }
 
 function Directory() {
-  const styles = useStyles();
-  const colors = useColors();
   const social = useSocial();
   const schoolId = social.profile?.school_id ?? null;
   const [scope, setScope] = useState<Scope>(schoolId ? 'school' : 'all');
@@ -74,8 +87,9 @@ function Directory() {
   }, [effectiveScope, schoolId, category, typed, reload]);
 
   const more = (item: DirectoryLink) => {
-    const items: MenuItem[] =
-      item.submitted_by === social.userId
+    const items: MenuItem[] = [
+      { label: 'Open link', icon: 'openExternal', onPress: () => openPortal(item.url, item.title) },
+      ...(item.submitted_by === social.userId
         ? [
             {
               label: 'Delete link',
@@ -90,63 +104,103 @@ function Directory() {
                   setError(toSocialError(e).message);
                 }
               },
-            },
+            } satisfies MenuItem,
           ]
-        : [{ label: 'Report link', icon: 'flag', onPress: () => setReporting({ kind: 'link', id: item.id, label: 'link' }) }];
+        : [{ label: 'Report link', icon: 'flag', onPress: () => setReporting({ kind: 'link', id: item.id, label: 'link' }) } satisfies MenuItem]),
+    ];
     setMenu({ title: item.title, items });
   };
+
+  const scopeMenu = () =>
+    setMenu({
+      title: 'Show links for',
+      items: [
+        {
+          label: 'My school',
+          icon: effectiveScope === 'school' ? 'check' : 'school',
+          onPress: () => (schoolId ? setScope('school') : router.push('/social/profile-edit')),
+        },
+        { label: 'All schools', icon: effectiveScope === 'all' ? 'check' : 'globe', onPress: () => setScope('all') },
+      ],
+    });
+
+  const filtered = !!(category || typed.trim());
+  const count = links?.length ?? 0;
+  // The directory loads the newest 100; more than that reads as "100+".
+  const countLabel = !links ? 'Loading links' : `${count}${count >= 100 ? '+' : ''} ${count === 1 ? 'link' : 'links'}`;
 
   return (
     <>
       <Reveal style={styles.controls}>
-        <View style={styles.row}>
-          <Chip label="My school" icon="school" selected={effectiveScope === 'school'} onPress={() => setScope('school')} />
-          <Chip label="All schools" icon="globe" selected={effectiveScope === 'all'} onPress={() => setScope('all')} />
+        <SearchBar
+          value={search}
+          onChangeText={setSearch}
+          placeholder="Search titles, courses, descriptions"
+          trailing={
+            search ? (
+              <PressableScale onPress={() => setSearch('')} accessibilityLabel="Clear search" hitSlop={12}>
+                <Icon name="close" size={16} color={color.textMuted} />
+              </PressableScale>
+            ) : null
+          }
+        />
+        <ChipBar
+          items={CATEGORY_ITEMS}
+          value={category ?? 'all'}
+          onChange={(value) => setCategory(value === 'all' ? null : value)}
+          inset={0}
+          accessibilityLabel="Kinds of link"
+        />
+        <View style={styles.countRow}>
+          <AppText variant="label" color={color.textMuted} tabular>
+            {countLabel}
+          </AppText>
+          <Chip
+            label={effectiveScope === 'school' ? 'My school' : 'All schools'}
+            icon={effectiveScope === 'school' ? 'school' : 'globe'}
+            caret
+            onPress={scopeMenu}
+          />
         </View>
-        {!schoolId && scope === 'school' ? <AppText variant="small">Add your school to your campus profile to filter by it.</AppText> : null}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
-          <Chip label="All" selected={!category} onPress={() => setCategory(null)} />
-          {LINK_CATEGORIES.map((c) => (
-            <Chip key={c.value} label={c.label} icon={c.icon} selected={category === c.value} onPress={() => setCategory(category === c.value ? null : c.value)} />
-          ))}
-        </ScrollView>
-        <TextField icon="search" value={search} onChangeText={setSearch} placeholder="Search titles, courses, descriptions" autoCorrect={false} returnKeyType="search" />
+        {!schoolId ? (
+          <PressableScale onPress={() => router.push('/social/profile-edit')} accessibilityLabel="Add your school to your profile">
+            <AppText variant="caption" color={color.accent}>
+              Add your school to your profile to see your school&apos;s links first.
+            </AppText>
+          </PressableScale>
+        ) : null}
       </Reveal>
 
       {offline ? <OfflineNote /> : null}
       {error ? <ErrorNote message={error} onRetry={() => setReload((n) => n + 1)} /> : null}
-      {!links && !error ? <VaultLoader label="Loading links…" /> : null}
+      {!links && !error ? <SkeletonList count={4} variant="row" /> : null}
       {links && links.length === 0 ? (
         <EmptyState
           icon="link"
-          title={typed || category ? 'No links match' : 'No links yet'}
-          body="Share a lecture video, past questions, notes or a useful tool. Links are checked before they're saved."
-          action="Add a link"
-          onAction={() => router.push('/social/add-link')}
+          title={filtered ? 'No links match' : 'No links yet'}
+          body={
+            filtered
+              ? 'Try another kind of link or keyword.'
+              : "Share a lecture video, past questions, notes or a useful tool. Links are checked before they're saved."
+          }
+          action={filtered ? 'Clear filters' : 'Add a link'}
+          onAction={
+            filtered
+              ? () => {
+                  setCategory(null);
+                  setSearch('');
+                }
+              : () => router.push('/social/add-link')
+          }
         />
       ) : null}
-      {links?.map((item, i) => {
-        const cat = LINK_CATEGORIES.find((c) => c.value === item.category);
-        return (
+      <View style={styles.list}>
+        {links?.map((item, i) => (
           <Reveal key={item.id} index={1 + Math.min(i, 8)}>
-            <View style={styles.entry}>
-              <View style={styles.entryHead}>
-                <Badge label={cat?.label ?? 'Link'} tone={item.category === 'video' ? 'success' : 'accent'} />
-                {item.course_code ? <Badge label={item.course_code} tone="muted" /> : null}
-                {!item.school_id ? <Badge label="All schools" tone="muted" /> : null}
-                <View style={styles.flex} />
-                <PressableScale onPress={() => more(item)} accessibilityLabel="More actions" hitSlop={10}>
-                  <AppText variant="smallStrong" color={colors.textMuted}>
-                    More
-                  </AppText>
-                </PressableScale>
-              </View>
-              <LinkCard url={item.url} title={item.title} />
-              {item.description ? <AppText variant="small">{item.description}</AppText> : null}
-            </View>
+            <LinkEntry item={item} onMore={() => more(item)} onCourse={(code) => setSearch(code)} />
           </Reveal>
-        );
-      })}
+        ))}
+      </View>
 
       <MenuSheet visible={!!menu} title={menu?.title ?? ''} items={menu?.items ?? []} onClose={() => setMenu(null)} />
       <ReportSheet target={reporting} onClose={() => setReporting(null)} />
@@ -154,17 +208,92 @@ function Directory() {
   );
 }
 
-const useStyles = createStyles((c) => ({
+/**
+ * One directory entry as a rich card: a tile for its kind, where it's from, the title and site,
+ * the description, and a meta row (course, school, when it was added). Tapping it opens the link.
+ */
+function LinkEntry({ item, onMore, onCourse }: { item: DirectoryLink; onMore: () => void; onCourse: (code: string) => void }) {
+  const cat = LINK_CATEGORIES.find((c) => c.value === item.category);
+  const video = item.category === 'video' || isVideoLink(item.url);
+  const hue = video ? color.accentLight : color.accent;
+  const host = linkHost(item.url);
+  const school = item.school_id ? (getInstitution(item.school_id)?.acronym ?? 'One school') : null;
+  return (
+    <View style={styles.card}>
+      <PressableScale
+        scaleTo={0.98}
+        onPress={() => openPortal(item.url, item.title)}
+        accessibilityRole="link"
+        accessibilityLabel={`${item.title}. ${cat?.label ?? 'Link'} on ${host}. Opens the link.`}
+        style={styles.cardMain}>
+        <View style={styles.cardHead}>
+          <View style={[styles.tile, { backgroundColor: alpha(hue, 0.14) }]}>
+            <Icon name={video ? 'play' : (cat?.icon ?? 'link')} size={22} color={hue} />
+          </View>
+          <View style={styles.headText}>
+            <View style={styles.kicker}>
+              <StatusPill label={cat?.label ?? 'Link'} tone={video ? 'primary' : 'neutral'} dot={false} />
+              <AppText variant="caption" color={color.textFaint} numberOfLines={1} style={styles.flex}>
+                {whenAgo(item.created_at)}
+              </AppText>
+            </View>
+            <AppText variant="headline" numberOfLines={2}>
+              {item.title}
+            </AppText>
+          </View>
+        </View>
+        {item.description ? (
+          <AppText variant="caption" color={color.textMuted} numberOfLines={3}>
+            {item.description}
+          </AppText>
+        ) : null}
+        <View style={styles.site}>
+          <Icon name={video ? 'video' : 'globe'} size={14} color={color.textMuted} />
+          <AppText variant="caption" color={color.textMuted} numberOfLines={1} style={styles.flex}>
+            {host}
+          </AppText>
+          <Icon name="openExternal" size={14} color={color.textMuted} />
+        </View>
+      </PressableScale>
+      <View style={styles.meta}>
+        {item.course_code ? (
+          <PressableScale onPress={() => onCourse(item.course_code!)} accessibilityLabel={`Show links for ${item.course_code}`}>
+            <TrustBadge icon="book" label={item.course_code} />
+          </PressableScale>
+        ) : null}
+        <TrustBadge icon={school ? 'school' : 'globe'} label={school ?? 'All schools'} tone="neutral" />
+        <View style={styles.flex} />
+        <IconButton icon="more" label={`More actions for ${item.title}`} variant="ghost" size={36} onPress={onMore} />
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
   flex: { flex: 1 },
-  controls: { gap: Spacing.md },
-  row: { flexDirection: 'row', gap: Spacing.sm, paddingRight: Spacing.lg },
-  entry: {
-    gap: Spacing.sm,
-    padding: Spacing.md,
-    borderRadius: Radius.lg,
-    backgroundColor: c.surface,
-    borderWidth: 1,
-    borderColor: c.border,
+  controls: { gap: space.md },
+  countRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
+  list: { gap: space.md },
+  card: {
+    borderRadius: radius.card,
+    backgroundColor: color.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: color.border,
+    overflow: 'hidden',
   },
-  entryHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, flexWrap: 'wrap' },
-}));
+  cardMain: { gap: space.sm, paddingHorizontal: space.lg, paddingTop: space.lg },
+  cardHead: { flexDirection: 'row', gap: space.md },
+  tile: { width: 52, height: 52, borderRadius: radius.input, alignItems: 'center', justifyContent: 'center' },
+  headText: { flex: 1, gap: space.xs },
+  kicker: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  site: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: space.sm,
+    paddingHorizontal: space.md,
+    borderRadius: radius.input,
+    backgroundColor: color.cardHigh,
+  },
+  meta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.sm },
+});

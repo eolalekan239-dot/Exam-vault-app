@@ -189,7 +189,11 @@ export default function UiGallery() {
           <Avatar name="Tunde Bello" size={44} ring />
           <Avatar name="Ngozi Eze" size={44} shape="squircle" />
         </View>
-        <AvatarCluster people={SAMPLE_PEOPLE} total={42} />
+        <View style={styles.row}>
+          <AvatarCluster people={SAMPLE_PEOPLE.slice(0, 2)} size={68} />
+          <AvatarCluster people={SAMPLE_PEOPLE.slice(0, 3)} size={68} />
+          <AvatarCluster people={SAMPLE_PEOPLE} total={42} size={68} />
+        </View>
       </Section>
 
       <Section title="Chat">

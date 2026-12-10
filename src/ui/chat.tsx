@@ -33,6 +33,7 @@ export function ChatBubble({
   onLongPress,
   onPressImage,
   children,
+  footer,
   accessibilityLabel,
 }: {
   text?: string;
@@ -45,8 +46,10 @@ export function ChatBubble({
   failed?: boolean;
   onLongPress?: () => void;
   onPressImage?: () => void;
-  /** Extra content inside the bubble (a link card, a voice note). */
+  /** Extra content inside the bubble (a voice note). */
   children?: ReactNode;
+  /** Content under the bubble, outside its long-press area, so it can be a button itself (a link card). */
+  footer?: ReactNode;
   accessibilityLabel?: string;
 }) {
   const ratio = image?.width && image?.height ? image.width / image.height : 1;
@@ -85,6 +88,7 @@ export function ChatBubble({
             {children}
           </View>
         ) : null}
+        {footer}
         {time || pending || failed ? (
           <AppText variant="caption" color={failed ? color.danger : color.textFaint} tabular style={mine ? styles.metaMine : styles.meta}>
             {failed ? 'Not sent' : pending ? 'Sending…' : time}
@@ -174,6 +178,8 @@ export function Composer({
   onMic,
   onGallery,
   onCamera,
+  onLink,
+  linkActive,
   placeholder = 'Message',
   sending,
   disabled,
@@ -186,6 +192,9 @@ export function Composer({
   onMic?: () => void;
   onGallery?: () => void;
   onCamera?: () => void;
+  /** Shows a link button in the field; `linkActive` lights it while a link is being added. */
+  onLink?: () => void;
+  linkActive?: boolean;
   placeholder?: string;
   sending?: boolean;
   disabled?: boolean;
@@ -218,6 +227,18 @@ export function Composer({
           onBlur={() => setFocused(false)}
           style={styles.input}
         />
+        {onLink ? (
+          <PressableScale
+            scaleTo={0.9}
+            hitSlop={8}
+            onPress={onLink}
+            disabled={disabled}
+            accessibilityLabel={linkActive ? 'Remove the link' : 'Add a link'}
+            accessibilityState={{ selected: !!linkActive }}
+            style={styles.inline}>
+            <Icon name="link" size={20} color={linkActive ? color.accent : color.textMuted} />
+          </PressableScale>
+        ) : null}
         {onGallery ? (
           <PressableScale scaleTo={0.9} hitSlop={8} onPress={onGallery} disabled={disabled} accessibilityLabel="Add a photo" style={styles.inline}>
             <Icon name="image" size={20} color={color.textMuted} />

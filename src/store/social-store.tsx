@@ -1,10 +1,11 @@
 /**
  * Campus social state that every screen shares: whether it's set up in this build, whether
  * the phone is online, who is signed in, their campus profile (also kept on the phone, so it
- * shows offline) and how many in-app notifications are unread. The unread count stays live
- * through Supabase Realtime and is checked again whenever the app comes back to the front.
+ * shows offline), how many in-app notifications are unread and how many private messages
+ * from friends are waiting. Both counts stay live through Supabase Realtime and are checked
+ * again whenever the app comes back to the front.
  */
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
 import { useOnline } from '@/hooks/use-online';
@@ -12,6 +13,7 @@ import { readCache, writeCache } from '@/services/social/cache';
 import { checkServer, getSupabase, toSocialError, type ServerState } from '@/services/social/client';
 import { SECRET_KEY_REFUSED, SOCIAL_CONFIGURED } from '@/services/social/config';
 import { countUnread, subscribeToNotifications } from '@/services/social/notifications';
+import { announceDirectMessage, countUnreadMessages, subscribeToDirectMessages, subscribeToFriendships } from '@/services/social/friends';
 import { cachedMyProfile, fetchMyProfile } from '@/services/social/profiles';
 import { registerForRemotePush } from '@/services/social/push';
 import type { SocialProfile } from '@/services/social/types';
@@ -44,6 +46,14 @@ type SocialContextValue = {
   setProfile: (profile: SocialProfile | null) => void;
   setUnread: (count: number) => void;
   refreshUnread: () => void;
+  /** Private messages from friends not read yet, for the chats badge. */
+  unreadMessages: number;
+  /** Goes up when a private message is sent or received, so an open chat list can reload. */
+  messagesVersion: number;
+  /** Goes up when a friend request arrives or is answered, so friend lists can reload. */
+  friendsVersion: number;
+  /** Counts unread private messages again (after a chat is read). */
+  refreshMessages: () => void;
 };
 
 const SocialContext = createContext<SocialContextValue | null>(null);
@@ -57,6 +67,11 @@ export function SocialProvider({ children }: { children: ReactNode }) {
   const [unread, setUnread] = useState(0);
   const [notificationsVersion, setNotificationsVersion] = useState(0);
   const [unreadCheck, setUnreadCheck] = useState(0);
+  const [unreadMessages, setUnreadMessages] = useState(0);
+  const [messagesVersion, setMessagesVersion] = useState(0);
+  const [friendsVersion, setFriendsVersion] = useState(0);
+  const [messagesCheck, setMessagesCheck] = useState(0);
+  const [directReady, setDirectReady] = useState(false);
   const [server, setServer] = useState<ServerState | 'unknown'>('unknown');
   const [serverCheck, setServerCheck] = useState(0);
   const userId = account?.userId ?? null;
@@ -106,6 +121,8 @@ export function SocialProvider({ children }: { children: ReactNode }) {
         setProfile(null);
         setCheckedFor(null);
         setUnread(0);
+        setUnreadMessages(0);
+        setDirectReady(false);
       }
       setReady(true);
     });
@@ -162,13 +179,62 @@ export function SocialProvider({ children }: { children: ReactNode }) {
     };
   }, [userId, online, unreadCheck]);
 
+  // Unread private messages: counted now, again on request and when the app comes back.
+  useEffect(() => {
+    if (!userId || !online) return;
+    let alive = true;
+    const count = () =>
+      countUnreadMessages(userId)
+        .then((n) => {
+          if (!alive) return;
+          setUnreadMessages(n);
+          setDirectReady(true);
+        })
+        .catch(() => {});
+    count();
+    const appState = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') return;
+      count();
+      setFriendsVersion((v) => v + 1);
+    });
+    return () => {
+      alive = false;
+      appState.remove();
+    };
+  }, [userId, online, messagesCheck]);
+
+  // Live private messages and friend requests. This starts only once the server has answered
+  // the count above, so a server without the friends tables isn't asked again and again.
+  useEffect(() => {
+    if (!userId || !online || !directReady) return;
+    const stopMessages = subscribeToDirectMessages(userId, (message) => {
+      announceDirectMessage(message);
+      setMessagesVersion((v) => v + 1);
+      if (message.recipient_id === userId) setMessagesCheck((n) => n + 1);
+    });
+    const stopFriends = subscribeToFriendships(userId, () => setFriendsVersion((v) => v + 1));
+    return () => {
+      stopMessages();
+      stopFriends();
+    };
+  }, [userId, online, directReady]);
+
+  // Stable, so screens can call them from effects without running those again.
+  const recheckServer = useCallback(() => setServerCheck((n) => n + 1), []);
+  const saveUnread = useCallback((count: number) => {
+    setUnread(count);
+    writeCache('unread', count);
+  }, []);
+  const refreshUnread = useCallback(() => setUnreadCheck((n) => n + 1), []);
+  const refreshMessages = useCallback(() => setMessagesCheck((n) => n + 1), []);
+
   // A saved profile from another account is never shown.
   const visibleProfile = profile && (!userId || profile.id === userId) ? profile : null;
 
   const value: SocialContextValue = {
     configured: SOCIAL_CONFIGURED,
     server,
-    recheckServer: () => setServerCheck((n) => n + 1),
+    recheckServer,
     secretKeyRefused: SECRET_KEY_REFUSED,
     online,
     ready,
@@ -179,11 +245,12 @@ export function SocialProvider({ children }: { children: ReactNode }) {
     unread: userId ? unread : 0,
     notificationsVersion,
     setProfile,
-    setUnread: (count) => {
-      setUnread(count);
-      writeCache('unread', count);
-    },
-    refreshUnread: () => setUnreadCheck((n) => n + 1),
+    setUnread: saveUnread,
+    refreshUnread,
+    unreadMessages: userId ? unreadMessages : 0,
+    messagesVersion,
+    friendsVersion,
+    refreshMessages,
   };
 
   return <SocialContext.Provider value={value}>{children}</SocialContext.Provider>;

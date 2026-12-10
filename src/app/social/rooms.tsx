@@ -1,19 +1,24 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { Reveal, VaultLoader } from '@/components/motion';
+import { Icon } from '@/components/icon';
+import { useNow } from '@/hooks/use-now';
+import { Reveal } from '@/components/motion';
 import { Screen, StackHeader } from '@/components/screen';
-import { ErrorNote, OfflineNote, SocialGate } from '@/components/social';
+import { ErrorNote, OfflineNote, SocialGate, whenAgo } from '@/components/social';
 import { AppText } from '@/components/text';
-import { Badge, ListRow } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
 import { getInstitution } from '@/data/institutions';
+import { friendName } from '@/services/social/friends';
 import { toSocialError } from '@/services/social/client';
-import { loadRooms } from '@/services/social/rooms';
+import { loadRoomActivity, loadRooms, type RoomActivity } from '@/services/social/rooms';
 import type { ChatRoom } from '@/services/social/types';
 import { useSocial } from '@/store/social-store';
-import { createStyles } from '@/theme';
+import { color, radius, space } from '@/theme/tokens';
+import { AvatarCluster } from '@/ui/avatar';
+import { StatusPill } from '@/ui/badges';
+import { PressableScale } from '@/ui/pressable-scale';
+import { SkeletonList } from '@/ui/skeleton';
 
 /** Topic chat rooms for every school, with the student's own school room first. */
 export default function RoomsScreen() {
@@ -27,14 +32,15 @@ export default function RoomsScreen() {
 }
 
 function RoomList() {
-  const styles = useStyles();
   const social = useSocial();
   const schoolId = social.profile?.school_id ?? null;
   const schoolName = getInstitution(schoolId ?? undefined)?.acronym ?? social.profile?.school_name ?? null;
   const [rooms, setRooms] = useState<ChatRoom[] | null>(null);
+  const [activity, setActivity] = useState<Record<string, RoomActivity>>({});
   const [offline, setOffline] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
+  const now = useNow().getTime();
 
   useEffect(() => {
     let alive = true;
@@ -44,6 +50,13 @@ function RoomList() {
         setRooms(result.rooms);
         setOffline(result.offline);
         setError(null);
+        if (!result.offline) {
+          loadRoomActivity(result.rooms.map((r) => r.id))
+            .then((next) => {
+              if (alive) setActivity(next);
+            })
+            .catch(() => {});
+        }
       })
       .catch((e: unknown) => {
         if (alive) setError(toSocialError(e).message);
@@ -56,33 +69,80 @@ function RoomList() {
   return (
     <>
       <Reveal>
-        <AppText variant="small">
+        <AppText variant="caption" color={color.textMuted}>
           Talk with students live. Share videos and big files as links. Be kind: messages can be reported, and anything several students report is hidden.
         </AppText>
       </Reveal>
       {offline ? <OfflineNote /> : null}
       {error ? <ErrorNote message={error} onRetry={() => setReload((n) => n + 1)} /> : null}
-      {!rooms && !error ? <VaultLoader label="Loading rooms…" /> : null}
+      {!rooms && !error ? <SkeletonList count={4} variant="card" /> : null}
       <View style={styles.list}>
         {rooms?.map((room, i) => (
           <Reveal key={room.id} index={1 + Math.min(i, 8)}>
-            <ListRow
-              icon={room.mine ? 'school' : 'people'}
-              title={room.name}
-              subtitle={room.description}
-              right={room.mine ? <Badge label="Your school" /> : undefined}
-              onPress={() => router.push({ pathname: '/social/room/[id]', params: { id: room.id, name: room.name } })}
-            />
+            <RoomCard room={room} activity={activity[room.id]} now={now} />
           </Reveal>
         ))}
       </View>
       {rooms && !schoolId ? (
-        <AppText variant="small">Add your school to your campus profile to get your school&apos;s own room.</AppText>
+        <AppText variant="caption" color={color.textMuted}>
+          Add your school to your campus profile to get your school&apos;s own room.
+        </AppText>
       ) : null}
     </>
   );
 }
 
-const useStyles = createStyles(() => ({
-  list: { gap: Spacing.md },
-}));
+/** A room as a card: where it's from, its name and topic, and the faces of who's been talking. */
+function RoomCard({ room, activity, now }: { room: ChatRoom; activity?: RoomActivity; now: number }) {
+  const people = activity?.people.map((p) => ({ id: p.id, name: friendName(p), url: p.avatar_url })) ?? [];
+  const recent = activity && now - Date.parse(activity.lastAt) < 15 * 60_000;
+  const summary = activity
+    ? `${activity.count} ${activity.count === 1 ? 'student' : 'students'} this week · ${whenAgo(activity.lastAt)}`
+    : 'Quiet this week. Start the conversation.';
+  return (
+    <PressableScale
+      scaleTo={0.98}
+      onPress={() => router.push({ pathname: '/social/room/[id]', params: { id: room.id, name: room.name } })}
+      accessibilityLabel={`${room.name}. ${room.description}. ${summary}`}
+      style={[styles.card, room.mine && styles.cardMine]}>
+      <View style={styles.text}>
+        <View style={styles.kicker}>
+          <Icon name={room.mine ? 'school' : 'hash'} size={14} color={room.mine ? color.accent : color.textMuted} />
+          <AppText variant="caption" color={room.mine ? color.accent : color.textMuted} numberOfLines={1}>
+            {room.mine ? 'Your school' : 'Every school'}
+          </AppText>
+          {recent ? <StatusPill label="Active" tone="success" style={styles.live} /> : null}
+        </View>
+        <AppText variant="headline" numberOfLines={2}>
+          {room.name}
+        </AppText>
+        <AppText variant="caption" color={color.textMuted} numberOfLines={2}>
+          {room.description}
+        </AppText>
+        <AppText variant="caption" color={color.textFaint} numberOfLines={1}>
+          {summary}
+        </AppText>
+      </View>
+      {people.length ? <AvatarCluster people={people} total={activity?.count} size={68} /> : <View style={styles.emptyFaces}><Icon name="people" size={24} color={color.textFaint} /></View>}
+    </PressableScale>
+  );
+}
+
+const styles = StyleSheet.create({
+  list: { gap: space.md },
+  card: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.lg,
+    padding: space.lg,
+    borderRadius: radius.card,
+    backgroundColor: color.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: color.border,
+  },
+  cardMine: { borderColor: color.primary },
+  text: { flex: 1, gap: space.xs },
+  kicker: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  live: { marginLeft: 'auto' },
+  emptyFaces: { width: 68, height: 68, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: color.cardHigh },
+});

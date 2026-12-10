@@ -12,6 +12,7 @@ import Animated from 'react-native-reanimated';
 import { Icon, type IconName } from '@/components/icon';
 import { usePop, VaultLoader } from '@/components/motion';
 import { Avatar } from '@/components/post-card';
+import { AvatarCluster } from '@/ui/avatar';
 import { PressableScale } from '@/components/pressable-scale';
 import { RemoteImage } from '@/components/remote-image';
 import { Sheet } from '@/components/sheet';
@@ -34,6 +35,12 @@ import { timeAgo } from '@/utils/time';
 export function when(iso: string) {
   const at = Date.parse(iso);
   return Number.isFinite(at) ? timeAgo(at) : '';
+}
+
+/** "just now", "5m ago", "3d ago", or the date ("12 Dec") for anything older than a week. */
+export function whenAgo(iso: string) {
+  const t = when(iso);
+  return /^\d+[mhd]$/.test(t) ? `${t} ago` : t;
 }
 
 /** A smaller copy of a Cloudinary photo for lists (the original stays full size). */
@@ -302,7 +309,7 @@ export function CampusPostCard({
         </PressableScale>
         {onMore ? (
           <PressableScale onPress={onMore} accessibilityLabel="More actions" hitSlop={10} style={styles.more}>
-            <Icon name="grid" size={16} color={colors.textMuted} />
+            <Icon name="more" size={18} color={colors.textMuted} />
           </PressableScale>
         ) : null}
       </View>
@@ -389,6 +396,16 @@ export function CampusPostCard({
           <Icon name="share" size={17} color={colors.textSecondary} />
           <AppText variant="small">Share</AppText>
         </PressableScale>
+        {post.recent_commenters?.length ? (
+          <PressableScale onPress={open} disabled={!open} accessibilityLabel={`${post.commenter_count ?? post.recent_commenters.length} students commented`} style={styles.faces}>
+            <AvatarCluster
+              layout="row"
+              size={22}
+              people={post.recent_commenters.map((p) => ({ id: p.id, name: p.name, url: p.avatar_url }))}
+              total={post.commenter_count}
+            />
+          </PressableScale>
+        ) : null}
       </View>
     </View>
   );
@@ -617,6 +634,7 @@ const useStyles = createStyles((c) => ({
   saveErrorCompact: { textAlign: 'right' },
   actions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.lg, paddingTop: 2 },
   action: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4 },
+  faces: { marginLeft: 'auto', paddingVertical: 4 },
   menu: { gap: Spacing.sm, paddingBottom: Spacing.sm },
   menuRow: {
     flexDirection: 'row',

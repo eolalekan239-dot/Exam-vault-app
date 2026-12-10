@@ -65,6 +65,8 @@ export const categoryColor = {
 /** Map overlays: the walking route, pins and the "you are here" dot. */
 export const mapColor = {
   route: color.accent,
+  /** The walking route drawn on Apple or Google map tiles: a deeper electric blue that stands out on light tiles too. */
+  routeOnTiles: '#1E9BFF',
   routeCasing: color.bg,
   pin: color.primary,
   pinText: color.white,
@@ -79,6 +81,17 @@ export const mapColor = {
   path: '#24324F',
   water: '#0E2A4A',
   green: '#0F2A22',
+} as const;
+
+/** Colour per kind of campus place, for map pins, place tiles and list icons. */
+export const placeColor = {
+  faculty: '#2F6FED',
+  department: '#7C4DDB',
+  exam: '#E0413A',
+  library: '#1E9E6A',
+  hostel: '#E8792B',
+  admin: '#D2409A',
+  other: '#5B6B82',
 } as const;
 
 /** Typography: system sans. Timers, codes, scores, GPAs, distances and times use tabular figures. */

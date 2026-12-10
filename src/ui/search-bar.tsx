@@ -27,6 +27,7 @@ export function SearchBar({
   accessibilityLabel,
   onFocus,
   onBlur,
+  maxLength,
 }: {
   value?: string;
   onChangeText?: (text: string) => void;
@@ -42,6 +43,7 @@ export function SearchBar({
   accessibilityLabel?: string;
   onFocus?: () => void;
   onBlur?: () => void;
+  maxLength?: number;
 }) {
   const [focused, setFocused] = useState(false);
   const floating = variant === 'floating';
@@ -66,6 +68,7 @@ export function SearchBar({
           returnKeyType="search"
           autoCorrect={false}
           autoFocus={autoFocus}
+          maxLength={maxLength}
           accessibilityLabel={accessibilityLabel ?? placeholder}
           onFocus={() => {
             setFocused(true);

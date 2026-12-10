@@ -2,22 +2,34 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
-import { Icon } from '@/components/icon';
+import { openChat } from '@/components/friends';
+import { Icon, type IconName } from '@/components/icon';
 import { Reveal, VaultLoader } from '@/components/motion';
 import { PressableScale } from '@/components/pressable-scale';
 import { Screen, StackHeader } from '@/components/screen';
-import { ErrorNote, OfflineNote, openPost, SocialGate, UserAvatar, when } from '@/components/social';
+import { ErrorNote, OfflineNote, openPost, openProfile, SocialGate, UserAvatar, when } from '@/components/social';
 import { AppText } from '@/components/text';
 import { EmptyState, GhostButton, IconButton, ListRow, SectionHeader } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { toSocialError } from '@/services/social/client';
 import { clearNotifications, loadNotifications, markAllRead, markRead, notificationText } from '@/services/social/notifications';
-import type { AppNotification } from '@/services/social/types';
+import type { AppNotification, NotificationKind } from '@/services/social/types';
 import { useSocial } from '@/store/social-store';
 import { createStyles, useColors } from '@/theme';
 import { confirmAction } from '@/utils/confirm';
 
-/** In-app notifications: likes, comments and replies, live over Supabase Realtime. */
+/** The small icon on each alert's avatar, and its colour. */
+const KIND_ICON: Record<NotificationKind, { icon: IconName; tint: 'notification' | 'electric' | 'accent' }> = {
+  like: { icon: 'heartFill', tint: 'notification' },
+  comment: { icon: 'quote', tint: 'electric' },
+  reply: { icon: 'quote', tint: 'electric' },
+  system: { icon: 'bell', tint: 'electric' },
+  friend_request: { icon: 'personAdd', tint: 'accent' },
+  friend_accept: { icon: 'personCheck', tint: 'accent' },
+  message: { icon: 'chat', tint: 'accent' },
+};
+
+/** In-app notifications: likes, comments, replies, friend requests and messages, live over Supabase Realtime. */
 export default function NotificationsScreen() {
   const social = useSocial();
   return (
@@ -41,7 +53,7 @@ export default function NotificationsScreen() {
           }
         />
       }>
-      <SocialGate needProfile={false} intro="Sign in to get notified when students like, comment on or reply to your posts.">
+      <SocialGate needProfile={false} intro="Sign in to get notified when students like, comment on or reply to your posts, add you as a friend or message you.">
         <NotificationList />
       </SocialGate>
       <Reveal index={6}>
@@ -90,6 +102,9 @@ function NotificationList() {
       markRead(item.id).catch(() => {});
     }
     if (item.post_id) openPost(item.post_id);
+    else if (item.actor_id && item.type === 'message') openChat(item.actor ?? { id: item.actor_id });
+    else if (item.type === 'friend_request') router.push({ pathname: '/social/friends', params: { tab: 'requests' } });
+    else if (item.actor_id && item.type === 'friend_accept') openProfile(item.actor_id);
   };
 
   const clear = async () => {
@@ -110,18 +125,23 @@ function NotificationList() {
       {offline ? <OfflineNote /> : null}
       {error ? <ErrorNote message={error} onRetry={() => setReload((n) => n + 1)} /> : null}
       {items && items.length === 0 ? (
-        <EmptyState icon="bell" title="Nothing yet" body="When students like, comment on or reply to your posts, it shows up here and on the bell." />
+        <EmptyState
+          icon="bell"
+          title="Nothing yet"
+          body="When students like, comment on or reply to your posts, add you as a friend or message you, it shows up here and on the bell."
+        />
       ) : null}
       {items?.map((item, i) => {
         const unread = !item.read_at;
         const name = item.actor?.display_name || item.actor?.username || 'SchoolVault';
+        const kind = KIND_ICON[item.type] ?? KIND_ICON.system;
         return (
           <Reveal key={item.id} index={Math.min(i, 8)}>
             <PressableScale highlight onPress={() => open(item)} accessibilityLabel={notificationText(item)} style={[styles.row, unread && styles.rowUnread]}>
               <View>
                 <UserAvatar url={item.actor?.avatar_url} name={name} size={42} />
                 <View style={styles.kind}>
-                  <Icon name={item.type === 'like' ? 'heartFill' : 'quote'} size={11} color={item.type === 'like' ? colors.notification : colors.electric} />
+                  <Icon name={kind.icon} size={11} color={colors[kind.tint]} />
                 </View>
               </View>
               <View style={styles.flex}>

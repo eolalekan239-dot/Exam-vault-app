@@ -1,24 +1,34 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, ScrollView, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
 import { Reveal } from '@/components/motion';
-import { PressableScale } from '@/components/pressable-scale';
 import { CampusPostCard, ErrorNote, MenuSheet, OfflineNote, ReportSheet, SocialGate, type MenuItem } from '@/components/social';
 import { AppText } from '@/components/text';
-import { Chip, EmptyState, GhostButton, TextField } from '@/components/ui';
-import { Radius, Spacing } from '@/constants/theme';
+import { EmptyState } from '@/components/ui';
 import type { CampusFeedState } from '@/hooks/use-campus-feed';
 import { toSocialError } from '@/services/social/client';
 import { block } from '@/services/social/moderation';
 import { deletePost } from '@/services/social/posts';
-import { TOPICS, type FeedPost, type ReportTarget } from '@/services/social/types';
+import { TOPICS, type FeedPost, type ReportTarget, type Topic } from '@/services/social/types';
 import { useSocial } from '@/store/social-store';
-import { createStyles, useColors } from '@/theme';
+import { color, radius, space } from '@/theme/tokens';
+import { Button } from '@/ui/button';
+import { Chip, ChipBar, type ChipBarItem } from '@/ui/chip';
+import { PressableScale } from '@/ui/pressable-scale';
+import { SearchBar } from '@/ui/search-bar';
+import { SkeletonList } from '@/ui/skeleton';
 import { confirmAction } from '@/utils/confirm';
 
-/** The inter-school campus feed, its filters and the doors to rooms, links and notifications. */
+type TopicChoice = Topic | 'all';
+
+const TOPIC_ITEMS: ChipBarItem<TopicChoice>[] = [{ value: 'all', label: 'All topics' }, ...TOPICS.map((t) => ({ value: t.value as TopicChoice, label: t.label }))];
+
+/**
+ * The inter-school campus feed: doors to rooms, friends, links and alerts; a search; a topic
+ * chip bar; a count with the My school / All schools choice; and the posts.
+ */
 export function CampusFeed({ feed }: { feed: CampusFeedState }) {
   return (
     <SocialGate>
@@ -28,8 +38,6 @@ export function CampusFeed({ feed }: { feed: CampusFeedState }) {
 }
 
 function FeedBody({ feed }: { feed: CampusFeedState }) {
-  const styles = useStyles();
-  const colors = useColors();
   const social = useSocial();
   const [menu, setMenu] = useState<{ title: string; items: MenuItem[] } | null>(null);
   const [reporting, setReporting] = useState<{ kind: ReportTarget; id: string; label: string } | null>(null);
@@ -73,51 +81,63 @@ function FeedBody({ feed }: { feed: CampusFeedState }) {
     setMenu({ title: 'Post', items });
   };
 
+  const scopeMenu = () =>
+    setMenu({
+      title: 'Show posts from',
+      items: [
+        { label: 'My school', icon: feed.scope === 'school' ? 'check' : 'school', onPress: () => feed.setScope('school') },
+        { label: 'All schools', icon: feed.scope === 'all' ? 'check' : 'globe', onPress: () => feed.setScope('all') },
+      ],
+    });
+
   const filtered = !!(feed.topic || feed.search.trim());
   const error = actionError ?? feed.error;
+  const count = feed.posts.length;
+  const countLabel = feed.loading && !count ? 'Loading posts' : `${count}${feed.hasMore ? '+' : ''} ${count === 1 ? 'post' : 'posts'}`;
+  const showingSchool = feed.scope === 'school' && feed.hasSchool;
 
   return (
     <View style={styles.section}>
       <Reveal index={2} style={styles.doors}>
         <Door icon="people" label="Rooms" onPress={() => router.push('/social/rooms')} />
+        <Door icon="chat" label="Friends" count={social.unreadMessages} onPress={() => router.push('/social/friends')} />
         <Door icon="link" label="Links" onPress={() => router.push('/social/links')} />
         <Door icon="bell" label="Alerts" count={social.unread} onPress={() => router.push('/social/notifications')} />
       </Reveal>
 
       <Reveal index={3} style={styles.filters}>
-        <View style={styles.row}>
-          <Chip label="My school" icon="school" selected={feed.scope === 'school'} onPress={() => feed.setScope('school')} />
-          <Chip label="All schools" icon="globe" selected={feed.scope === 'all'} onPress={() => feed.setScope('all')} />
-        </View>
-        {!feed.hasSchool ? (
-          <PressableScale onPress={() => router.push('/social/profile-edit')} accessibilityLabel="Add your school to your profile">
-            <AppText variant="small" color={colors.accent}>
-              Add your school to your profile to see My School posts.
-            </AppText>
-          </PressableScale>
-        ) : null}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
-          <Chip label="All topics" selected={!feed.topic} onPress={() => feed.setTopic(null)} />
-          {TOPICS.map((t) => (
-            <Chip key={t.value} label={t.label} selected={feed.topic === t.value} onPress={() => feed.setTopic(feed.topic === t.value ? null : t.value)} />
-          ))}
-        </ScrollView>
-        <TextField
-          icon="search"
+        <SearchBar
           value={feed.search}
           onChangeText={feed.setSearch}
           placeholder="Search posts, people, schools or #tags"
-          autoCapitalize="none"
-          autoCorrect={false}
-          returnKeyType="search"
-          right={
+          trailing={
             feed.search ? (
-              <PressableScale onPress={() => feed.setSearch('')} accessibilityLabel="Clear search" hitSlop={8}>
-                <Icon name="close" size={16} color={colors.textMuted} />
+              <PressableScale onPress={() => feed.setSearch('')} accessibilityLabel="Clear search" hitSlop={12}>
+                <Icon name="close" size={16} color={color.textMuted} />
               </PressableScale>
             ) : null
           }
         />
+        <ChipBar
+          items={TOPIC_ITEMS}
+          value={feed.topic ?? 'all'}
+          onChange={(value) => feed.setTopic(value === 'all' ? null : value)}
+          inset={0}
+          accessibilityLabel="Topics"
+        />
+        <View style={styles.countRow}>
+          <AppText variant="label" color={color.textMuted} tabular>
+            {countLabel}
+          </AppText>
+          <Chip label={showingSchool ? 'My school' : 'All schools'} icon={showingSchool ? 'school' : 'globe'} caret onPress={scopeMenu} />
+        </View>
+        {!feed.hasSchool ? (
+          <PressableScale onPress={() => router.push('/social/profile-edit')} accessibilityLabel="Add your school to your profile">
+            <AppText variant="caption" color={color.accent}>
+              Add your school to your profile to see My school posts.
+            </AppText>
+          </PressableScale>
+        ) : null}
       </Reveal>
 
       {feed.offline ? <OfflineNote /> : null}
@@ -132,8 +152,8 @@ function FeedBody({ feed }: { feed: CampusFeedState }) {
         />
       ) : null}
 
-      {feed.loading && feed.posts.length === 0 ? <ActivityIndicator color={colors.electric} style={styles.spinner} /> : null}
-      {!feed.loading && feed.posts.length === 0 && !feed.error ? (
+      {feed.loading && count === 0 ? <SkeletonList count={3} variant="card" /> : null}
+      {!feed.loading && count === 0 && !feed.error ? (
         <EmptyState
           icon="feed"
           title={filtered ? 'No posts match' : feed.scope === 'school' ? 'No posts from your school yet' : 'No posts yet'}
@@ -157,9 +177,9 @@ function FeedBody({ feed }: { feed: CampusFeedState }) {
       ))}
 
       {feed.hasMore ? (
-        <GhostButton label={feed.loadingMore ? 'Loading…' : 'Load more'} icon="arrowRight" onPress={feed.loadMore} />
-      ) : feed.posts.length > 0 ? (
-        <AppText variant="small" style={styles.end}>
+        <Button label={feed.loadingMore ? 'Loading…' : 'Load more'} icon="arrowRight" variant="ghost" loading={feed.loadingMore} onPress={feed.loadMore} />
+      ) : count > 0 ? (
+        <AppText variant="caption" color={color.textMuted} style={styles.end}>
           You&apos;re all caught up.
         </AppText>
       ) : null}
@@ -170,54 +190,57 @@ function FeedBody({ feed }: { feed: CampusFeedState }) {
   );
 }
 
+/** A square door to another part of campus social, with an unread count. */
 function Door({ icon, label, count, onPress }: { icon: IconName; label: string; count?: number; onPress: () => void }) {
-  const styles = useStyles();
-  const colors = useColors();
   return (
-    <PressableScale highlight onPress={onPress} accessibilityLabel={count ? `${label}, ${count} unread` : label} style={styles.door}>
+    <PressableScale scaleTo={0.95} onPress={onPress} accessibilityLabel={count ? `${label}, ${count} unread` : label} style={styles.door}>
       <View>
-        <Icon name={icon} size={20} color={colors.accent} />
+        <Icon name={icon} size={20} color={color.accent} />
         {count ? (
           <View style={styles.doorBadge}>
-            <AppText variant="caption" color="#FFFFFF" style={styles.doorBadgeText}>
+            <AppText variant="caption" color={color.white} tabular style={styles.doorBadgeText} maxFontSizeMultiplier={1.2}>
               {count > 99 ? '99+' : count}
             </AppText>
           </View>
         ) : null}
       </View>
-      <AppText variant="smallStrong">{label}</AppText>
+      <AppText variant="label" numberOfLines={1}>
+        {label}
+      </AppText>
     </PressableScale>
   );
 }
 
-const useStyles = createStyles((c) => ({
-  section: { gap: Spacing.lg },
-  doors: { flexDirection: 'row', gap: Spacing.md },
+const styles = StyleSheet.create({
+  section: { gap: space.lg },
+  doors: { flexDirection: 'row', gap: space.sm },
   door: {
     flex: 1,
+    minWidth: 0,
     alignItems: 'center',
     gap: 6,
-    paddingVertical: Spacing.md,
-    borderRadius: Radius.lg,
-    backgroundColor: c.surface,
-    borderWidth: 1,
-    borderColor: c.border,
+    paddingVertical: space.md,
+    borderRadius: radius.card,
+    backgroundColor: color.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: color.border,
   },
   doorBadge: {
     position: 'absolute',
-    top: -6,
-    right: -12,
+    top: -7,
+    right: -13,
     minWidth: 18,
     height: 18,
     paddingHorizontal: 4,
     borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: c.notification,
+    backgroundColor: color.danger,
+    borderWidth: 2,
+    borderColor: color.card,
   },
-  doorBadgeText: { fontSize: 10, lineHeight: 12, letterSpacing: 0 },
-  filters: { gap: Spacing.md },
-  row: { flexDirection: 'row', gap: Spacing.sm, paddingRight: Spacing.lg },
-  spinner: { marginVertical: Spacing.xl },
+  doorBadgeText: { fontSize: 10, lineHeight: 12, fontWeight: '700' },
+  filters: { gap: space.md },
+  countRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   end: { textAlign: 'center' },
-}));
+});

@@ -69,6 +69,10 @@ export type FeedPost = {
   author_level: string | null;
   author_role: SocialRole;
   liked_by_me: boolean;
+  /** Up to three students who commented most recently, newest first (from the friends update of the server). */
+  recent_commenters?: { id: string; name: string; avatar_url: string | null }[];
+  /** How many different students commented. */
+  commenter_count?: number;
 };
 
 /** The author fields shown on a comment or a message. */
@@ -128,7 +132,7 @@ export type DirectoryLink = {
   created_at: string;
 };
 
-export type NotificationKind = 'like' | 'comment' | 'reply' | 'system';
+export type NotificationKind = 'like' | 'comment' | 'reply' | 'system' | 'friend_request' | 'friend_accept' | 'message';
 
 export type AppNotification = {
   id: string;
@@ -160,3 +164,49 @@ export type ReportReason = (typeof REPORT_REASONS)[number]['value'];
 
 /** "My School" or every school. */
 export type Scope = 'school' | 'all';
+
+/** Where the student stands with another student. */
+export type FriendStatus = 'none' | 'requested' | 'incoming' | 'friends';
+
+/** A friendship row, with both students' names and photos. */
+export type Friendship = {
+  id: string;
+  requester_id: string;
+  addressee_id: string;
+  status: 'pending' | 'accepted';
+  created_at: string;
+  accepted_at: string | null;
+  requester: AuthorSummary | null;
+  addressee: AuthorSummary | null;
+};
+
+/** A friendship from the student's side: the other student and where they stand. */
+export type FriendEntry = {
+  /** The friendship's id. */
+  id: string;
+  friend: AuthorSummary;
+  status: Exclude<FriendStatus, 'none'>;
+  /** When they became friends, or when the request was sent. */
+  since: string;
+};
+
+export type DirectMessage = {
+  id: string;
+  sender_id: string;
+  recipient_id: string;
+  body: string;
+  link_url: string | null;
+  read_at: string | null;
+  created_at: string;
+  /** Sent from this phone and not confirmed by the server yet. */
+  pending?: boolean;
+};
+
+/** One private chat in the student's list: the friend and the latest message. */
+export type Conversation = {
+  friend: AuthorSummary;
+  last_body: string;
+  last_at: string;
+  last_from_me: boolean;
+  unread: number;
+};

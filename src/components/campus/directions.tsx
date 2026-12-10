@@ -1,11 +1,12 @@
-import { Platform, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
-import { Icon } from '@/components/icon';
+import { Icon, type IconName } from '@/components/icon';
 import { AppText } from '@/components/text';
-import { Card, Chip, GhostButton, PrimaryButton, IconButton } from '@/components/ui';
-import { Radius, Spacing } from '@/constants/theme';
 import type { LiveFix, LocationAccess } from '@/hooks/use-live-location';
-import { createStyles, useColors } from '@/theme';
+import { alpha, color, radius, space } from '@/theme/tokens';
+import { StatusPill } from '@/ui/badges';
+import { Button, IconButton } from '@/ui/button';
+import { Chip } from '@/ui/chip';
 import { categoryInfo } from '@/utils/campus';
 import type { Destination } from '@/utils/campus-places';
 import { aimOf, routeNote, type WalkRoute } from '@/utils/campus-route';
@@ -20,7 +21,10 @@ export type Trip = {
   arrived: boolean;
 };
 
-/** The place card: where it is, the live distance and walking time, and what to do. */
+/**
+ * The place card in the map's bottom sheet: the place, the live walking time, distance and
+ * heading in one row, a full-width Navigate button, and what else can be done with it.
+ */
 export function DirectionsCard({
   trip,
   fix,
@@ -51,56 +55,67 @@ export function DirectionsCard({
   onEdit?(): void;
   onDelete?(): void;
 }) {
-  const styles = useStyles();
-  const colors = useColors();
   const { destination } = trip;
   const info = categoryInfo(destination.category);
   return (
-    <Card style={styles.card}>
+    <View style={styles.card}>
       <View style={styles.row}>
-        <View style={[styles.placeIcon, { backgroundColor: info.color }]}>
-          <Icon name={info.icon} size={20} color="#FFFFFF" />
+        <View style={[styles.placeIcon, { backgroundColor: alpha(info.color, 0.18) }]}>
+          <Icon name={info.icon} size={22} color={info.color} />
         </View>
         <View style={styles.flex}>
-          <AppText variant="heading" numberOfLines={2}>
+          <AppText variant="caption" color={color.textMuted} numberOfLines={1}>
+            {destination.saved ? `Your place · ${info.one}` : `${destination.kind} · OpenStreetMap`}
+          </AppText>
+          <AppText variant="headline" numberOfLines={2}>
             {destination.name}
           </AppText>
-          <AppText variant="small" numberOfLines={1}>
-            {destination.saved ? `Your place · ${info.one}` : `${destination.kind} · from OpenStreetMap`}
-          </AppText>
         </View>
-        <IconButton icon="close" label="Close directions" onPress={onClose} size={34} />
+        <IconButton icon="close" label="Close directions" size={36} onPress={onClose} />
       </View>
-      {destination.note ? <AppText variant="small">{destination.note}</AppText> : null}
+      {destination.note ? (
+        <AppText variant="caption" color={color.textMuted}>
+          {destination.note}
+        </AppText>
+      ) : null}
       <Guidance trip={trip} fix={fix} heading={heading} access={access} onAllow={onAllow} />
       {trip.route && !trip.arrived ? (
-        <AppText variant="small" color={colors.textMuted}>
+        <AppText variant="caption" color={color.textFaint}>
           {routeNote(trip.route)}
           {trip.route.kind === 'straight' && trip.route.reason !== 'close' ? '. Follow the paths and roads, and watch the distance drop.' : '.'}
         </AppText>
       ) : null}
       <View style={styles.row}>
-        <PrimaryButton
-          label={walking ? (trip.arrived ? 'Done' : 'Stop') : 'Start walking'}
-          icon={walking ? 'stop' : 'walk'}
+        <Button
+          label={walking ? (trip.arrived ? 'Done' : 'Stop') : 'Navigate'}
+          icon={walking ? (trip.arrived ? 'check' : 'stop') : 'navigate'}
+          variant={walking ? 'secondary' : 'primary'}
+          accessibilityHint={walking ? undefined : 'Follows you on a full-screen map as you walk there'}
           onPress={onWalk}
           style={styles.flex}
         />
-        <IconButton icon="expand" label="Full-screen map" onPress={onFullScreen} />
-        <IconButton icon="share" label="Share place" onPress={onShare} />
+        <IconButton icon="expand" label="Full-screen map" size={52} onPress={onFullScreen} />
+        <IconButton icon="share" label="Share place" size={52} onPress={onShare} />
       </View>
       {onSave || onEdit || onDelete ? (
-        <View style={styles.row}>
-          {onSave ? <GhostButton label="Save to my places" icon="bookmark" onPress={onSave} style={styles.flex} /> : null}
-          {onEdit ? <GhostButton label="Edit" icon="edit" onPress={onEdit} style={styles.flex} /> : null}
-          {onDelete ? <GhostButton label="Delete" icon="trash" tone="danger" onPress={onDelete} style={styles.flex} /> : null}
+        <View style={styles.more}>
+          {onSave ? <Action icon="bookmark" label="Save to my places" onPress={onSave} /> : null}
+          {onEdit ? <Action icon="edit" label="Edit" onPress={onEdit} /> : null}
+          {onDelete ? <Action icon="trash" label="Delete" onPress={onDelete} danger /> : null}
         </View>
       ) : null}
-    </Card>
+    </View>
   );
 }
 
-/** The compact card at the bottom of the full-screen map. */
+function Action({ icon, label, onPress, danger }: { icon: IconName; label: string; onPress(): void; danger?: boolean }) {
+  return <Button label={label} icon={icon} variant={danger ? 'danger' : 'ghost'} compact onPress={onPress} />;
+}
+
+/**
+ * The place card floating at the bottom of the full-screen map: which way to head, the place,
+ * the distance and time left, Start or Stop, and a close button.
+ */
 export function DirectionsBar({
   trip,
   fix,
@@ -116,58 +131,73 @@ export function DirectionsBar({
   onWalk(): void;
   onClose(): void;
 }) {
-  const styles = useStyles();
-  const colors = useColors();
   const { destination, route, arrived } = trip;
-  let headline: string;
-  let detail: string;
-  if (arrived) {
-    headline = 'You’re here';
-    detail = destination.name;
-  } else if (route && fix) {
-    headline = `${formatDistance(route.meters)} · ${walkMinutes(route.meters)} min`;
-    detail = `${destination.name} · ${route.kind === 'paths' ? 'along paths' : 'straight line'}`;
-  } else {
-    headline = destination.name;
-    detail = 'Finding where you are…';
-  }
+  const info = categoryInfo(destination.category);
+  let status: string;
+  if (arrived) status = 'You’re here';
+  else if (route && fix) status = `${formatDistance(route.meters)} · ${walkMinutes(route.meters)} min walk`;
+  else status = 'Finding where you are…';
   const aim = route && fix && !arrived ? aimOf(route, fix) : null;
   const bearing = aim && fix ? bearingDegrees(fix, aim) : null;
   const angle = bearing === null ? 0 : heading === null ? bearing : relativeAngle(bearing, heading);
   return (
     <View style={styles.bar}>
-      {arrived ? (
-        <View style={[styles.arrowSmall, { backgroundColor: colors.success }]}>
-          <Icon name="check" size={20} color="#FFFFFF" />
+      <View style={styles.row}>
+        {arrived ? (
+          <View style={[styles.tile, { backgroundColor: alpha(color.success, 0.18) }]}>
+            <Icon name="checkCircle" size={24} color={color.success} />
+          </View>
+        ) : bearing !== null ? (
+          <View style={[styles.tile, styles.tileArrow]} accessibilityLabel={`Head ${compassWord(bearing)}`}>
+            <View style={{ transform: [{ rotate: `${Math.round(angle)}deg` }] }}>
+              <Icon name="arrowUp" size={24} color={color.white} />
+            </View>
+          </View>
+        ) : (
+          <View style={[styles.tile, { backgroundColor: alpha(info.color, 0.18) }]}>
+            <Icon name={info.icon} size={22} color={info.color} />
+          </View>
+        )}
+        <View style={styles.flex}>
+          <View style={styles.tags}>
+            <StatusPill label={info.one} tone="neutral" dot={false} />
+            {route && fix && !arrived ? (
+              <AppText variant="caption" color={color.textMuted} numberOfLines={1}>
+                {route.kind === 'paths' ? 'Along paths' : 'Straight line'}
+              </AppText>
+            ) : null}
+          </View>
+          <AppText variant="label" numberOfLines={1}>
+            {destination.name}
+          </AppText>
+          <AppText variant="caption" color={arrived ? color.success : color.accent} tabular numberOfLines={1}>
+            {status}
+          </AppText>
         </View>
-      ) : bearing !== null ? (
-        <View style={[styles.arrowSmall, { transform: [{ rotate: `${Math.round(angle)}deg` }] }]} accessibilityLabel={`Head ${compassWord(bearing)}`}>
-          <Icon name="arrowUp" size={20} color={colors.onAccent} />
-        </View>
-      ) : null}
-      <View style={styles.flex}>
-        <AppText variant="bodyStrong" numberOfLines={1} color={arrived ? colors.success : colors.text}>
-          {headline}
-        </AppText>
-        <AppText variant="small" numberOfLines={1}>
-          {detail}
-        </AppText>
+        <IconButton icon="close" label="End directions" variant="ghost" size={36} onPress={onClose} />
       </View>
-      <Chip label={walking ? (arrived ? 'Done' : 'Stop') : 'Start'} icon={walking ? 'stop' : 'walk'} selected={!walking} onPress={onWalk} />
-      <IconButton icon="close" label="End directions" onPress={onClose} size={34} />
+      <Button
+        label={walking ? (arrived ? 'Done' : 'Stop') : 'Start walking'}
+        icon={walking ? (arrived ? 'check' : 'stop') : 'walk'}
+        variant={walking ? 'secondary' : 'primary'}
+        compact
+        onPress={onWalk}
+        style={styles.barButton}
+      />
     </View>
   );
 }
 
-/** How far the place is along the way and how long the walk, with an arrow that turns with the phone. */
+/**
+ * The trip's telemetry: walking time, distance and which way to head (an arrow that turns with
+ * the phone), or what's needed to work them out.
+ */
 function Guidance({ trip, fix, heading, access, onAllow }: { trip: Trip; fix: LiveFix | null; heading: number | null; access: LocationAccess; onAllow(): void }) {
-  const styles = useStyles();
-  const colors = useColors();
   if (!fix || !trip.route) {
     return (
       <View style={styles.prompt}>
-        <Icon name="myLocation" size={18} color={colors.accent} />
-        <AppText variant="small" style={styles.flex}>
+        <Icon name="myLocation" size={18} color={color.accent} />
+        <AppText variant="caption" color={color.textMuted} style={styles.flex}>
           {access === 'granted'
             ? 'Finding where you are…'
             : access === 'unavailable'
@@ -182,9 +212,9 @@ function Guidance({ trip, fix, heading, access, onAllow }: { trip: Trip; fix: Li
   }
   if (trip.arrived) {
     return (
-      <View style={styles.prompt}>
-        <Icon name="checkCircle" size={22} color={colors.success} />
-        <AppText variant="bodyStrong" color={colors.success} style={styles.flex}>
+      <View style={[styles.stats, styles.arrived]}>
+        <Icon name="checkCircle" size={22} color={color.success} />
+        <AppText variant="headline" color={color.success} style={styles.flex}>
           You’re here
         </AppText>
       </View>
@@ -195,47 +225,88 @@ function Guidance({ trip, fix, heading, access, onAllow }: { trip: Trip; fix: Li
   const bearing = bearingDegrees(fix, aim);
   // With the compass the arrow turns with the phone; without it, it points as on the map (north up).
   const angle = heading === null ? bearing : relativeAngle(bearing, heading);
+  const minutes = walkMinutes(route.meters);
+  const way = compassWord(bearing);
   return (
     <View style={styles.guide}>
-      <View style={[styles.arrow, { transform: [{ rotate: `${Math.round(angle)}deg` }] }]} accessibilityLabel={`Head ${compassWord(bearing)}`}>
-        <Icon name="arrowUp" size={24} color={colors.onAccent} />
-      </View>
-      <View style={styles.flex}>
-        <AppText variant="heading">
-          {formatDistance(route.meters)}
-          <AppText variant="small">{`  ·  about ${walkMinutes(route.meters)} min walk`}</AppText>
-        </AppText>
-        <AppText variant="small">
-          Head {compassWord(bearing)}
-          {heading !== null ? `: it’s ${turnHint(bearing, heading)}` : ''}
-        </AppText>
-        {fix.accuracy && fix.accuracy > 40 ? (
-          <AppText variant="small" color={colors.textMuted}>
-            GPS is rough here (within {Math.round(fix.accuracy)} m)
+      <View style={styles.stats}>
+        <Stat icon="clock" value={`${minutes} min`} label="walk" />
+        <View style={styles.statDivider} />
+        <Stat icon="walk" value={formatDistance(route.meters)} label={route.kind === 'paths' ? 'by path' : 'away'} />
+        <View style={styles.statDivider} />
+        <View style={styles.stat} accessible accessibilityLabel={`Head ${way}`}>
+          <View style={[styles.arrow, { transform: [{ rotate: `${Math.round(angle)}deg` }] }]}>
+            <Icon name="arrowUp" size={14} color={color.white} />
+          </View>
+          <AppText variant="caption" color={color.textMuted} numberOfLines={1}>
+            {way}
           </AppText>
-        ) : null}
+        </View>
       </View>
+      {heading !== null ? (
+        <AppText variant="caption" color={color.textMuted}>
+          Head {compassWord(bearing)}: it’s {turnHint(bearing, heading)}
+        </AppText>
+      ) : null}
+      {fix.accuracy && fix.accuracy > 40 ? (
+        <AppText variant="caption" color={color.warning}>
+          GPS is rough here (within {Math.round(fix.accuracy)} m)
+        </AppText>
+      ) : null}
     </View>
   );
 }
 
-const useStyles = createStyles((c) => ({
+function Stat({ icon, value, label }: { icon: IconName; value: string; label: string }) {
+  return (
+    <View style={styles.stat} accessible accessibilityLabel={`${value} ${label}`}>
+      <View style={styles.statTop}>
+        <Icon name={icon} size={15} color={color.accent} />
+        <AppText variant="headline" tabular numberOfLines={1}>
+          {value}
+        </AppText>
+      </View>
+      <AppText variant="caption" color={color.textMuted} numberOfLines={1}>
+        {label}
+      </AppText>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
   flex: { flex: 1 },
-  card: { gap: Spacing.sm },
-  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-  placeIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  prompt: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-  guide: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
-  arrow: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accentFill },
-  arrowSmall: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accentFill },
-  bar: {
+  card: { gap: space.md },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  more: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  placeIcon: { width: 48, height: 48, borderRadius: radius.input, alignItems: 'center', justifyContent: 'center' },
+  prompt: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.input, backgroundColor: color.card },
+  guide: { gap: space.xs },
+  stats: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.sm,
-    padding: Spacing.md,
-    borderRadius: Radius.lg,
-    backgroundColor: c.surfaceRaised,
-    borderWidth: 1,
-    borderColor: c.border,
+    gap: space.sm,
+    paddingVertical: space.md,
+    paddingHorizontal: space.sm,
+    borderRadius: radius.input,
+    backgroundColor: color.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: color.border,
   },
-}));
+  arrived: { backgroundColor: alpha(color.success, 0.12), borderColor: alpha(color.success, 0.3) },
+  stat: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, minWidth: 0 },
+  statTop: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 26 },
+  statDivider: { width: StyleSheet.hairlineWidth, alignSelf: 'stretch', backgroundColor: color.borderStrong },
+  arrow: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: color.primary },
+  bar: {
+    gap: space.md,
+    padding: space.md,
+    borderRadius: radius.card,
+    backgroundColor: color.surface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: color.borderStrong,
+  },
+  tile: { width: 56, height: 56, borderRadius: radius.input, alignItems: 'center', justifyContent: 'center' },
+  tileArrow: { backgroundColor: color.primary },
+  tags: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  barButton: { alignSelf: 'stretch' },
+});

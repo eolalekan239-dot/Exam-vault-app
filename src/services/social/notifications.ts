@@ -1,7 +1,7 @@
 /**
- * In-app notifications: likes, comments and replies on the student's posts, written by the
- * database itself and delivered live through Supabase Realtime. The last list is kept on
- * the phone, so it still shows offline.
+ * In-app notifications: likes, comments and replies on the student's posts, friend requests,
+ * accepted requests and private messages, written by the database itself and delivered live
+ * through Supabase Realtime. The last list is kept on the phone, so it still shows offline.
  */
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 
@@ -72,11 +72,14 @@ export function subscribeToNotifications(userId: string, onChange: () => void): 
   };
 }
 
-/** "Ada liked your post", "Bola replied to your comment". */
+/** "Ada liked your post", "Bola replied to your comment", "Chidi sent you a friend request". */
 export function notificationText(n: Pick<AppNotification, 'type' | 'actor'>) {
   const who = n.actor?.display_name || (n.actor?.username ? `@${n.actor.username}` : 'Someone');
   if (n.type === 'like') return `${who} liked your post`;
   if (n.type === 'comment') return `${who} commented on your post`;
   if (n.type === 'reply') return `${who} replied to your comment`;
+  if (n.type === 'friend_request') return `${who} sent you a friend request`;
+  if (n.type === 'friend_accept') return `${who} accepted your friend request`;
+  if (n.type === 'message') return `${who} sent you a message`;
   return 'SchoolVault';
 }

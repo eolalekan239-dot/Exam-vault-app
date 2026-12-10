@@ -87,5 +87,9 @@ export async function fetchAuthors(ids: string[]): Promise<AuthorSummary[]> {
   const unique = [...new Set(ids)].filter(Boolean);
   if (!unique.length) return [];
   const sb = requireSupabase();
-  return run<AuthorSummary[]>(sb.from('profiles').select(AUTHOR_COLUMNS).in('id', unique));
+  // A few dozen ids per request keeps the address short enough for every proxy on the way.
+  const batches: string[][] = [];
+  for (let i = 0; i < unique.length; i += 60) batches.push(unique.slice(i, i + 60));
+  const results = await Promise.all(batches.map((batch) => run<AuthorSummary[]>(sb.from('profiles').select(AUTHOR_COLUMNS).in('id', batch))));
+  return results.flat();
 }
