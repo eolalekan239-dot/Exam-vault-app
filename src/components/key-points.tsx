@@ -101,7 +101,6 @@ const useStyles = createStyles((c) => ({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: c.border,
     overflow: 'hidden',
-    boxShadow: c.shadowCard,
   },
   topicOpen: { borderColor: c.borderStrong },
   head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, padding: Spacing.md },

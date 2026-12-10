@@ -345,7 +345,6 @@ const useStyles = createStyles((c) => ({
     backgroundColor: c.surface,
     borderWidth: 1,
     borderColor: c.border,
-    boxShadow: c.shadowCard,
   },
   eventMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.md, padding: Spacing.md },
   checkHit: { paddingVertical: Spacing.md, paddingRight: Spacing.lg, paddingLeft: Spacing.xs },

@@ -147,7 +147,6 @@ const useStyles = createStyles((c) => ({
     backgroundColor: c.surface,
     borderWidth: 1,
     borderColor: c.border,
-    boxShadow: c.shadowCard,
   },
   badges: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   voice: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: Spacing.sm, paddingVertical: 2, borderRadius: Radius.pill, backgroundColor: c.accentSoft },

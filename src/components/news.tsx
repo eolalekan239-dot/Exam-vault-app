@@ -171,7 +171,6 @@ const useStyles = createStyles((c) => ({
     backgroundColor: c.surface,
     borderWidth: 1,
     borderColor: c.border,
-    boxShadow: c.shadowCard,
   },
   text: { flex: 1, gap: 4 },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 6 },

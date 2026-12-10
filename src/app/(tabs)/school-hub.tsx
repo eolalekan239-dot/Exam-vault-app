@@ -499,6 +499,5 @@ const useStyles = createStyles((c) => ({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: c.accentFill,
-    boxShadow: c.shadowRaised,
   },
 }));

@@ -116,7 +116,7 @@ const useStyles = createStyles((c) => ({
   card: { gap: Spacing.md },
   field: { gap: 4 },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.sm },
-  idea: { gap: Spacing.sm, padding: Spacing.lg, borderRadius: Radius.lg, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, boxShadow: c.shadowCard },
+  idea: { gap: Spacing.sm, padding: Spacing.lg, borderRadius: Radius.lg, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border },
   check: { flexDirection: 'row', gap: Spacing.sm, alignItems: 'flex-start' },
   multi: { minHeight: 64, textAlignVertical: 'top' },
 }));

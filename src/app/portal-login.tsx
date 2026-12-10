@@ -4,7 +4,6 @@ import { Switch, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { Reveal } from '@/components/motion';
-import { PressableScale } from '@/components/pressable-scale';
 import { Screen, StackHeader } from '@/components/screen';
 import { AppText } from '@/components/text';
 import { Card, EmptyState, GhostButton, PrimaryButton, IconBadge, SectionHeader, TextField } from '@/components/ui';
@@ -37,7 +36,6 @@ export default function PortalLoginScreen() {
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
   const [otherSite, setOtherSite] = useState('');
   const [confirmed, setConfirmed] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -160,23 +158,13 @@ export default function PortalLoginScreen() {
             placeholder="Portal password"
             value={password}
             onChangeText={setPassword}
-            secureTextEntry={!showPassword}
+            secureTextEntry
             autoCapitalize="none"
             autoCorrect={false}
             autoComplete="password"
             textContentType="password"
             maxLength={128}
             accessibilityLabel="Portal password"
-            right={
-              <PressableScale
-                onPress={() => setShowPassword((v) => !v)}
-                hitSlop={8}
-                accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}>
-                <AppText variant="smallStrong" color={colors.accent}>
-                  {showPassword ? 'Hide' : 'Show'}
-                </AppText>
-              </PressableScale>
-            }
           />
 
           <AppText variant="smallStrong" style={styles.label}>

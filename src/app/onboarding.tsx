@@ -375,7 +375,6 @@ const useStyles = createStyles((c) => ({
     backgroundColor: c.surface,
     borderWidth: 1.5,
     borderColor: c.border,
-    boxShadow: c.shadowCard,
   },
   optionSelected: { borderColor: c.accentFill },
   radio: {

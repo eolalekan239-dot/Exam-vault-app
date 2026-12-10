@@ -266,7 +266,6 @@ const useStyles = createStyles((c) => ({
     borderRadius: Radius.lg,
     borderWidth: 1,
     borderColor: c.border,
-    boxShadow: c.shadowRaised,
     overflow: 'hidden',
   },
   resultsContent: { paddingVertical: Spacing.sm, gap: 2 },

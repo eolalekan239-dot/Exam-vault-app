@@ -638,7 +638,6 @@ const useStyles = createStyles((c) => ({
     backgroundColor: c.surfaceRaised,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: c.borderStrong,
-    boxShadow: c.shadowRaised,
   },
   hintAction: { paddingHorizontal: 12, height: 30, justifyContent: 'center', borderRadius: Radius.pill, backgroundColor: c.accentFill },
   toast: {
@@ -652,7 +651,6 @@ const useStyles = createStyles((c) => ({
     backgroundColor: c.surfaceRaised,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: c.borderStrong,
-    boxShadow: c.shadowRaised,
   },
   fillPill: { position: 'absolute', right: Spacing.md, bottom: Spacing.md },
   fillPillRaised: { bottom: Spacing.md + 76 },
@@ -664,7 +662,6 @@ const useStyles = createStyles((c) => ({
     height: 40,
     borderRadius: Radius.pill,
     backgroundColor: c.accentFill,
-    boxShadow: c.shadowRaised,
   },
   syncBanner: {
     position: 'absolute',
@@ -679,7 +676,6 @@ const useStyles = createStyles((c) => ({
     backgroundColor: c.surfaceRaised,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: c.borderStrong,
-    boxShadow: c.shadowRaised,
   },
   toolbar: {
     flexDirection: 'row',

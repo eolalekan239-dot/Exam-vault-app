@@ -237,6 +237,5 @@ const useStyles = createStyles((c) => ({
     backgroundColor: c.surfaceRaised,
     borderWidth: 1,
     borderColor: c.border,
-    boxShadow: c.shadowRaised,
   },
 }));

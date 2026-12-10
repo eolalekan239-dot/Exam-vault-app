@@ -411,7 +411,6 @@ const useStyles = createStyles((c) => ({
     backgroundColor: c.surface,
     borderWidth: 1,
     borderColor: c.border,
-    boxShadow: c.shadowCard,
   },
   action: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 6, paddingRight: Spacing.md },
   status: { flexDirection: 'row', gap: Spacing.sm, alignItems: 'flex-start', padding: Spacing.md, borderRadius: Radius.md },

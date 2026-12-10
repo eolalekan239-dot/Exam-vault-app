@@ -153,7 +153,6 @@ const useStyles = createStyles((c) => ({
     backgroundColor: c.surface,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: c.border,
-    boxShadow: c.shadowCard,
   },
   head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   author: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.md },

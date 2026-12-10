@@ -1,4 +1,3 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import type { ReactNode, Ref } from 'react';
 import {
@@ -17,20 +16,18 @@ import { BrandBadge, Wordmark } from '@/components/brand';
 import { PressableScale } from '@/components/pressable-scale';
 import { AppText } from '@/components/text';
 import { IconButton } from '@/components/ui';
-import { MaxContentWidth, Spacing, TAB_BAR_HEIGHT } from '@/constants/theme';
+import { MaxContentWidth } from '@/constants/theme';
 import type { AiFocus } from '@/services/ai/types';
 import { useSocial } from '@/store/social-store';
-import { createStyles, useGradients } from '@/theme';
+import { createStyles } from '@/theme';
+import { color, space } from '@/theme/tokens';
+import { IconButton as KitIconButton } from '@/ui/button';
+import { FLOATING_TAB_BAR_SPACE } from '@/ui/floating-tab-bar';
 
-/** Navy gradient backdrop used behind every screen. */
+/** The flat near-black canvas behind every screen. */
 export function Backdrop({ children }: { children: ReactNode }) {
-  const gradients = useGradients();
   const styles = useStyles();
-  return (
-    <LinearGradient colors={gradients.screen} style={styles.flex}>
-      {children}
-    </LinearGradient>
-  );
+  return <View style={styles.backdrop}>{children}</View>;
 }
 
 /**
@@ -56,7 +53,8 @@ export function Screen({
 } & Omit<ScrollViewProps, 'children' | 'contentContainerStyle'>) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
-  const bottom = (tab ? TAB_BAR_HEIGHT + Spacing.xl : Spacing.xl) + insets.bottom;
+  // Tab screens end above the floating tab bar, which sits over the content.
+  const bottom = (tab ? FLOATING_TAB_BAR_SPACE + space.xl : space.xl) + insets.bottom;
   return (
     <Backdrop>
       <View style={[styles.flex, { paddingTop: insets.top }]}>
@@ -108,21 +106,13 @@ export function AppHeader({ unread, onBell }: { unread?: boolean; onBell?: () =>
       </PressableScale>
       <View style={styles.actions}>
         <AskAiButton />
-        <View>
-          <IconButton
-            icon="bell"
-            label={notifications ? `Notifications, ${notifications} unread` : 'Notifications'}
-            onPress={onBell ?? (() => router.push('/social/notifications'))}
-            size={38}
-          />
-          {notifications > 0 ? (
-            <View style={styles.bellBadge} pointerEvents="none">
-              <AppText variant="caption" color="#FFFFFF" style={styles.bellBadgeText}>
-                {notifications > 99 ? '99+' : notifications}
-              </AppText>
-            </View>
-          ) : null}
-        </View>
+        <KitIconButton
+          icon="bell"
+          label="Notifications"
+          onPress={onBell ?? (() => router.push('/social/notifications'))}
+          size={40}
+          badge={notifications}
+        />
       </View>
     </View>
   );
@@ -154,11 +144,11 @@ export function StackHeader({
         icon={backIcon}
         label={backIcon === 'close' ? 'Close' : 'Back'}
         onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/')))}
-        size={38}
+        size={40}
       />
       <View style={styles.stackTitle}>
         {title ? (
-          <AppText variant="heading" numberOfLines={1} style={styles.centerText}>
+          <AppText variant="headline" numberOfLines={1} style={styles.centerText}>
             {title}
           </AppText>
         ) : null}
@@ -184,54 +174,40 @@ export function StackHeader({
 
 const useStyles = createStyles((c) => ({
   flex: { flex: 1 },
+  backdrop: { flex: 1, backgroundColor: color.bg },
   content: {
-    paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.sm,
-    gap: Spacing.lg,
+    paddingHorizontal: space.gutter,
+    paddingTop: space.sm,
+    gap: space.lg,
     width: '100%',
     maxWidth: MaxContentWidth,
     alignSelf: 'center',
   },
-  contentNoScroll: { paddingHorizontal: Spacing.lg, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
+  contentNoScroll: { paddingHorizontal: space.gutter, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
   appHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.sm,
+    paddingHorizontal: space.gutter,
+    paddingVertical: space.sm,
     width: '100%',
     maxWidth: MaxContentWidth,
     alignSelf: 'center',
   },
   wordmarkWrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center', gap: 6 },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  bellBadge: {
-    position: 'absolute',
-    top: -2,
-    right: -4,
-    minWidth: 18,
-    height: 18,
-    paddingHorizontal: 4,
-    borderRadius: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: c.notification,
-    borderWidth: 2,
-    borderColor: c.background,
-  },
-  bellBadgeText: { fontSize: 10, lineHeight: 12, letterSpacing: 0 },
   wordmarkAccent: { width: 26, height: 3, borderRadius: 2, backgroundColor: c.accentFill },
   stackHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.md,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.sm,
+    gap: space.md,
+    paddingHorizontal: space.gutter,
+    paddingVertical: space.sm,
     width: '100%',
     maxWidth: MaxContentWidth,
     alignSelf: 'center',
   },
   stackTitle: { flex: 1, alignItems: 'center', gap: 2 },
-  stackRight: { minWidth: 38, alignItems: 'flex-end' },
+  stackRight: { minWidth: 40, alignItems: 'flex-end' },
   centerText: { textAlign: 'center' },
 }));

@@ -123,7 +123,6 @@ const useStyles = createStyles((c) => ({
     borderRadius: Radius.lg,
     borderWidth: 1,
     borderColor: c.border,
-    boxShadow: c.shadowCard,
   },
   cardText: { flex: 1, gap: 2 },
   cardMeta: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },

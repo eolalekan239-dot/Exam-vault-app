@@ -314,7 +314,6 @@ const useStyles = createStyles((c) => ({
     backgroundColor: c.surface,
     borderWidth: 1,
     borderColor: c.border,
-    boxShadow: c.shadowCard,
   },
   note: {
     flexDirection: 'row',
@@ -325,6 +324,6 @@ const useStyles = createStyles((c) => ({
     backgroundColor: c.surfaceRaised,
   },
   fabWrap: { position: 'absolute', right: Spacing.lg },
-  fab: { width: 58, height: 58, borderRadius: 29, boxShadow: c.shadowRaised },
+  fab: { width: 58, height: 58, borderRadius: 29 },
   fabFill: { flex: 1, borderRadius: 29, alignItems: 'center', justifyContent: 'center' },
 }));

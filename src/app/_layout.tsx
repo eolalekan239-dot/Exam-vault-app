@@ -4,7 +4,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { useEffect, useState } from 'react';
-import { Appearance, Platform, StyleSheet, useColorScheme } from 'react-native';
+import { Appearance, Platform, StyleSheet } from 'react-native';
 import Animated, { FadeOut, useReducedMotion } from 'react-native-reanimated';
 
 import { BackgroundServices } from '@/components/background-services';
@@ -49,18 +49,20 @@ export default function RootLayout() {
   );
 }
 
-/** Follows the phone's light/dark setting unless one is chosen in Settings, and picks how much to animate. */
+/**
+ * School Vault is dark only: the design has no light version. The saved appearance choice is
+ * left as it was, unused. This also picks how much to animate.
+ */
 function ThemedApp() {
   const { data, ready } = useStore();
-  const system = useColorScheme();
   const systemReducedMotion = useReducedMotion();
-  const scheme: Scheme = data.appearance === 'system' ? (system === 'light' ? 'light' : 'dark') : data.appearance;
+  const scheme: Scheme = 'dark';
 
   useEffect(() => {
     if (Platform.OS === 'web') return;
-    // Native pieces (keyboard, alerts, date pickers) follow the same choice.
-    Appearance.setColorScheme(data.appearance === 'system' ? 'auto' : data.appearance);
-  }, [data.appearance]);
+    // Native pieces (keyboard, alerts, date pickers) are dark too.
+    Appearance.setColorScheme('dark');
+  }, []);
 
   useEffect(() => {
     // The window behind the app shows during transitions: keep it the page colour.

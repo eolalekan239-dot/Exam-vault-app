@@ -934,7 +934,7 @@ const useStyles = createStyles((c) => ({
   bodyFull: { flex: 1 },
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, marginHorizontal: Spacing.lg },
   searchFloat: { position: 'absolute', flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, zIndex: 3 },
-  raised: { boxShadow: c.shadowRaised },
+  raised: {},
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   chipStrip: { flexGrow: 0 },
@@ -960,7 +960,6 @@ const useStyles = createStyles((c) => ({
     backgroundColor: c.surface,
     borderWidth: 1,
     borderColor: c.border,
-    boxShadow: c.shadowCard,
   },
   mapButtonOn: { backgroundColor: c.accentFill, borderColor: c.accentFill },
   expand: {
@@ -976,7 +975,6 @@ const useStyles = createStyles((c) => ({
     backgroundColor: c.surface,
     borderWidth: 1,
     borderColor: c.border,
-    boxShadow: c.shadowCard,
   },
   exit: {
     flexDirection: 'row',
@@ -988,7 +986,6 @@ const useStyles = createStyles((c) => ({
     backgroundColor: c.surfaceRaised,
     borderWidth: 1,
     borderColor: c.border,
-    boxShadow: c.shadowRaised,
   },
   cross: { position: 'absolute', top: '50%', left: '50%', width: 48, height: 48, marginLeft: -24, marginTop: -24, alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' },
   crossH: { position: 'absolute', width: 48, height: 3, borderRadius: 2, backgroundColor: c.accentFill, boxShadow: '0 0 2px rgba(0,0,0,0.6)' },

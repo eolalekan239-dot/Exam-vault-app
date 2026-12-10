@@ -564,7 +564,6 @@ const useStyles = createStyles((c) => ({
     backgroundColor: c.surface,
     borderWidth: 1,
     borderColor: c.border,
-    boxShadow: c.shadowCard,
   },
   head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },

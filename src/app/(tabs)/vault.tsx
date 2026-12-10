@@ -202,7 +202,6 @@ const useStyles = createStyles((c) => ({
     backgroundColor: c.surface,
     borderWidth: 1,
     borderColor: c.border,
-    boxShadow: c.shadowCard,
   },
   tileGrid: { gap: Spacing.md },
   tiles: { flexDirection: 'row', gap: Spacing.md },
@@ -216,7 +215,6 @@ const useStyles = createStyles((c) => ({
     backgroundColor: c.surface,
     borderWidth: 1,
     borderColor: c.border,
-    boxShadow: c.shadowCard,
   },
   historyRow: {
     gap: Spacing.sm,
@@ -225,7 +223,6 @@ const useStyles = createStyles((c) => ({
     backgroundColor: c.surface,
     borderWidth: 1,
     borderColor: c.border,
-    boxShadow: c.shadowCard,
   },
   historyHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   list: { gap: Spacing.md },

@@ -164,7 +164,7 @@ const useStyles = createStyles((c) => ({
   flex: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   card: { gap: Spacing.md },
-  block: { borderRadius: Radius.lg, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, boxShadow: c.shadowCard, overflow: 'hidden' },
+  block: { borderRadius: Radius.lg, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, overflow: 'hidden' },
   blockHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, padding: Spacing.lg },
   sections: { gap: Spacing.md, paddingHorizontal: Spacing.lg, paddingBottom: Spacing.lg },
   section: { gap: 2, paddingLeft: Spacing.sm, borderLeftWidth: 2, borderLeftColor: c.accentSoft },
