@@ -15,6 +15,7 @@ import { useStore } from '@/store/app-store';
 import { createStyles, useColors } from '@/theme';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
+import { AUTOFILL_PASSWORD, AUTOFILL_USERNAME } from '@/utils/autofill';
 import { openSchoolAction } from '@/utils/portalResolver';
 
 /** True when the host is the school's own domain or one of its subdomains. */
@@ -39,6 +40,9 @@ export default function PortalLoginScreen() {
   const [otherSite, setOtherSite] = useState('');
   const [confirmed, setConfirmed] = useState(false);
   const [saved, setSaved] = useState(false);
+  // The form shows until a login is saved; then a summary takes its place. The fields leaving
+  // the screen is also what tells the phone's password manager to offer to save the login.
+  const [editing, setEditing] = useState(true);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
@@ -52,6 +56,7 @@ export default function PortalLoginScreen() {
       setOtherSite(login.extraHost ?? '');
       setConfirmed(!!login.extraHost);
       setSaved(true);
+      setEditing(false);
     });
     return () => {
       current = false;
@@ -90,6 +95,7 @@ export default function PortalLoginScreen() {
       });
       dispatch({ type: 'savedLogin', schoolId: school.id, saved: true });
       setSaved(true);
+      setEditing(false);
       haptic.success();
       setMessage(`Saved. SchoolVault fills it in on ${school.acronym}'s sign-in pages.`);
     } catch {
@@ -109,6 +115,7 @@ export default function PortalLoginScreen() {
     setOtherSite('');
     setConfirmed(false);
     setSaved(false);
+    setEditing(true);
     setMessage('Deleted from this phone.');
   };
 
@@ -138,6 +145,27 @@ export default function PortalLoginScreen() {
             <AppText variant="small">Web browsers have no secure storage, so saved logins work only in the SchoolVault app on Android and iPhone.</AppText>
           </Card>
         </Reveal>
+      ) : saved && !editing ? (
+        <Reveal index={1} style={styles.group}>
+          <SectionHeader title={`${school.acronym} portal login`} />
+          <Card>
+            <View style={styles.privacyHead}>
+              <IconBadge name="checkCircle" size={40} />
+              <View style={styles.flex}>
+                <AppText variant="bodyStrong">Login saved</AppText>
+                <AppText variant="small" numberOfLines={1}>
+                  {username} · password ••••••••
+                </AppText>
+              </View>
+            </View>
+            <GhostButton label="Change login" icon="edit" onPress={() => setEditing(true)} />
+          </Card>
+          {message ? (
+            <AppText variant="small" color={colors.textSecondary} style={styles.center}>
+              {message}
+            </AppText>
+          ) : null}
+        </Reveal>
       ) : (
         <Reveal index={1} style={styles.group}>
           <SectionHeader title={`${school.acronym} portal login`} />
@@ -146,10 +174,7 @@ export default function PortalLoginScreen() {
             placeholder="Matric / Reg. no, email or username"
             value={username}
             onChangeText={setUsername}
-            autoCapitalize="none"
-            autoCorrect={false}
-            autoComplete="username"
-            textContentType="username"
+            {...AUTOFILL_USERNAME}
             maxLength={80}
             accessibilityLabel="Matric number, registration number, email or username"
           />
@@ -159,10 +184,7 @@ export default function PortalLoginScreen() {
             value={password}
             onChangeText={setPassword}
             secureTextEntry
-            autoCapitalize="none"
-            autoCorrect={false}
-            autoComplete="password"
-            textContentType="password"
+            {...AUTOFILL_PASSWORD}
             maxLength={128}
             accessibilityLabel="Portal password"
           />

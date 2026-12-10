@@ -34,6 +34,7 @@ import { useStore } from '@/store/app-store';
 import type { PackMeta, PackSource } from '@/store/types';
 import { createStyles, useColors } from '@/theme';
 import { confirmAction } from '@/utils/confirm';
+import { AUTOFILL_OFF } from '@/utils/autofill';
 import { haptic } from '@/utils/haptics';
 import { hostOf, openPortal } from '@/utils/portal';
 import { timeAgo } from '@/utils/time';
@@ -282,8 +283,7 @@ export default function PacksScreen() {
               value={keyText}
               onChangeText={setKeyText}
               secureTextEntry
-              autoCapitalize="none"
-              autoCorrect={false}
+              {...AUTOFILL_OFF}
               accessibilityLabel="ALOC API key"
             />
             <PrimaryButton label="Save key" icon="lock" onPress={saveKey} disabled={!keyText.trim()} />

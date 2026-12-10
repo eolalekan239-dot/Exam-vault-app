@@ -32,6 +32,7 @@ import { GlowMark } from '@/ui/glow-mark';
 import { OtpInput } from '@/ui/otp-input';
 import { PressableScale } from '@/ui/pressable-scale';
 import { SegmentedPills } from '@/ui/segmented-pills';
+import { AUTOFILL_NEW_USERNAME, AUTOFILL_PASSWORD, AUTOFILL_USERNAME, newPasswordAutofill } from '@/utils/autofill';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 
@@ -41,7 +42,10 @@ type Mode = 'signin' | 'signup';
  * (`sent` when one was just sent, not when an unconfirmed account tried to sign in). "reset":
  * after "Forgot password?", a code signs the student in. "password": then a new password.
  */
-type Stage = { kind: 'form' } | { kind: 'confirm'; email: string; sent: boolean } | { kind: 'reset'; email: string } | { kind: 'password' };
+type Stage = { kind: 'form' } | { kind: 'confirm'; email: string; sent: boolean } | { kind: 'reset'; email: string } | { kind: 'password'; email: string };
+
+/** Shortest password the app accepts; iPhone's suggested strong passwords follow it too. */
+const MIN_PASSWORD = 8;
 
 /** Campus account: sign in or create one; once signed in, the profile, blocked accounts and sign-out. */
 export default function CampusAccountScreen() {
@@ -208,7 +212,7 @@ function SignInForm({ onHold }: { onHold: (hold: boolean) => void }) {
     verifyResetCode(address, entered)
       .then(() => {
         haptic.success();
-        show({ kind: 'password' }, 'Code accepted. You’re signed in, so choose your new password.');
+        show({ kind: 'password', email: address }, 'Code accepted. You’re signed in, so choose your new password.');
       })
       .catch((e: unknown) => {
         onHold(false);
@@ -224,7 +228,8 @@ function SignInForm({ onHold }: { onHold: (hold: boolean) => void }) {
     setNewPassword(password)
       .then(() => {
         haptic.success();
-        setPassword('');
+        // The password stays in its (now locked) field until the screen closes: that's when
+        // the phone's password manager offers to update the saved login.
         setNotice('Password changed. You’re signed in.');
         later(() => {
           onHold(false);
@@ -271,20 +276,28 @@ function SignInForm({ onHold }: { onHold: (hold: boolean) => void }) {
         <Reveal index={1}>
           <KitCard style={styles.formCard}>
             {notice ? <Notice text={notice} /> : null}
+            {/* The account the password is for, so the password manager updates the right login. */}
+            <TextField
+              icon="mail"
+              value={stage.email}
+              editable={false}
+              keyboardType="email-address"
+              accessibilityLabel="Account email"
+              {...AUTOFILL_USERNAME}
+            />
             <TextField
               icon="lock"
               value={password}
               onChangeText={setPassword}
-              placeholder="New password (at least 8 characters)"
+              placeholder={`New password (at least ${MIN_PASSWORD} characters)`}
               secureTextEntry
-              textContentType="newPassword"
-              autoComplete="new-password"
+              {...newPasswordAutofill(MIN_PASSWORD)}
               returnKeyType="go"
               editable={!done}
               onSubmitEditing={saveNewPassword}
             />
             {error ? <ErrorNote message={error} /> : null}
-            <Button label="Save new password" loading={busy} disabled={done || !social.online || password.length < 8} onPress={saveNewPassword} />
+            <Button label="Save new password" loading={busy} disabled={done || !social.online || password.length < MIN_PASSWORD} onPress={saveNewPassword} />
             {done ? null : (
               <Button
                 label="Skip for now"
@@ -422,21 +435,17 @@ function SignInForm({ onHold }: { onHold: (hold: boolean) => void }) {
             value={email}
             onChangeText={setEmail}
             placeholder="Email address"
-            autoCapitalize="none"
-            autoCorrect={false}
             keyboardType="email-address"
-            textContentType="emailAddress"
-            autoComplete="email"
+            {...(mode === 'signup' ? AUTOFILL_NEW_USERNAME : AUTOFILL_USERNAME)}
             returnKeyType="next"
           />
           <TextField
             icon="lock"
             value={password}
             onChangeText={setPassword}
-            placeholder={mode === 'signup' ? 'Password (at least 8 characters)' : 'Password'}
+            placeholder={mode === 'signup' ? `Password (at least ${MIN_PASSWORD} characters)` : 'Password'}
             secureTextEntry
-            textContentType={mode === 'signup' ? 'newPassword' : 'password'}
-            autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+            {...(mode === 'signup' ? newPasswordAutofill(MIN_PASSWORD) : AUTOFILL_PASSWORD)}
             returnKeyType="go"
             onSubmitEditing={submit}
           />

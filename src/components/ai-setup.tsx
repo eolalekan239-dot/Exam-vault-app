@@ -15,6 +15,7 @@ import { PROVIDER_IDS, PROVIDERS, type ProviderId } from '@/services/ai/provider
 import { keyProblem, maskKey, setAiKey, updateAiSettings, useAiConfig } from '@/services/ai/settings';
 import { createStyles, useColors } from '@/theme';
 import { confirmAction } from '@/utils/confirm';
+import { AUTOFILL_OFF } from '@/utils/autofill';
 import { haptic } from '@/utils/haptics';
 import { openPortal } from '@/utils/portal';
 
@@ -139,8 +140,7 @@ export function AiKeyCard({ provider: initial, choose = false, onClose }: { prov
           value={value}
           onChangeText={setValue}
           secureTextEntry
-          autoCapitalize="none"
-          autoCorrect={false}
+          {...AUTOFILL_OFF}
           accessibilityLabel={info.keyName}
           onSubmitEditing={save}
         />

@@ -16,7 +16,11 @@
     "userInterfaceStyle": "dark",
     "primaryColor": "#15284A",
     "ios": {
-      "icon": "./assets/app.icon"
+      "icon": "./assets/app.icon",
+      "associatedDomains": [
+        "webcredentials:www.examvault.com.ng",
+        "webcredentials:examvault.com.ng"
+      ]
     },
     "android": {
       "adaptiveIcon": {
