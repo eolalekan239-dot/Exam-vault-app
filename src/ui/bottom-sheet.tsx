@@ -202,6 +202,7 @@ function SheetBody({
         </GestureDetector>
         <View style={styles.body}>{children}</View>
         {footer}
+        <View style={styles.skirt} pointerEvents="none" />
       </Animated.View>
     </KeyboardAvoidingView>
   );
@@ -277,6 +278,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: 0,
     borderColor: color.borderStrong,
   },
+  // Covers the strip below the sheet while it overshoots or is pulled up (at most 40 pt).
+  skirt: { position: 'absolute', left: 0, right: 0, top: '100%', height: 48, backgroundColor: color.surface },
   grab: { paddingTop: space.sm, paddingBottom: space.sm, gap: space.md },
   handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: color.borderStrong },
   head: { flexDirection: 'row', alignItems: 'center', gap: space.md },

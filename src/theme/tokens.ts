@@ -146,13 +146,15 @@ export const duration = {
   glow: 2400,
 } as const;
 
+// Mass is set on purpose: Reanimated 4 defaults it to 4, which would make these springs
+// bounce far more than intended (a sheet would overshoot by about a quarter of its travel).
 export const spring = {
   /** Press feedback: scale to `pressScale` and back. */
-  press: { damping: 18, stiffness: 260 },
+  press: { damping: 18, stiffness: 260, mass: 1 },
   /** Sheets settling on a snap point. */
-  sheet: { damping: 22, stiffness: 200 },
+  sheet: { damping: 22, stiffness: 200, mass: 1 },
   /** The sliding underline or pill under the selected tab, chip or day. */
-  indicator: { damping: 20, stiffness: 240 },
+  indicator: { damping: 20, stiffness: 240, mass: 1 },
 } as const;
 
 export const pressScale = 0.97;

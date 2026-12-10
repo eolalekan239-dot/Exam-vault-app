@@ -238,6 +238,7 @@ export function QuestionGridSheet({
   onJump,
   onSubmit,
   submitLabel = 'Submit exam',
+  header,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -248,6 +249,8 @@ export function QuestionGridSheet({
   onJump: (index: number) => void;
   onSubmit?: () => void;
   submitLabel?: string;
+  /** Shown above the legend: the session's numbers. */
+  header?: ReactNode;
 }) {
   const styles = useStyles();
   const colors = useColors();
@@ -259,6 +262,7 @@ export function QuestionGridSheet({
       onClose={onClose}
       title={`${answered} of ${questions.length} answered`}
       footer={onSubmit ? <PrimaryButton label={submitLabel} icon="checkCircle" onPress={onSubmit} /> : null}>
+      {header}
       <View style={styles.legend}>
         <Legend swatch={<View style={[styles.swatch, styles.cellAnswered]} />} label="Answered" />
         <Legend swatch={<View style={[styles.swatch, styles.cellFlagged]} />} label="Flagged" />

@@ -1,13 +1,13 @@
 import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AskAiButton, AskAiInline } from '@/components/ai';
 import { CalculatorSheet, QuestionGridSheet, QuestionView, SolutionCard, subjectShort, TimerPill } from '@/components/cbt';
 import { Icon, type IconName } from '@/components/icon';
-import { ProgressBar, Reveal, ScoreRing, stepEntering, VaultLoader } from '@/components/motion';
+import { ProgressBar, Reveal, ScoreRing, stepEntering } from '@/components/motion';
 import { PressableScale } from '@/components/pressable-scale';
 import { Screen, StackHeader } from '@/components/screen';
 import { AppText } from '@/components/text';
@@ -17,6 +17,12 @@ import type { AiFocus } from '@/services/ai/types';
 import { loadAllQuestions, subjectName } from '@/services/questionBank';
 import { useStore } from '@/store/app-store';
 import { createStyles, useColors, useMotion } from '@/theme';
+import { color, radius, size, space } from '@/theme/tokens';
+import { Button, IconButton as RoundButton } from '@/ui/button';
+import { Card as KitCard } from '@/ui/card';
+import { MetricGrid, Sparkline, type Metric } from '@/ui/metrics';
+import { SkeletonCard } from '@/ui/skeleton';
+import { StatusBanner } from '@/ui/status-banner';
 import {
   attemptOf,
   bankItems,
@@ -92,6 +98,8 @@ export default function CbtSessionScreen() {
   const [filter, setFilter] = useState<ReviewFilter>('all');
   const [reviewLimit, setReviewLimit] = useState(REVIEW_PAGE);
   const [leaving, setLeaving] = useState(false);
+  /** When each question was first answered, for the time-per-answer chart in the results. */
+  const [answeredAt, setAnsweredAt] = useState<Record<string, number>>({});
   const scrollRef = useRef<ScrollViewInstance>(null);
 
   useEffect(() => {
@@ -159,6 +167,7 @@ export default function CbtSessionScreen() {
     setSession(built);
     setAnswers({});
     answersRef.current = {};
+    setAnsweredAt({});
     setFlags([]);
     setRevealed([]);
     setIndex(0);
@@ -179,8 +188,10 @@ export default function CbtSessionScreen() {
   if (!session) {
     return (
       <Screen header={<StackHeader title={initial.spec.mode === 'exam' ? 'UTME simulator' : 'Practice'} backIcon="close" />}>
-        <View style={styles.loader}>
-          <VaultLoader label="Setting your questions…" />
+        <View style={styles.loader} accessibilityLabel="Setting your questions" accessibilityRole="progressbar">
+          <SkeletonCard lines={4} />
+          <SkeletonCard lines={2} />
+          <SkeletonCard lines={2} />
         </View>
       </Screen>
     );
@@ -270,21 +281,87 @@ export default function CbtSessionScreen() {
       skipped: session.questions.filter((q) => answers[q.key] === undefined).length,
       flagged: flags.length,
     };
+    const answeredCount = total - counts.skipped;
+    const best = [...result.perSubject].sort((a, b) => b.correct / Math.max(1, b.total) - a.correct / Math.max(1, a.total))[0];
+    // Seconds between answers, in the order they were given (the first from the start).
+    const stamps = Object.values(answeredAt).sort((a, b) => a - b);
+    const perAnswer = stamps.map((t, i) => Math.max(1, Math.round((t - (i ? stamps[i - 1] : run.startedAt)) / 1000)));
     return (
       <Screen ref={scrollRef} header={<StackHeader title="Results" subtitle={session.title} backIcon="close" />}>
+        {finished.reason === 'time' ? (
+          <Reveal>
+            <StatusBanner tone="warning" icon="clock" label="Time ran out" detail="Your answers so far were submitted for you." />
+          </Reveal>
+        ) : null}
         <Reveal>
-          <View style={styles.results}>
-            <ScoreRing value={exam ? result.score / Math.max(1, result.maxScore) : ratio} size={156}>
-              <AppText variant="display">{exam ? result.score : `${result.correct}/${result.total}`}</AppText>
-              <AppText variant="small">{exam ? `out of ${result.maxScore}` : `${Math.round(ratio * 100)}%`}</AppText>
-            </ScoreRing>
-            <AppText variant="title">{verdict}</AppText>
-            <AppText variant="small" style={styles.center}>
-              {result.correct} of {result.total} correct · {clock(seconds)} used
-              {finished.reason === 'time' ? ' · time ran out' : ''}
-            </AppText>
-          </View>
+          <KitCard variant="hero" style={styles.resultCard}>
+            <View style={styles.resultTop}>
+              <ScoreRing value={exam ? result.score / Math.max(1, result.maxScore) : ratio} size={112}>
+                <AppText variant="title" tabular>
+                  {exam ? result.score : `${result.correct}/${result.total}`}
+                </AppText>
+                <AppText variant="caption" color={color.textMuted} tabular>
+                  {exam ? `of ${result.maxScore}` : `${Math.round(ratio * 100)}%`}
+                </AppText>
+              </ScoreRing>
+              <View style={styles.flex}>
+                <AppText variant="eyebrow" color={color.accent}>
+                  {exam ? 'UTME simulator' : 'Practice'}
+                </AppText>
+                <AppText variant="title">{verdict}</AppText>
+              </View>
+            </View>
+            <View style={styles.checks}>
+              <CheckItem
+                icon={result.correct ? 'checkCircle' : 'wrong'}
+                tone={result.correct ? 'success' : 'danger'}
+                text={`${result.correct} of ${result.total} correct`}
+              />
+              <CheckItem icon="clock" tone="muted" text={`${clock(seconds)} used${finished.reason === 'time' ? ', all of it' : ''}`} />
+              {best && result.perSubject.length > 1 ? <CheckItem text={`Strongest: ${subjectName(best.subject)}, ${best.correct}/${best.total}`} /> : null}
+              {wrongKeys.length ? (
+                <CheckItem icon="retry" tone="muted" text={`${wrongKeys.length} ${wrongKeys.length === 1 ? 'question' : 'questions'} to practise again`} />
+              ) : (
+                <CheckItem text="Every question right" />
+              )}
+            </View>
+          </KitCard>
         </Reveal>
+        <Reveal index={1}>
+          <KitCard>
+            <MetricGrid
+              items={[
+                { value: String(Math.round(ratio * 100)), unit: '%', label: 'Score', tone: ratio >= 0.5 ? 'success' : 'warning' },
+                {
+                  value: answeredCount ? String(Math.round((result.correct / answeredCount) * 100)) : '–',
+                  unit: answeredCount ? '%' : undefined,
+                  label: 'Accuracy',
+                  tone: answeredCount ? (result.correct / answeredCount >= 0.5 ? 'success' : 'warning') : undefined,
+                },
+                { value: String(answeredCount), label: 'Answered' },
+                { value: String(counts.skipped), label: 'Skipped' },
+                { value: answeredCount ? String(Math.round(seconds / answeredCount)) : '–', unit: answeredCount ? 's' : undefined, label: 'Per question' },
+                { value: clock(seconds), label: 'Time used' },
+              ]}
+            />
+          </KitCard>
+        </Reveal>
+        {perAnswer.length >= 3 ? (
+          <Reveal index={2}>
+            <KitCard style={styles.chartCard}>
+              <AppText variant="label" color={color.textMuted}>
+                Seconds per answer, in the order you answered
+              </AppText>
+              <Sparkline
+                values={perAnswer}
+                axis={['First', 'Last']}
+                maxLabel={`${Math.max(...perAnswer)}s`}
+                minLabel={`${Math.min(...perAnswer)}s`}
+                accessibilityLabel={`Seconds per answer: fastest ${Math.min(...perAnswer)}, slowest ${Math.max(...perAnswer)}`}
+              />
+            </KitCard>
+          </Reveal>
+        ) : null}
         <Reveal index={1}>
           <Card>
             {result.perSubject.map((row) => (
@@ -363,6 +440,22 @@ export default function CbtSessionScreen() {
   const answered = Object.keys(answers).length;
   const remaining = run.deadline !== null ? Math.max(0, (run.deadline - now) / 1000) : null;
   const isLast = index >= total - 1;
+  const elapsed = Math.max(0, (now - run.startedAt) / 1000);
+  const correctSoFar = session.questions.filter((q) => answers[q.key] !== undefined && answers[q.key] === q.question.k).length;
+  const sessionMetrics: Metric[] = [
+    remaining !== null
+      ? { value: clock(remaining), label: 'Time left', tone: remaining <= 300 ? 'warning' : undefined }
+      : { value: clock(elapsed), label: 'Time' },
+    { value: String(answered), label: 'Answered' },
+    { value: String(total - answered), label: 'Remaining' },
+    exam
+      ? { value: String(flags.length), label: 'Flagged' }
+      : { value: answered ? String(Math.round((correctSoFar / answered) * 100)) : '–', unit: answered ? '%' : undefined, label: 'Accuracy', tone: 'accent' },
+    { value: answered ? String(Math.round(elapsed / answered)) : '–', unit: answered ? 's' : undefined, label: 'Per question' },
+    exam
+      ? { value: String(Math.round((answered / total) * 100)), unit: '%', label: 'Done' }
+      : { value: String(correctSoFar), label: 'Correct', tone: 'success' },
+  ];
 
   const go = (next: number) => {
     setIndex(Math.max(0, Math.min(total - 1, next)));
@@ -373,6 +466,7 @@ export default function CbtSessionScreen() {
     const next = { ...answers, [item.key]: option };
     setAnswers(next);
     answersRef.current = next;
+    if (answeredAt[item.key] === undefined) setAnsweredAt({ ...answeredAt, [item.key]: Date.now() });
     if (!exam) {
       setRevealed([...revealed, item.key]);
       if (option === item.question.k) haptic.success();
@@ -436,6 +530,14 @@ export default function CbtSessionScreen() {
             })}
           </ScrollView>
         ) : null}
+        {remaining !== null && remaining <= 300 ? (
+          <StatusBanner
+            tone={remaining <= 60 ? 'danger' : 'warning'}
+            icon="clock"
+            label={remaining <= 60 ? 'Under a minute left' : `${Math.ceil(remaining / 60)} minutes left`}
+            detail="Your answers are submitted when the time runs out."
+          />
+        ) : null}
         <ProgressBar value={answered / total} />
         <Animated.View key={item.key} entering={stepEntering(level)} style={styles.question}>
           <QuestionView item={item} number={index + 1} total={total} picked={picked} reveal={isRevealed} onPick={choose} dataSaver={data.dataSaver} />
@@ -444,16 +546,18 @@ export default function CbtSessionScreen() {
         </Animated.View>
       </Screen>
 
-      <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, Spacing.md) }]}>
-        <IconButton icon="chevronLeft" label="Previous question" onPress={() => go(index - 1)} disabled={index === 0} size={46} />
-        <Tool icon="flag" label={flagged ? 'Flagged' : 'Flag'} active={flagged} onPress={() => setFlags(flagged ? flags.filter((k) => k !== item.key) : [...flags, item.key])} />
-        <Tool icon="grid" label="Questions" onPress={() => setSheet('grid')} />
-        <Tool icon="calculator" label="Calculator" onPress={() => setSheet('calc')} />
-        {isLast ? (
-          <PrimaryButton label={exam ? 'Submit' : 'Finish'} onPress={submit} style={styles.submit} />
-        ) : (
-          <IconButton icon="chevronRight" label="Next question" onPress={() => go(index + 1)} size={46} />
-        )}
+      <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, space.md) }]} pointerEvents="box-none">
+        <View style={styles.dock}>
+          <RoundButton icon="chevronLeft" label="Previous question" onPress={() => go(index - 1)} disabled={index === 0} size={48} />
+          <Tool icon="flag" label={flagged ? 'Flagged' : 'Flag'} active={flagged} onPress={() => setFlags(flagged ? flags.filter((k) => k !== item.key) : [...flags, item.key])} />
+          <Tool icon="grid" label="Questions" onPress={() => setSheet('grid')} />
+          <Tool icon="calculator" label="Calculator" onPress={() => setSheet('calc')} />
+          {isLast ? (
+            <Button label={exam ? 'Submit' : 'Finish'} onPress={submit} pill compact />
+          ) : (
+            <RoundButton icon="chevronRight" label="Next question" variant="primary" onPress={() => go(index + 1)} size={48} />
+          )}
+        </View>
       </View>
 
       <QuestionGridSheet
@@ -469,8 +573,24 @@ export default function CbtSessionScreen() {
         }}
         onSubmit={submit}
         submitLabel={exam ? 'Submit exam' : 'Finish practice'}
+        header={<MetricGrid items={sessionMetrics} style={styles.sheetMetrics} />}
       />
       <CalculatorSheet visible={sheet === 'calc'} onClose={() => setSheet(null)} />
+    </View>
+  );
+}
+
+/** A line of the results card: a green check (or another icon) and what it says. */
+const CHECK_TONE = { success: color.success, danger: color.danger, muted: color.textMuted } as const;
+
+function CheckItem({ text, icon = 'checkCircle', tone = 'success' }: { text: string; icon?: IconName; tone?: keyof typeof CHECK_TONE }) {
+  const styles = useStyles();
+  return (
+    <View style={styles.checkItem}>
+      <Icon name={icon} size={18} color={CHECK_TONE[tone]} />
+      <AppText variant="body" color={tone === 'muted' ? color.textMuted : color.text} style={styles.flex}>
+        {text}
+      </AppText>
     </View>
   );
 }
@@ -502,7 +622,7 @@ function Tool({ icon, label, onPress, active }: { icon: IconName; label: string;
       accessibilityState={{ selected: active }}
       style={styles.tool}>
       <Icon name={icon} size={20} color={active ? colors.danger : colors.text} />
-      <AppText variant="small" color={active ? colors.danger : colors.textSecondary} numberOfLines={1}>
+      <AppText variant="caption" color={active ? colors.danger : colors.textSecondary} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
         {label}
       </AppText>
     </PressableScale>
@@ -560,7 +680,7 @@ function ReviewCard({
 const useStyles = createStyles((c) => ({
   flex: { flex: 1 },
   center: { textAlign: 'center' },
-  loader: { alignItems: 'center', paddingVertical: Spacing.xxl },
+  loader: { gap: Spacing.md, paddingVertical: Spacing.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   intro: { gap: Spacing.sm },
   rules: { gap: Spacing.md },
@@ -578,21 +698,27 @@ const useStyles = createStyles((c) => ({
     borderWidth: 1,
     borderColor: c.border,
   },
-  footer: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
+  // The controls float as one rounded dock over the bottom of the question.
+  footer: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: space.md },
+  dock: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: Spacing.sm,
-    paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.sm,
-    backgroundColor: c.bar,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: c.border,
+    gap: space.xs,
+    padding: space.sm,
+    width: '100%',
+    maxWidth: size.maxContent,
+    alignSelf: 'center',
+    borderRadius: radius.sheet,
+    backgroundColor: color.card,
+    borderWidth: 1,
+    borderColor: color.borderStrong,
   },
-  tool: { alignItems: 'center', gap: 2, minWidth: 62, paddingVertical: 4 },
-  submit: { minWidth: 96 },
+  tool: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 2, minHeight: size.touch },
+  sheetMetrics: { marginBottom: space.sm },
+  resultCard: { gap: space.lg },
+  resultTop: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
+  checks: { gap: space.sm },
+  checkItem: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  chartCard: { gap: space.md },
 }));
