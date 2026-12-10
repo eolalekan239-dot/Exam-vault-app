@@ -1,22 +1,30 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
 import { Reveal } from '@/components/motion';
-import { NotebookCard, OutputRow } from '@/components/notebook';
-import { PressableScale } from '@/components/pressable-scale';
+import { NotebookCard, OutputRow, SourceThumb } from '@/components/notebook';
 import { Screen, StackHeader } from '@/components/screen';
 import { AppText } from '@/components/text';
-import { Card, GhostButton, PrimaryButton, SectionHeader, TextField } from '@/components/ui';
-import { Radius, Spacing } from '@/constants/theme';
+import { SectionHeader, TextField } from '@/components/ui';
 import { useNow } from '@/hooks/use-now';
 import { ACTION_INFO } from '@/services/notebook/actions';
-import { cleanTitle, createNotebook, notebooksByRecent } from '@/services/notebook/notebooks';
+import { cleanTitle, contentsLine, createNotebook, notebooksByRecent } from '@/services/notebook/notebooks';
 import { useActiveRuns } from '@/services/notebook/runs';
 import { useStore } from '@/store/app-store';
-import { createStyles, useColors } from '@/theme';
+import type { Notebook, NotebookSource } from '@/store/types';
+import { createStyles } from '@/theme';
+import { color, radius, size, space } from '@/theme/tokens';
+import { BottomSheet } from '@/ui/bottom-sheet';
+import { Button, Fab } from '@/ui/button';
+import { Card } from '@/ui/card';
+import { ThinkingIndicator } from '@/ui/glow-mark';
+import { PressableScale } from '@/ui/pressable-scale';
+import { SearchBar } from '@/ui/search-bar';
 import { haptic } from '@/utils/haptics';
+import { timeAgo } from '@/utils/time';
 
 /**
  * The Study Notebook: a notebook for each course or topic, holding the student's photos,
@@ -25,10 +33,11 @@ import { haptic } from '@/utils/haptics';
  */
 export default function NotebookScreen() {
   const styles = useStyles();
-  const colors = useColors();
+  const insets = useSafeAreaInsets();
   const { data, dispatch } = useStore();
   const running = useActiveRuns();
   const now = useNow().getTime();
+  const [query, setQuery] = useState('');
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState('');
   const { sources, outputs } = data.notebook;
@@ -36,143 +45,217 @@ export default function NotebookScreen() {
   // Write-ups whose notebook is gone, and answers saved from SchoolVault AI's chat.
   const loose = outputs.filter((o) => !o.notebookId || !data.notebook.notebooks.some((n) => n.id === o.notebookId));
 
+  const q = query.trim().toLowerCase();
+  const shown = q
+    ? notebooks.filter((n) => n.title.toLowerCase().includes(q) || sources.some((s) => s.notebookId === n.id && s.title.toLowerCase().includes(q)))
+    : notebooks;
+  const sourcesOf = (id: string) => sources.filter((s) => s.notebookId === id);
+  const open = (id: string) => router.push({ pathname: '/notebook/[id]', params: { id } });
+
+  const closeNaming = () => {
+    setName('');
+    setNaming(false);
+  };
   const create = () => {
     const title = cleanTitle(name);
     if (!title) return;
     haptic.success();
     const notebook = createNotebook(title, dispatch);
-    setName('');
-    setNaming(false);
-    router.push({ pathname: '/notebook/[id]', params: { id: notebook.id } });
+    closeNaming();
+    open(notebook.id);
   };
 
   return (
-    <Screen
-      header={
-        <StackHeader
-          title="Study Notebook"
-          subtitle={`${notebooks.length} ${notebooks.length === 1 ? 'notebook' : 'notebooks'} · ${sources.length} ${sources.length === 1 ? 'source' : 'sources'}`}
-        />
-      }>
-      <Reveal>
-        <Card gradient style={styles.card}>
-          <AppText variant="small">
-            Keep a notebook for each course or topic: photos of the board, lecture videos, PDFs, slides, web pages and your notes. Open one to study it with AI: a
-            complete breakdown, exam key points, a practice quiz, or answers from your own materials. Everything is kept on this phone to read offline.
-          </AppText>
-          {naming ? (
-            <View style={styles.form}>
-              <TextField
-                icon="book"
-                placeholder="Name it, like CHM 101 or Organic chemistry"
-                value={name}
-                onChangeText={setName}
-                autoFocus
-                returnKeyType="done"
-                onSubmitEditing={create}
-                maxLength={80}
-                accessibilityLabel="Notebook name"
-              />
-              <View style={styles.buttons}>
-                <GhostButton
-                  label="Cancel"
-                  onPress={() => {
-                    setName('');
-                    setNaming(false);
-                  }}
-                  style={styles.flex}
-                />
-                <PrimaryButton label="Create" icon="check" disabled={!cleanTitle(name)} onPress={create} style={styles.flex} />
-              </View>
-            </View>
-          ) : (
-            <PrimaryButton label="New notebook" icon="plus" onPress={() => setNaming(true)} />
-          )}
-          <AppText variant="caption">You can also attach photos, videos, files and links in SchoolVault AI&apos;s chat: they&apos;re kept in a notebook too.</AppText>
-        </Card>
-      </Reveal>
-
-      {running.length ? (
-        <Reveal index={1}>
-          <SectionHeader title="Working on it" />
-        </Reveal>
-      ) : null}
-      {running.map((r) => (
-        <PressableScale
-          key={r.id}
-          highlight
-          onPress={() => router.push({ pathname: '/notebook/run', params: { run: r.id } })}
-          accessibilityLabel={`${ACTION_INFO[r.action].working} Open`}
-          style={styles.running}>
-          <ActivityIndicator color={colors.accent} />
-          <View style={styles.flex}>
-            <AppText variant="bodyStrong" numberOfLines={1}>
-              {ACTION_INFO[r.action].working}
-            </AppText>
-            <AppText variant="small" numberOfLines={1}>
-              {r.question ? `"${r.question}"` : r.sourceTitles.join(', ')}
-            </AppText>
-          </View>
-          <Icon name="chevronRight" size={14} color={colors.textMuted} />
-        </PressableScale>
-      ))}
-
-      <Reveal index={2}>
-        <SectionHeader title="Your notebooks" />
-      </Reveal>
-      {notebooks.length ? (
-        notebooks.map((notebook) => (
-          <NotebookCard
-            key={notebook.id}
-            notebook={notebook}
-            sources={sources.filter((s) => s.notebookId === notebook.id)}
-            outputs={outputs.filter((o) => o.notebookId === notebook.id).length}
-            now={now}
-            onPress={() => router.push({ pathname: '/notebook/[id]', params: { id: notebook.id } })}
+    <>
+      <Screen
+        header={
+          <StackHeader
+            title="Study Notebook"
+            subtitle={`${notebooks.length} ${notebooks.length === 1 ? 'notebook' : 'notebooks'} · ${sources.length} ${sources.length === 1 ? 'source' : 'sources'}`}
           />
-        ))
-      ) : (
-        <Card style={styles.card}>
-          <View style={styles.row}>
-            <Icon name="book" size={18} color={colors.accent} />
-            <AppText variant="bodyStrong" style={styles.flex}>
-              No notebooks yet
-            </AppText>
-          </View>
-          <AppText variant="small">
-            Tap New notebook and add a PDF of your lecture notes, a photo of the board or a lecture video. Then tap Complete breakdown, Exam key points or Practice
-            quiz.
-          </AppText>
-        </Card>
-      )}
-
-      {loose.length ? (
-        <Reveal index={3}>
-          <SectionHeader title="Saved from SchoolVault AI" />
+        }
+        contentStyle={{ paddingBottom: insets.bottom + size.fab + space.xxl * 2 }}>
+        <Reveal>
+          <SearchBar value={query} onChangeText={setQuery} placeholder="Search notebooks and sources" accessibilityLabel="Search notebooks and sources" />
         </Reveal>
-      ) : null}
-      {loose.map((output) => (
-        <OutputRow key={output.id} output={output} now={now} />
-      ))}
-      {loose.length ? <AppText variant="caption">Tap Save under an answer in SchoolVault AI to keep it here for offline reading.</AppText> : null}
-    </Screen>
+
+        {!q && notebooks.length ? (
+          <>
+            <Reveal index={1}>
+              <SectionHeader title="Recent" />
+            </Reveal>
+            <Reveal index={2}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.shelf}>
+                {notebooks.slice(0, 6).map((notebook) => (
+                  <NotebookPreview key={notebook.id} notebook={notebook} sources={sourcesOf(notebook.id)} now={now} onPress={() => open(notebook.id)} />
+                ))}
+              </ScrollView>
+            </Reveal>
+          </>
+        ) : null}
+
+        {running.length ? (
+          <Reveal index={3}>
+            <SectionHeader title="Working on it" />
+          </Reveal>
+        ) : null}
+        {running.map((r) => (
+          <PressableScale
+            key={r.id}
+            highlight
+            onPress={() => router.push({ pathname: '/notebook/run', params: { run: r.id } })}
+            accessibilityLabel={`${ACTION_INFO[r.action].working} Open`}
+            style={styles.running}>
+            <ThinkingIndicator size={28} showLabel={false} label={ACTION_INFO[r.action].working} />
+            <View style={styles.flex}>
+              <AppText variant="bodyStrong" numberOfLines={1}>
+                {ACTION_INFO[r.action].working}
+              </AppText>
+              <AppText variant="small" color={color.textMuted} numberOfLines={1}>
+                {r.question ? `"${r.question}"` : r.sourceTitles.join(', ')}
+              </AppText>
+            </View>
+            <Icon name="chevronRight" size={16} color={color.textFaint} />
+          </PressableScale>
+        ))}
+
+        <Reveal index={4}>
+          <SectionHeader title={q ? `${shown.length} ${shown.length === 1 ? 'match' : 'matches'}` : 'All notebooks'} />
+        </Reveal>
+        {shown.length ? (
+          shown.map((notebook) => (
+            <NotebookCard
+              key={notebook.id}
+              notebook={notebook}
+              sources={sourcesOf(notebook.id)}
+              outputs={outputs.filter((o) => o.notebookId === notebook.id).length}
+              now={now}
+              onPress={() => open(notebook.id)}
+            />
+          ))
+        ) : q ? (
+          <AppText variant="small" color={color.textMuted}>
+            No notebook or source matches &quot;{query.trim()}&quot;.
+          </AppText>
+        ) : (
+          <Card variant="hero" style={styles.empty}>
+            <View style={styles.emptyIcon}>
+              <Icon name="notebook" size={24} color={color.white} />
+            </View>
+            <AppText variant="headline">Start your first notebook</AppText>
+            <AppText variant="small" color={color.textMuted}>
+              Keep one for each course or topic: photos of the board, lecture videos, PDFs, slides, web pages and notes. Then tap Complete breakdown, Exam key points
+              or Practice quiz. Everything stays on this phone to read offline.
+            </AppText>
+            <Button label="New notebook" icon="plus" onPress={() => setNaming(true)} />
+          </Card>
+        )}
+
+        {loose.length ? (
+          <Reveal index={5}>
+            <SectionHeader title="Saved from SchoolVault AI" />
+          </Reveal>
+        ) : null}
+        {loose.map((output) => (
+          <OutputRow key={output.id} output={output} now={now} />
+        ))}
+        <AppText variant="caption" color={color.textFaint}>
+          Photos, videos, files and links you attach in SchoolVault AI&apos;s chat are kept in a notebook too. Tap Save under an answer to keep it here.
+        </AppText>
+      </Screen>
+
+      <Fab label="New notebook" onPress={() => setNaming(true)} style={[styles.fab, { bottom: insets.bottom + space.lg }]} />
+
+      <BottomSheet visible={naming} onClose={closeNaming} title="New notebook" subtitle="One for each course or topic.">
+        <View style={styles.form}>
+          <TextField
+            icon="book"
+            placeholder="Name it, like CHM 101 or Organic chemistry"
+            value={name}
+            onChangeText={setName}
+            autoFocus
+            returnKeyType="done"
+            onSubmitEditing={create}
+            maxLength={80}
+            accessibilityLabel="Notebook name"
+          />
+          <Button label="Create" icon="check" disabled={!cleanTitle(name)} onPress={create} />
+        </View>
+      </BottomSheet>
+    </>
   );
 }
 
-const useStyles = createStyles((c) => ({
+/** A notebook as a small page: its first photos or source icons, then its name and when it changed. */
+function NotebookPreview({ notebook, sources, now, onPress }: { notebook: Notebook; sources: NotebookSource[]; now: number; onPress: () => void }) {
+  const styles = useStyles();
+  const first = sources.slice(0, 3);
+  return (
+    <PressableScale highlight onPress={onPress} accessibilityLabel={`${notebook.title}. ${contentsLine(sources)}. Open`} style={styles.preview}>
+      <View style={styles.page}>
+        {first.length ? (
+          <View style={styles.thumbs}>
+            {first.map((source) => (
+              <SourceThumb key={source.id} source={source} size={40} />
+            ))}
+          </View>
+        ) : (
+          <Icon name="notebook" size={28} color={color.accent} />
+        )}
+      </View>
+      <View style={styles.previewText}>
+        <AppText variant="label" numberOfLines={2}>
+          {notebook.title}
+        </AppText>
+        <AppText variant="caption" color={color.textMuted} numberOfLines={1}>
+          {timeAgo(notebook.updatedAt, now)}
+        </AppText>
+      </View>
+    </PressableScale>
+  );
+}
+
+const useStyles = createStyles(() => ({
   flex: { flex: 1 },
-  card: { gap: Spacing.md },
-  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-  form: { gap: Spacing.sm },
-  buttons: { flexDirection: 'row', gap: Spacing.sm },
+  bleed: { marginHorizontal: -space.gutter },
+  shelf: { paddingHorizontal: space.gutter, gap: space.md },
+  preview: {
+    width: 152,
+    borderRadius: radius.card,
+    backgroundColor: color.card,
+    borderWidth: 1,
+    borderColor: color.border,
+    overflow: 'hidden',
+  },
+  page: {
+    height: 96,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: color.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: color.border,
+  },
+  thumbs: { flexDirection: 'row', gap: space.xs },
+  previewText: { gap: 2, padding: space.md, minHeight: 72 },
   running: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.md,
-    padding: Spacing.md,
-    borderRadius: Radius.lg,
+    gap: space.md,
+    padding: space.md,
+    borderRadius: radius.card,
     borderWidth: 1,
-    borderColor: c.accentFill,
-    backgroundColor: c.accentSoft,
+    borderColor: color.borderStrong,
+    backgroundColor: color.cardHigh,
   },
+  empty: { gap: space.md },
+  emptyIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.button,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: color.primary,
+  },
+  form: { gap: space.md },
+  fab: { position: 'absolute', right: space.gutter },
 }));

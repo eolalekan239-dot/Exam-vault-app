@@ -1,7 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, Keyboard, KeyboardAvoidingView, Linking, ScrollView, Share, TextInput, View, type TextInputInstance } from 'react-native';
+import { BackHandler, Keyboard, KeyboardAvoidingView, Linking, ScrollView, Share, StyleSheet, TextInput, View, type TextInputInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { openAssistant } from '@/components/ai';
@@ -9,7 +9,7 @@ import { Icon } from '@/components/icon';
 import { PressableScale } from '@/components/pressable-scale';
 import { Backdrop, Screen, StackHeader } from '@/components/screen';
 import { AppText } from '@/components/text';
-import { Chip, EmptyState, IconButton } from '@/components/ui';
+import { Chip, EmptyState } from '@/components/ui';
 import { RecordingBar, VoicePlayer } from '@/components/voice';
 import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useVoiceRecorder, type VoiceClip } from '@/hooks/use-voice-recorder';
@@ -18,6 +18,9 @@ import { deleteRecording, keepRecording, MAX_NOTE_SECONDS, recordingOnPhone, tra
 import { makeId, useStore } from '@/store/app-store';
 import type { Note } from '@/store/types';
 import { createStyles, useColors, useScheme } from '@/theme';
+import { type } from '@/theme/tokens';
+import { IconButton } from '@/ui/button';
+import { ThinkingIndicator } from '@/ui/glow-mark';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 import { myCourseCodes } from '@/utils/my-courses';
@@ -284,24 +287,7 @@ function Editor({ initial, course, record }: { initial?: Note; course?: string; 
             title={initial ? (initial.audio ? 'Voice note' : 'Note') : record ? 'New voice note' : 'New note'}
             onBack={done}
             ai={false}
-            right={
-              <View style={styles.actions}>
-                <IconButton icon="sparkles" label="Ask SchoolVault AI" color={colors.accent} onPress={ask} size={36} />
-                {VOICE_AVAILABLE && !draft.audio && !recording ? <IconButton icon="mic" label="Record your voice" onPress={startRecording} size={36} /> : null}
-                <IconButton
-                  icon={draft.pinned ? 'bookmarkFill' : 'bookmark'}
-                  label={draft.pinned ? 'Unpin' : 'Pin to the top'}
-                  onPress={() => {
-                    haptic.select();
-                    change({ pinned: !draft.pinned });
-                  }}
-                  disabled={empty}
-                  size={36}
-                />
-                <IconButton icon="share" label="Share" onPress={() => Share.share({ message: noteText(draft) }).catch(() => {})} disabled={!draft.title.trim() && !draft.body.trim()} size={36} />
-                <IconButton icon="trash" label="Delete note" onPress={remove} disabled={!initial && empty} size={36} />
-              </View>
-            }
+            right={<IconButton icon="check" label="Done" variant="primary" onPress={done} size={40} />}
           />
           <View style={styles.page}>
             <TextInput
@@ -347,7 +333,7 @@ function Editor({ initial, course, record }: { initial?: Note; course?: string; 
                 )}
                 {writing ? (
                   <View style={styles.writing}>
-                    <ActivityIndicator size="small" color={colors.accent} />
+                    <ThinkingIndicator size={26} showLabel={false} label="Writing it out" />
                     <AppText variant="small" numberOfLines={3} style={styles.flex}>
                       {writtenSoFar || 'Gemini is writing out your voice note…'}
                     </AppText>
@@ -411,11 +397,34 @@ function Editor({ initial, course, record }: { initial?: Note; course?: string; 
               scrollEnabled
               accessibilityLabel="Note"
             />
-            <View style={styles.footer}>
-              <AppText variant="small" color={colors.textMuted} style={styles.flex}>
-                {empty ? 'Notes save as you type.' : `${words} ${words === 1 ? 'word' : 'words'} · saved on this phone`}
-              </AppText>
-              <Chip label={copied ? 'Copied' : 'Copy'} icon={copied ? 'check' : 'copy'} selected={copied} onPress={copy} />
+            <AppText variant="caption" color={colors.textMuted} tabular>
+              {empty ? 'Notes save as you type.' : `${words} ${words === 1 ? 'word' : 'words'} · saved on this phone`}
+            </AppText>
+            {/* The note's tools sit in one bar above the keyboard. */}
+            <View style={styles.toolbar}>
+              <IconButton icon="sparkles" label="Ask SchoolVault AI" variant="ghost" color={colors.accent} onPress={ask} />
+              {VOICE_AVAILABLE && !draft.audio && !recording ? <IconButton icon="mic" label="Record your voice" variant="ghost" onPress={startRecording} /> : null}
+              <IconButton
+                icon={draft.pinned ? 'bookmarkFill' : 'bookmark'}
+                label={draft.pinned ? 'Unpin' : 'Pin to the top'}
+                variant="ghost"
+                color={draft.pinned ? colors.accent : undefined}
+                onPress={() => {
+                  haptic.select();
+                  change({ pinned: !draft.pinned });
+                }}
+                disabled={empty}
+              />
+              <IconButton icon={copied ? 'check' : 'copy'} label={copied ? 'Copied' : 'Copy'} variant="ghost" color={copied ? colors.success : undefined} onPress={copy} disabled={empty} />
+              <IconButton
+                icon="share"
+                label="Share"
+                variant="ghost"
+                onPress={() => Share.share({ message: noteText(draft) }).catch(() => {})}
+                disabled={!draft.title.trim() && !draft.body.trim()}
+              />
+              <View style={styles.flex} />
+              <IconButton icon="trash" label="Delete note" variant="ghost" color={colors.danger} onPress={remove} disabled={!initial && empty} />
             </View>
           </View>
         </View>
@@ -426,9 +435,8 @@ function Editor({ initial, course, record }: { initial?: Note; course?: string; 
 
 const useStyles = createStyles((c) => ({
   flex: { flex: 1 },
-  actions: { flexDirection: 'row', gap: 4 },
   page: { flex: 1, gap: Spacing.sm, paddingHorizontal: Spacing.lg, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
-  title: { fontSize: 22, lineHeight: 28, fontWeight: 700, color: c.text, paddingVertical: Spacing.sm },
+  title: { ...type.title, color: c.text, paddingVertical: Spacing.sm },
   chipRow: { flexGrow: 0 },
   chips: { gap: Spacing.sm },
   voice: { gap: Spacing.sm },
@@ -460,6 +468,14 @@ const useStyles = createStyles((c) => ({
     borderColor: c.borderStrong,
     backgroundColor: c.surface,
   },
-  body: { flex: 1, fontSize: 16, lineHeight: 24, color: c.text, paddingTop: Spacing.sm, paddingBottom: Spacing.lg },
-  footer: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingTop: Spacing.xs },
+  body: { flex: 1, ...type.body, fontSize: 16, lineHeight: 24, color: c.text, paddingTop: Spacing.sm, paddingBottom: Spacing.lg },
+  toolbar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    marginHorizontal: -Spacing.sm,
+    paddingTop: Spacing.xs,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: c.border,
+  },
 }));
