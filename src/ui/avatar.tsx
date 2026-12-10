@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { AppText } from '@/components/text';
-import { alpha, color } from '@/theme/tokens';
+import { alpha, color, space } from '@/theme/tokens';
 import { PressableScale } from '@/ui/pressable-scale';
 
 /** Initials for a name: "Ada Okafor" → "AO", "@tolu" → "T". */
@@ -65,7 +65,7 @@ export function Avatar({
     </View>
   );
   const framed = ring ? (
-    <View style={[styles.ring, { borderRadius: corner + 4, padding: 2 }]}>{face}</View>
+    <View style={[styles.ring, { borderRadius: corner + 4, padding: space.xxs }]}>{face}</View>
   ) : (
     face
   );

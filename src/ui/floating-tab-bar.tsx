@@ -7,7 +7,7 @@ import { Icon, type IconName } from '@/components/icon';
 import { AppText } from '@/components/text';
 import { useMotion } from '@/theme';
 import { springTo } from '@/theme/motion';
-import { alpha, color, radius, size, space } from '@/theme/tokens';
+import { alpha, color, radius, size, space, type as t } from '@/theme/tokens';
 import { haptic } from '@/utils/haptics';
 
 export type FloatingTab = { key: string; label: string; icon: IconName; badge?: number };
@@ -100,7 +100,7 @@ const styles = StyleSheet.create({
     right: space.gutter - 4,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.sm + 2,
+    gap: space.sm + space.xxs,
   },
   bar: {
     flex: 1,
@@ -122,8 +122,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     backgroundColor: alpha(color.white, 0.08),
   },
-  item: { flex: 1, height: '100%', alignItems: 'center', justifyContent: 'center', gap: 2 },
-  label: { fontSize: 11, lineHeight: 13, fontWeight: '600' },
+  item: { flex: 1, height: '100%', alignItems: 'center', justifyContent: 'center', gap: space.xxs },
+  label: t.micro,
   dot: {
     position: 'absolute',
     top: -2,

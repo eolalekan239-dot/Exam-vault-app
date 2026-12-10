@@ -1,11 +1,11 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, View, type DimensionValue, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 
 import { useMotion } from '@/theme';
 import { loop, timing } from '@/theme/motion';
-import { alpha, color, radius, space } from '@/theme/tokens';
+import { alpha, color, radius, size, space } from '@/theme/tokens';
 
 /**
  * A soft light band that sweeps across its parent every 1.2 s (the `shimmer` preset). Place it
@@ -103,12 +103,95 @@ export function SkeletonList({ count = 5, variant = 'row' }: { count?: number; v
   );
 }
 
+export type PageSkeletonShape = 'rows' | 'cards' | 'article' | 'text' | 'profile' | 'post';
+
+const TEXT_WIDTHS: DimensionValue[] = ['100%', '96%', '92%', '98%', '88%', '94%', '62%'];
+
+/** Lines of body text, the last one short. */
+function TextLines({ count = TEXT_WIDTHS.length }: { count?: number }) {
+  return (
+    <View style={styles.paragraph}>
+      {TEXT_WIDTHS.slice(0, count).map((width, i) => (
+        <Skeleton key={i} width={width} height={12} />
+      ))}
+    </View>
+  );
+}
+
+/**
+ * A screenful of placeholders shaped like the page that is loading, in place of a spinner.
+ * `label` is what screen readers announce, such as "Loading your profile…".
+ */
+export function PageSkeleton({ shape = 'rows', label = 'Loading' }: { shape?: PageSkeletonShape; label?: string }) {
+  let body: ReactNode;
+  switch (shape) {
+    case 'cards':
+      body = [0, 1, 2].map((i) => <SkeletonCard key={i} media={i === 0} />);
+      break;
+    case 'article':
+      body = (
+        <>
+          <View style={styles.paragraph}>
+            <Skeleton width="86%" height={22} />
+            <Skeleton width="58%" height={22} />
+            <Skeleton width="36%" height={12} style={styles.meta} />
+          </View>
+          <Skeleton height={size.mediaPreview} round={radius.card} />
+          <TextLines />
+          <TextLines count={4} />
+        </>
+      );
+      break;
+    case 'text':
+      body = (
+        <>
+          <TextLines />
+          <TextLines count={5} />
+        </>
+      );
+      break;
+    case 'profile':
+      body = (
+        <>
+          <View style={styles.profileHead}>
+            <Skeleton width={size.avatarLarge} height={size.avatarLarge} round={size.avatarLarge / 2} />
+            <Skeleton width="44%" height={18} />
+            <Skeleton width="28%" height={12} />
+          </View>
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} height={size.input} round={radius.input} />
+          ))}
+        </>
+      );
+      break;
+    case 'post':
+      body = (
+        <>
+          <SkeletonCard lines={4} />
+          {[0, 1, 2].map((i) => (
+            <SkeletonRow key={i} />
+          ))}
+        </>
+      );
+      break;
+    default:
+      body = [0, 1, 2, 3, 4, 5].map((i) => <SkeletonRow key={i} />);
+  }
+  return (
+    <View style={styles.page} accessible accessibilityRole="progressbar" accessibilityLabel={label}>
+      {body}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   clip: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, overflow: 'hidden' },
   band: { position: 'absolute', top: 0, bottom: 0, left: 0 },
   block: { backgroundColor: alpha(color.white, 0.06), overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm },
   lines: { flex: 1, gap: space.sm },
+  // No flex here: in a page column, flex would let paragraphs shrink into each other.
+  paragraph: { gap: space.sm },
   card: {
     gap: space.md,
     padding: space.lg,
@@ -118,4 +201,7 @@ const styles = StyleSheet.create({
     borderColor: color.border,
   },
   list: { gap: space.md },
+  page: { width: '100%', gap: space.lg, paddingVertical: space.sm },
+  meta: { marginTop: space.xs },
+  profileHead: { alignItems: 'center', gap: space.sm, paddingBottom: space.sm },
 });

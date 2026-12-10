@@ -15,6 +15,7 @@ import { useSaveNote } from '@/hooks/use-save-note';
 import { createStyles, useColors } from '@/theme';
 import { ymd } from '@/utils/calendar';
 import { formatReference, inTextCitation, plainText, type CitationInput, type CitationStyle, type SourceKind } from '@/utils/citation';
+import { space } from '@/theme/tokens';
 
 const KINDS: { value: SourceKind; label: string }[] = [
   { value: 'journal', label: 'Journal article' },
@@ -164,7 +165,7 @@ const useStyles = createStyles(() => ({
   flex: { flex: 1 },
   card: { gap: Spacing.md },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
-  field: { gap: 4 },
+  field: { gap: space.xs },
   italic: { fontStyle: 'italic' },
-  note: { flexDirection: 'row', gap: 6, alignItems: 'flex-start' },
+  note: { flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' },
 }));

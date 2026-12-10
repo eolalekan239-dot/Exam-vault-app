@@ -9,7 +9,7 @@ import { AppText } from '@/components/text';
 import { SPLASH_BACKGROUND, Spacing } from '@/constants/theme';
 import { useStartupUpdate } from '@/hooks/use-startup-update';
 import { createStyles, SchemeProvider, useColors, useMotion } from '@/theme';
-import { alpha, color } from '@/theme/tokens';
+import { alpha, color, type as t } from '@/theme/tokens';
 import { Shimmer } from '@/ui/skeleton';
 
 /** The logo is seen at least this long, even when everything is already loaded. */
@@ -143,7 +143,7 @@ const useStyles = createStyles((c) => ({
   screen: { backgroundColor: SPLASH_BACKGROUND },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   name: { position: 'absolute', left: -40, right: -40, alignItems: 'center' },
-  nameText: { fontSize: 13, lineHeight: 18, fontWeight: 700, letterSpacing: 5, color: c.textSecondary },
+  nameText: { ...t.label, fontWeight: '700', letterSpacing: 5, color: c.textSecondary },
   status: { position: 'absolute', left: 0, right: 0, bottom: '11%', alignItems: 'center', gap: Spacing.sm, minHeight: 44 },
   track: { width: 120, height: 3, borderRadius: 2, backgroundColor: alpha(color.white, 0.1), overflow: 'hidden' },
   bar: { height: 3, borderRadius: 2, backgroundColor: color.accent },

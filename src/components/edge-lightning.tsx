@@ -32,6 +32,7 @@ import Animated, {
 
 import { Radius } from '@/constants/theme';
 import { useColors, useMotion } from '@/theme';
+import { alpha, color } from '@/theme/tokens';
 
 export type EdgeLightningProps = {
   children?: ReactNode;
@@ -52,12 +53,6 @@ export type EdgeLightningProps = {
   style?: StyleProp<ViewStyle>;
   contentStyle?: StyleProp<ViewStyle>;
 };
-
-/** "#1E9BFF" with an alpha, as rgba(), so gradients fade to see-through blue rather than grey. */
-function withAlpha(hex: string, alpha: number) {
-  const n = parseInt(hex.replace('#', '').slice(0, 6), 16);
-  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
-}
 
 const SPARK_AT = [0, 0.41, 0.47, 0.5, 0.53, 0.59, 1] as const;
 const FADE = 320;
@@ -140,13 +135,13 @@ export function EdgeLightningFrame({
   const diagonal = Math.ceil(Math.hypot(size.w, size.h));
   const blue = colors.electric;
   const sparkColors = [
-    withAlpha(blue, 0),
-    withAlpha(blue, 0),
-    withAlpha(blue, 0.95),
-    '#FFFFFF',
-    withAlpha(blue, 0.95),
-    withAlpha(blue, 0),
-    withAlpha(blue, 0),
+    alpha(blue, 0),
+    alpha(blue, 0),
+    alpha(blue, 0.95),
+    color.white,
+    alpha(blue, 0.95),
+    alpha(blue, 0),
+    alpha(blue, 0),
   ] as const;
 
   return (
@@ -156,13 +151,13 @@ export function EdgeLightningFrame({
         style={[
           StyleSheet.absoluteFill,
           // White-hot where the light leaves the edge, then saturated blue further out.
-          { borderRadius: radius, boxShadow: `0px 0px 5px 1px ${withAlpha(colors.electricLight, 0.9)}, 0px 0px 22px 3px ${blue}` },
+          { borderRadius: radius, boxShadow: `0px 0px 5px 1px ${alpha(colors.electricLight, 0.9)}, 0px 0px 22px 3px ${blue}` },
           glow,
         ]}
       />
       <Animated.View
         pointerEvents="none"
-        style={[styles.halo, { borderRadius: radius + 4, borderColor: withAlpha(colors.electricLight, 0.55) }, glow]}
+        style={[styles.halo, { borderRadius: radius + 4, borderColor: alpha(colors.electricLight, 0.55) }, glow]}
       />
       <View style={[styles.frame, { borderRadius: radius, padding: thickness }]}>
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: blue }, edge]} />

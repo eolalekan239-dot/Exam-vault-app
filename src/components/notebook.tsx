@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useDeferredValue, useState, type ReactElement } from 'react';
-import { ActivityIndicator, FlatList, View } from 'react-native';
+import { FlatList, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TextBlock } from '@/components/ai';
@@ -19,6 +19,8 @@ import type { Notebook, NotebookFormat, NotebookOutput, NotebookSource } from '@
 import { createStyles, useColors } from '@/theme';
 import { bodyBlocks } from '@/utils/storefront';
 import { timeAgo, voiceClock } from '@/utils/time';
+import { space, type as t } from '@/theme/tokens';
+import { ThinkingIndicator } from '@/ui/glow-mark';
 
 const FORMAT_ICON: Partial<Record<NotebookFormat, IconName>> = {
   pdf: 'paper',
@@ -71,7 +73,11 @@ export function readingText(read: ReadState, format: NotebookFormat) {
 }
 
 /** A source's picture: a photo's own thumbnail, or its kind's icon (with a video's length). */
-export function SourceThumb({ source, size = 44 }: { source: NotebookSource; size?: number }) {
+/** The tick column and thumbnail on a source row; the row's actions line up after them. */
+const TICK_COLUMN = 30;
+const THUMB = 44;
+
+export function SourceThumb({ source, size = THUMB }: { source: NotebookSource; size?: number }) {
   const styles = useStyles();
   const colors = useColors();
   const [failed, setFailed] = useState(false);
@@ -162,7 +168,7 @@ export function SourceRow({
           ) : null}
           {reading ? (
             <View style={styles.row}>
-              <ActivityIndicator size="small" color={colors.accent} />
+              <ThinkingIndicator size={22} showLabel={false} label="Reading with AI" style={styles.inlineThinking} />
               <AppText variant="small" style={styles.flex}>
                 {readingText(read, source.format)}
               </AppText>
@@ -302,6 +308,7 @@ const useStyles = createStyles((c) => ({
   readerHead: { gap: Spacing.md, marginBottom: Spacing.md },
   block: { marginBottom: Spacing.sm },
   flex: { flex: 1 },
+  inlineThinking: { paddingVertical: 0 },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   source: {
     flexDirection: 'row',
@@ -315,13 +322,13 @@ const useStyles = createStyles((c) => ({
     borderColor: c.border,
   },
   sourceTicked: { borderColor: c.accentFill, backgroundColor: c.accentSoft },
-  tick: { paddingTop: 12 },
+  tick: { paddingTop: space.md },
   sourceOpen: { flex: 1, flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.md, borderRadius: Radius.md },
-  sourceBody: { flex: 1, gap: 4 },
+  sourceBody: { flex: 1, gap: space.xs },
   thumb: { borderRadius: Radius.md, overflow: 'hidden', backgroundColor: c.surfaceRaised },
   thumbIcon: { alignItems: 'center', justifyContent: 'center', backgroundColor: c.accentSoft },
-  thumbTime: { position: 'absolute', bottom: 2, right: 2, paddingHorizontal: 3, borderRadius: 4, backgroundColor: c.accent },
-  thumbTimeText: { fontSize: 9, lineHeight: 12 },
+  thumbTime: { position: 'absolute', bottom: 2, right: 2, paddingHorizontal: space.xxs, borderRadius: 4, backgroundColor: c.accent },
+  thumbTimeText: { ...t.badge, fontWeight: '600' },
   notebook: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -333,8 +340,8 @@ const useStyles = createStyles((c) => ({
     borderColor: c.border,
   },
   notebookIcon: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accentSoft },
-  notebookPhotos: { flexDirection: 'row', gap: 4 },
-  readAction: { width: '100%', paddingLeft: 30 + 44 + Spacing.md },
+  notebookPhotos: { flexDirection: 'row', gap: space.xs },
+  readAction: { width: '100%', paddingLeft: TICK_COLUMN + THUMB + Spacing.md },
   output: {
     flexDirection: 'row',
     alignItems: 'center',

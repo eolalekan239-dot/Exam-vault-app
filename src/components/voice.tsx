@@ -9,6 +9,7 @@ import { IconButton } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { voiceClock } from '@/utils/time';
 import { createStyles, useColors } from '@/theme';
+import { space } from '@/theme/tokens';
 
 const BARS = 5;
 
@@ -110,7 +111,7 @@ const useStyles = createStyles((c) => ({
     alignItems: 'center',
     gap: Spacing.sm,
     minHeight: 48,
-    paddingHorizontal: 4,
+    paddingHorizontal: space.xs,
     borderRadius: Radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: c.borderStrong,
@@ -119,7 +120,7 @@ const useStyles = createStyles((c) => ({
   middle: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: c.danger },
   time: { minWidth: 38, fontVariant: ['tabular-nums'] },
-  meter: { flexDirection: 'row', alignItems: 'center', gap: 2, height: 20 },
+  meter: { flexDirection: 'row', alignItems: 'center', gap: space.xxs, height: 20 },
   meterBar: { width: 3, borderRadius: 2, backgroundColor: c.accent },
   done: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accent },
   player: {
@@ -133,5 +134,5 @@ const useStyles = createStyles((c) => ({
     backgroundColor: c.surfaceRaised,
   },
   play: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accent },
-  times: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 },
+  times: { flexDirection: 'row', justifyContent: 'space-between', marginTop: space.xs },
 }));

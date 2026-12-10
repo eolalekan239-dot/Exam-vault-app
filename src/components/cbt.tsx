@@ -14,6 +14,7 @@ import { createStyles, useColors } from '@/theme';
 import { CALC_START, pendingLabel, pressKey, type CalcKey } from '@/utils/calculator';
 import { clock, type BankItem } from '@/utils/cbtSession';
 import { haptic } from '@/utils/haptics';
+import { space, type as t } from '@/theme/tokens';
 
 export function subjectShort(slug: string) {
   return SUBJECTS.find((s) => s.slug === slug)?.short ?? slug.slice(0, 3).toUpperCase();
@@ -322,13 +323,15 @@ function Legend({ swatch, label }: { swatch: ReactNode; label: string }) {
   );
 }
 
+const STEP_DOT = 20;
+
 const useStyles = createStyles((c) => ({
   flex: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   timer: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: space.xs,
     paddingHorizontal: Spacing.md,
     height: 34,
     borderRadius: Radius.pill,
@@ -339,14 +342,14 @@ const useStyles = createStyles((c) => ({
   timerText: { fontVariant: ['tabular-nums'] },
   passage: { gap: Spacing.sm, padding: Spacing.md, borderRadius: Radius.md, backgroundColor: c.surfaceRaised, borderLeftWidth: 3, borderLeftColor: c.accentFill },
   question: { gap: Spacing.md },
-  questionText: { lineHeight: 26 },
+  questionText: { lineHeight: t.question.lineHeight },
   options: { gap: Spacing.sm },
   good: { borderColor: c.success },
   neutral: { borderColor: c.borderStrong },
   steps: { gap: Spacing.sm },
   step: { flexDirection: 'row', gap: Spacing.sm, alignItems: 'flex-start' },
-  stepDot: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accentFill, marginTop: 1 },
-  display: { padding: Spacing.md, borderRadius: Radius.md, backgroundColor: c.surfaceRaised, gap: 2 },
+  stepDot: { width: STEP_DOT, height: STEP_DOT, borderRadius: STEP_DOT / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accentFill, marginTop: (t.body.lineHeight - STEP_DOT) / 2 },
+  display: { padding: Spacing.md, borderRadius: Radius.md, backgroundColor: c.surfaceRaised, gap: space.xxs },
   displayText: { flex: 1, textAlign: 'right', fontVariant: ['tabular-nums'] },
   backspace: { padding: Spacing.xs },
   keys: { gap: Spacing.sm },
@@ -364,12 +367,12 @@ const useStyles = createStyles((c) => ({
   keyOp: { backgroundColor: c.accentSoft },
   keyEquals: { backgroundColor: c.accentFill, borderColor: c.accentFill },
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   swatch: { width: 14, height: 14, borderRadius: 4, borderWidth: 1, borderColor: c.borderStrong, backgroundColor: c.surfaceRaised },
   gridScroll: { flexGrow: 0 },
   gridContent: { gap: Spacing.lg, paddingBottom: Spacing.sm },
   gridGroup: { gap: Spacing.sm },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   cell: {
     width: 42,
     height: 42,

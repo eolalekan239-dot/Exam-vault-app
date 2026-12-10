@@ -1,7 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Share, View } from 'react-native';
+import { Share, View } from 'react-native';
 
 import { AskAiInline } from '@/components/ai';
 import { Icon } from '@/components/icon';
@@ -22,6 +22,8 @@ import { createStyles, useColors } from '@/theme';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 import { timeAgo } from '@/utils/time';
+import { PageSkeleton } from '@/ui/skeleton';
+import { space } from '@/theme/tokens';
 
 /** A saved write-up or AI answer, to read offline. */
 export default function NotebookOutputScreen() {
@@ -149,7 +151,7 @@ function OutputReader({ output }: { output: NotebookOutput }) {
       }>
       {text === undefined ? (
         <View style={styles.loading}>
-          <ActivityIndicator color={colors.accent} />
+          <PageSkeleton shape="text" label="Opening what was saved…" />
         </View>
       ) : (
         <TextReader
@@ -176,6 +178,6 @@ const useStyles = createStyles(() => ({
   form: { gap: Spacing.xs },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   actionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
-  sourceLink: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingVertical: 4, borderRadius: 8 },
-  loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  sourceLink: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingVertical: space.xs, borderRadius: 8 },
+  loading: { flex: 1, paddingHorizontal: space.gutter, paddingTop: space.lg },
 }));

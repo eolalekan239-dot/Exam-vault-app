@@ -6,7 +6,7 @@ import { Icon, type IconName } from '@/components/icon';
 import { AppText } from '@/components/text';
 import { useMotion } from '@/theme';
 import { timing } from '@/theme/motion';
-import { alpha, color, radius, size, space } from '@/theme/tokens';
+import { alpha, color, radius, size, space, type as t } from '@/theme/tokens';
 import { PressableScale } from '@/ui/pressable-scale';
 import { Shimmer } from '@/ui/skeleton';
 import { haptic } from '@/utils/haptics';
@@ -213,7 +213,7 @@ const styles = StyleSheet.create({
     right: -5,
     minWidth: 18,
     height: 18,
-    paddingHorizontal: 4,
+    paddingHorizontal: space.xs,
     borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
@@ -221,7 +221,7 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: color.bg,
   },
-  badgeText: { fontSize: 10, lineHeight: 12, fontWeight: '700' },
+  badgeText: t.badge,
   fab: {
     minWidth: size.fab,
     height: size.fab,

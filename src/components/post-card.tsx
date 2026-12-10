@@ -1,7 +1,7 @@
 import { Share, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { VaultShield } from '@/components/brand';
+import { BrandTile } from '@/components/brand';
 import { openCourse } from '@/components/course-card';
 import { Icon } from '@/components/icon';
 import { usePop } from '@/components/motion';
@@ -16,6 +16,7 @@ import { haptic } from '@/utils/haptics';
 import { POST_KIND_LABEL as KIND_LABEL } from '@/utils/pages';
 import { hostOf, openPortal } from '@/utils/portal';
 import { timeAgo } from '@/utils/time';
+import { space } from '@/theme/tokens';
 
 const SKIP_WORDS = new Set(['with', 'and', 'the', 'of', 'for', 'dr', 'prof', 'mr', 'mrs', 'ms', 'engr']);
 
@@ -38,8 +39,8 @@ export function Avatar({ name, verified, size = 40 }: { name: string; verified?:
   const styles = useStyles();
   if (verified && name === 'SchoolVault') {
     return (
-      <View style={[styles.avatar, { width: size, height: size, borderRadius: size / 2 }]}>
-        <VaultShield size={size * 0.62} />
+      <View accessibilityLabel="SchoolVault">
+        <BrandTile size={size} />
       </View>
     );
   }
@@ -156,8 +157,8 @@ const useStyles = createStyles((c) => ({
   },
   head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   author: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
-  authorText: { flex: 1, gap: 1 },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  authorText: { flex: 1, gap: space.xxs },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   name: { flexShrink: 1 },
   avatar: {
     alignItems: 'center',
@@ -178,5 +179,5 @@ const useStyles = createStyles((c) => ({
     borderColor: c.borderStrong,
   },
   actions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.lg },
-  action: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4 },
+  action: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.xs },
 }));

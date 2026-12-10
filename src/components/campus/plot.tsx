@@ -5,7 +5,7 @@ import type { CampusMapProps } from '@/components/campus/types';
 import { Icon } from '@/components/icon';
 import { AppText } from '@/components/text';
 import type { CampusCategory } from '@/store/types';
-import { alpha, color, mapColor, radius } from '@/theme/tokens';
+import { alpha, color, mapColor, radius, space } from '@/theme/tokens';
 import { PressableScale } from '@/ui/pressable-scale';
 import { categoryInfo } from '@/utils/campus';
 import { distanceMeters, plotPoints, scaleBar, type GeoPoint } from '@/utils/geo';
@@ -157,10 +157,10 @@ const styles = StyleSheet.create({
   plot: { flex: 1, backgroundColor: mapColor.ground, overflow: 'hidden' },
   gridV: { position: 'absolute', top: 0, bottom: 0, width: StyleSheet.hairlineWidth, backgroundColor: color.border, pointerEvents: 'none' },
   gridH: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth, backgroundColor: color.border, pointerEvents: 'none' },
-  pin: { position: 'absolute', flexDirection: 'row', alignItems: 'center', gap: 4, maxWidth: 170 },
+  pin: { position: 'absolute', flexDirection: 'row', alignItems: 'center', gap: space.xs, maxWidth: 170 },
   dot: { alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: color.white },
   dotSelected: { borderColor: color.accentLight, boxShadow: `0 0 0 4px ${mapColor.youHalo}` },
-  label: { flexShrink: 1, paddingHorizontal: 6, paddingVertical: 2, borderRadius: radius.pill, backgroundColor: alpha(color.surface, 0.82) },
+  label: { flexShrink: 1, paddingHorizontal: space.sm, paddingVertical: space.xxs, borderRadius: radius.pill, backgroundColor: alpha(color.surface, 0.82) },
   labelSelected: { backgroundColor: color.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: color.borderStrong },
   me: {
     position: 'absolute',
@@ -175,8 +175,8 @@ const styles = StyleSheet.create({
   },
   line: { position: 'absolute', borderRadius: radius.pill, pointerEvents: 'none' },
   north: { position: 'absolute', alignItems: 'center', pointerEvents: 'none' },
-  scale: { position: 'absolute', gap: 2, pointerEvents: 'none' },
+  scale: { position: 'absolute', gap: space.xxs, pointerEvents: 'none' },
   scaleBar: { height: 4, borderRadius: 2, backgroundColor: color.textMuted },
-  empty: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 32, pointerEvents: 'none' },
+  empty: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center', gap: space.sm, padding: space.xxl, pointerEvents: 'none' },
   center: { textAlign: 'center' },
 });

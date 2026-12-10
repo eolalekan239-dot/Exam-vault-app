@@ -7,7 +7,7 @@ import { Icon, type IconName } from '@/components/icon';
 import { AppText } from '@/components/text';
 import { useMotion } from '@/theme';
 import { enterAnimation, fadeIn } from '@/theme/motion';
-import { alpha, color, radius, size, space, type as t } from '@/theme/tokens';
+import { alpha, color, noFocusRing, radius, size, space, type as t } from '@/theme/tokens';
 import { PressableScale } from '@/ui/pressable-scale';
 import { haptic } from '@/utils/haptics';
 
@@ -139,14 +139,14 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: color.borderStrong,
   },
-  input: { ...t.body, color: color.text, minHeight: 64, maxHeight: 180, textAlignVertical: 'top', padding: 0, outlineWidth: 0 },
+  input: { ...t.body, color: color.text, minHeight: 64, maxHeight: 180, textAlignVertical: 'top', padding: 0, ...noFocusRing },
   footer: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   submit: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: space.xs,
     height: 34,
-    paddingHorizontal: space.md + 2,
+    paddingHorizontal: space.md + space.xxs,
     borderRadius: radius.pill,
     backgroundColor: color.cardHigh,
   },
@@ -154,8 +154,8 @@ const styles = StyleSheet.create({
   kinds: {
     flexDirection: 'row',
     alignSelf: 'flex-start',
-    gap: 2,
-    padding: 4,
+    gap: space.xxs,
+    padding: space.xs,
     borderRadius: radius.pill,
     backgroundColor: color.card,
     borderWidth: 1,
@@ -167,7 +167,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: space.sm,
     paddingHorizontal: space.md,
     borderRadius: radius.pill,
   },

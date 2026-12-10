@@ -392,8 +392,8 @@ const styles = StyleSheet.create({
     borderBottomColor: color.border,
   },
   who: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: size.touch },
-  whoText: { flex: 1, gap: 1 },
-  privacy: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  whoText: { flex: 1, gap: space.xxs },
+  privacy: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   banner: { paddingHorizontal: space.gutter, paddingTop: space.sm },
   composer: {
     gap: space.sm,
@@ -403,6 +403,6 @@ const styles = StyleSheet.create({
     borderTopColor: color.border,
     backgroundColor: color.surface,
   },
-  linkRow: { gap: 4 },
+  linkRow: { gap: space.xs },
   locked: { gap: space.sm, paddingVertical: space.xs },
 });

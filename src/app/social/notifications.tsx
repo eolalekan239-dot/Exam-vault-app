@@ -4,7 +4,7 @@ import { View } from 'react-native';
 
 import { openChat } from '@/components/friends';
 import { Icon, type IconName } from '@/components/icon';
-import { Reveal, VaultLoader } from '@/components/motion';
+import { Reveal } from '@/components/motion';
 import { PressableScale } from '@/components/pressable-scale';
 import { Screen, StackHeader } from '@/components/screen';
 import { ErrorNote, OfflineNote, openPost, openProfile, SocialGate, UserAvatar, when } from '@/components/social';
@@ -17,6 +17,8 @@ import type { AppNotification, NotificationKind } from '@/services/social/types'
 import { useSocial } from '@/store/social-store';
 import { createStyles, useColors } from '@/theme';
 import { confirmAction } from '@/utils/confirm';
+import { PageSkeleton } from '@/ui/skeleton';
+import { space } from '@/theme/tokens';
 
 /** The small icon on each alert's avatar, and its colour. */
 const KIND_ICON: Record<NotificationKind, { icon: IconName; tint: 'notification' | 'electric' | 'accent' }> = {
@@ -118,7 +120,7 @@ function NotificationList() {
     }
   };
 
-  if (!items && !error) return <VaultLoader label="Loading notifications…" />;
+  if (!items && !error) return <PageSkeleton label="Loading notifications…" />;
 
   return (
     <>
@@ -166,7 +168,7 @@ function NotificationList() {
 }
 
 const useStyles = createStyles((c) => ({
-  flex: { flex: 1, gap: 2 },
+  flex: { flex: 1, gap: space.xxs },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

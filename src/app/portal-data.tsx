@@ -16,6 +16,7 @@ import { createStyles, useColors } from '@/theme';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 import { semesterLabel, syncPortal, whenSynced } from '@/utils/portalData';
+import { space } from '@/theme/tokens';
 
 /**
  * My portal data: the profile details and registered courses SchoolVault copied from the
@@ -178,5 +179,5 @@ const useStyles = createStyles(() => ({
   detailLabel: { width: 110 },
   course: { flexDirection: 'row', gap: Spacing.md, alignItems: 'center', paddingVertical: Spacing.sm },
   code: { width: 84 },
-  footer: { flexDirection: 'row', gap: 6, alignItems: 'flex-start' },
+  footer: { flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' },
 }));

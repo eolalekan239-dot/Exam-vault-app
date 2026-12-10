@@ -38,7 +38,7 @@ import { useStore } from '@/store/app-store';
 import type { AppData } from '@/store/types';
 import { createStyles, useColors, useMotion } from '@/theme';
 import { enterAnimation } from '@/theme/motion';
-import { color } from '@/theme/tokens';
+import { color, size, space, type as t } from '@/theme/tokens';
 import { Button } from '@/ui/button';
 import { GlowMark, ThinkingIndicator } from '@/ui/glow-mark';
 import { confirmAction } from '@/utils/confirm';
@@ -1201,7 +1201,7 @@ const useStyles = createStyles((c) => ({
     alignSelf: 'center',
   },
   loader: { paddingVertical: Spacing.xxl, alignItems: 'center', gap: Spacing.md },
-  headerActions: { flexDirection: 'row', gap: 4 },
+  headerActions: { flexDirection: 'row', gap: space.xs },
   intro: { gap: Spacing.xl },
   hello: { alignItems: 'center', gap: Spacing.sm, paddingTop: Spacing.sm },
   center: { textAlign: 'center' },
@@ -1240,8 +1240,8 @@ const useStyles = createStyles((c) => ({
   },
   quick: { gap: Spacing.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
-  userWrap: { alignItems: 'flex-end', gap: 4, marginLeft: Spacing.xxl },
-  userMeta: { flexDirection: 'row', alignItems: 'center', gap: 4, maxWidth: '100%' },
+  userWrap: { alignItems: 'flex-end', gap: space.xs, marginLeft: Spacing.xxl },
+  userMeta: { flexDirection: 'row', alignItems: 'center', gap: space.xs, maxWidth: '100%' },
   userContext: { flexShrink: 1 },
   user: {
     backgroundColor: c.primary,
@@ -1261,7 +1261,7 @@ const useStyles = createStyles((c) => ({
     marginRight: Spacing.lg,
   },
   answerText: { gap: Spacing.xs },
-  working: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingVertical: 4 },
+  working: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingVertical: space.xs },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1292,7 +1292,7 @@ const useStyles = createStyles((c) => ({
   actionButtons: { flexDirection: 'row', justifyContent: 'flex-end', gap: Spacing.xs },
   smallButton: {
     paddingHorizontal: Spacing.md,
-    paddingVertical: 8,
+    paddingVertical: space.sm,
     borderRadius: Radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: c.borderStrong,
@@ -1301,7 +1301,7 @@ const useStyles = createStyles((c) => ({
   notice: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.sm, paddingHorizontal: Spacing.xs },
   noticeWrap: { gap: Spacing.sm, alignItems: 'flex-start' },
   answerFoot: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-  saveButton: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: Spacing.sm, paddingVertical: 4, borderRadius: Radius.pill, backgroundColor: c.accentSoft },
+  saveButton: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: Spacing.sm, paddingVertical: space.xs, borderRadius: Radius.pill, backgroundColor: c.accentSoft },
   model: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs, paddingTop: Spacing.xs },
   longNote: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.sm, paddingHorizontal: Spacing.xs },
   composer: {
@@ -1319,7 +1319,7 @@ const useStyles = createStyles((c) => ({
     alignSelf: 'flex-start',
     maxWidth: '100%',
     paddingHorizontal: Spacing.md,
-    paddingVertical: 6,
+    paddingVertical: space.sm,
     borderRadius: Radius.pill,
     backgroundColor: c.accentSoft,
   },
@@ -1338,7 +1338,7 @@ const useStyles = createStyles((c) => ({
     gap: Spacing.sm,
     minHeight: 48,
     paddingLeft: Spacing.md,
-    paddingRight: 4,
+    paddingRight: space.xs,
     borderRadius: Radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: c.borderStrong,
@@ -1348,15 +1348,15 @@ const useStyles = createStyles((c) => ({
   inputRow: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    gap: 2,
-    padding: 4,
+    gap: space.xxs,
+    padding: space.xs,
     borderRadius: 26,
     backgroundColor: c.surface,
     borderWidth: 1,
     borderColor: c.borderStrong,
   },
-  bareField: { flex: 1, borderWidth: 0, backgroundColor: 'transparent', minHeight: 44, paddingHorizontal: 4 },
-  input: { maxHeight: 120, paddingVertical: 11 },
+  bareField: { flex: 1, borderWidth: 0, backgroundColor: 'transparent', minHeight: 44, paddingHorizontal: space.xs },
+  input: { maxHeight: 120, paddingVertical: (size.touch - t.body.lineHeight) / 2 },
   tray: {
     gap: Spacing.sm,
     padding: Spacing.sm,
@@ -1367,14 +1367,14 @@ const useStyles = createStyles((c) => ({
   },
   trayHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
   waitRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingHorizontal: Spacing.xs },
-  attachRow: { gap: Spacing.sm, paddingVertical: 2 },
+  attachRow: { gap: Spacing.sm, paddingVertical: space.xxs },
   attachChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
     maxWidth: 260,
-    paddingVertical: 6,
-    paddingLeft: 6,
+    paddingVertical: space.sm,
+    paddingLeft: space.sm,
     paddingRight: Spacing.sm,
     borderRadius: Radius.md,
     borderWidth: 1,
@@ -1386,9 +1386,9 @@ const useStyles = createStyles((c) => ({
   attachIcon: { width: 32, height: 32, borderRadius: Radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface },
   attachText: { flexShrink: 1, minWidth: 60 },
   savedList: { maxHeight: 260 },
-  savedHead: { textTransform: 'uppercase', letterSpacing: 0.6, marginTop: Spacing.xs, marginBottom: 4 },
-  savedRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingVertical: Spacing.sm, paddingHorizontal: 4, borderRadius: Radius.md },
+  savedHead: { textTransform: 'uppercase', letterSpacing: 0.6, marginTop: Spacing.xs, marginBottom: space.xs },
+  savedRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingVertical: Spacing.sm, paddingHorizontal: space.xs, borderRadius: Radius.md },
   savedEmpty: { paddingVertical: Spacing.sm },
-  sentAttachments: { alignItems: 'flex-end', gap: 6, maxWidth: '100%' },
-  modeLink: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 2 },
+  sentAttachments: { alignItems: 'flex-end', gap: space.sm, maxWidth: '100%' },
+  modeLink: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingVertical: space.xxs },
 }));

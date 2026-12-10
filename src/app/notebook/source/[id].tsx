@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Platform, View } from 'react-native';
+import { Platform, View } from 'react-native';
 
 import { AskAiInline } from '@/components/ai';
 import { Icon } from '@/components/icon';
@@ -23,6 +23,9 @@ import { createStyles, useColors } from '@/theme';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 import { openPortal } from '@/utils/portal';
+import { color, space } from '@/theme/tokens';
+import { ThinkingIndicator } from '@/ui/glow-mark';
+import { PageSkeleton } from '@/ui/skeleton';
 
 /** One notebook source: its photo or video, its text to read offline, and what can be done with it. */
 export default function NotebookSourceScreen() {
@@ -136,7 +139,7 @@ function SourceReader({ source }: { source: NotebookSource }) {
             {reading ? (
               <>
                 <View style={styles.row}>
-                  <ActivityIndicator color={colors.accent} />
+                  <ThinkingIndicator size={22} showLabel={false} label="Reading with AI" style={styles.inlineThinking} />
                   <AppText variant="small" style={styles.flex}>
                     {readingText(read, source.format)}
                   </AppText>
@@ -184,7 +187,7 @@ function SourceReader({ source }: { source: NotebookSource }) {
           {reading ? (
             <>
               <View style={styles.row}>
-                <ActivityIndicator color={colors.accent} />
+                <ThinkingIndicator size={22} showLabel={false} label="Writing it out with AI" style={styles.inlineThinking} />
                 <AppText variant="small" style={styles.flex}>
                   {readingText(read, source.format)}
                 </AppText>
@@ -260,7 +263,7 @@ function SourceReader({ source }: { source: NotebookSource }) {
         <TextReader text="" header={header} findable={false} />
       ) : text === undefined ? (
         <View style={styles.loading}>
-          <ActivityIndicator color={colors.accent} />
+          <PageSkeleton shape="text" label="Opening the source…" />
         </View>
       ) : text === null ? (
         <TextReader
@@ -318,13 +321,14 @@ function hostOf(url: string) {
 
 const useStyles = createStyles((c) => ({
   flex: { flex: 1 },
+  inlineThinking: { paddingVertical: 0 },
   head: { gap: Spacing.md },
   card: { gap: Spacing.md },
   form: { gap: Spacing.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
-  loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  loading: { flex: 1, paddingHorizontal: space.gutter, paddingTop: space.lg },
   photo: { width: '100%', maxHeight: 520, borderRadius: Radius.lg, backgroundColor: c.surfaceRaised },
-  video: { width: '100%', aspectRatio: 16 / 9, borderRadius: Radius.lg, overflow: 'hidden', backgroundColor: '#000' },
+  video: { width: '100%', aspectRatio: 16 / 9, borderRadius: Radius.lg, overflow: 'hidden', backgroundColor: color.black },
   notesInput: { minHeight: 120, textAlignVertical: 'top' },
 }));

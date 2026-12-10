@@ -214,8 +214,8 @@ export function SessionControls({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: space.lg },
-  cell: { paddingRight: space.sm, gap: 2 },
-  valueRow: { flexDirection: 'row', alignItems: 'baseline', gap: 3 },
+  cell: { paddingRight: space.sm, gap: space.xxs },
+  valueRow: { flexDirection: 'row', alignItems: 'baseline', gap: space.xxs },
   unit: { fontWeight: '500' },
   chartRow: { flexDirection: 'row', gap: space.sm },
   yAxis: { justifyContent: 'space-between', alignItems: 'flex-end', paddingVertical: 0 },

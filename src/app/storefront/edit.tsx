@@ -20,6 +20,7 @@ import { haptic } from '@/utils/haptics';
 import { myCourseCodes } from '@/utils/my-courses';
 import { parseQuestionText, questionsToText } from '@/utils/question-text';
 import { MAX_AUTHOR, MAX_BODY, MAX_DESCRIPTION, MAX_TITLE, normalizeCourseCode, STORE_KINDS } from '@/utils/storefront';
+import { space } from '@/theme/tokens';
 
 type PackMode = 'mine' | 'write';
 
@@ -366,7 +367,7 @@ const useStyles = createStyles((c) => ({
   short: { minHeight: 72, paddingVertical: Spacing.sm },
   long: { minHeight: 240, paddingVertical: Spacing.md },
   center: { textAlign: 'center' },
-  parsed: { gap: 4, padding: Spacing.md, borderRadius: Radius.md, backgroundColor: c.surfaceRaised },
+  parsed: { gap: space.xs, padding: Spacing.md, borderRadius: Radius.md, backgroundColor: c.surfaceRaised },
   pack: {
     flexDirection: 'row',
     alignItems: 'center',

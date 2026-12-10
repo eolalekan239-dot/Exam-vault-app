@@ -17,6 +17,7 @@ import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 import { AUTOFILL_PASSWORD, AUTOFILL_USERNAME } from '@/utils/autofill';
 import { openSchoolAction } from '@/utils/portalResolver';
+import { color, space } from '@/theme/tokens';
 
 /** True when the host is the school's own domain or one of its subdomains. */
 function onDomain(host: string, domain: string) {
@@ -220,7 +221,7 @@ export default function PortalLoginScreen() {
                 value={confirmed}
                 onValueChange={setConfirmed}
                 trackColor={{ true: colors.accentFill, false: colors.surfaceRaised }}
-                thumbColor="#FFFFFF"
+                thumbColor={color.white}
                 accessibilityLabel={`Confirm ${extraHost} is your school's portal`}
               />
             </View>
@@ -251,7 +252,7 @@ export default function PortalLoginScreen() {
                 dispatch({ type: 'autofill', patch: { enabled } });
               }}
               trackColor={{ true: colors.accentFill, false: colors.surfaceRaised }}
-              thumbColor="#FFFFFF"
+              thumbColor={color.white}
               accessibilityLabel="Fill in sign-in pages"
             />
           </View>
@@ -269,7 +270,7 @@ export default function PortalLoginScreen() {
                 dispatch({ type: 'autofill', patch: { autoSubmit } });
               }}
               trackColor={{ true: colors.accentFill, false: colors.surfaceRaised }}
-              thumbColor="#FFFFFF"
+              thumbColor={color.white}
               accessibilityLabel="Press Sign in for me"
             />
           </View>
@@ -300,5 +301,5 @@ const useStyles = createStyles(() => ({
   center: { textAlign: 'center' },
   privacyHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingVertical: Spacing.xs },
-  footer: { flexDirection: 'row', gap: 6, alignItems: 'flex-start' },
+  footer: { flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' },
 }));

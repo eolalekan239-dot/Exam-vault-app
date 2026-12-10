@@ -7,6 +7,7 @@ import { AppText } from '@/components/text';
 import { Motion, Radius, Spacing } from '@/constants/theme';
 import { haptic } from '@/utils/haptics';
 import { createStyles, useColors } from '@/theme';
+import { space } from '@/theme/tokens';
 
 export type OptionState = 'idle' | 'selected' | 'correct' | 'wrong' | 'dim';
 
@@ -87,7 +88,7 @@ const useStyles = createStyles((c) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.md,
-    paddingVertical: 12,
+    paddingVertical: space.md,
     paddingHorizontal: Spacing.md,
     borderRadius: Radius.md,
     borderWidth: 1,

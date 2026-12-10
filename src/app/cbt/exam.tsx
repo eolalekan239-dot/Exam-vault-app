@@ -512,7 +512,7 @@ export default function CbtSessionScreen() {
             }
           />
         }
-        contentStyle={{ paddingBottom: 120 + insets.bottom }}>
+        contentStyle={{ paddingBottom: size.dockClearance + insets.bottom }}>
         {session.subjects.length > 1 ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
             {session.subjects.map((subject) => {
@@ -689,7 +689,7 @@ const useStyles = createStyles((c) => ({
   chips: { gap: Spacing.sm },
   question: { gap: Spacing.lg },
   results: { alignItems: 'center', gap: Spacing.sm, paddingVertical: Spacing.lg },
-  subjectRow: { gap: 6 },
+  subjectRow: { gap: space.sm },
   review: {
     gap: Spacing.md,
     padding: Spacing.md,
@@ -714,7 +714,7 @@ const useStyles = createStyles((c) => ({
     borderWidth: 1,
     borderColor: color.borderStrong,
   },
-  tool: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 2, minHeight: size.touch },
+  tool: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: space.xxs, minHeight: size.touch },
   sheetMetrics: { marginBottom: space.sm },
   resultCard: { gap: space.lg },
   resultTop: { flexDirection: 'row', alignItems: 'center', gap: space.lg },

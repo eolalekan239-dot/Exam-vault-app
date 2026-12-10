@@ -94,7 +94,7 @@ export function AppHeader({ unread, onBell }: { unread?: boolean; onBell?: () =>
   return (
     <View style={styles.appHeader}>
       <View style={styles.wordmarkWrap} pointerEvents="none">
-        <Wordmark size={width < 350 ? 17 : 20} />
+        <Wordmark compact={width < 350} />
         <View style={styles.wordmarkAccent} />
       </View>
       <PressableScale
@@ -194,8 +194,8 @@ const useStyles = createStyles((c) => ({
     maxWidth: MaxContentWidth,
     alignSelf: 'center',
   },
-  wordmarkWrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center', gap: 6 },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  wordmarkWrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center', gap: space.sm },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   wordmarkAccent: { width: 26, height: 3, borderRadius: 2, backgroundColor: c.accentFill },
   stackHeader: {
     flexDirection: 'row',
@@ -207,7 +207,7 @@ const useStyles = createStyles((c) => ({
     maxWidth: MaxContentWidth,
     alignSelf: 'center',
   },
-  stackTitle: { flex: 1, alignItems: 'center', gap: 2 },
+  stackTitle: { flex: 1, alignItems: 'center', gap: space.xxs },
   stackRight: { minWidth: 40, alignItems: 'flex-end' },
   centerText: { textAlign: 'center' },
 }));

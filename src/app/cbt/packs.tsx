@@ -38,6 +38,7 @@ import { AUTOFILL_OFF } from '@/utils/autofill';
 import { haptic } from '@/utils/haptics';
 import { hostOf, openPortal } from '@/utils/portal';
 import { timeAgo } from '@/utils/time';
+import { space } from '@/theme/tokens';
 
 const SOURCE_LABEL: Record<PackSource, string> = {
   bundled: 'Ships with SchoolVault',
@@ -405,14 +406,14 @@ const useStyles = createStyles((c) => ({
   chips: { gap: Spacing.sm },
   card: { gap: Spacing.md },
   pack: {
-    gap: 6,
+    gap: space.sm,
     padding: Spacing.md,
     borderRadius: Radius.lg,
     backgroundColor: c.surface,
     borderWidth: 1,
     borderColor: c.border,
   },
-  action: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 6, paddingRight: Spacing.md },
+  action: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingVertical: space.sm, paddingRight: Spacing.md },
   status: { flexDirection: 'row', gap: Spacing.sm, alignItems: 'flex-start', padding: Spacing.md, borderRadius: Radius.md },
   code: { padding: Spacing.md, borderRadius: Radius.md, backgroundColor: c.surfaceRaised },
 }));

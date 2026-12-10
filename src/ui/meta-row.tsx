@@ -83,6 +83,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.xs,
     borderRadius: 12,
   },
-  iconCol: { width: 24, alignItems: 'center', alignSelf: 'flex-start', paddingTop: 2 },
-  text: { flex: 1, gap: 2 },
+  iconCol: { width: 24, alignItems: 'center', alignSelf: 'flex-start', paddingTop: space.xxs },
+  text: { flex: 1, gap: space.xxs },
 });

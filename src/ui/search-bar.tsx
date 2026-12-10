@@ -4,7 +4,7 @@ import { Platform, StyleSheet, TextInput, View, type StyleProp, type TextInputIn
 
 import { Icon } from '@/components/icon';
 import { AppText } from '@/components/text';
-import { alpha, color, radius, space, type as t } from '@/theme/tokens';
+import { alpha, color, noFocusRing, radius, space, type as t } from '@/theme/tokens';
 import { PressableScale } from '@/ui/pressable-scale';
 
 /**
@@ -140,7 +140,7 @@ const styles = StyleSheet.create({
     color: color.text,
     paddingVertical: 0,
     height: '100%',
-    outlineWidth: 0,
+    ...noFocusRing,
   },
   clear: {
     width: 22,

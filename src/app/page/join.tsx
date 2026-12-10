@@ -12,6 +12,7 @@ import { Motion, Radius, Spacing } from '@/constants/theme';
 import { useStore } from '@/store/app-store';
 import { createStyles, useColors, useScheme } from '@/theme';
 import { haptic } from '@/utils/haptics';
+import { type as t } from '@/theme/tokens';
 
 const LENGTH = 6;
 
@@ -153,7 +154,7 @@ const useStyles = createStyles((c) => ({
   cellFilled: { borderColor: c.borderStrong },
   cellActive: { borderColor: c.accentFill },
   cellInvalid: { borderColor: c.danger },
-  cellChar: { fontSize: 24, fontWeight: 700, color: c.text },
+  cellChar: { ...t.title, color: c.text },
   hiddenInput: { position: 'absolute', opacity: 0, width: 1, height: 1 },
   error: {
     flexDirection: 'row',

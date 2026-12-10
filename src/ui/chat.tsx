@@ -4,7 +4,7 @@ import { StyleSheet, TextInput, View, type StyleProp, type ViewStyle } from 'rea
 
 import { Icon } from '@/components/icon';
 import { AppText } from '@/components/text';
-import { alpha, color, size, space, type as t } from '@/theme/tokens';
+import { alpha, color, noFocusRing, radius, size, space, type as t } from '@/theme/tokens';
 import { PressableScale } from '@/ui/pressable-scale';
 import { haptic } from '@/utils/haptics';
 
@@ -269,24 +269,27 @@ export function Composer({
   );
 }
 
+/** One line of text, centred in a touch-sized composer. */
+const INPUT_PAD = (size.touch - t.body.lineHeight) / 2;
+
 const styles = StyleSheet.create({
   stamp: { textAlign: 'center', marginVertical: space.sm },
-  line: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm, marginVertical: 2 },
+  line: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm, marginVertical: space.xxs },
   lineMine: { justifyContent: 'flex-end' },
   avatarSlot: { width: 28 },
-  stack: { maxWidth: '78%', gap: 4, alignItems: 'flex-start' },
+  stack: { maxWidth: '78%', gap: space.xs, alignItems: 'flex-start' },
   stackMine: { alignItems: 'flex-end' },
-  bubble: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 20, gap: space.sm },
+  bubble: { paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: radius.card, gap: space.sm },
   theirs: { backgroundColor: color.card, borderBottomLeftRadius: 6, borderWidth: StyleSheet.hairlineWidth, borderColor: color.border },
   mine: { backgroundColor: color.primary, borderBottomRightRadius: 6 },
   pending: { opacity: 0.7 },
-  meta: { marginLeft: 6 },
-  metaMine: { marginRight: 6 },
+  meta: { marginLeft: space.sm },
+  metaMine: { marginRight: space.sm },
   imageWrap: { borderRadius: 18, overflow: 'hidden' },
   image: { width: 220, maxWidth: '100%', backgroundColor: color.cardHigh },
   voice: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minWidth: 200 },
   voicePlay: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  wave: { flex: 1, height: 28, flexDirection: 'row', alignItems: 'center', gap: 2 },
+  wave: { flex: 1, height: 28, flexDirection: 'row', alignItems: 'center', gap: space.xxs },
   waveBar: { flex: 1, borderRadius: 2 },
   composer: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm },
   round: {
@@ -311,7 +314,7 @@ const styles = StyleSheet.create({
     borderColor: color.border,
   },
   fieldFocused: { borderColor: color.accent },
-  input: { flex: 1, ...t.body, color: color.text, paddingTop: 11, paddingBottom: 11, maxHeight: 120, outlineWidth: 0 },
+  input: { flex: 1, ...t.body, color: color.text, paddingTop: INPUT_PAD, paddingBottom: INPUT_PAD, maxHeight: 120, ...noFocusRing },
   inline: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
   disabled: { opacity: 0.45 },
 });

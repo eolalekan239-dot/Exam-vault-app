@@ -6,6 +6,7 @@ import { AppText } from '@/components/text';
 import { Motion } from '@/constants/theme';
 import { haptic } from '@/utils/haptics';
 import { createStyles, useColors } from '@/theme';
+import { space, type as t } from '@/theme/tokens';
 
 /** Text tabs with an accent underline that slides to the selected one (HOME | QUESTIONS). */
 export function Segmented<T extends string>({
@@ -61,7 +62,7 @@ const useStyles = createStyles((c) => ({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: c.borderStrong,
   },
-  item: { flex: 1, alignItems: 'center', paddingVertical: 12 },
-  label: { fontSize: 12 },
+  item: { flex: 1, alignItems: 'center', paddingVertical: space.md },
+  label: { fontSize: t.caption.fontSize, lineHeight: t.caption.lineHeight },
   indicator: { position: 'absolute', left: 0, bottom: -1, height: 2, borderRadius: 1, backgroundColor: c.accentFill },
 }));

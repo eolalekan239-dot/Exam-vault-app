@@ -17,5 +17,5 @@ export { OtpInput } from './otp-input';
 export { PressableScale, type PressableScaleProps } from './pressable-scale';
 export { SearchBar } from './search-bar';
 export { SegmentedPills } from './segmented-pills';
-export { Shimmer, Skeleton, SkeletonCard, SkeletonList, SkeletonRow } from './skeleton';
+export { PageSkeleton, Shimmer, Skeleton, SkeletonCard, SkeletonList, SkeletonRow, type PageSkeletonShape } from './skeleton';
 export { StatusBanner } from './status-banner';

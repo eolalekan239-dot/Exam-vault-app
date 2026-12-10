@@ -236,7 +236,7 @@ const useStyles = createStyles(() => ({
     borderBottomColor: color.border,
   },
   thumbs: { flexDirection: 'row', gap: space.xs },
-  previewText: { gap: 2, padding: space.md, minHeight: 72 },
+  previewText: { gap: space.xxs, padding: space.md, minHeight: 72 },
   running: {
     flexDirection: 'row',
     alignItems: 'center',

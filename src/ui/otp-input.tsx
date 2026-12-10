@@ -9,7 +9,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withSequence, w
 
 import { AppText } from '@/components/text';
 import { useMotion } from '@/theme';
-import { alpha, color, radius, space, type as t } from '@/theme/tokens';
+import { alpha, color, noFocusRing, radius, space, type as t } from '@/theme/tokens';
 
 /** Supabase codes are 6 to 10 digits long, depending on the project's settings. */
 const MAX_DIGITS = 10;
@@ -111,8 +111,8 @@ export function OtpInput({
 
 const styles = StyleSheet.create({
   wrap: { justifyContent: 'center' },
-  row: { flexDirection: 'row', justifyContent: 'center', gap: space.sm + 2 },
-  rowCompact: { gap: space.xs + 2 },
+  row: { flexDirection: 'row', justifyContent: 'center', gap: space.sm + space.xxs },
+  rowCompact: { gap: space.xs + space.xxs },
   box: {
     flex: 1,
     maxWidth: 52,
@@ -140,7 +140,8 @@ const styles = StyleSheet.create({
     bottom: 0,
     opacity: 0.011,
     color: 'transparent',
-    fontSize: 16,
-    outlineWidth: 0,
+    // 16 pt or more, or iOS Safari zooms the page when the field takes focus.
+    fontSize: t.reading.fontSize,
+    ...noFocusRing,
   },
 });

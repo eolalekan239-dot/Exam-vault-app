@@ -18,6 +18,7 @@ import { useStore } from '@/store/app-store';
 import { openPortal } from '@/utils/portal';
 import { CODE_PRICE_NAIRA, CODE_USES, Website } from '@/utils/website';
 import { createStyles, SchemeProvider, useColors, useGradients } from '@/theme';
+import { size, space } from '@/theme/tokens';
 
 type Section = 'syllabus' | 'questions' | 'solutions';
 
@@ -76,7 +77,7 @@ export default function CourseScreen() {
             }
           />
         }
-        contentStyle={{ paddingBottom: 120 + insets.bottom }}>
+        contentStyle={{ paddingBottom: size.dockClearance + insets.bottom }}>
         <Reveal>
           {/* Brand card: navy in light and dark mode */}
           <SchemeProvider scheme="dark">
@@ -211,12 +212,12 @@ const useStyles = createStyles((c) => ({
   hero: {
     borderRadius: Radius.xl,
     padding: Spacing.lg,
-    gap: 6,
+    gap: space.sm,
     overflow: 'hidden',
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: c.borderStrong,
   },
-  badges: { flexDirection: 'row', gap: Spacing.sm, marginBottom: 4 },
+  badges: { flexDirection: 'row', gap: Spacing.sm, marginBottom: space.xs },
   tiles: { flexDirection: 'row', gap: Spacing.md },
   section: { gap: Spacing.md },
   footer: {

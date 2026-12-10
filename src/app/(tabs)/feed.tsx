@@ -29,6 +29,7 @@ import { Fab } from '@/ui/button';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 import { PAGE_KIND_LABEL } from '@/utils/pages';
+import { space } from '@/theme/tokens';
 
 type Segment = 'campus' | 'feed' | 'news' | 'pages';
 
@@ -312,7 +313,7 @@ function FloatingButton({ icon, label, onPress }: { icon: 'edit' | 'plus'; label
 
 const useStyles = createStyles((c) => ({
   flex: { flex: 1 },
-  title: { gap: 4, marginTop: Spacing.sm },
+  title: { gap: space.xs, marginTop: Spacing.sm },
   section: { gap: Spacing.lg },
   promptHead: { flexDirection: 'row', gap: Spacing.md, alignItems: 'flex-start', marginBottom: Spacing.sm },
   buttons: { flexDirection: 'row', gap: Spacing.md },

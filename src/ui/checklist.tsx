@@ -66,7 +66,7 @@ export function Checklist({
 }
 
 const styles = StyleSheet.create({
-  list: { gap: 2 },
+  list: { gap: space.xxs },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, minHeight: 44, paddingVertical: space.sm },
   box: {
     width: 22,
@@ -80,6 +80,6 @@ const styles = StyleSheet.create({
   },
   boxDone: { backgroundColor: color.primary, borderColor: color.primary },
   tick: { borderWidth: 0, backgroundColor: alpha(color.success, 0.14), borderRadius: radius.pill },
-  text: { flex: 1, gap: 2 },
+  text: { flex: 1, gap: space.xxs },
   struck: { textDecorationLine: 'line-through' },
 });

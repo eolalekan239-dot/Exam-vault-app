@@ -10,6 +10,7 @@ import { Motion, Spacing } from '@/constants/theme';
 import { questionOfTheDay } from '@/data/catalog';
 import { haptic } from '@/utils/haptics';
 import { createStyles, useColors } from '@/theme';
+import { space } from '@/theme/tokens';
 
 /** Today's question, answered right on the card, with the worked solution. */
 export function QuestionOfTheDay({ track }: { track?: string }) {
@@ -68,5 +69,5 @@ export function QuestionOfTheDay({ track }: { track?: string }) {
 const useStyles = createStyles((c) => ({
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   options: { gap: Spacing.sm, marginTop: Spacing.xs },
-  solution: { gap: 6, marginTop: Spacing.sm },
+  solution: { gap: space.sm, marginTop: Spacing.sm },
 }));

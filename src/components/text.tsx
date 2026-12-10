@@ -21,7 +21,7 @@ const useVariants = createStyles((c) => ({
   smallStrong: { ...t.label, color: c.text },
   caption: { ...t.caption, color: c.textSecondary },
   eyebrow: { ...t.caption, fontWeight: '600', color: c.accent, letterSpacing: 0.8, textTransform: 'uppercase' },
-  mono: { fontSize: 13, lineHeight: 19, fontFamily: Fonts.mono, color: c.formula },
+  mono: { ...t.code, fontFamily: Fonts.mono, color: c.formula },
 }));
 
 export type TextVariant = keyof ReturnType<typeof useVariants>;

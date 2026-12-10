@@ -21,7 +21,7 @@ import { clearRead, startRead, startRun, stopRead, useActiveRuns, useReads } fro
 import { useStore } from '@/store/app-store';
 import type { Notebook, NotebookSource } from '@/store/types';
 import { createStyles, useColors } from '@/theme';
-import { color } from '@/theme/tokens';
+import { color, space } from '@/theme/tokens';
 import { ThinkingIndicator } from '@/ui/glow-mark';
 import { Shimmer } from '@/ui/skeleton';
 import { confirmAction } from '@/utils/confirm';
@@ -500,7 +500,7 @@ const useStyles = createStyles((c) => ({
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   form: { gap: Spacing.sm },
   buttons: { flexDirection: 'row', gap: Spacing.sm },
-  headerActions: { flexDirection: 'row', gap: 4 },
+  headerActions: { flexDirection: 'row', gap: space.xs },
   pasteInput: { minHeight: 140, textAlignVertical: 'top' },
   tools: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   tool: {

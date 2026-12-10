@@ -289,7 +289,7 @@ const styles = StyleSheet.create({
   site: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: space.sm,
     paddingVertical: space.sm,
     paddingHorizontal: space.md,
     borderRadius: radius.input,

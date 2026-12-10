@@ -20,6 +20,7 @@ import {
   type OlevelScale,
   type Weights,
 } from '@/utils/utme';
+import { space } from '@/theme/tokens';
 
 const OLEVEL_ROWS = ['English Language', 'Mathematics', 'Subject 3', 'Subject 4', 'Subject 5'];
 
@@ -228,8 +229,8 @@ const useStyles = createStyles(() => ({
   weights: { flexDirection: 'row', gap: Spacing.sm },
   inline: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   small: { width: 84 },
-  gradeRow: { gap: 6 },
-  chips: { gap: 6 },
+  gradeRow: { gap: space.sm },
+  chips: { gap: space.sm },
   verdict: { flexDirection: 'row', gap: Spacing.sm, alignItems: 'flex-start' },
-  note: { flexDirection: 'row', gap: 6, alignItems: 'flex-start' },
+  note: { flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' },
 }));

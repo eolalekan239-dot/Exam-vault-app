@@ -5,7 +5,7 @@ import Animated, { FadeIn, FadeOut, useAnimatedStyle, withTiming } from 'react-n
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
-import { revealEntering, VaultLoader } from '@/components/motion';
+import { revealEntering } from '@/components/motion';
 import { PortalView, type PortalNavState, type PortalViewHandle } from '@/components/portal-view';
 import { PressableScale } from '@/components/pressable-scale';
 import { AppText } from '@/components/text';
@@ -32,6 +32,8 @@ import {
 } from '@/utils/portalResolver';
 import { isWebsiteUrl, SITE_URL, WEBSITE_SECTIONS, websiteSectionOf } from '@/utils/website';
 import { createStyles, useColors, useMotion } from '@/theme';
+import { space, type as t } from '@/theme/tokens';
+import { PageSkeleton } from '@/ui/skeleton';
 
 /** How long the opening screen waits before saying the site is slow and offering a way out. */
 const SLOW_AFTER_MS = 12_000;
@@ -445,7 +447,7 @@ export default function PortalScreen() {
         {opening && error === null ? (
           // Covers the page while it opens, so taps can't reach a page the user can't see yet.
           <Animated.View entering={FadeIn.duration(Motion.fast)} exiting={FadeOut.duration(Motion.base)} style={styles.loader}>
-            <VaultLoader label={loaderLabel} />
+            <PageSkeleton shape="article" label={loaderLabel} />
             {slow ? (
               <Animated.View entering={revealEntering(motion)} style={styles.slow}>
                 <AppText variant="small" style={styles.center}>
@@ -589,19 +591,19 @@ const useStyles = createStyles((c) => ({
   close: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
+    gap: space.sm,
+    paddingHorizontal: space.md,
     height: 34,
     borderRadius: Radius.pill,
     backgroundColor: c.accentFill,
   },
-  address: { flex: 1, gap: 1 },
-  host: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  hostText: { flexShrink: 1, fontSize: 12 },
+  address: { flex: 1, gap: space.xxs },
+  host: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  hostText: { flexShrink: 1, fontSize: t.caption.fontSize, lineHeight: t.caption.lineHeight },
   switchBar: { flexGrow: 0 },
   switchContent: { gap: Spacing.sm, paddingHorizontal: Spacing.md, paddingBottom: Spacing.sm, alignItems: 'center' },
   switchLabel: {
-    paddingHorizontal: 10,
+    paddingHorizontal: space.md,
     height: 30,
     justifyContent: 'center',
     borderRadius: Radius.sm,
@@ -639,7 +641,7 @@ const useStyles = createStyles((c) => ({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: c.borderStrong,
   },
-  hintAction: { paddingHorizontal: 12, height: 30, justifyContent: 'center', borderRadius: Radius.pill, backgroundColor: c.accentFill },
+  hintAction: { paddingHorizontal: space.md, height: 30, justifyContent: 'center', borderRadius: Radius.pill, backgroundColor: c.accentFill },
   toast: {
     position: 'absolute',
     alignSelf: 'center',
@@ -657,8 +659,8 @@ const useStyles = createStyles((c) => ({
   fillPillInner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
+    gap: space.sm,
+    paddingHorizontal: space.md,
     height: 40,
     borderRadius: Radius.pill,
     backgroundColor: c.accentFill,

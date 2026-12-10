@@ -10,6 +10,7 @@ import { useActiveSchool } from '@/hooks/use-active-school';
 import { useStore } from '@/store/app-store';
 import { createStyles, useColors } from '@/theme';
 import { syncPortal, whenSynced } from '@/utils/portalData';
+import { space } from '@/theme/tokens';
 
 /**
  * The student's registered courses from their school portal, or an invitation to sync them.
@@ -72,5 +73,5 @@ const useStyles = createStyles((c) => ({
   },
   head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   codes: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.xs, alignItems: 'center' },
-  code: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: Radius.pill, backgroundColor: c.accentSoft },
+  code: { paddingHorizontal: space.md, paddingVertical: space.xs, borderRadius: Radius.pill, backgroundColor: c.accentSoft },
 }));

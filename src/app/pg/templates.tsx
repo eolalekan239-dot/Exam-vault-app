@@ -24,6 +24,7 @@ import {
   type TemplateSection,
 } from '@/data/thesis';
 import { createStyles, useColors, useMotion } from '@/theme';
+import { space } from '@/theme/tokens';
 
 type Kind = 'thesis' | 'proposal';
 
@@ -167,6 +168,6 @@ const useStyles = createStyles((c) => ({
   block: { borderRadius: Radius.lg, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, overflow: 'hidden' },
   blockHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, padding: Spacing.lg },
   sections: { gap: Spacing.md, paddingHorizontal: Spacing.lg, paddingBottom: Spacing.lg },
-  section: { gap: 2, paddingLeft: Spacing.sm, borderLeftWidth: 2, borderLeftColor: c.accentSoft },
-  note: { flexDirection: 'row', gap: 6, alignItems: 'flex-start' },
+  section: { gap: space.xxs, paddingLeft: Spacing.sm, borderLeftWidth: 2, borderLeftColor: c.accentSoft },
+  note: { flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' },
 }));

@@ -7,7 +7,7 @@ import { StyleSheet, TextInput, View, type StyleProp, type TextInputInstance, ty
 
 import { Icon, type IconName } from '@/components/icon';
 import { AppText } from '@/components/text';
-import { alpha, color, radius, size as sizes, space, type as t } from '@/theme/tokens';
+import { alpha, color, noFocusRing, radius, size as sizes, space, type as t } from '@/theme/tokens';
 import { StatusPill } from '@/ui/badges';
 import { Button, IconButton as KitIconButton } from '@/ui/button';
 import { Card as KitCard } from '@/ui/card';
@@ -314,7 +314,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: color.border,
   },
-  rowText: { flex: 1, gap: 2 },
+  rowText: { flex: 1, gap: space.xxs },
   tile: {
     flex: 1,
     minHeight: 92,
@@ -337,7 +337,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,
-    paddingHorizontal: space.md + 2,
+    paddingHorizontal: space.md + space.xxs,
     minHeight: sizes.input,
     borderRadius: radius.input,
     borderWidth: 1,
@@ -346,7 +346,7 @@ const styles = StyleSheet.create({
   },
   fieldFocused: { borderColor: color.accent },
   // No focus outline: the field's own border takes the accent instead (the web draws one otherwise).
-  input: { flex: 1, minWidth: 0, ...t.body, color: color.text, paddingVertical: 13, outlineWidth: 0 },
+  input: { flex: 1, minWidth: 0, ...t.body, color: color.text, paddingVertical: (sizes.input - 2 - t.body.lineHeight) / 2, ...noFocusRing },
   eye: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: color.border },
 });

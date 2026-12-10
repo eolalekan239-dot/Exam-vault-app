@@ -329,7 +329,7 @@ const useStyles = createStyles((c) => ({
     alignSelf: 'center',
   },
   topButton: { minWidth: 44, height: 40, alignItems: 'center', justifyContent: 'center' },
-  dots: { flexDirection: 'row', gap: 6 },
+  dots: { flexDirection: 'row', gap: space.sm },
   dot: { width: 18, height: 4, borderRadius: 2, backgroundColor: c.borderStrong },
   dotOn: { backgroundColor: c.accentFill },
   welcome: {

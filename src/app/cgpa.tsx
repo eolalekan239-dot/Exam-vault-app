@@ -28,6 +28,7 @@ import {
 } from '@/utils/grades';
 import { haptic } from '@/utils/haptics';
 import { semesterLabel, syncPortal } from '@/utils/portalData';
+import { space } from '@/theme/tokens';
 
 const TARGETS: Record<GradeScale, { label: string; value: number }[]> = {
   5: [
@@ -414,8 +415,8 @@ const useStyles = createStyles((c) => ({
   units: { width: 56 },
   gradePill: {
     minWidth: 34,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
+    paddingHorizontal: space.sm,
+    paddingVertical: space.xxs,
     borderRadius: Radius.pill,
     backgroundColor: c.accentSoft,
     alignItems: 'center',

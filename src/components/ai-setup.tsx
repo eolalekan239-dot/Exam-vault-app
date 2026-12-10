@@ -161,6 +161,9 @@ export function AiKeyCard({ provider: initial, choose = false, onClose }: { prov
   );
 }
 
+/** The numbered circle before each step: its number sits in the middle. */
+const STEP_NUMBER = 22;
+
 const useStyles = createStyles((c) => ({
   flex: { flex: 1 },
   card: { gap: Spacing.md },
@@ -168,11 +171,11 @@ const useStyles = createStyles((c) => ({
   steps: { gap: Spacing.xs },
   step: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.sm },
   stepNumber: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
+    width: STEP_NUMBER,
+    height: STEP_NUMBER,
+    borderRadius: STEP_NUMBER / 2,
     textAlign: 'center',
-    lineHeight: 22,
+    lineHeight: STEP_NUMBER,
     overflow: 'hidden',
     backgroundColor: c.accentSoft,
     color: c.accent,

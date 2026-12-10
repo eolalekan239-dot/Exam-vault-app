@@ -191,7 +191,7 @@ const styles = StyleSheet.create({
   promoAction: {
     alignSelf: 'flex-start',
     marginTop: space.sm,
-    paddingHorizontal: space.md + 2,
+    paddingHorizontal: space.md + space.xxs,
     height: 32,
     justifyContent: 'center',
     borderRadius: radius.pill,

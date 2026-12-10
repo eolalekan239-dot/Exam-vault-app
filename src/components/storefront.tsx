@@ -10,6 +10,7 @@ import type { StoreItem } from '@/store/types';
 import { createStyles, useColors } from '@/theme';
 import { bodyBlocks, kindInfo } from '@/utils/storefront';
 import { timeAgo } from '@/utils/time';
+import { space } from '@/theme/tokens';
 
 export type Status = { tone: 'success' | 'danger'; text: string } | null;
 
@@ -124,11 +125,11 @@ const useStyles = createStyles((c) => ({
     borderWidth: 1,
     borderColor: c.border,
   },
-  cardText: { flex: 1, gap: 2 },
-  cardMeta: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
+  cardText: { flex: 1, gap: space.xxs },
+  cardMeta: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.xxs },
   body: { gap: Spacing.sm },
   h1: { marginTop: Spacing.md },
   h2: { marginTop: Spacing.sm },
-  point: { flexDirection: 'row', gap: Spacing.sm, paddingLeft: 2 },
+  point: { flexDirection: 'row', gap: Spacing.sm, paddingLeft: space.xxs },
   marker: { minWidth: 18 },
 }));

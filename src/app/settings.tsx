@@ -23,6 +23,7 @@ import { openPortal } from '@/utils/portal';
 import { whenSynced } from '@/utils/portalData';
 import { levelOptions, levelText } from '@/utils/profile';
 import { SUPPORT_EMAIL, Website } from '@/utils/website';
+import { color, space } from '@/theme/tokens';
 
 
 const MOTIONS: { value: MotionPreference; label: string }[] = [
@@ -204,7 +205,7 @@ export default function SettingsScreen() {
                 dispatch({ type: 'dataSaver', value });
               }}
               trackColor={{ true: colors.accentFill, false: colors.surfaceRaised }}
-              thumbColor="#FFFFFF"
+              thumbColor={color.white}
               accessibilityLabel="Data saver"
             />
           </View>
@@ -269,5 +270,5 @@ const useStyles = createStyles((c) => ({
   profileHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
-  about: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: Spacing.sm },
+  about: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, marginTop: Spacing.sm },
 }));

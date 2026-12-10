@@ -14,6 +14,7 @@ import { placeOf, type Institution, type InstitutionCategory } from '@/data/inst
 import { createStyles, useColors } from '@/theme';
 import { haptic } from '@/utils/haptics';
 import { ACTION_INFO, openSchoolAction, PORTAL_ACTIONS, savedLinkKey, type SavedLinks } from '@/utils/portalResolver';
+import { space, type as t } from '@/theme/tokens';
 
 export const CATEGORY_ICON: Record<InstitutionCategory, IconName> = {
   University: 'school',
@@ -110,7 +111,7 @@ const useStyles = createStyles((c) => ({
     alignItems: 'center',
     gap: Spacing.md,
     paddingHorizontal: Spacing.md,
-    paddingVertical: 10,
+    paddingVertical: space.md,
     minHeight: 64,
     backgroundColor: c.surface,
     borderRadius: Radius.md,
@@ -118,9 +119,9 @@ const useStyles = createStyles((c) => ({
     borderColor: c.border,
   },
   rowMine: { borderColor: c.accentFill, borderWidth: 1 },
-  rowText: { flex: 1, gap: 2 },
+  rowText: { flex: 1, gap: space.xxs },
   quickRow: { flexDirection: 'row', justifyContent: 'space-between', gap: Spacing.xs },
-  quick: { flex: 1, alignItems: 'center', gap: 6, paddingVertical: Spacing.xs },
+  quick: { flex: 1, alignItems: 'center', gap: space.sm, paddingVertical: Spacing.xs },
   quickIcon: {
     width: 48,
     height: 48,
@@ -142,5 +143,5 @@ const useStyles = createStyles((c) => ({
     borderWidth: 2,
     borderColor: c.surface,
   },
-  quickLabel: { textAlign: 'center', fontSize: 12, lineHeight: 15, fontWeight: 600 },
+  quickLabel: { ...t.caption, textAlign: 'center', fontWeight: '600' },
 }));

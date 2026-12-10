@@ -1,68 +1,57 @@
-import { Text, View } from 'react-native';
-import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
+import { StyleSheet, Text, View } from 'react-native';
 
-import { createStyles } from '@/theme';
+import { ScvMark } from '@/components/scv-logo';
+import { alpha, color, type as t } from '@/theme/tokens';
 
-/** The SchoolVault shield with its silver "V". The logo looks the same in light and dark mode. */
-export function VaultShield({ size = 32 }: { size?: number }) {
+/** School Vault's SCV mark in white on a navy tile with an accent edge: the app's small logo. */
+export function BrandTile({ size = 32 }: { size?: number }) {
   return (
-    <Svg width={size} height={size} viewBox="0 0 64 64">
-      <Defs>
-        <LinearGradient id="shieldFill" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor="#24406E" />
-          <Stop offset="1" stopColor="#0E1A30" />
-        </LinearGradient>
-        <LinearGradient id="silver" x1="0" y1="0" x2="1" y2="1">
-          <Stop offset="0" stopColor="#F4F6FA" />
-          <Stop offset="0.55" stopColor="#C3CBD8" />
-          <Stop offset="1" stopColor="#8E99AD" />
-        </LinearGradient>
-      </Defs>
-      <Path
-        d="M32 4 L54 11 V30 C54 44 45 54 32 60 C19 54 10 44 10 30 V11 Z"
-        fill="url(#shieldFill)"
-        stroke="url(#silver)"
-        strokeWidth={2.5}
-        strokeLinejoin="round"
-      />
-      <Path d="M19 20 H26.5 L32 33.5 L37.5 20 H45 L34.6 44 H29.4 Z" fill="url(#silver)" />
-    </Svg>
+    <View style={[styles.tile, { width: size, height: size, borderRadius: size * 0.3 }]}>
+      <ScvMark width={size * 0.72} fill={color.white} />
+    </View>
   );
 }
 
-/** "SchoolVault" wordmark: white and silver on navy, navy and graphite on light backgrounds. */
-export function Wordmark({ size = 20 }: { size?: number }) {
-  const styles = useStyles();
+/** "SchoolVault" in white with "Vault" in the accent blue; `compact` on the narrowest phones. */
+export function Wordmark({ compact }: { compact?: boolean }) {
   return (
-    <Text style={[styles.wordmark, { fontSize: size }]} accessibilityRole="header" maxFontSizeMultiplier={1.2}>
+    <Text style={[compact ? t.wordmarkCompact : t.wordmark, styles.wordmark]} accessibilityRole="header" maxFontSizeMultiplier={1.2}>
       School<Text style={styles.vault}>Vault</Text>
     </Text>
   );
 }
 
-/** Logo with an optional red dot for unread updates. */
+/** The logo with an optional dot for unread updates. */
 export function BrandBadge({ size = 34, dot }: { size?: number; dot?: boolean }) {
-  const styles = useStyles();
   return (
     <View>
-      <VaultShield size={size} />
+      <BrandTile size={size} />
       {dot ? <View style={styles.dot} /> : null}
     </View>
   );
 }
 
-const useStyles = createStyles((c) => ({
-  wordmark: { color: c.text, fontWeight: 600, letterSpacing: 0.2 },
-  vault: { color: c.accent },
+const DOT = 9;
+
+const styles = StyleSheet.create({
+  tile: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: color.cardHigh,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: alpha(color.accent, 0.55),
+  },
+  wordmark: { color: color.text },
+  vault: { color: color.accent },
   dot: {
     position: 'absolute',
-    top: 0,
-    right: 0,
-    width: 9,
-    height: 9,
-    borderRadius: 5,
-    backgroundColor: c.notification,
+    top: -DOT / 4,
+    right: -DOT / 4,
+    width: DOT,
+    height: DOT,
+    borderRadius: DOT / 2,
+    backgroundColor: color.danger,
     borderWidth: 1.5,
-    borderColor: c.background,
+    borderColor: color.bg,
   },
-}));
+});

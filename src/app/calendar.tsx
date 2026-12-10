@@ -14,7 +14,7 @@ import { rescheduleStudyReminders } from '@/services/notifications';
 import { makeId, useStore } from '@/store/app-store';
 import type { CalendarEvent, CalendarKind, ClassEntry } from '@/store/types';
 import { createStyles } from '@/theme';
-import { categoryColor, color, radius, size, space } from '@/theme/tokens';
+import { categoryColor, color, radius, size, space, type as t } from '@/theme/tokens';
 import { StatusPill, type Tone } from '@/ui/badges';
 import { BottomSheet } from '@/ui/bottom-sheet';
 import { Button, Fab, IconButton } from '@/ui/button';
@@ -392,12 +392,14 @@ function EventForm({ draft, today, onChange, onDelete }: { draft: Draft; today: 
   );
 }
 
+const SWATCH = 18;
+
 const useStyles = createStyles(() => ({
   flex: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   card: { gap: space.md },
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: space.lg, paddingTop: space.xs },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: space.xs + 2 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: space.xs + space.xxs },
   legendDot: { width: 10, height: 10, borderRadius: 3 },
   list: { gap: space.sm },
   event: {
@@ -411,7 +413,7 @@ const useStyles = createStyles(() => ({
     borderColor: color.border,
   },
   eventMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md },
-  eventText: { flex: 1, gap: 2 },
+  eventText: { flex: 1, gap: space.xxs },
   eventPill: { marginRight: space.md },
   checkHit: { minWidth: size.touch, minHeight: size.touch, alignItems: 'center', justifyContent: 'center', marginRight: space.sm },
   eventDone: { opacity: 0.6 },
@@ -422,7 +424,7 @@ const useStyles = createStyles(() => ({
   headerActions: { flexDirection: 'row', alignItems: 'center' },
   detail: { gap: space.lg, paddingBottom: space.sm },
   detailHead: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
-  swatch: { width: 18, height: 18, borderRadius: 5, marginTop: 7 },
+  swatch: { width: SWATCH, height: SWATCH, borderRadius: SWATCH / 4, marginTop: (t.title.lineHeight - SWATCH) / 2 },
   kindPill: { alignSelf: 'flex-start' },
   status: { gap: space.sm },
   form: { flexGrow: 0 },

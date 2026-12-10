@@ -31,9 +31,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 
-import { VaultShield } from '@/components/brand';
 import { PressableScale } from '@/components/pressable-scale';
-import { AppText } from '@/components/text';
 import { Motion } from '@/constants/theme';
 import { createStyles, useColors, useMotion, type MotionLevel } from '@/theme';
 import { haptic } from '@/utils/haptics';
@@ -150,29 +148,6 @@ export function ScoreRing({
         />
       </Svg>
       {children}
-    </View>
-  );
-}
-
-/** The shield gently pulsing, with "Loading…" underneath. */
-export function VaultLoader({ label = 'Loading…', size = 56 }: { label?: string; size?: number }) {
-  const styles = useStyles();
-  const level = useMotion();
-  const pulse = useSharedValue(0);
-  useEffect(() => {
-    if (level === 'reduced') return;
-    pulse.set(withRepeat(withTiming(1, { duration: 900, easing: Easing.inOut(Easing.quad) }), -1, true));
-  }, [pulse, level]);
-  const style = useAnimatedStyle(() => ({
-    opacity: interpolate(pulse.get(), [0, 1], [0.55, 1]),
-    transform: [{ scale: interpolate(pulse.get(), [0, 1], [0.94, 1.04]) }],
-  }));
-  return (
-    <View style={styles.loader} accessibilityLabel={label} accessibilityRole="progressbar">
-      <Animated.View style={style}>
-        <VaultShield size={size} />
-      </Animated.View>
-      <AppText variant="small">{label}</AppText>
     </View>
   );
 }
@@ -303,7 +278,6 @@ export function useShake() {
 const useStyles = createStyles((c) => ({
   track: { backgroundColor: c.surfaceRaised, overflow: 'hidden', width: '100%' },
   fill: { height: '100%', backgroundColor: c.accentFill },
-  loader: { alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 },
   ripples: { position: 'absolute', left: '72%', top: '40%' },
   ripplesCentered: { left: '50%', top: '50%' },
   ring: { borderWidth: 1.5 },

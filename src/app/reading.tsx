@@ -25,6 +25,7 @@ import { haptic } from '@/utils/haptics';
 import { myCourseCodes } from '@/utils/my-courses';
 import { focusMinutes, hoursMinutes, minutesOn, readingDays, readingTitle, totalSeconds, weekTotals } from '@/utils/reading';
 import { formatTime } from '@/utils/time';
+import { space, type as t } from '@/theme/tokens';
 
 const FOCUS = [25, 30, 45, 50, 60, 90, 120];
 const RESTS = [5, 10, 15, 20, 30];
@@ -343,9 +344,9 @@ const useStyles = createStyles((c) => ({
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   card: { gap: Spacing.md },
   timerCard: { gap: Spacing.md, alignItems: 'center' },
-  digits: { fontSize: 46, lineHeight: 54, fontVariant: ['tabular-nums'] },
+  digits: { ...t.timer, fontVariant: ['tabular-nums'] },
   ringLabel: { maxWidth: 150, textAlign: 'center' },
-  rounds: { flexDirection: 'row', gap: 6 },
+  rounds: { flexDirection: 'row', gap: space.sm },
   round: { width: 22, height: 6, borderRadius: 3, backgroundColor: c.surfaceRaised },
   roundDone: { backgroundColor: c.accentFill },
   roundNow: { backgroundColor: c.accentLight },
@@ -353,10 +354,10 @@ const useStyles = createStyles((c) => ({
   controls: { alignSelf: 'stretch' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   chips: { gap: Spacing.sm },
-  note: { flexDirection: 'row', gap: 6, alignItems: 'flex-start' },
-  streak: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: Spacing.sm, paddingVertical: 4, borderRadius: Radius.pill, backgroundColor: c.accentSoft },
+  note: { flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' },
+  streak: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: Spacing.sm, paddingVertical: space.xs, borderRadius: Radius.pill, backgroundColor: c.accentSoft },
   week: { flexDirection: 'row', gap: Spacing.sm, height: 96 },
-  bar: { flex: 1, alignItems: 'center', gap: 4 },
+  bar: { flex: 1, alignItems: 'center', gap: space.xs },
   barTrack: { flex: 1, width: '100%', justifyContent: 'flex-end', borderRadius: Radius.sm, backgroundColor: c.surfaceRaised, overflow: 'hidden' },
   barFill: { width: '100%', borderRadius: Radius.sm },
   barShort: { opacity: 0.55 },

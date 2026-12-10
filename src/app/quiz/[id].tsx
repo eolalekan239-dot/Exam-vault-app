@@ -19,6 +19,7 @@ import { haptic } from '@/utils/haptics';
 import { openPortal } from '@/utils/portal';
 import { CODE_PRICE_NAIRA, CODE_USES, Website } from '@/utils/website';
 import { createStyles, useColors, useMotion } from '@/theme';
+import { size, type as t } from '@/theme/tokens';
 
 function shuffled(n: number) {
   const order = Array.from({ length: n }, (_, i) => i);
@@ -185,7 +186,7 @@ export default function QuizScreen() {
             }
           />
         }
-        contentStyle={{ paddingBottom: 110 + insets.bottom }}>
+        contentStyle={{ paddingBottom: size.dockClearance + insets.bottom }}>
         <ProgressBar value={(step + (submitted ? 1 : 0)) / items.length} />
         <Animated.View key={step} entering={stepEntering(level)} exiting={stepExiting(level)} style={styles.question}>
           <AppText variant="caption" color={colors.textMuted}>
@@ -236,7 +237,7 @@ export default function QuizScreen() {
 const useStyles = createStyles((c) => ({
   flex: { flex: 1, backgroundColor: c.background },
   question: { gap: Spacing.md },
-  questionText: { lineHeight: 26 },
+  questionText: { lineHeight: t.question.lineHeight },
   options: { gap: Spacing.sm },
   good: { borderColor: c.success },
   bad: { borderColor: c.borderStrong },

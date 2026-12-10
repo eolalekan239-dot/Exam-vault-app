@@ -18,7 +18,7 @@ import { deleteRecording, keepRecording, MAX_NOTE_SECONDS, recordingOnPhone, tra
 import { makeId, useStore } from '@/store/app-store';
 import type { Note } from '@/store/types';
 import { createStyles, useColors, useScheme } from '@/theme';
-import { type } from '@/theme/tokens';
+import { space, type } from '@/theme/tokens';
 import { IconButton } from '@/ui/button';
 import { ThinkingIndicator } from '@/ui/glow-mark';
 import { confirmAction } from '@/utils/confirm';
@@ -444,9 +444,9 @@ const useStyles = createStyles((c) => ({
   writeButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: space.sm,
     paddingHorizontal: Spacing.md,
-    paddingVertical: 8,
+    paddingVertical: space.sm,
     borderRadius: Radius.pill,
     backgroundColor: c.accentSoft,
   },
@@ -462,17 +462,17 @@ const useStyles = createStyles((c) => ({
   },
   smallButton: {
     paddingHorizontal: Spacing.md,
-    paddingVertical: 6,
+    paddingVertical: space.sm,
     borderRadius: Radius.pill,
     borderWidth: 1,
     borderColor: c.borderStrong,
     backgroundColor: c.surface,
   },
-  body: { flex: 1, ...type.body, fontSize: 16, lineHeight: 24, color: c.text, paddingTop: Spacing.sm, paddingBottom: Spacing.lg },
+  body: { flex: 1, ...type.reading, color: c.text, paddingTop: Spacing.sm, paddingBottom: Spacing.lg },
   toolbar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
+    gap: space.xxs,
     marginHorizontal: -Spacing.sm,
     paddingTop: Spacing.xs,
     borderTopWidth: StyleSheet.hairlineWidth,

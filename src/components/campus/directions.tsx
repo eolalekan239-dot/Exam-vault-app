@@ -293,8 +293,8 @@ const styles = StyleSheet.create({
     borderColor: color.border,
   },
   arrived: { backgroundColor: alpha(color.success, 0.12), borderColor: alpha(color.success, 0.3) },
-  stat: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, minWidth: 0 },
-  statTop: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 26 },
+  stat: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.xxs, minWidth: 0 },
+  statTop: { flexDirection: 'row', alignItems: 'center', gap: space.xs, minHeight: 26 },
   statDivider: { width: StyleSheet.hairlineWidth, alignSelf: 'stretch', backgroundColor: color.borderStrong },
   arrow: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: color.primary },
   bar: {

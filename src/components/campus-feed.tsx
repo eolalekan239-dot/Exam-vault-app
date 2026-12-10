@@ -13,7 +13,7 @@ import { block } from '@/services/social/moderation';
 import { deletePost } from '@/services/social/posts';
 import { TOPICS, type FeedPost, type ReportTarget, type Topic } from '@/services/social/types';
 import { useSocial } from '@/store/social-store';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, type as t } from '@/theme/tokens';
 import { Button } from '@/ui/button';
 import { Chip, ChipBar, type ChipBarItem } from '@/ui/chip';
 import { PressableScale } from '@/ui/pressable-scale';
@@ -218,7 +218,7 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     alignItems: 'center',
-    gap: 6,
+    gap: space.sm,
     paddingVertical: space.md,
     borderRadius: radius.card,
     backgroundColor: color.card,
@@ -231,7 +231,7 @@ const styles = StyleSheet.create({
     right: -13,
     minWidth: 18,
     height: 18,
-    paddingHorizontal: 4,
+    paddingHorizontal: space.xs,
     borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
@@ -239,7 +239,7 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: color.card,
   },
-  doorBadgeText: { fontSize: 10, lineHeight: 12, fontWeight: '700' },
+  doorBadgeText: t.badge,
   filters: { gap: space.md },
   countRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   end: { textAlign: 'center' },

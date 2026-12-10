@@ -32,6 +32,7 @@ import type { SavedLinks } from '@/utils/portalResolver';
 import { searchSchools } from '@/utils/schoolSearch';
 import { SUPPORT_EMAIL, Website } from '@/utils/website';
 import { createStyles, SchemeProvider, useColors } from '@/theme';
+import { color, space } from '@/theme/tokens';
 
 /** What the directory list shows, top to bottom. The search box is the first item and sticks to the top. */
 type Item =
@@ -438,7 +439,7 @@ function DataSaverRow({ value, onChange }: { value: boolean; onChange: (value: b
           onChange(next);
         }}
         trackColor={{ true: colors.accentFill, false: colors.surfaceRaised }}
-        thumbColor="#FFFFFF"
+        thumbColor={color.white}
         accessibilityLabel="Data saver"
       />
     </View>
@@ -450,13 +451,13 @@ const useStyles = createStyles((c) => ({
   shrink: { flexShrink: 1 },
   content: { width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
   header: { gap: Spacing.lg, paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm, paddingBottom: Spacing.sm },
-  title: { gap: 4 },
+  title: { gap: space.xs },
   stack: { gap: Spacing.sm },
-  directoryTitle: { gap: 2, marginTop: Spacing.xs },
+  directoryTitle: { gap: space.xxs, marginTop: Spacing.xs },
   schoolCard: { gap: Spacing.md },
   schoolHead: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.md },
-  change: { paddingVertical: 2 },
-  schoolMeta: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: -Spacing.xs },
+  change: { paddingVertical: space.xxs },
+  schoolMeta: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: -Spacing.xs },
   pick: { gap: Spacing.sm, alignItems: 'flex-start' },
   saverRow: {
     flexDirection: 'row',
@@ -488,7 +489,7 @@ const useStyles = createStyles((c) => ({
   },
   chips: { gap: Spacing.sm },
   cell: { paddingHorizontal: Spacing.lg, paddingBottom: Spacing.sm },
-  empty: { gap: 4, paddingVertical: Spacing.md },
+  empty: { gap: space.xs, paddingVertical: Spacing.md },
   footer: { gap: Spacing.md, paddingHorizontal: Spacing.lg, paddingTop: Spacing.md },
   sources: { textAlign: 'center', paddingHorizontal: Spacing.md },
   topWrap: { position: 'absolute', right: Spacing.lg },

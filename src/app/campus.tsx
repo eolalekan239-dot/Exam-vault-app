@@ -966,6 +966,8 @@ function EmptyCampus({ short, onAdd, onImport }: { short: string; onAdd: (preset
   );
 }
 
+const CROSS = 48;
+
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { textAlign: 'center' },
@@ -982,7 +984,7 @@ const styles = StyleSheet.create({
   exit: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: space.sm,
     height: 52,
     paddingHorizontal: space.lg,
     borderRadius: radius.button + 2,
@@ -990,7 +992,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: color.borderStrong,
   },
-  cross: { position: 'absolute', top: '50%', left: '50%', width: 48, height: 48, marginLeft: -24, marginTop: -24, alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' },
+  cross: { position: 'absolute', top: '50%', left: '50%', width: CROSS, height: CROSS, marginLeft: -CROSS / 2, marginTop: -CROSS / 2, alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' },
   crossH: { position: 'absolute', width: 48, height: 3, borderRadius: 2, backgroundColor: color.primary, boxShadow: `0 0 2px ${alpha(color.black, 0.6)}` },
   crossV: { position: 'absolute', width: 3, height: 48, borderRadius: 2, backgroundColor: color.primary, boxShadow: `0 0 2px ${alpha(color.black, 0.6)}` },
   crossDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: color.white, borderWidth: 2, borderColor: color.primary },

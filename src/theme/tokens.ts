@@ -7,7 +7,7 @@
  * never from drop shadows. `primary` is for filled surfaces (always with white text); `accent`
  * is for text links, focus rings, glow and active icons, because blue text on `bg` fails AA.
  */
-import type { TextStyle } from 'react-native';
+import { Platform, type TextStyle } from 'react-native';
 
 export const color = {
   /** App canvas. */
@@ -102,9 +102,31 @@ export const type = {
   body: { fontSize: 15, lineHeight: 22, fontWeight: '400' },
   label: { fontSize: 13, lineHeight: 18, fontWeight: '600' },
   caption: { fontSize: 12, lineHeight: 16, fontWeight: '400' },
+  /** Tab bar labels, stamps and tiny tags. */
+  micro: { fontSize: 11, lineHeight: 14, fontWeight: '600' },
+  /** Numbers in count bubbles and on thumbnails. */
+  badge: { fontSize: 10, lineHeight: 12, fontWeight: '700' },
+  /** Formulas and code, set in the monospace font. */
+  code: { fontSize: 13, lineHeight: 19, fontWeight: '400' },
+  /** Long text a student reads or writes: notes, articles. 16 pt also stops iOS zooming into a field. */
+  reading: { fontSize: 16, lineHeight: 24, fontWeight: '400' },
+  /** A CBT or quiz question: headline size with roomier lines, since questions run long. */
+  question: { fontSize: 18, lineHeight: 26, fontWeight: '600' },
+  /** The big running clock on the reading timer. */
+  timer: { fontSize: 46, lineHeight: 54, fontWeight: '700' },
+  /** The "SchoolVault" name in the header, and its size on the narrowest phones. */
+  wordmark: { fontSize: 20, lineHeight: 26, fontWeight: '600', letterSpacing: 0.2 },
+  wordmarkCompact: { fontSize: 17, lineHeight: 22, fontWeight: '600', letterSpacing: 0.2 },
 } as const satisfies Record<string, TextStyle>;
 
 export const tabular: TextStyle = { fontVariant: ['tabular-nums'] };
+
+/**
+ * Hides the browser's own focus ring on a text field, on the web only: Chrome draws it in the
+ * `auto` style, which ignores `outlineWidth: 0`. Fields show focus with their accent border instead.
+ */
+export const noFocusRing: TextStyle =
+  Platform.OS === 'web' ? ({ outlineStyle: 'none', outlineWidth: 0 } as unknown as TextStyle) : { outlineWidth: 0 };
 
 /** 4-point spacing scale. Screens use a 20 pt gutter. */
 export const space = {
@@ -140,6 +162,12 @@ export const size = {
   iconButton: 44,
   fab: 56,
   tabBar: 64,
+  /** A profile's big avatar. */
+  avatarLarge: 96,
+  /** The height of a photo or video preview inside a card. */
+  mediaPreview: 160,
+  /** Room a scrolling screen leaves at the bottom for a docked action bar above it. */
+  dockClearance: 120,
   maxContent: 720,
 } as const;
 

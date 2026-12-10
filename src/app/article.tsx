@@ -4,7 +4,7 @@ import { Share, View } from 'react-native';
 
 import { AskAiInline } from '@/components/ai';
 import { Icon } from '@/components/icon';
-import { Reveal, VaultLoader } from '@/components/motion';
+import { Reveal } from '@/components/motion';
 import { newsDate } from '@/components/news';
 import { RemoteImage } from '@/components/remote-image';
 import { Screen, StackHeader } from '@/components/screen';
@@ -17,6 +17,8 @@ import { loadArticle, markRead, readNewsCache, type ArticleBlock, type NewsItem 
 import { useStore } from '@/store/app-store';
 import { createStyles, useColors } from '@/theme';
 import { hostOf, openPortal } from '@/utils/portal';
+import { PageSkeleton } from '@/ui/skeleton';
+import { space, type as t } from '@/theme/tokens';
 
 type State = { key: string; item: NewsItem | null; done: boolean };
 
@@ -69,9 +71,7 @@ export default function ArticleScreen() {
         />
       }>
       {!mine ? (
-        <View style={styles.loader}>
-          <VaultLoader label="Opening story…" />
-        </View>
+        <PageSkeleton shape="article" label="Opening story…" />
       ) : !item ? (
         <EmptyState icon="news" title="This story isn't saved anymore" body="Go back and pull down on School news to load the latest stories." />
       ) : (
@@ -111,9 +111,7 @@ export default function ArticleScreen() {
               </AppText>
             </Reveal>
           ) : (
-            <View style={styles.loader}>
-              <VaultLoader label="Loading the full story…" />
-            </View>
+            <PageSkeleton shape="text" label="Loading the full story…" />
           )}
           {focus ? <AskAiInline label="Summarise with SchoolVault AI" prompt="Summarise this story in a few points, and tell me what it means for me." focus={focus} /> : null}
           <GhostButton label={`Open on ${hostOf(item.link)}`} icon="globe" onPress={() => openPortal(item.link, school?.acronym)} />
@@ -171,12 +169,11 @@ function Block({ block, dataSaver }: { block: ArticleBlock; dataSaver: boolean }
 
 const useStyles = createStyles((c) => ({
   flex: { flex: 1 },
-  loader: { alignItems: 'center', paddingVertical: Spacing.xxl },
   head: { gap: Spacing.sm },
   body: { gap: Spacing.md },
-  paragraph: { lineHeight: 24 },
+  paragraph: { lineHeight: t.reading.lineHeight },
   blockHeading: { marginTop: Spacing.sm },
   bullet: { flexDirection: 'row', gap: Spacing.sm, paddingLeft: Spacing.xs },
   quote: { borderLeftWidth: 3, borderLeftColor: c.accentFill, paddingLeft: Spacing.md },
-  note: { flexDirection: 'row', gap: 6, alignItems: 'flex-start' },
+  note: { flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' },
 }));

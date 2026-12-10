@@ -401,15 +401,15 @@ const styles = StyleSheet.create({
   leave: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: space.sm,
     minHeight: size.touch - 8,
     paddingHorizontal: space.lg,
     marginRight: space.sm,
     borderRadius: radius.pill,
     backgroundColor: alpha(color.warning, 0.14),
   },
-  titleBlock: { paddingHorizontal: space.gutter, gap: 2, paddingBottom: space.sm },
-  kicker: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  titleBlock: { paddingHorizontal: space.gutter, gap: space.xxs, paddingBottom: space.sm },
+  kicker: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   details: { paddingHorizontal: space.gutter, gap: space.md, paddingBottom: space.md },
   pinned: {
     flexDirection: 'row',
@@ -422,7 +422,7 @@ const styles = StyleSheet.create({
     borderColor: color.border,
   },
   people: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
-  person: { width: 56, alignItems: 'center', gap: 4 },
+  person: { width: 56, alignItems: 'center', gap: space.xs },
   personName: { maxWidth: 56 },
   banner: { paddingHorizontal: space.gutter, paddingBottom: space.sm },
   dock: {
@@ -446,5 +446,5 @@ const styles = StyleSheet.create({
     borderColor: color.border,
   },
   sayHi: { paddingHorizontal: space.md, minHeight: 32, justifyContent: 'center', borderRadius: radius.pill, backgroundColor: color.primary },
-  linkRow: { gap: 4 },
+  linkRow: { gap: space.xs },
 });

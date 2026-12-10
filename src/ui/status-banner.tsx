@@ -91,7 +91,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: space.sm,
     paddingHorizontal: space.lg,
-    paddingVertical: space.sm + 2,
+    paddingVertical: space.sm + space.xxs,
     borderRadius: radius.button,
     borderWidth: 1,
   },

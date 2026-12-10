@@ -20,6 +20,7 @@ import { extractTags, formatBytes, normalizeLink, normalizeTag } from '@/service
 import { useSocial } from '@/store/social-store';
 import { createStyles, useColors } from '@/theme';
 import { haptic } from '@/utils/haptics';
+import { alpha, color, space } from '@/theme/tokens';
 
 /** Share a post with your school or every school: text, tags, a link, one photo and one small file. */
 export default function ComposeScreen() {
@@ -190,7 +191,7 @@ function Composer() {
           <View>
             <Image source={{ uri: photo.uri }} style={[styles.preview, { aspectRatio: Math.max(0.75, Math.min(1.9, photo.width / photo.height || 1.33)) }]} contentFit="cover" />
             <PressableScale onPress={() => setPhoto(null)} disabled={busy} accessibilityLabel="Remove photo" style={styles.remove}>
-              <Icon name="close" size={16} color="#FFFFFF" />
+              <Icon name="close" size={16} color={color.white} />
             </PressableScale>
             <AppText variant="small" style={styles.previewNote}>
               {photo.width}×{photo.height} · shrunk on your phone before uploading
@@ -247,7 +248,7 @@ const useStyles = createStyles((c) => ({
   body: { minHeight: 130, textAlignVertical: 'top' },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   preview: { width: '100%', borderRadius: Radius.md, backgroundColor: c.surfaceRaised },
-  previewNote: { marginTop: 6 },
+  previewNote: { marginTop: space.sm },
   remove: {
     position: 'absolute',
     top: Spacing.sm,
@@ -257,7 +258,7 @@ const useStyles = createStyles((c) => ({
     borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(5,11,23,0.7)',
+    backgroundColor: alpha(color.bg, 0.7),
   },
   fileRow: {
     flexDirection: 'row',

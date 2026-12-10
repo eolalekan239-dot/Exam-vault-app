@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 
 import { AiKeyCard } from '@/components/ai-setup';
 import { Icon } from '@/components/icon';
@@ -17,6 +17,7 @@ import { modelLabel, PROVIDER_IDS, PROVIDERS, type ModelOption, type ProviderId 
 import { updateAiSettings, useAiConfig } from '@/services/ai/settings';
 import { createStyles, useColors } from '@/theme';
 import { haptic } from '@/utils/haptics';
+import { SkeletonList } from '@/ui/skeleton';
 
 /**
  * AI settings: which service SchoolVault AI answers with (Google Gemini's free tier or
@@ -131,10 +132,7 @@ export default function AiSettingsScreen() {
           </AppText>
         ) : null}
         {loadingModels ? (
-          <View style={styles.loading}>
-            <ActivityIndicator color={colors.accent} />
-            <AppText variant="small">Loading models…</AppText>
-          </View>
+          <SkeletonList count={3} />
         ) : all?.provider === provider ? (
           <GhostButton label="Show the suggested models" icon="filter" onPress={() => setAll(null)} />
         ) : (
@@ -180,5 +178,4 @@ const useStyles = createStyles((c) => ({
   providerHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   model: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, padding: Spacing.sm, borderRadius: Radius.md },
   modelOn: { backgroundColor: c.accentSoft },
-  loading: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
 }));

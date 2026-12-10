@@ -142,7 +142,7 @@ const styles = StyleSheet.create({
   },
   cardMine: { borderColor: color.primary },
   text: { flex: 1, gap: space.xs },
-  kicker: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  kicker: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   live: { marginLeft: 'auto' },
   emptyFaces: { width: 68, height: 68, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: color.cardHigh },
 });

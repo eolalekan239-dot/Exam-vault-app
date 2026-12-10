@@ -31,6 +31,8 @@ import {
   MetaRow,
   MetricGrid,
   OtpInput,
+  PageSkeleton,
+  type PageSkeletonShape,
   PromoCard,
   SearchBar,
   SegmentedPills,
@@ -76,6 +78,7 @@ export default function UiGallery() {
   const [kind, setKind] = useState<'note' | 'task' | 'ask'>('note');
   const [running, setRunning] = useState(true);
   const [playing, setPlaying] = useState(false);
+  const [skeleton, setSkeleton] = useState<PageSkeletonShape>('rows');
   const [checks, setChecks] = useState([
     { id: 'a', label: 'Read chapter 4', done: true },
     { id: 'b', label: 'Do 20 practice questions', done: false },
@@ -242,6 +245,22 @@ export default function UiGallery() {
         </View>
         <SkeletonRow />
         <SkeletonCard media />
+        <SegmentedPills
+          value={skeleton}
+          onChange={setSkeleton}
+          accessibilityLabel="Page skeleton shape"
+          options={[
+            { value: 'rows', label: 'Rows' },
+            { value: 'cards', label: 'Cards' },
+            { value: 'article', label: 'Story' },
+            { value: 'text', label: 'Text' },
+            { value: 'profile', label: 'Profile' },
+            { value: 'post', label: 'Post' },
+          ]}
+        />
+        <View style={styles.skeletonFrame}>
+          <PageSkeleton shape={skeleton} label="Loading example" />
+        </View>
       </Section>
 
       <Section title="Sheets">
@@ -275,4 +294,5 @@ const styles = StyleSheet.create({
   section: { gap: space.md, paddingBottom: space.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.border },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
   center: { alignItems: 'center', gap: space.lg },
+  skeletonFrame: { height: 420, overflow: 'hidden' },
 });

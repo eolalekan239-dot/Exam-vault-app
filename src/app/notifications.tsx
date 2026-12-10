@@ -17,6 +17,7 @@ import type { NotificationPrefs } from '@/store/types';
 import { createStyles, useColors } from '@/theme';
 import { haptic } from '@/utils/haptics';
 import { formatTime } from '@/utils/time';
+import { color } from '@/theme/tokens';
 
 const LEADS = [0, 5, 10, 15, 30, 60];
 const STUDY_TIMES = ['06:00', '07:00', '16:00', '18:00', '19:00', '20:00', '21:00', '22:00'];
@@ -200,7 +201,7 @@ function SwitchRow({ icon, title, body, value, onChange }: { icon: IconName; tit
         value={value}
         onValueChange={onChange}
         trackColor={{ true: colors.accentFill, false: colors.surfaceRaised }}
-        thumbColor="#FFFFFF"
+        thumbColor={color.white}
         accessibilityLabel={title}
       />
     </View>

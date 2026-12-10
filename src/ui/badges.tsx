@@ -79,7 +79,7 @@ const styles = StyleSheet.create({
   trust: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: space.sm,
     height: 30,
     paddingHorizontal: space.md,
     borderRadius: radius.pill,
@@ -89,9 +89,9 @@ const styles = StyleSheet.create({
   status: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: space.xs,
     paddingHorizontal: space.sm,
-    paddingVertical: 3,
+    paddingVertical: space.xxs,
     borderRadius: radius.pill,
     alignSelf: 'flex-start',
   },
