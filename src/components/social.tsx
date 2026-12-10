@@ -128,6 +128,17 @@ export function SocialGate({ children, needProfile = true, intro }: { children: 
       />
     );
   }
+  if (social.server === 'not_ready') {
+    return (
+      <GateCard
+        icon="clock"
+        title="Campus social is almost ready"
+        body="The campus server is still being set up. Your courses, CBT practice, notes and ExamVault AI work as usual. Check back soon."
+        action="Check again"
+        onAction={social.recheckServer}
+      />
+    );
+  }
   if (!social.ready) return <VaultLoader label="Checking your account…" />;
   if (!social.userId) {
     return (

@@ -1,10 +1,11 @@
 /**
- * Electric blue and white edge lightning: a glow that brightens and dims in a smooth, endless
- * loop around a frame, with two white-hot sparks sweeping along its edges.
+ * Electric blue and white edge lightning: light from behind a frame that spills out around its
+ * edge, white-hot right at the edge and saturated blue beyond. It brightens and dims in a smooth,
+ * endless loop, with two white-hot sparks sweeping along the edge.
  *
  * It marks moments, not furniture: ExamVault AI while it works, a study tool that is
  * generating, an upload in progress, one featured card. Keep it off list rows and form fields.
- * (The opening screen has its own light: the EXV logo's rainbow glow, see ExvLogo.)
+ * (The opening screen has its own light, the same blue and white behind the EXV logo; see ExvLogo.)
  *
  * Motion follows the phone (see `useMotion`):
  * - full: breathing glow, sweeping sparks and a soft shimmer.
@@ -52,7 +53,7 @@ export type EdgeLightningProps = {
   contentStyle?: StyleProp<ViewStyle>;
 };
 
-/** "#38B6FF" with an alpha, as rgba(), so gradients fade to see-through blue rather than grey. */
+/** "#1E9BFF" with an alpha, as rgba(), so gradients fade to see-through blue rather than grey. */
 function withAlpha(hex: string, alpha: number) {
   const n = parseInt(hex.replace('#', '').slice(0, 6), 16);
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
@@ -152,7 +153,12 @@ export function EdgeLightningFrame({
     <View style={style} onLayout={onLayout}>
       <Animated.View
         pointerEvents="none"
-        style={[StyleSheet.absoluteFill, { borderRadius: radius, boxShadow: `0px 0px 22px 3px ${blue}` }, glow]}
+        style={[
+          StyleSheet.absoluteFill,
+          // White-hot where the light leaves the edge, then saturated blue further out.
+          { borderRadius: radius, boxShadow: `0px 0px 5px 1px ${withAlpha(colors.electricLight, 0.9)}, 0px 0px 22px 3px ${blue}` },
+          glow,
+        ]}
       />
       <Animated.View
         pointerEvents="none"

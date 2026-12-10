@@ -1,15 +1,36 @@
 /**
- * Campus social settings, read from public EXPO_PUBLIC_ variables (see .env.example).
+ * Campus social settings.
  *
- * Expo writes EXPO_PUBLIC_ variables into the app when it's bundled, so each one has to be
- * read as `process.env.EXPO_PUBLIC_NAME`, spelled out. They are public by design: anyone can
- * read them from the app, and row level security is what protects the data. A secret key
- * would give every reader full access, so a key that looks like one (service_role or
- * sb_secret_) is refused and campus social stays off.
+ * The app connects to the ExamVault campus server below. Both values are public by design:
+ * Supabase says a publishable key is safe in apps and source code, because it reaches only
+ * what row level security allows (https://supabase.com/docs/guides/api/api-keys). Builds and
+ * updates therefore need no settings to connect.
+ *
+ * EXPO_PUBLIC_SUPABASE_URL with EXPO_PUBLIC_SUPABASE_ANON_KEY (see .env.example) point a build
+ * at another Supabase project, such as a test copy. Expo writes EXPO_PUBLIC_ variables into
+ * the app when it's bundled, so each is read as `process.env.EXPO_PUBLIC_NAME`, spelled out.
+ * A secret key would give every reader full access, so a key that looks like one
+ * (service_role or sb_secret_) is refused and campus social stays off.
  */
-const rawUrl = (process.env.EXPO_PUBLIC_SUPABASE_URL ?? '').trim().replace(/\/+$/, '');
+const CAMPUS_SERVER = {
+  url: 'https://awfcawylfjctjnlclpzh.supabase.co',
+  publishableKey: 'sb_publishable_YBib72nVUG0hV81xkbN3Wg_jMYKWd1C',
+};
+
+/** The project URL alone: no trailing slash, and no /rest/v1 if one was pasted with it. */
+export function cleanSupabaseUrl(url: string) {
+  return url
+    .trim()
+    .replace(/\/+$/, '')
+    .replace(/\/rest\/v1$/i, '');
+}
+
+const envUrl = cleanSupabaseUrl(process.env.EXPO_PUBLIC_SUPABASE_URL ?? '');
 // The anon key, or the newer "publishable" key that `eas integrations:supabase:connect` writes.
-const rawKey = (process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY || '').trim();
+const envKey = (process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY || '').trim();
+// A URL in the settings switches to that project, with its own key (never this server's key).
+const rawUrl = envUrl || CAMPUS_SERVER.url;
+const rawKey = envUrl ? envKey : envKey || CAMPUS_SERVER.publishableKey;
 
 /** The role a Supabase JWT key was made for ("anon", "service_role"), if it is one. */
 export function jwtRole(token: string): string | undefined {

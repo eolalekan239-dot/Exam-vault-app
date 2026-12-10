@@ -2,8 +2,11 @@
 
 Campus social (accounts, profiles, the inter-school feed, comments, likes, reports and blocks,
 room chat, the link directory and in-app notifications) runs on **Supabase**. Feed photos go to
-**Cloudinary**. Until the two Supabase variables below are set, campus social stays switched off
-and the rest of the app works as before.
+**Cloudinary**. The app is already connected to the ExamVault Supabase project
+(`https://awfcawylfjctjnlclpzh.supabase.co`): its URL and publishable key are built in
+(`src/services/social/config.ts`), so every build and every Expo Go update connects without any
+settings. Until the SQL below has been run, the app shows "Campus social is almost ready" and
+the rest of the app works as before.
 
 | What | Where it lives |
 | --- | --- |
@@ -20,7 +23,8 @@ secret key (`sb_secret_…`), the `service_role` key, the database password or a
 secret in the app, in `.env`, or in an `EXPO_PUBLIC_` variable. If the app is given a Supabase
 secret key, it refuses it and keeps campus social off.
 
-Steps 1 to 6 are one-time. They take about 30 minutes.
+Steps 1 to 6 are one-time. They take about 30 minutes. The ExamVault project already exists,
+so start at step 2.
 
 ---
 
@@ -37,10 +41,12 @@ The whole schema is in one file: [`supabase/migrations/20261209120000_campus_soc
 It creates the tables, row level security policies, triggers, the `campus-files` Storage bucket
 with its policies, the Realtime publication and seven starter chat rooms.
 
-1. On GitHub, open that file, select **Raw**, select all the text and copy it.
+1. Open the raw file: <https://raw.githubusercontent.com/eolalekan239-dot/Exam-vault-app/main/supabase/migrations/20261209120000_campus_social.sql>
+   (or open the file on GitHub and select **Raw**), select all the text and copy it.
 2. In the Supabase dashboard, open **SQL Editor** and start a new query.
 3. Paste the whole file and select **Run**. If the editor warns about destructive operations,
-   choose to run it anyway: the file only drops and recreates its own policies and triggers.
+   choose to run it anyway. The file drops and recreates only its own policies and triggers,
+   and deletes no table (see "Tables from an older setup" below).
 4. It should end with "Success. No rows returned". To check:
    - **Table Editor** lists `profiles`, `posts`, `post_likes`, `post_comments`, `reports`,
      `blocks`, `chat_rooms` (with 7 rooms), `chat_messages`, `link_directory`, `notifications`
@@ -50,6 +56,14 @@ with its policies, the Realtime publication and seven starter chat rooms.
 
 The file is safe to run again. When a later migration file is added to `supabase/migrations/`,
 run only the new file, the same way.
+
+**Tables from an older setup.** If the project already has a table with one of these names
+that came from another setup (in the ExamVault project: `profiles`, `posts` and `chat_messages`,
+with columns such as `full_name`, `content` and `message`), the file renames it instead of
+deleting it, for example to `profiles_old_20261210_0915`, rows included. It also removes a
+trigger on `auth.users` that copies new sign-ups into `profiles`, because the app creates each
+profile itself and that trigger would make sign-ups fail. The **Results** panel lists what was
+renamed or removed. Delete the `_old_` tables in the Table Editor once you no longer need them.
 
 ## 3. Set up sign-in emails
 
@@ -106,45 +120,47 @@ Save each template.
 - Optional: in the Email provider's settings, set the minimum password length to 8, to match the
   app.
 
-## 4. Add the keys to the app
+## 4. The keys: already in the app
 
-Open your project's **Connect** dialog (top of the dashboard), or **Project Settings → API Keys**.
-You need two values:
+The app has the ExamVault project's two public values built in (`src/services/social/config.ts`),
+so there is nothing to set for Expo Go, `eas update` or new builds:
+
+| Value | Built in |
+| --- | --- |
+| Project URL | `https://awfcawylfjctjnlclpzh.supabase.co` (no `/rest/v1`) |
+| Publishable key | `sb_publishable_YBib72nVUG0hV81xkbN3Wg_jMYKWd1C` |
+
+Supabase describes publishable keys as safe to expose in web pages, mobile apps, GitHub Actions
+and source code: they reach only what row level security allows
+([API keys](https://supabase.com/docs/guides/api/api-keys)). The secret key (`sb_secret_…`) and the
+`service_role` key never go in the app.
+
+### 4a. Pointing a build at another project (optional)
+
+To use a different Supabase project, for example a test copy, set both of these. They replace the
+built-in values, and a URL set this way is never paired with the built-in key:
 
 | Variable | Value |
 | --- | --- |
-| `EXPO_PUBLIC_SUPABASE_URL` | The project URL, like `https://abcdefghijklmnop.supabase.co` |
-| `EXPO_PUBLIC_SUPABASE_ANON_KEY` | The **publishable** key (`sb_publishable_…`). The legacy `anon` key (a long `eyJ…` key) also works, but Supabase plans to turn legacy keys off in early 2027. |
+| `EXPO_PUBLIC_SUPABASE_URL` | That project's URL, like `https://abcdefghijklmnop.supabase.co`. A pasted `/rest/v1/` is removed. |
+| `EXPO_PUBLIC_SUPABASE_ANON_KEY` | That project's publishable key (`sb_publishable_…`). The legacy `anon` key (a long `eyJ…` key) also works, but Supabase plans to turn legacy keys off in early 2027. |
 
-### 4a. For Expo Go (the GitHub Action that publishes `main`)
+- **For Expo Go (the GitHub Action that publishes `main`):** the workflow
+  `.github/workflows/eas-update.yml` builds each update with the variables in the EAS **preview**
+  environment. On expo.dev, open **exam-vault-app → Environment variables**
+  ([direct link](https://expo.dev/accounts/ejayleycons-team/projects/exam-vault-app/environment-variables)),
+  choose **Add Variables**, tick **preview** and choose **Plain text** visibility (`eas update`
+  can't read secret variables). Then publish again: push to `main`, or open GitHub **Actions →
+  EAS Update (main) → Run workflow**. With EAS CLI instead (`npx eas-cli@latest login` first):
 
-The workflow `.github/workflows/eas-update.yml` builds each update with the variables saved in
-the EAS **preview** environment, so the values go there, not in GitHub:
+  ```sh
+  npx eas-cli@latest env:set --name EXPO_PUBLIC_SUPABASE_URL --value https://YOUR-REF.supabase.co --environment preview --visibility plaintext
+  npx eas-cli@latest env:set --name EXPO_PUBLIC_SUPABASE_ANON_KEY --value sb_publishable_YOUR_KEY --environment preview --visibility plaintext
+  ```
 
-1. On expo.dev, open the project **exam-vault-app → Environment variables**
-   ([direct link](https://expo.dev/accounts/ejayleycons-team/projects/exam-vault-app/environment-variables))
-   and choose **Add Variables**.
-2. Add `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` with their values. Tick the
-   **preview** environment (development and production too, for later builds), and choose
-   **Plain text** visibility. Don't choose **Secret**: `eas update` can't read secret variables,
-   and these values are public anyway.
-3. Publish again: push to `main`, or open GitHub **Actions → EAS Update (main) → Run workflow**.
-
-The values are built into each update, so an update published before you added them still has
-campus social switched off.
-
-With EAS CLI instead of the website (`npx eas-cli@latest login` first):
-
-```sh
-npx eas-cli@latest env:set --name EXPO_PUBLIC_SUPABASE_URL --value https://YOUR-REF.supabase.co --environment preview --visibility plaintext
-npx eas-cli@latest env:set --name EXPO_PUBLIC_SUPABASE_ANON_KEY --value sb_publishable_YOUR_KEY --environment preview --visibility plaintext
-npx eas-cli@latest env:list --environment preview
-```
-
-### 4b. For local development
-
-Copy `.env.example` to `.env`, fill in the two values, then restart `npx expo start`. `.env` is
-git-ignored. Never commit it.
+  Delete both variables to go back to the built-in project.
+- **For local development:** copy `.env.example` to `.env`, fill in the two values, then restart
+  `npx expo start`. `.env` is git-ignored. Never commit it.
 
 ## 5. Create the Cloudinary preset for feed photos
 
@@ -153,8 +169,11 @@ The app uploads feed photos (compressed on the phone to at most 1600 px, as JPEG
 `folder=campus_social`, and stores only the returned `secure_url` with `media_type: 'image'`.
 It needs an **unsigned** preset with that name:
 
-1. Sign in to the [Cloudinary Console](https://console.cloudinary.com) with the account whose
-   cloud name is `uplyffq`.
+1. Sign in to the [Cloudinary Console](https://console.cloudinary.com) and check the **Cloud
+   name** on the dashboard. The app uses `uplyffq`. If yours is different, the app must use
+   yours: set `EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME` in the EAS preview environment (as in step 4a)
+   or change the default in `src/services/social/config.ts`. Cloudinary answers "Unknown API
+   key" for a cloud name it doesn't know, and the app then says photo posts aren't switched on.
 2. Open **Settings → Upload → Upload presets** ([direct link](https://console.cloudinary.com/app/settings/upload/presets))
    and choose **Add Upload Preset**.
 3. Set:
@@ -249,11 +268,12 @@ With two test accounts (on two phones, or one after the other):
 
 | What you see | What to do |
 | --- | --- |
-| "Campus social is coming" | The Supabase variables aren't in the EAS preview environment, or the update was published before you added them. Add them (step 4a) and publish again. |
+| "Campus social is almost ready" | The SQL hasn't been run yet, or it stopped with an error. Run the whole file (step 2) and check it ends with "Success". Then tap **Check again**. |
+| "Campus social is coming" | This build has no Supabase settings: an `EXPO_PUBLIC_SUPABASE_URL` was set without its key (step 4a). Set both, or delete both to use the built-in project. |
 | "This build was given a secret Supabase key" | Replace the key with the publishable (or anon) key, then publish again. |
 | Sign-up or **Forgot password?** says "The email couldn't be sent" | Supabase's built-in email only reaches your team (the project's Auth logs say "Email address not authorized"). Set up custom SMTP (step 3a). |
 | "Too many tries" | The email rate limit was reached. Raise it under **Authentication → Rate Limits** (custom SMTP needed). |
 | The email has no code | Add `{{ .Token }}` to the templates (step 3b). |
-| "Photo uploads aren't set up yet" | The `exam-vault` preset is missing, or isn't unsigned (step 5). |
+| "Photo posts aren't switched on yet" (with **Post without the photo**) | Cloudinary doesn't know the cloud name, or the `exam-vault` preset is missing or isn't unsigned (step 5). |
 | Room chat or the badge don't update live | Check **Database → Publications → supabase_realtime** includes `chat_messages` and `notifications`. Run the SQL again if not. |
 | "permission denied" or "violates row-level security policy" | The SQL didn't finish. Run the whole file again and check it ends with "Success". |

@@ -45,6 +45,10 @@ export function requireSupabase(): SupabaseClient {
 
 export type SocialErrorKind =
   | 'not_configured'
+  /** The server doesn't have campus social's tables, functions or Storage bucket yet. */
+  | 'not_ready'
+  /** Cloudinary refused the photo: the cloud name or the unsigned upload preset isn't set up. */
+  | 'photos_off'
   | 'offline'
   | 'signed_out'
   | 'taken'
@@ -68,6 +72,14 @@ export class SocialError extends Error {
 
 type PgError = { code?: string; message?: string; details?: string; hint?: string; status?: number };
 
+export const NOT_READY_MESSAGE = 'Campus social is still being set up. Everything else in ExamVault works as usual. Try again a little later.';
+
+/**
+ * Errors that mean the server's tables don't match the app yet: a table, view, column,
+ * relationship or function that isn't there (PostgREST PGRST2xx, Postgres 42P01, 42703, 42883).
+ */
+const NOT_READY_CODES = new Set(['PGRST200', 'PGRST202', 'PGRST204', 'PGRST205', '42P01', '42703', '42883']);
+
 /** Turns a Supabase, Postgres or network error into a SocialError with a plain message. */
 export function toSocialError(error: unknown, fallback = 'Something went wrong. Try again.'): SocialError {
   if (error instanceof SocialError) return error;
@@ -75,6 +87,9 @@ export function toSocialError(error: unknown, fallback = 'Something went wrong. 
   const message = String(e.message ?? '');
   if (/network request failed|failed to fetch|load failed|networkerror|timed? ?out|fetch failed/i.test(message)) {
     return new SocialError('offline', "You're offline or the connection is weak. Try again when you're back online.");
+  }
+  if ((e.code && NOT_READY_CODES.has(e.code)) || /could not find the (table|function)|bucket not found/i.test(message)) {
+    return new SocialError('not_ready', NOT_READY_MESSAGE);
   }
   if (e.code === 'P0001' && (e.hint === 'rate_limited' || /going a little fast/i.test(message))) {
     return new SocialError('rate_limited', 'You are going a little fast. Wait a moment and try again.');
@@ -110,4 +125,25 @@ export async function run<T>(query: PromiseLike<{ data: unknown; error: unknown 
   }
   if (result.error) throw toSocialError(result.error, fallback);
   return result.data as T;
+}
+
+export type ServerState = 'ready' | 'not_ready';
+
+/**
+ * Whether the server has campus social set up: 'ready', 'not_ready', or null when it can't
+ * tell (offline). It asks for username_available, a function the setup SQL makes. Signed out,
+ * the server refuses to run it, which still shows that it's there.
+ */
+export async function checkServer(): Promise<ServerState | null> {
+  const sb = getSupabase();
+  if (!sb) return null;
+  try {
+    const { error } = await sb.rpc('username_available', { name: 'examvault' });
+    if (!error) return 'ready';
+    const kind = toSocialError(error).kind;
+    if (kind === 'not_ready') return 'not_ready';
+    return kind === 'offline' || kind === 'unknown' ? null : 'ready';
+  } catch (error) {
+    return toSocialError(error).kind === 'not_ready' ? 'not_ready' : null;
+  }
 }

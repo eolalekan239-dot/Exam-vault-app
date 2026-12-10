@@ -1,15 +1,35 @@
 {
-  "about": "The EXV logo, shared by src/components/exv-logo.tsx and scripts/render-exv-logo.mjs (which draws its glow images). Units: the letters are 200 tall. Change these, then run the script again.",
-  "width": 520,
+  "about": "The EXV logo, shared by src/components/exv-logo.tsx and scripts/render-exv-logo.mjs (which draws its glow images and the phone's splash image). Units: the letters are 200 tall. `outlines` are the letter shapes standing upright, one closed shape per piece; `slant` leans them, in degrees. The light is behind the letters: `glow` is its steady part, `sweep` the brighter white that runs across them. Change these, then run the script again.",
   "height": 200,
-  "stroke": 46,
-  "path": "M123 23H23V177H123M23 100H109M191 23L311 177M311 23L191 177M371 23L434 177L497 23",
-  "margin": 64,
+  "slant": 11,
+  "outlines": [
+    [[0, 18], [18, 0], [150, 0], [150, 42], [48, 42], [48, 158], [150, 158], [150, 200], [0, 200]],
+    [[62, 79], [128, 79], [128, 121], [62, 121]],
+    [[174, 0], [236, 0], [354, 200], [292, 200]],
+    [[251.3, 148.8], [216, 200], [174, 200], [232, 116]],
+    [[312, 0], [354, 0], [296, 84], [276.7, 51.2]],
+    [[370, 0], [432, 0], [469.5, 107.2], [506, 0], [546, 0], [478, 200], [440, 200]]
+  ],
+  "margin": 80,
+  "fade": 28,
   "glowScale": 0.5,
-  "phases": 6,
-  "palette": ["#4C8DFF", "#9B6BFF", "#FF4F7B", "#FFB23F", "#3DDC84", "#2CD4E6"],
-  "start": 0.1,
-  "fillTop": "#192137",
-  "fillBottom": "#0B1121",
-  "rim": 2.2
+  "glow": [
+    { "spread": 16, "blur": 28, "color": "#0047FF", "opacity": 0.8 },
+    { "spread": 10, "blur": 13, "color": "#0A8DFF", "opacity": 1 },
+    { "spread": 5, "blur": 6, "color": "#C4E9FF", "opacity": 0.65 },
+    { "spread": 2, "blur": 2.5, "color": "#FFFFFF", "opacity": 0.55 }
+  ],
+  "sweep": {
+    "steps": 7,
+    "width": 85,
+    "layers": [
+      { "spread": 7, "blur": 10, "color": "#FFFFFF", "opacity": 0.8 },
+      { "spread": 5, "blur": 6, "color": "#E4F4FF", "opacity": 0.4 },
+      { "spread": 2, "blur": 2.5, "color": "#FFFFFF", "opacity": 0.45 }
+    ]
+  },
+  "depth": { "x": 2.5, "y": 10, "steps": 16, "back": "#1552C9", "front": "#05091A" },
+  "face": { "top": "#161F35", "bottom": "#080D1A" },
+  "bevel": { "width": 3.5, "top": "#8FC8FF", "topOpacity": 0.3, "bottom": "#1C4FBF", "bottomOpacity": 0.16 },
+  "rim": { "width": 1.1, "top": "#FFFFFF", "topOpacity": 0.8, "bottom": "#6FB8FF", "bottomOpacity": 0.35 }
 }

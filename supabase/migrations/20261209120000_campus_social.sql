@@ -14,6 +14,100 @@
 --   "campus-files" Storage bucket (10 MB each). Videos are shared as links, never uploaded.
 
 -- ---------------------------------------------------------------------------------------
+-- Making way: tables from an older, different setup
+-- ---------------------------------------------------------------------------------------
+-- A project can already have a table with one of this script's names, made by another setup
+-- (for example a profiles table with full_name but no username). "create table if not exists"
+-- would keep that table, and the rest of the script would then fail. So a table or view that
+-- lacks a column this script needs is renamed, never deleted: public.profiles becomes
+-- public.profiles_old_<date>_<time>, with its rows, indexes and policies. Delete those copies in
+-- the Table Editor once you no longer need them.
+-- A trigger on auth.users that copies every new sign-up into public.profiles is removed too:
+-- the app makes each profile itself (a username comes first), so that trigger would make
+-- every sign-up fail. Tables made by this script are left alone, so running it again is safe.
+do $$
+declare
+  expected constant jsonb := '{
+    "profiles": ["id", "username", "display_name", "bio", "role", "school_id", "school_name", "faculty", "department", "level", "avatar_url", "created_at", "updated_at"],
+    "posts": ["id", "author_id", "school_id", "topic", "tags", "body", "link_url", "link_title", "media_url", "media_type", "media_width", "media_height", "file_url", "file_name", "file_size", "file_mime", "like_count", "comment_count", "report_count", "hidden", "created_at", "updated_at"],
+    "post_likes": ["post_id", "user_id", "created_at"],
+    "post_comments": ["id", "post_id", "author_id", "parent_id", "body", "report_count", "hidden", "created_at"],
+    "reports": ["id", "reporter_id", "target_type", "target_id", "reason", "details", "created_at"],
+    "blocks": ["blocker_id", "blocked_id", "created_at"],
+    "chat_rooms": ["id", "name", "description", "sort", "created_at"],
+    "chat_messages": ["id", "room_id", "author_id", "body", "link_url", "report_count", "hidden", "created_at"],
+    "link_directory": ["id", "submitted_by", "school_id", "category", "title", "url", "description", "course_code", "tags", "report_count", "hidden", "created_at"],
+    "notifications": ["id", "user_id", "actor_id", "type", "post_id", "comment_id", "body", "read_at", "created_at"],
+    "push_tokens": ["token", "user_id", "platform", "created_at", "updated_at"],
+    "feed_posts": ["id", "author_id", "school_id", "topic", "tags", "body", "media_url", "media_type", "like_count", "comment_count", "created_at", "author_username", "author_name", "author_avatar_url", "liked_by_me"]
+  }';
+  stamp constant text := to_char(clock_timestamp(), 'YYYYMMDD_HH24MI');
+  item record;
+  rel record;
+  idx record;
+  trg record;
+  target text;
+  n integer;
+begin
+  for item in select key as name, array(select jsonb_array_elements_text(value)) as columns from jsonb_each(expected) loop
+    select c.oid, c.relkind into rel
+    from pg_class c join pg_namespace s on s.oid = c.relnamespace
+    where s.nspname = 'public' and c.relname = item.name;
+    continue when not found;
+    continue when not exists (
+      select 1 from unnest(item.columns) as needed (col)
+      where not exists (
+        select 1 from pg_attribute a
+        where a.attrelid = rel.oid and a.attname = needed.col and a.attnum > 0 and not a.attisdropped
+      )
+    );
+    if rel.relkind in ('r', 'p') then
+      -- The old indexes are renamed first, so this script can use their names.
+      for idx in select ic.relname from pg_index i join pg_class ic on ic.oid = i.indexrelid where i.indrelid = rel.oid loop
+        target := left(idx.relname, 40) || '_old_' || stamp;
+        n := 1;
+        while to_regclass(format('public.%I', target)) is not null loop
+          n := n + 1;
+          target := left(idx.relname, 38) || '_old' || n || '_' || stamp;
+        end loop;
+        execute format('alter index public.%I rename to %I', idx.relname, target);
+      end loop;
+    end if;
+    target := item.name || '_old_' || stamp;
+    n := 1;
+    while to_regclass(format('public.%I', target)) is not null loop
+      n := n + 1;
+      target := item.name || '_old' || n || '_' || stamp;
+    end loop;
+    if rel.relkind = 'v' then
+      execute format('alter view public.%I rename to %I', item.name, target);
+    elsif rel.relkind = 'm' then
+      execute format('alter materialized view public.%I rename to %I', item.name, target);
+    else
+      execute format('alter table public.%I rename to %I', item.name, target);
+    end if;
+    raise notice 'public.% came from an older setup, so it was renamed to public.% (nothing was deleted).', item.name, target;
+  end loop;
+
+  if to_regclass('auth.users') is not null then
+    for trg in
+      select t.tgname
+      from pg_trigger t join pg_proc p on p.oid = t.tgfoid
+      where t.tgrelid = 'auth.users'::regclass
+        and not t.tgisinternal
+        and p.prosrc ~* 'insert\s+into\s+("?public"?\s*\.\s*)?"?profiles\M'
+    loop
+      begin
+        execute format('drop trigger %I on auth.users', trg.tgname);
+        raise notice 'Removed the trigger % on auth.users. It copied new sign-ups into public.profiles; the app makes profiles itself.', trg.tgname;
+      exception when insufficient_privilege then
+        raise exception 'The trigger % on auth.users copies new sign-ups into public.profiles and would make every sign-up fail. Delete it (Database -> Triggers, schema auth), then run this script again.', trg.tgname;
+      end;
+    end loop;
+  end if;
+end $$;
+
+-- ---------------------------------------------------------------------------------------
 -- Extensions
 -- ---------------------------------------------------------------------------------------
 create schema if not exists extensions;

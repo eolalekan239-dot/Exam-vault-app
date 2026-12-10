@@ -9,7 +9,7 @@ import { AppState } from 'react-native';
 
 import { useOnline } from '@/hooks/use-online';
 import { readCache, writeCache } from '@/services/social/cache';
-import { getSupabase } from '@/services/social/client';
+import { checkServer, getSupabase, toSocialError, type ServerState } from '@/services/social/client';
 import { SECRET_KEY_REFUSED, SOCIAL_CONFIGURED } from '@/services/social/config';
 import { countUnread, subscribeToNotifications } from '@/services/social/notifications';
 import { cachedMyProfile, fetchMyProfile } from '@/services/social/profiles';
@@ -19,6 +19,13 @@ import type { SocialProfile } from '@/services/social/types';
 type SocialContextValue = {
   /** Supabase settings are in this build. */
   configured: boolean;
+  /**
+   * Whether the server has campus social's tables yet: 'unknown' until it has been asked (or
+   * while offline), 'not_ready' until the setup SQL has been run.
+   */
+  server: ServerState | 'unknown';
+  /** Asks the server again (after "not_ready"). */
+  recheckServer: () => void;
   /** A secret key was put in the app's settings and refused. */
   secretKeyRefused: boolean;
   online: boolean;
@@ -50,7 +57,22 @@ export function SocialProvider({ children }: { children: ReactNode }) {
   const [unread, setUnread] = useState(0);
   const [notificationsVersion, setNotificationsVersion] = useState(0);
   const [unreadCheck, setUnreadCheck] = useState(0);
+  const [server, setServer] = useState<ServerState | 'unknown'>('unknown');
+  const [serverCheck, setServerCheck] = useState(0);
   const userId = account?.userId ?? null;
+  const serverReady = server === 'ready';
+
+  // Is campus social set up on the server? Asked once per launch until it is.
+  useEffect(() => {
+    if (!SOCIAL_CONFIGURED || !online || serverReady) return;
+    let alive = true;
+    checkServer().then((state) => {
+      if (alive && state) setServer(state);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [online, serverReady, serverCheck]);
 
   // The saved sign-in, and every change to it.
   useEffect(() => {
@@ -102,13 +124,16 @@ export function SocialProvider({ children }: { children: ReactNode }) {
         if (!alive) return;
         setProfile(fresh);
         setCheckedFor(userId);
+        setServer('ready');
       })
-      .catch(() => {});
+      .catch((error: unknown) => {
+        if (alive && toSocialError(error).kind === 'not_ready') setServer('not_ready');
+      });
     registerForRemotePush().catch(() => {});
     return () => {
       alive = false;
     };
-  }, [userId, online]);
+  }, [userId, online, serverCheck]);
 
   // Unread notifications: counted now, live over Realtime, and again when the app comes back.
   useEffect(() => {
@@ -142,6 +167,8 @@ export function SocialProvider({ children }: { children: ReactNode }) {
 
   const value: SocialContextValue = {
     configured: SOCIAL_CONFIGURED,
+    server,
+    recheckServer: () => setServerCheck((n) => n + 1),
     secretKeyRefused: SECRET_KEY_REFUSED,
     online,
     ready,

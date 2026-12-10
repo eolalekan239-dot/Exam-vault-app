@@ -16,16 +16,17 @@ const MIN_SHOW = 1600;
 const UPDATE_WAIT = 8000;
 /**
  * Width of the EXV letters. The phone's own splash on iPhone shows them at the same size
- * (app.json: the splash image is 400 pt wide on iOS, and the letters fill 80% of it).
+ * (app.json: the splash image is 409 pt wide on iOS, and the letters fill 78.5% of it).
  */
 const LETTERS = 321;
 /** Width of the letters on Android's own splash, which keeps them inside a 192 dp circle. */
-const ANDROID_SPLASH_LETTERS = 154;
+const ANDROID_SPLASH_LETTERS = 151;
 
 /**
- * The opening screen: the large EXV logo, dark rounded letters lit from behind by a rainbow
- * glow whose colours flow while it brightens and dims, for as long as start-up takes (see
- * ExvLogo), on a near-black navy.
+ * The opening screen: the large EXV logo, dark, solid leaning letters lit from behind, so blue
+ * and white light spills out around their edges. It brightens and dims, with a white light
+ * running across behind the letters, for as long as start-up takes (see ExvLogo), on a
+ * near-black navy.
  *
  * It stays while saved data loads and, in an app build, while the launch update check runs,
  * with a status line near the bottom (checking, the download's progress, restarting). It

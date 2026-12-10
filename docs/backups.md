@@ -137,9 +137,10 @@ To restore into a **new** Supabase project, for example after the old one was de
 4. Copy files back: `supabase storage cp -r ./campus-files-backup ss:///campus-files --remote=NEWREF --experimental`.
 5. Redo the Auth settings, which aren't in the database: custom SMTP, the email templates and the
    Site URL ([social-setup.md](social-setup.md), step 3).
-6. Put the new project's URL and publishable key in the EAS preview environment
-   ([social-setup.md](social-setup.md), step 4), then publish an update. Students sign in with the
-   same email and password as before.
+6. Point the app at the new project: change the built-in URL and publishable key in
+   `src/services/social/config.ts`, or set them in the EAS preview environment
+   ([social-setup.md](social-setup.md), step 4a), then publish an update. Students sign in with
+   the same email and password as before.
 
 Supabase's full guide: [Backup and restore using the CLI](https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore).
 

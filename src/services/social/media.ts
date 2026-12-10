@@ -21,7 +21,7 @@ import { Asset, requestPermissionsAsync } from 'expo-media-library';
 import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
 
-import { requireSupabase, SocialError } from '@/services/social/client';
+import { NOT_READY_MESSAGE, requireSupabase, SocialError } from '@/services/social/client';
 import { CLOUDINARY, cloudinaryUploadUrl, MAX_UPLOAD_BYTES, STORAGE_BUCKET } from '@/services/social/config';
 import { formatBytes } from '@/services/social/validate';
 
@@ -105,6 +105,8 @@ export async function shrink(uri: string, purpose: 'feed' | 'avatar'): Promise<P
 
 export type CloudinaryImage = { url: string; width: number; height: number; bytes?: number };
 
+export const PHOTOS_OFF_MESSAGE = "Photo posts aren't switched on yet. You can share this post without the photo.";
+
 /**
  * Uploads a prepared photo to Cloudinary (unsigned "exam-vault" preset, campus_social folder).
  * `onProgress` gets 0–1 as it uploads. Rejects anything Cloudinary didn't store as an image.
@@ -142,14 +144,13 @@ export function uploadToCloudinary(image: PreparedImage, onProgress?: (fraction:
         return;
       }
       const reason = body.error?.message ?? '';
-      reject(
-        new SocialError(
-          'upload',
-          /preset/i.test(reason)
-            ? 'Photo uploads aren’t set up yet (the Cloudinary upload preset is missing).'
-            : `The photo couldn't be uploaded${reason ? `: ${reason}` : '.'} Try again.`,
-        ),
-      );
+      // Cloudinary answers "Unknown API key" (401) when it doesn't know the cloud name, and
+      // names the preset when it's missing or isn't allowed for unsigned uploads.
+      if (xhr.status === 401 || /unknown api key|cloud.?name|upload preset|unsigned/i.test(reason)) {
+        reject(new SocialError('photos_off', PHOTOS_OFF_MESSAGE));
+        return;
+      }
+      reject(new SocialError('upload', `The photo couldn't be uploaded${reason ? `: ${reason}` : '.'} Try again.`));
     };
     xhr.onerror = () => reject(new SocialError('offline', "The photo couldn't be uploaded. Check your connection and try again."));
     xhr.ontimeout = () => reject(new SocialError('offline', 'The upload took too long. Try again on a better connection.'));
@@ -216,6 +217,7 @@ export async function uploadToStorage(userId: string, file: { uri: string; name:
   const { error } = await sb.storage.from(STORAGE_BUCKET).upload(path, body, { contentType: file.mime, upsert: false, cacheControl: '3600' });
   if (error) {
     const message = String(error.message ?? '');
+    if (/bucket not found/i.test(message)) throw new SocialError('not_ready', NOT_READY_MESSAGE);
     if (/payload too large|maximum allowed size|exceeded/i.test(message)) throw new SocialError('too_big', 'Files can be at most 10 MB.');
     if (/mime type|not supported/i.test(message)) throw new SocialError('upload', "That kind of file can't be shared here. Try a PDF, document or image.");
     if (/network|fetch/i.test(message)) throw new SocialError('offline', "The file couldn't be uploaded. Check your connection and try again.");

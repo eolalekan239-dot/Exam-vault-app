@@ -33,9 +33,12 @@ const dark = {
   onAccent: '#0B1426',
   /** Formulas and monospaced text. */
   formula: '#D7E0EE',
-  /** Electric blue and white for the edge-lightning glow (splash, AI and loading moments). */
-  electric: '#38B6FF',
-  electricLight: '#BFE9FF',
+  /**
+   * Bright, saturated ocean blue and a cool white for the edge-lightning glow (AI and loading
+   * moments), the same light as the EXV logo's. Blue text on a surface stays readable (AA).
+   */
+  electric: '#1E9BFF',
+  electricLight: '#E8F4FF',
   success: '#43C984',
   successSoft: 'rgba(67,201,132,0.14)',
   danger: '#F06A6A',
@@ -69,8 +72,8 @@ const light: ThemeColors = {
   accentSoft: 'rgba(75,85,101,0.10)',
   onAccent: '#FFFFFF',
   formula: '#343B47',
-  electric: '#0A84E0',
-  electricLight: '#7CCBFF',
+  electric: '#0062E6',
+  electricLight: '#5AAEFF',
   success: '#1A9A5B',
   successSoft: 'rgba(26,154,91,0.12)',
   danger: '#D14343',

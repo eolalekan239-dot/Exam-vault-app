@@ -65,7 +65,8 @@ function Composer() {
   const [photo, setPhoto] = useState<PreparedImage | null>(null);
   const [file, setFile] = useState<PickedFile | null>(null);
   const [stage, setStage] = useState<Stage>({ step: 'idle' });
-  const [error, setError] = useState<{ text: string; settings?: boolean } | null>(null);
+  // `withoutPhoto`: Cloudinary refused the photo, so the post can go without it.
+  const [error, setError] = useState<{ text: string; settings?: boolean; withoutPhoto?: boolean } | null>(null);
 
   const typedLink = link.trim();
   const linkUrl = typedLink ? normalizeLink(typedLink) : null;
@@ -92,10 +93,11 @@ function Composer() {
     else if (!('cancelled' in picked && picked.cancelled)) setError({ text: picked.problem });
   };
 
-  const post = () => {
+  const post = (withoutPhoto = false) => {
     if (!social.userId || !canPost) return;
     setError(null);
-    publish(social.userId, { body, topic, tags: extraTags, link: linkUrl, linkTitle, photo, file }, setStage)
+    if (withoutPhoto) setPhoto(null);
+    publish(social.userId, { body, topic, tags: extraTags, link: linkUrl, linkTitle, photo: withoutPhoto ? null : photo, file }, setStage)
       .then(() => {
         haptic.success();
         // Back to the campus feed, where the new post now is. Opened from a link, the screen
@@ -105,7 +107,8 @@ function Composer() {
       })
       .catch((e: unknown) => {
         haptic.error();
-        setError({ text: toSocialError(e).message });
+        const problem = toSocialError(e);
+        setError({ text: problem.message, withoutPhoto: problem.kind === 'photos_off' && !withoutPhoto });
         setStage({ step: 'idle' });
       });
   };
@@ -224,13 +227,14 @@ function Composer() {
             <ErrorNote message={error.settings ? `${error.text} Tap to open settings.` : error.text} />
           </PressableScale>
         ) : null}
+        {error?.withoutPhoto && !busy ? <GhostButton label="Post without the photo" icon="send" onPress={() => post(true)} /> : null}
         {busy ? (
           <EdgeLightning intensity={0.75} contentStyle={styles.progressCard}>
             <AppText variant="bodyStrong">{stageText}</AppText>
             <ProgressBar value={stage.step === 'photo' ? stage.progress : stage.step === 'post' ? 1 : 0.5} />
           </EdgeLightning>
         ) : null}
-        <PrimaryButton label="Post" icon="send" loading={busy} disabled={!canPost} onPress={post} />
+        <PrimaryButton label="Post" icon="send" loading={busy} disabled={!canPost} onPress={() => post()} />
       </Reveal>
     </>
   );
