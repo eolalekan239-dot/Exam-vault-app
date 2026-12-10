@@ -2,13 +2,11 @@ import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
-import { CodeField } from '@/components/code-field';
 import { Reveal } from '@/components/motion';
 import { Screen, StackHeader } from '@/components/screen';
-import { Segmented } from '@/components/segmented';
 import { ErrorNote, OfflineNote, openProfile, UserAvatar } from '@/components/social';
 import { AppText } from '@/components/text';
-import { Card, EmptyState, GhostButton, IconBadge, ListRow, PrimaryButton, SectionHeader, TextField } from '@/components/ui';
+import { Card, EmptyState, GhostButton, ListRow, PrimaryButton, SectionHeader, TextField } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import {
   confirmSignUp,
@@ -26,7 +24,14 @@ import { EMAIL_CODE_LENGTH, RESEND_CODE_SECONDS } from '@/services/social/config
 import { fetchBlocked, unblock } from '@/services/social/moderation';
 import type { AuthorSummary } from '@/services/social/types';
 import { useSocial } from '@/store/social-store';
-import { createStyles, useColors } from '@/theme';
+import { createStyles } from '@/theme';
+import { color } from '@/theme/tokens';
+import { Button } from '@/ui/button';
+import { Card as KitCard } from '@/ui/card';
+import { GlowMark } from '@/ui/glow-mark';
+import { OtpInput } from '@/ui/otp-input';
+import { PressableScale } from '@/ui/pressable-scale';
+import { SegmentedPills } from '@/ui/segmented-pills';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 
@@ -253,38 +258,44 @@ function SignInForm({ onHold }: { onHold: (hold: boolean) => void }) {
     return (
       <>
         <Reveal>
-          <View style={styles.intro}>
-            <IconBadge name="lock" size={52} />
-            <AppText variant="title">Choose a new password</AppText>
-            <AppText variant="small">Use at least 8 characters. You’ll sign in with it from now on.</AppText>
+          <View style={styles.hero}>
+            <GlowMark size={128} />
+            <AppText variant="title" style={styles.center} accessibilityRole="header">
+              Choose a new password
+            </AppText>
+            <AppText variant="body" color={color.textMuted} style={styles.center}>
+              Use at least 8 characters. Tap the eye to check what you typed. You’ll sign in with it from now on.
+            </AppText>
           </View>
         </Reveal>
-        <Reveal index={1} style={styles.form}>
-          {notice ? <Notice text={notice} /> : null}
-          <TextField
-            icon="lock"
-            value={password}
-            onChangeText={setPassword}
-            placeholder="New password (at least 8 characters)"
-            secureTextEntry
-            textContentType="newPassword"
-            autoComplete="new-password"
-            returnKeyType="go"
-            editable={!done}
-            onSubmitEditing={saveNewPassword}
-          />
-          {error ? <ErrorNote message={error} /> : null}
-          <PrimaryButton label="Save new password" icon="lock" loading={busy} disabled={done || !social.online || password.length < 8} onPress={saveNewPassword} />
-          {done ? null : (
-            <GhostButton
-              label="Skip for now"
-              icon="back"
-              onPress={() => {
-                onHold(false);
-                leave();
-              }}
+        <Reveal index={1}>
+          <KitCard style={styles.formCard}>
+            {notice ? <Notice text={notice} /> : null}
+            <TextField
+              icon="lock"
+              value={password}
+              onChangeText={setPassword}
+              placeholder="New password (at least 8 characters)"
+              secureTextEntry
+              textContentType="newPassword"
+              autoComplete="new-password"
+              returnKeyType="go"
+              editable={!done}
+              onSubmitEditing={saveNewPassword}
             />
-          )}
+            {error ? <ErrorNote message={error} /> : null}
+            <Button label="Save new password" loading={busy} disabled={done || !social.online || password.length < 8} onPress={saveNewPassword} />
+            {done ? null : (
+              <Button
+                label="Skip for now"
+                variant="ghost"
+                onPress={() => {
+                  onHold(false);
+                  leave();
+                }}
+              />
+            )}
+          </KitCard>
         </Reveal>
       </>
     );
@@ -298,51 +309,80 @@ function SignInForm({ onHold }: { onHold: (hold: boolean) => void }) {
     return (
       <>
         <Reveal>
-          <View style={styles.intro}>
-            <IconBadge name={resetting ? 'key' : 'mail'} size={52} />
-            <AppText variant="title">{resetting ? 'Reset your password' : 'Check your email'}</AppText>
-            <AppText variant="small">
-              {resetting
-                ? `If ${address} has a SchoolVault account, we sent it a ${EMAIL_CODE_LENGTH}-digit code. Enter it below to choose a new password.`
-                : stage.kind === 'confirm' && !stage.sent
-                  ? `Your email isn’t confirmed yet. Enter the code we emailed to ${address}, or tap Resend code for a new one.`
-                  : `We sent a ${EMAIL_CODE_LENGTH}-digit code to ${address}. Enter it below to confirm your email.`}
+          <View style={styles.hero}>
+            <GlowMark size={128} />
+            <AppText variant="title" style={styles.center} accessibilityRole="header">
+              {resetting ? 'Reset your password' : 'Check your email'}
             </AppText>
+            <AppText variant="body" color={color.textMuted} style={styles.center}>
+              {resetting
+                ? `If this email has a SchoolVault account, we sent it a ${EMAIL_CODE_LENGTH}-digit code to choose a new password:`
+                : stage.kind === 'confirm' && !stage.sent
+                  ? 'Your email isn’t confirmed yet. Enter the code we emailed to'
+                  : `Enter the ${EMAIL_CODE_LENGTH}-digit code we sent to`}
+            </AppText>
+            <View style={styles.who}>
+              <AppText variant="bodyStrong" numberOfLines={1} style={styles.address}>
+                {address}
+              </AppText>
+              {confirmed ? null : (
+                <PressableScale onPress={() => show({ kind: 'form' })} hitSlop={12} accessibilityRole="link" accessibilityLabel="Not you? Back to sign in">
+                  <AppText variant="label" color={color.accent}>
+                    Not you?
+                  </AppText>
+                </PressableScale>
+              )}
+            </View>
           </View>
         </Reveal>
         {!social.online ? <OfflineNote text="You're offline. Connect to use the code." /> : null}
         <Reveal index={1} style={styles.form}>
-          <CodeField
+          <OtpInput
             value={code}
-            onChange={setCode}
+            onChange={(next) => {
+              setCode(next);
+              if (error) setError(null);
+            }}
             digits={EMAIL_CODE_LENGTH}
             editable={!busy && !confirmed}
+            error={!!error}
             onComplete={(entered) => (resetting ? checkResetCode(address, entered) : confirm(address, entered))}
             onSubmit={code.length >= EMAIL_CODE_LENGTH ? check : undefined}
           />
-          <AppText variant="small" style={styles.fine}>
-            Can’t see it? Check your spam or promotions folder. The newest code is the one that works.
-          </AppText>
           {error ? <ErrorNote message={error} /> : null}
           {notice ? <Notice text={notice} /> : null}
-          <PrimaryButton
+          <Button
             label={resetting ? 'Check code' : 'Confirm email'}
-            icon="check"
             loading={busy}
             disabled={confirmed || !social.online || code.length < EMAIL_CODE_LENGTH}
             onPress={check}
           />
           {confirmed ? null : (
-            <>
-              <GhostButton
-                label={cooldown.seconds > 0 ? `Resend code in ${clock(cooldown.seconds)}` : sending ? 'Sending a new code…' : 'Resend code'}
-                icon="mail"
-                disabled={!social.online || sending || cooldown.seconds > 0}
-                onPress={() => resend(resetting ? 'reset' : 'confirm', address)}
-              />
-              <GhostButton label="Back to sign in" icon="back" onPress={() => show({ kind: 'form' })} />
-            </>
+            <View style={styles.resendRow}>
+              <AppText variant="small" color={color.textMuted}>
+                Didn’t get it?
+              </AppText>
+              {cooldown.seconds > 0 ? (
+                <AppText variant="label" color={color.textFaint} tabular accessibilityLiveRegion="polite">
+                  Resend code in {clock(cooldown.seconds)}
+                </AppText>
+              ) : (
+                <PressableScale
+                  onPress={() => resend(resetting ? 'reset' : 'confirm', address)}
+                  disabled={!social.online || sending}
+                  hitSlop={12}
+                  accessibilityRole="button"
+                  accessibilityLabel="Resend code">
+                  <AppText variant="label" color={!social.online || sending ? color.textFaint : color.accent}>
+                    {sending ? 'Sending a new code…' : 'Resend code'}
+                  </AppText>
+                </PressableScale>
+              )}
+            </View>
           )}
+          <AppText variant="caption" color={color.textFaint} style={styles.center}>
+            Check your spam or promotions folder too. Only the newest code works.
+          </AppText>
         </Reveal>
       </>
     );
@@ -351,64 +391,71 @@ function SignInForm({ onHold }: { onHold: (hold: boolean) => void }) {
   return (
     <>
       <Reveal>
-        <View style={styles.intro}>
-          <IconBadge name="people" size={52} />
-          <AppText variant="title">Join campus chat</AppText>
-          <AppText variant="small">
-            Post, comment, share links and chat with students from every school. Your study tools keep working without an account.
+        <View style={styles.hero}>
+          <AppText variant="display" style={styles.center} accessibilityRole="header">
+            {mode === 'signin' ? 'Welcome back' : 'Join campus chat'}
+          </AppText>
+          <AppText variant="body" color={color.textMuted} style={styles.center}>
+            {mode === 'signin'
+              ? 'Sign in with your email to post, comment and chat with students from every school.'
+              : `Create an account with your email. We’ll email you a ${EMAIL_CODE_LENGTH}-digit code to confirm it.`}
           </AppText>
         </View>
       </Reveal>
       {!social.online ? <OfflineNote text="You're offline. Connect to sign in or create an account." /> : null}
       <Reveal index={1}>
-        <Segmented
-          options={[
-            { value: 'signin', label: 'Sign in' },
-            { value: 'signup', label: 'Create account' },
-          ]}
-          value={mode}
-          onChange={(m) => {
-            setMode(m);
-            setError(null);
-          }}
-        />
+        <KitCard style={styles.formCard}>
+          <SegmentedPills
+            stretch
+            options={[
+              { value: 'signin', label: 'Sign in' },
+              { value: 'signup', label: 'Create account' },
+            ]}
+            value={mode}
+            onChange={(m) => {
+              setMode(m);
+              setError(null);
+            }}
+          />
+          <TextField
+            icon="mail"
+            value={email}
+            onChangeText={setEmail}
+            placeholder="Email address"
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="email-address"
+            textContentType="emailAddress"
+            autoComplete="email"
+            returnKeyType="next"
+          />
+          <TextField
+            icon="lock"
+            value={password}
+            onChangeText={setPassword}
+            placeholder={mode === 'signup' ? 'Password (at least 8 characters)' : 'Password'}
+            secureTextEntry
+            textContentType={mode === 'signup' ? 'newPassword' : 'password'}
+            autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+            returnKeyType="go"
+            onSubmitEditing={submit}
+          />
+          {error ? <ErrorNote message={error} /> : null}
+          {notice ? <Notice text={notice} /> : null}
+          <Button
+            label={mode === 'signin' ? 'Sign in' : 'Create account'}
+            iconRight="arrowRight"
+            loading={busy}
+            disabled={!email.trim() || !password || !social.online}
+            onPress={submit}
+          />
+          {mode === 'signin' ? <Button label="Forgot password?" variant="ghost" onPress={forgot} /> : null}
+        </KitCard>
       </Reveal>
-      <Reveal index={2} style={styles.form}>
-        <TextField
-          icon="mail"
-          value={email}
-          onChangeText={setEmail}
-          placeholder="Email address"
-          autoCapitalize="none"
-          autoCorrect={false}
-          keyboardType="email-address"
-          textContentType="emailAddress"
-          autoComplete="email"
-          returnKeyType="next"
-        />
-        <TextField
-          icon="lock"
-          value={password}
-          onChangeText={setPassword}
-          placeholder={mode === 'signup' ? 'Password (at least 8 characters)' : 'Password'}
-          secureTextEntry
-          textContentType={mode === 'signup' ? 'newPassword' : 'password'}
-          autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-          returnKeyType="go"
-          onSubmitEditing={submit}
-        />
-        {error ? <ErrorNote message={error} /> : null}
-        {notice ? <Notice text={notice} /> : null}
-        <PrimaryButton
-          label={mode === 'signin' ? 'Sign in' : 'Create account'}
-          icon={mode === 'signin' ? 'login' : 'person'}
-          loading={busy}
-          disabled={!email.trim() || !password || !social.online}
-          onPress={submit}
-        />
-        {mode === 'signin' ? <GhostButton label="Forgot password?" icon="key" onPress={forgot} /> : null}
-        <AppText variant="small" style={styles.fine}>
-          Be kind and keep it about school. Posts, comments and messages can be reported, and anything several students report is hidden.
+      <Reveal index={2}>
+        <AppText variant="caption" color={color.textFaint} style={styles.center}>
+          Your study tools keep working without an account. Be kind and keep it about school: posts, comments and messages can be
+          reported, and anything several students report is hidden.
         </AppText>
       </Reveal>
     </>
@@ -417,10 +464,9 @@ function SignInForm({ onHold }: { onHold: (hold: boolean) => void }) {
 
 function Notice({ text }: { text: string }) {
   const styles = useStyles();
-  const colors = useColors();
   return (
-    <View style={styles.notice}>
-      <AppText variant="small" color={colors.success}>
+    <View style={styles.notice} accessibilityLiveRegion="polite">
+      <AppText variant="small" color={color.success}>
         {text}
       </AppText>
     </View>
@@ -550,8 +596,12 @@ function leave() {
 
 const useStyles = createStyles((c) => ({
   flex: { flex: 1 },
-  intro: { alignItems: 'flex-start', gap: Spacing.sm, marginTop: Spacing.sm },
+  hero: { alignItems: 'center', gap: Spacing.sm, marginTop: Spacing.md, paddingHorizontal: Spacing.sm },
+  center: { textAlign: 'center' },
+  address: { flexShrink: 1 },
+  formCard: { gap: Spacing.md, padding: Spacing.lg },
   form: { gap: Spacing.md },
+  resendRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.sm, minHeight: 44 },
   notice: { padding: Spacing.md, borderRadius: Radius.md, backgroundColor: c.successSoft },
   fine: { textAlign: 'center' },
   who: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },

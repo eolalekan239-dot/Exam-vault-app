@@ -1,6 +1,6 @@
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
@@ -9,6 +9,8 @@ import { AppText } from '@/components/text';
 import { SPLASH_BACKGROUND, Spacing } from '@/constants/theme';
 import { useStartupUpdate } from '@/hooks/use-startup-update';
 import { createStyles, SchemeProvider, useColors, useMotion } from '@/theme';
+import { alpha, color } from '@/theme/tokens';
+import { Shimmer } from '@/ui/skeleton';
 
 /** The logo is seen at least this long, even when everything is already loaded. */
 const MIN_SHOW = 1600;
@@ -121,17 +123,17 @@ function Splash({ ready }: { ready: boolean }) {
       </View>
 
       <View style={styles.status} accessibilityLiveRegion="polite">
-        <View style={styles.statusRow}>
-          <ActivityIndicator size="small" color={colors.electricLight} />
-          <AppText variant="small" color={colors.textMuted}>
-            {status}
-          </AppText>
-        </View>
-        {update.progress !== undefined ? (
-          <View style={styles.track}>
+        <AppText variant="small" color={colors.textMuted}>
+          {status}
+        </AppText>
+        {/* A thin track: the download's progress when there is one, otherwise a light sweeping along it. */}
+        <View style={styles.track}>
+          {update.progress !== undefined ? (
             <View style={[styles.bar, { width: `${Math.max(4, Math.round(update.progress * 100))}%` }]} />
-          </View>
-        ) : null}
+          ) : (
+            <Shimmer strength={0.5} />
+          )}
+        </View>
       </View>
     </Animated.View>
   );
@@ -143,7 +145,6 @@ const useStyles = createStyles((c) => ({
   name: { position: 'absolute', left: -40, right: -40, alignItems: 'center' },
   nameText: { fontSize: 13, lineHeight: 18, fontWeight: 700, letterSpacing: 5, color: c.textSecondary },
   status: { position: 'absolute', left: 0, right: 0, bottom: '11%', alignItems: 'center', gap: Spacing.sm, minHeight: 44 },
-  statusRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-  track: { width: 180, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.12)', overflow: 'hidden' },
-  bar: { height: 3, borderRadius: 2, backgroundColor: c.electric },
+  track: { width: 120, height: 3, borderRadius: 2, backgroundColor: alpha(color.white, 0.1), overflow: 'hidden' },
+  bar: { height: 3, borderRadius: 2, backgroundColor: color.accent },
 }));

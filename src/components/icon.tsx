@@ -287,6 +287,8 @@ export const ICON_NAMES = Object.keys(ICONS) as IconName[];
  * A line icon. Decorative by default: put the label on the button or row that holds it.
  * Strokes stay about 1.8 px wide at any size, so small and large icons look like one family.
  */
+const NO_SHRINK = { flexShrink: 0 } as const;
+
 export function Icon({
   name,
   size = 22,
@@ -308,6 +310,8 @@ export function Icon({
       strokeWidth={strokeWidth ?? (size <= 18 ? 2.1 : 1.9)}
       fill={isFilled ? color : 'none'}
       aria-hidden
+      // An icon keeps its size in a crowded row (on the web an SVG would otherwise shrink to nothing).
+      style={NO_SHRINK}
     />
   );
 }

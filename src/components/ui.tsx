@@ -346,7 +346,7 @@ const styles = StyleSheet.create({
   },
   fieldFocused: { borderColor: color.accent },
   // No focus outline: the field's own border takes the accent instead (the web draws one otherwise).
-  input: { flex: 1, ...t.body, color: color.text, paddingVertical: 13, outlineWidth: 0 },
+  input: { flex: 1, minWidth: 0, ...t.body, color: color.text, paddingVertical: 13, outlineWidth: 0 },
   eye: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: color.border },
 });
