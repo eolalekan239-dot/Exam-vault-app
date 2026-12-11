@@ -17,7 +17,7 @@ import { categoryForTrack, getInstitution, placeAfterName, placeOf } from '@/dat
 import { useStore } from '@/store/app-store';
 import type { Profile, Role } from '@/store/types';
 import { createStyles, useColors, useMotion } from '@/theme';
-import { alpha, color, space } from '@/theme/tokens';
+import { alpha, color, moduleAccent, space } from '@/theme/tokens';
 import { StatusPill } from '@/ui/badges';
 import { Button } from '@/ui/button';
 import { GlowMark } from '@/ui/glow-mark';
@@ -118,9 +118,9 @@ function Welcome({ onStart }: { onStart: () => void }) {
         </AppText>
       </Reveal>
       <Reveal index={2} style={styles.facts}>
-        <StatusPill icon="questions" label={`${STATS.courses} courses`} tone="accent" />
+        <StatusPill icon="questions" label={`${STATS.courses} courses`} accent={moduleAccent.exams} />
         <StatusPill icon="free" label={`${STATS.free} free`} tone="success" />
-        <StatusPill icon="school" label="Uni · Poly · COE · WAEC" />
+        <StatusPill icon="school" label="Uni · Poly · COE · WAEC" accent={moduleAccent.directory} />
       </Reveal>
       <Reveal index={3} style={styles.fill}>
         <Button label="Get started" iconRight="arrowRight" pill onPress={onStart} />

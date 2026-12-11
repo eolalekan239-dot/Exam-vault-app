@@ -2,7 +2,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
 import { AppText } from '@/components/text';
-import { accents, alpha, color, radius, space } from '@/theme/tokens';
+import { accents, alpha, color, radius, space, type AccentName } from '@/theme/tokens';
 
 export type Tone = 'neutral' | 'accent' | 'primary' | 'success' | 'warning' | 'danger' | 'info';
 
@@ -26,17 +26,20 @@ export function TrustBadge({
   label,
   detail,
   tone = 'accent',
+  accent,
   style,
 }: {
   icon?: IconName;
   label: string;
   detail?: string;
   tone?: Tone;
+  /** A section's colour for the icon instead of a status colour. */
+  accent?: AccentName;
   style?: StyleProp<ViewStyle>;
 }) {
   return (
     <View style={[styles.trust, style]} accessible accessibilityLabel={detail ? `${label} ${detail}` : label}>
-      {icon ? <Icon name={icon} size={14} color={HUE[tone]} /> : null}
+      {icon ? <Icon name={icon} size={14} color={accent ? accents[accent].fg : HUE[tone]} /> : null}
       <AppText variant="label" numberOfLines={1}>
         {label}
       </AppText>
@@ -56,22 +59,26 @@ export function TrustBadge({
 export function StatusPill({
   label,
   tone = 'neutral',
+  accent,
   icon,
   dot = !icon,
   style,
 }: {
   label: string;
   tone?: Tone;
+  /** A section's colour (a calendar category, a module) instead of a status colour. */
+  accent?: AccentName;
   icon?: IconName;
   dot?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
-  const hue = HUE[tone];
+  const hue = accent ? accents[accent].fg : HUE[tone];
+  const neutral = !accent && tone === 'neutral';
   return (
-    <View style={[styles.status, { backgroundColor: tone === 'neutral' ? color.cardHigh : alpha(hue, 0.14) }, style]}>
+    <View style={[styles.status, { backgroundColor: neutral ? color.cardHigh : alpha(hue, 0.14) }, style]}>
       {dot ? <View style={[styles.dot, { backgroundColor: hue }]} /> : null}
       {icon ? <Icon name={icon} size={12} color={hue} /> : null}
-      <AppText variant="caption" color={tone === 'neutral' ? color.textMuted : hue} style={styles.statusText} numberOfLines={1}>
+      <AppText variant="caption" color={neutral ? color.textMuted : hue} style={styles.statusText} numberOfLines={1}>
         {label}
       </AppText>
     </View>

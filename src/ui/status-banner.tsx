@@ -6,11 +6,15 @@ import { Icon, type IconName } from '@/components/icon';
 import { AppText } from '@/components/text';
 import { useMotion } from '@/theme';
 import { fadeIn, fadeOut } from '@/theme/motion';
-import { alpha, color, radius, space } from '@/theme/tokens';
+import { accents, alpha, color, radius, space, type AccentName } from '@/theme/tokens';
 import { TONE_HUE, type Tone } from '@/ui/badges';
 import { PressableScale } from '@/ui/pressable-scale';
 
-function look(tone: Tone) {
+function look(tone: Tone, accent?: AccentName) {
+  if (accent) {
+    const fg = accents[accent].fg;
+    return { bg: alpha(fg, 0.12), fg, border: alpha(fg, 0.4) };
+  }
   if (tone === 'neutral') return { bg: color.cardHigh, fg: color.text, border: color.borderStrong };
   const fg = tone === 'accent' ? color.accentLight : TONE_HUE[tone];
   return { bg: alpha(fg, 0.12), fg, border: alpha(fg, 0.4) };
@@ -26,6 +30,7 @@ export function StatusBanner({
   label,
   detail,
   tone = 'warning',
+  accent,
   icon,
   onPress,
   trailing,
@@ -34,13 +39,15 @@ export function StatusBanner({
   label: string;
   detail?: string;
   tone?: Tone;
+  /** A section's colour instead of a status (the reading session in teal, say). */
+  accent?: AccentName;
   icon?: IconName;
   onPress?: () => void;
   trailing?: ReactNode;
   style?: StyleProp<ViewStyle>;
 }) {
   const level = useMotion();
-  const c = look(tone);
+  const c = look(tone, accent);
   const body = (
     <>
       {icon ? <Icon name={icon} size={18} color={c.fg} /> : null}
