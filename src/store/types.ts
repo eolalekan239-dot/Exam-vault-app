@@ -31,6 +31,9 @@ export type ClassEntry = {
   venue: string;
   lecturer: string;
   kind: ClassKind;
+  /** Copied from a share: the share's id and the item's id in it, so copying again adds nothing. */
+  sourceShareId?: string;
+  sourceItemId?: string;
 };
 
 export type PageKind = 'lecturer' | 'student' | 'course';
@@ -173,6 +176,8 @@ export type NotebookSource = {
   /** Something worth knowing about how it was read, like "Read by Gemini 3.8 Flash" or that a long file was cut. */
   note?: string;
   addedAt: number;
+  /** Saved from a shared PDF: the share's id, so saving it again adds nothing. */
+  sourceShareId?: string;
 };
 
 export type NotebookOutputKind = 'breakdown' | 'keypoints' | 'quiz' | 'ask' | 'answer';
@@ -270,6 +275,9 @@ export type CalendarEvent = {
   done?: boolean;
   /** For events (a departmental meeting, a seminar): whether the student is going. */
   rsvp?: Rsvp;
+  /** Copied from a share: the share's id and the item's id in it, so copying again adds nothing. */
+  sourceShareId?: string;
+  sourceItemId?: string;
 };
 
 export type ReadingSession = { id: string; minutes: number; courseCode?: string; /** What was read, like "Organic chemistry". */ topic?: string; mode: 'focus' | 'marathon'; at: number };
@@ -343,7 +351,16 @@ export type StoreItem = {
 
 export type CampusCategory = 'faculty' | 'department' | 'exam' | 'library' | 'hostel' | 'admin' | 'other';
 
-export type CampusPin = { id: string; name: string; category: CampusCategory; lat: number; lon: number; note?: string };
+export type CampusPin = {
+  id: string;
+  name: string;
+  category: CampusCategory;
+  lat: number;
+  lon: number;
+  note?: string;
+  /** Saved from a shared place: the share's id, so saving it again adds nothing. */
+  sourceShareId?: string;
+};
 
 /**
  * Notifications come in two groups with their own switches: the student's own study

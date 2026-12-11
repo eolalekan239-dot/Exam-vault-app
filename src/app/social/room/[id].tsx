@@ -4,9 +4,11 @@ import { KeyboardAvoidingView, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ChatThread, type ThreadMessage } from '@/components/chat-thread';
+import { ChatThread, shareOfRow, withOutbox, type ThreadMessage } from '@/components/chat-thread';
 import { Icon } from '@/components/icon';
 import { Backdrop, Screen, StackHeader } from '@/components/screen';
+import { AttachSheet } from '@/components/share/attach-sheet';
+import { useChatShares } from '@/components/share/use-chat-shares';
 import { useNow } from '@/hooks/use-now';
 import { ErrorNote, MenuSheet, OfflineNote, openProfile, ReportSheet, SocialGate, type MenuItem } from '@/components/social';
 import { AppText } from '@/components/text';
@@ -68,8 +70,17 @@ function RoomChat({ id, name }: { id: string; name: string }) {
   const [toast, setToast] = useState(true);
   const [menu, setMenu] = useState<{ title: string; items: MenuItem[] } | null>(null);
   const [reporting, setReporting] = useState<{ kind: ReportTarget; id: string; label: string } | null>(null);
+  const [attaching, setAttaching] = useState(false);
   const authors = useRef(new Map<string, AuthorSummary>());
   const mine = id.startsWith('school-');
+  const profile = social.profile!;
+  const myAuthor: AuthorSummary = { id: me, username: profile.username, display_name: profile.display_name, avatar_url: profile.avatar_url, school_name: profile.school_name };
+  const target = useMemo(() => ({ kind: 'room' as const, id, name }), [id, name]);
+
+  // Shares sent to this room: waiting ones show as "Sending…"; a delivered one joins the chat at once.
+  const waiting = useChatShares(target, { id: me, name: friendName(profile), avatar: profile.avatar_url }, (row) =>
+    setMessages((list) => (list.some((m) => m.id === row.id) ? list : [...list, { ...row, room_id: id, author_id: me, link_url: null, hidden: false, author: myAuthor }])),
+  );
 
   const remember = (list: ChatMessage[]) => {
     for (const m of list) if (m.author) authors.current.set(m.author.id, m.author);
@@ -81,7 +92,8 @@ function RoomChat({ id, name }: { id: string; name: string }) {
       .then((result) => {
         if (!alive) return;
         remember(result.messages);
-        setMessages(result.messages);
+        // Anything that arrived while loading (live, or a share just delivered) stays.
+        setMessages((list) => [...result.messages, ...list.filter((m) => !result.messages.some((r) => r.id === m.id))]);
         setOffline(result.offline);
         setHasOlder(!result.offline && result.messages.length === MESSAGE_PAGE);
       })
@@ -149,7 +161,6 @@ function RoomChat({ id, name }: { id: string; name: string }) {
       return;
     }
     const tempId = `pending-${Date.now()}`;
-    const profile = social.profile!;
     const pending: ChatMessage = {
       id: tempId,
       room_id: id,
@@ -158,7 +169,7 @@ function RoomChat({ id, name }: { id: string; name: string }) {
       link_url: linkUrl,
       hidden: false,
       created_at: new Date().toISOString(),
-      author: { id: me, username: profile.username, display_name: profile.display_name, avatar_url: profile.avatar_url, school_name: profile.school_name },
+      author: myAuthor,
       pending: true,
     };
     setMessages((list) => [...list, pending]);
@@ -238,9 +249,11 @@ function RoomChat({ id, name }: { id: string; name: string }) {
         authorName: m.author ? friendName(m.author) : 'Student',
         authorAvatar: m.author?.avatar_url,
         pending: m.pending,
+        share: shareOfRow(m),
       })),
     [messages, me],
   );
+  const shown = withOutbox(thread, waiting);
 
   // Who's been talking, most recent first; those who wrote in the last few minutes get a ring.
   const people = useMemo(() => {
@@ -329,7 +342,7 @@ function RoomChat({ id, name }: { id: string; name: string }) {
           ) : null}
 
           <ChatThread
-            messages={thread}
+            messages={shown}
             loading={status === 'loading'}
             loadingOlder={status === 'older'}
             hasOlder={hasOlder}
@@ -385,8 +398,11 @@ function RoomChat({ id, name }: { id: string; name: string }) {
               onSend={send}
               onLink={() => setShowLink((v) => !v)}
               linkActive={showLink}
+              onAttach={() => setAttaching(true)}
               placeholder={`Message ${name}`}
               disabled={!social.online}
+              // Shares made offline wait in the outbox and send when the phone is back online.
+              attachDisabled={false}
               maxLength={1000}
             />
           </View>
@@ -394,6 +410,7 @@ function RoomChat({ id, name }: { id: string; name: string }) {
       </KeyboardAvoidingView>
       <MenuSheet visible={!!menu} title={menu?.title ?? ''} items={menu?.items ?? []} onClose={() => setMenu(null)} accent={moduleAccent.chat} />
       <ReportSheet target={reporting} onClose={() => setReporting(null)} />
+      <AttachSheet visible={attaching} onClose={() => setAttaching(false)} to={target} />
     </Backdrop>
   );
 }

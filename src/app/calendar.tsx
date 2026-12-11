@@ -5,12 +5,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
 import { Reveal } from '@/components/motion';
+import { MenuSheet, type MenuItem } from '@/components/menu-sheet';
 import { Screen, StackHeader } from '@/components/screen';
+import { useShareSheet } from '@/components/share/share-sheet';
 import { AppText } from '@/components/text';
 import { EmptyState, SectionHeader, TextField } from '@/components/ui';
 import { useNotificationPermission } from '@/hooks/use-notification-permission';
 import { useNow } from '@/hooks/use-now';
 import { rescheduleStudyReminders } from '@/services/notifications';
+import { eventDraft, tasksDraft } from '@/services/share/drafts';
 import { makeId, useStore } from '@/store/app-store';
 import type { CalendarEvent, CalendarKind, ClassEntry, Rsvp } from '@/store/types';
 import { createStyles } from '@/theme';
@@ -79,7 +82,9 @@ export default function CalendarScreen() {
     return { year: d.getFullYear(), month: d.getMonth() };
   });
   const [sheet, setSheet] = useState<Sheet>(null);
+  const [shareMenu, setShareMenu] = useState(false);
   const permission = useNotificationPermission();
+  const shareSheet = useShareSheet();
 
   const dayEvents = eventsOn(data.calendar, selected);
   const classes = classesOn(data.timetable, selected);
@@ -121,11 +126,37 @@ export default function CalendarScreen() {
     dispatch({ type: 'saveEvent', event: { ...event, rsvp } });
   };
 
+  // What can be shared from the header: the week's tasks and the reading plan, from today.
+  const weekEnd = addDays(today, 6);
+  const week = data.calendar.filter((e) => !e.done && e.date >= today && e.date <= weekEnd);
+  const weekTasks = week.filter((e) => e.kind !== 'reading' && e.kind !== 'class');
+  const readingPlan = data.calendar.filter((e) => !e.done && e.kind === 'reading' && e.date >= today && e.date <= addDays(today, 13));
+  const shareItems: MenuItem[] = [
+    ...(weekTasks.length
+      ? [{ label: `This week's tasks (${weekTasks.length})`, icon: 'checklist' as const, onPress: () => shareSheet.open({ draft: tasksDraft(weekTasks, 'tasks', "This week's tasks") }) }]
+      : []),
+    ...(readingPlan.length
+      ? [{ label: `My reading plan (${readingPlan.length})`, icon: 'book' as const, onPress: () => shareSheet.open({ draft: tasksDraft(readingPlan, 'study_plan') }) }]
+      : []),
+    ...(next.length ? [{ label: `Everything coming up (${next.length})`, icon: 'calendar' as const, onPress: () => shareSheet.open({ draft: tasksDraft(next, 'tasks', 'Coming up') }) }] : []),
+  ];
+  // The event sheet closes first: the share sheet opens once it has slid away.
+  const shareEvent = (event: CalendarEvent) => {
+    setSheet(null);
+    shareSheet.open({ draft: eventDraft(event) });
+  };
+
   const dayTitle = relativeDay(selected, today);
   return (
     <>
       <Screen
-        header={<StackHeader title="Calendar" subtitle={next.length ? `${next.length} coming up` : 'Nothing coming up'} />}
+        header={
+          <StackHeader
+            title="Calendar"
+            subtitle={next.length ? `${next.length} coming up` : 'Nothing coming up'}
+            right={shareItems.length ? <IconButton icon="share" label="Share tasks or your reading plan" variant="surface" size={36} onPress={() => setShareMenu(true)} /> : null}
+          />
+        }
         contentStyle={{ paddingBottom: insets.bottom + size.fab + space.xxl * 2 }}>
         {reminding && next.length && permission.askable ? (
           <Reveal>
@@ -237,6 +268,7 @@ export default function CalendarScreen() {
             <Button label="Save" compact disabled={!sheet.draft.title.trim()} onPress={() => save(sheet.draft)} />
           ) : shown ? (
             <View style={styles.headerActions}>
+              <IconButton icon="share" label="Share" variant="ghost" onPress={() => shareEvent(shown)} />
               <IconButton icon="edit" label="Edit" variant="ghost" onPress={() => setSheet({ mode: 'edit', draft: shown })} />
               <IconButton icon="trash" label="Delete" variant="ghost" color={color.danger} onPress={() => remove(shown)} />
             </View>
@@ -253,6 +285,7 @@ export default function CalendarScreen() {
           <EventDetail event={shown} today={today} onDone={(done) => setDone(shown, done)} onRsvp={(rsvp) => setRsvp(shown, rsvp)} />
         ) : null}
       </BottomSheet>
+      <MenuSheet visible={shareMenu} title="Share from your calendar" items={shareItems} onClose={() => setShareMenu(false)} accent="violet" />
     </>
   );
 }

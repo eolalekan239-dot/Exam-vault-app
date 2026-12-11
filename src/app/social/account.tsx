@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
@@ -53,6 +53,13 @@ export default function CampusAccountScreen() {
   // A code signs the student in before the form is done (a new password still to save, or the
   // profile screen to open), so the form stays until it lets go.
   const [holding, setHolding] = useState(false);
+  // Opened to sign in on the way to something (a shared timetable, say): back to it once signed in.
+  const { next } = useLocalSearchParams<{ next?: string }>();
+  const [arrivedSignedOut] = useState(!social.userId);
+  const signedIn = !!social.userId && !holding;
+  useEffect(() => {
+    if (next === 'back' && arrivedSignedOut && signedIn && router.canGoBack()) router.back();
+  }, [next, arrivedSignedOut, signedIn]);
   return (
     <Screen header={<StackHeader title="Campus account" ai={false} />}>
       {!social.configured ? (

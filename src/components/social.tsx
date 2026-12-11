@@ -15,6 +15,7 @@ import { Avatar } from '@/components/post-card';
 import { AvatarCluster } from '@/ui/avatar';
 import { PressableScale } from '@/components/pressable-scale';
 import { RemoteImage } from '@/components/remote-image';
+import { ShareCard } from '@/components/share/share-card';
 import { Sheet } from '@/components/sheet';
 import { AppText } from '@/components/text';
 import { Badge, Card, GhostButton, IconBadge, PrimaryButton, TextField } from '@/components/ui';
@@ -24,6 +25,7 @@ import { report } from '@/services/social/moderation';
 import { REPORT_REASONS, topicLabel, type FeedPost, type ReportReason, type ReportTarget } from '@/services/social/types';
 import { formatBytes, isVideoLink, linkHost } from '@/services/social/validate';
 import { toSocialError } from '@/services/social/client';
+import { autoBody, shareOfRow } from '@/services/share/model';
 import { useStore } from '@/store/app-store';
 import { useSocial } from '@/store/social-store';
 import { createStyles, useColors } from '@/theme';
@@ -305,6 +307,10 @@ export function CampusPostCard({
   const ratio = post.media_width && post.media_height ? Math.min(1.9, Math.max(0.75, post.media_width / post.media_height)) : 4 / 3;
   const open = full ? undefined : () => openPost(post.id);
   const meta = [`@${post.author_username}`, post.author_school_name, when(post.created_at)].filter(Boolean).join(' · ');
+  const shared = shareOfRow(post);
+  const { userId } = useSocial();
+  // A share posted without a message travels with a stock line; the card already says it.
+  const body = shared && post.body === autoBody(shared) ? '' : post.body;
   return (
     <View style={styles.card}>
       <View style={styles.head}>
@@ -340,18 +346,20 @@ export function CampusPostCard({
             </PressableScale>
           ))}
         </View>
-        {post.body && open ? (
+        {body && open ? (
           <PressableScale onPress={open} accessibilityHint="Opens the post and its comments">
             <AppText variant="body" numberOfLines={8}>
-              {post.body}
+              {body}
             </AppText>
           </PressableScale>
-        ) : post.body ? (
+        ) : body ? (
           <AppText variant="body" selectable={full}>
-            {post.body}
+            {body}
           </AppText>
         ) : null}
       </View>
+
+      {shared ? <ShareCard preview={shared} mine={!!userId && post.author_id === userId} /> : null}
 
       {post.media_url ? (
         <View>
@@ -464,49 +472,7 @@ function RemoteImageFixed({ src, ratio, dataSaver, onOpen }: { src: string; rati
   );
 }
 
-export type MenuItem = { label: string; icon: IconName; onPress: () => void; tone?: 'danger' };
-
-/** A list of actions in a sheet (report, block, delete…). */
-export function MenuSheet({
-  visible,
-  title,
-  items,
-  onClose,
-  accent,
-}: {
-  visible: boolean;
-  title: string;
-  items: MenuItem[];
-  onClose: () => void;
-  /** The screen's accent for the row icons; the brand accent when left out. */
-  accent?: AccentName;
-}) {
-  const styles = useStyles();
-  const colors = useColors();
-  return (
-    <Sheet visible={visible} onClose={onClose} title={title}>
-      <View style={styles.menu}>
-        {items.map((item) => (
-          <PressableScale
-            key={item.label}
-            highlight
-            onPress={() => {
-              haptic.tap();
-              onClose();
-              item.onPress();
-            }}
-            accessibilityLabel={item.label}
-            style={styles.menuRow}>
-            <Icon name={item.icon} size={18} color={item.tone === 'danger' ? colors.danger : accent ? accents[accent].fg : colors.accent} />
-            <AppText variant="bodyStrong" color={item.tone === 'danger' ? colors.danger : colors.text}>
-              {item.label}
-            </AppText>
-          </PressableScale>
-        ))}
-      </View>
-    </Sheet>
-  );
-}
+export { MenuSheet, type MenuItem } from '@/components/menu-sheet';
 
 /** Asks why something is being reported, then sends the report to the moderators. */
 export function ReportSheet({ target, onClose }: { target: { kind: ReportTarget; id: string; label: string } | null; onClose: () => void }) {
@@ -662,14 +628,6 @@ const useStyles = createStyles((c) => ({
   action: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.xs },
   faces: { marginLeft: 'auto', paddingVertical: space.xs },
   menu: { gap: Spacing.sm, paddingBottom: Spacing.sm },
-  menuRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-    padding: Spacing.md,
-    borderRadius: Radius.md,
-    backgroundColor: c.surfaceRaised,
-  },
   reasons: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   reason: {
     paddingHorizontal: Spacing.md,

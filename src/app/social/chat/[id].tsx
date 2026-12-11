@@ -3,10 +3,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { KeyboardAvoidingView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ChatThread, type ThreadMessage } from '@/components/chat-thread';
+import { ChatThread, shareOfRow, withOutbox, type ThreadMessage } from '@/components/chat-thread';
 import { FriendActions } from '@/components/friends';
 import { Icon } from '@/components/icon';
 import { Backdrop, Screen, StackHeader } from '@/components/screen';
+import { AttachSheet } from '@/components/share/attach-sheet';
+import { useChatShares } from '@/components/share/use-chat-shares';
 import { ErrorNote, MenuSheet, OfflineNote, openProfile, ReportSheet, SocialGate, whenAgo, type MenuItem } from '@/components/social';
 import { AppText } from '@/components/text';
 import { TextField } from '@/components/ui';
@@ -69,11 +71,18 @@ function PrivateChat({ friendId, initialName }: { friendId: string; initialName?
   const [showLink, setShowLink] = useState(false);
   const [menu, setMenu] = useState<{ title: string; items: MenuItem[] } | null>(null);
   const [reporting, setReporting] = useState<{ kind: ReportTarget; id: string; label: string } | null>(null);
+  const [attaching, setAttaching] = useState(false);
   const friendship = useFriendship(friendId);
 
   const person: AuthorSummary = friend ?? { id: friendId, username: '', display_name: initialName ?? '', avatar_url: null, school_name: null };
   const name = friend ? friendName(friend) : initialName || 'Student';
   const firstName = name.replace(/^@/, '').split(/\s+/)[0] || name;
+  const target = useMemo(() => ({ kind: 'friend' as const, id: friendId, name }), [friendId, name]);
+
+  // Shares sent to this friend: waiting ones show as "Sending…"; a delivered one joins the chat at once.
+  const waiting = useChatShares(target, { id: me, name: 'You' }, (row) =>
+    setMessages((list) => (list.some((m) => m.id === row.id) ? list : [...list, { ...row, sender_id: me, recipient_id: friendId, link_url: null, read_at: null }])),
+  );
 
   // Marks the friend's messages as read, then counts what's still unread for the badges.
   const markSeen = useCallback(() => {
@@ -97,7 +106,8 @@ function PrivateChat({ friendId, initialName }: { friendId: string; initialName?
     loadDirectMessages(me, friendId)
       .then((result) => {
         if (!alive) return;
-        setMessages(result.messages);
+        // Anything that arrived while loading (live, or a share just delivered) stays.
+        setMessages((list) => [...result.messages, ...list.filter((m) => !result.messages.some((r) => r.id === m.id))]);
         setOffline(result.offline);
         setHasOlder(!result.offline && result.messages.length === DIRECT_PAGE);
       })
@@ -272,9 +282,11 @@ function PrivateChat({ friendId, initialName }: { friendId: string; initialName?
         authorAvatar: m.sender_id === me ? null : friend?.avatar_url,
         pending: m.pending,
         failed: m.failed,
+        share: shareOfRow(m),
       })),
     [messages, me, name, friend?.avatar_url],
   );
+  const shown = withOutbox(thread, waiting);
 
   const last = messages.findLast((m) => !m.pending && !m.failed);
   // Friends can write; anyone else sees why not and the friend button that changes it.
@@ -310,7 +322,7 @@ function PrivateChat({ friendId, initialName }: { friendId: string; initialName?
           ) : null}
 
           <ChatThread
-            messages={thread}
+            messages={shown}
             loading={loading}
             loadingOlder={loadingOlder}
             hasOlder={hasOlder}
@@ -357,8 +369,11 @@ function PrivateChat({ friendId, initialName }: { friendId: string; initialName?
                   onSend={send}
                   onLink={() => setShowLink((v) => !v)}
                   linkActive={showLink}
+                  onAttach={() => setAttaching(true)}
                   placeholder={`Message ${firstName}`}
                   disabled={!social.online}
+                  // Shares made offline wait in the outbox and send when the phone is back online.
+                  attachDisabled={false}
                   maxLength={DIRECT_MAX}
                 />
               </>
@@ -375,6 +390,7 @@ function PrivateChat({ friendId, initialName }: { friendId: string; initialName?
       </KeyboardAvoidingView>
       <MenuSheet visible={!!menu} title={menu?.title ?? ''} items={menu?.items ?? []} onClose={() => setMenu(null)} accent={moduleAccent.chat} />
       <ReportSheet target={reporting} onClose={() => setReporting(null)} />
+      <AttachSheet visible={attaching} onClose={() => setAttaching(false)} to={target} />
     </Backdrop>
   );
 }

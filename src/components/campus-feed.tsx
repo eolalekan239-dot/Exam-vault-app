@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
 import { Reveal } from '@/components/motion';
+import { ShareCard } from '@/components/share/share-card';
 import { CampusPostCard, ErrorNote, MenuSheet, OfflineNote, ReportSheet, SocialGate, type MenuItem } from '@/components/social';
 import { AppText } from '@/components/text';
 import { EmptyState } from '@/components/ui';
@@ -11,6 +12,8 @@ import type { CampusFeedState } from '@/hooks/use-campus-feed';
 import { toSocialError } from '@/services/social/client';
 import { block } from '@/services/social/moderation';
 import { deletePost } from '@/services/social/posts';
+import { previewOf } from '@/services/share/model';
+import { onShareDelivered, pendingFor, removeShare, retryShare, useOutbox } from '@/services/share/outbox';
 import { TOPICS, type FeedPost, type ReportTarget, type Topic } from '@/services/social/types';
 import { useSocial } from '@/store/social-store';
 import { accents, type as t, color, moduleAccent, radius, space } from '@/theme/tokens';
@@ -45,6 +48,17 @@ function FeedBody({ feed }: { feed: CampusFeedState }) {
   const [menu, setMenu] = useState<{ title: string; items: MenuItem[] } | null>(null);
   const [reporting, setReporting] = useState<{ kind: ReportTarget; id: string; label: string } | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  // Shares on their way to the feed ("Posting…"); the feed reloads when one arrives.
+  const waiting = pendingFor(useOutbox(), social.userId, 'feed');
+  const reload = useEffectEvent(() => feed.refresh());
+  const me = social.userId;
+  useEffect(
+    () =>
+      onShareDelivered((item) => {
+        if (item.job.userId === me && item.delivery.target.kind === 'feed') reload();
+      }),
+    [me],
+  );
 
   const more = (post: FeedPost) => {
     const items: MenuItem[] =
@@ -174,6 +188,22 @@ function FeedBody({ feed }: { feed: CampusFeedState }) {
         />
       ) : null}
 
+      {waiting.map(({ job }) => (
+        <View key={job.id} style={styles.waiting}>
+          <AppText variant="caption" color={job.error ? color.danger : color.textMuted}>
+            {job.error ? 'Not posted yet' : 'Posting to the feed…'}
+          </AppText>
+          <ShareCard
+            preview={previewOf(job.share)}
+            mine
+            sending={!job.error}
+            problem={job.error}
+            onRetry={() => retryShare(job.id)}
+            onRemove={() => removeShare(job.id)}
+          />
+        </View>
+      ))}
+
       {feed.posts.map((post, i) => (
         <Reveal key={post.id} index={4 + Math.min(i, 6)}>
           <CampusPostCard post={post} onLike={() => feed.toggleLike(post)} onTag={(tag) => feed.setSearch(`#${tag}`)} onMore={() => more(post)} />
@@ -217,6 +247,7 @@ function Door({ icon, label, count, onPress }: { icon: IconName; label: string; 
 
 const styles = StyleSheet.create({
   section: { gap: space.lg },
+  waiting: { gap: space.xs },
   doors: { flexDirection: 'row', gap: space.sm },
   door: {
     flex: 1,

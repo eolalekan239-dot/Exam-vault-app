@@ -8,6 +8,7 @@ import { AskAiInline } from '@/components/ai';
 import { Icon } from '@/components/icon';
 import { readingText, sourceIcon, sourceMeta, TextReader } from '@/components/notebook';
 import { Screen, StackHeader } from '@/components/screen';
+import { useShareSheet } from '@/components/share/share-sheet';
 import { AppText } from '@/components/text';
 import { Badge, Card, EmptyState, GhostButton, PrimaryButton, IconButton, TextField } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
@@ -15,7 +16,9 @@ import { activeSetup, geminiSetup, useAiConfig } from '@/services/ai/settings';
 import { AI_HEADING, ownVideoNotes, removeSource, saveVideoNotes } from '@/services/notebook/add';
 import { AUTO_READ_VIDEO, fileSize } from '@/services/notebook/notebooks';
 import { clearRead, startRead, startRun, stopRead, useReads } from '@/services/notebook/runs';
-import { loadText, originalUri } from '@/services/notebook/storage';
+import { loadText, originalOnPhone, originalUri } from '@/services/notebook/storage';
+import { pickPdf } from '@/services/share/api';
+import { linkPdfDraft } from '@/services/share/drafts';
 import { INLINE_VIDEO } from '@/services/notebook/video';
 import { useStore } from '@/store/app-store';
 import type { NotebookSource } from '@/store/types';
@@ -77,6 +80,38 @@ function SourceReader({ source }: { source: NotebookSource }) {
   const writtenByAi = !!text?.includes(AI_HEADING);
   const reading = read?.phase === 'running';
 
+  const shareSheet = useShareSheet();
+  const [shareProblem, setShareProblem] = useState<string | null>(null);
+  const pdf = source.format === 'pdf';
+  /** Shares this PDF: a web PDF goes as its link; a kept file is uploaded; otherwise the student picks it again. */
+  const share = async () => {
+    setShareProblem(null);
+    if (source.origin === 'link' && source.url?.startsWith('https://')) {
+      shareSheet.open({ draft: linkPdfDraft({ url: source.url, title: source.title, name: source.fileName, bytes: source.bytes, pages: source.pages }) });
+      return;
+    }
+    const name = source.fileName || `${source.title}.pdf`;
+    const onPhone = originalOnPhone(source.id, source.ext);
+    if (onPhone) {
+      shareSheet.open({ pdf: { uri: onPhone.uri, name, bytes: source.bytes }, title: source.title, pages: source.pages });
+      return;
+    }
+    // On the web the kept original is a page-lifetime URL: read it back as the file.
+    const kept = Platform.OS === 'web' ? originalUri(source.id, source.ext, source.mimeType ?? 'application/pdf') : null;
+    if (kept) {
+      try {
+        const webBlob = await (await fetch(kept)).blob();
+        shareSheet.open({ pdf: { uri: kept, name, bytes: webBlob.size, webBlob }, title: source.title, pages: source.pages });
+        return;
+      } catch {
+        // Gone with the page: pick it again below.
+      }
+    }
+    const picked = await pickPdf();
+    if (picked.ok) shareSheet.open({ pdf: picked.pdf, title: source.title, pages: source.pages });
+    else if (picked.problem) setShareProblem(picked.problem);
+  };
+
   const remove = async () => {
     const what = video ? 'The video and its text are' : source.format === 'image' ? 'The photo and its text are' : 'Its saved text is';
     if (!(await confirmAction(`Remove "${source.title}"?`, `${what} deleted from this phone. Write-ups made from it stay.`, 'Remove'))) return;
@@ -128,6 +163,11 @@ function SourceReader({ source }: { source: NotebookSource }) {
           </AppText>
         </View>
         {source.fileName && source.origin === 'file' ? <AppText variant="caption">{source.fileName}</AppText> : null}
+        {shareProblem ? (
+          <AppText variant="small" color={colors.danger} accessibilityLiveRegion="polite">
+            {shareProblem}
+          </AppText>
+        ) : null}
         {notebook ? (
           <GhostButton label={`In ${notebook.title}`} icon="book" onPress={() => router.navigate({ pathname: '/notebook/[id]', params: { id: notebook.id } })} />
         ) : null}
@@ -256,7 +296,12 @@ function SourceReader({ source }: { source: NotebookSource }) {
           title={source.title}
           subtitle={notebook ? notebook.title : 'Study Notebook'}
           ai={source.status === 'ready' ? { kind: 'notebook_source', id: source.id } : false}
-          right={<IconButton icon="trash" label="Remove this source" onPress={remove} size={36} />}
+          right={
+            <View style={styles.headerActions}>
+              {pdf ? <IconButton icon="share" label="Share this PDF" onPress={() => void share()} size={36} /> : null}
+              <IconButton icon="trash" label="Remove this source" onPress={remove} size={36} />
+            </View>
+          }
         />
       }>
       {source.status !== 'ready' ? (
@@ -328,6 +373,7 @@ const useStyles = createStyles((c) => ({
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   loading: { flex: 1, paddingHorizontal: space.gutter, paddingTop: space.lg },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   photo: { width: '100%', maxHeight: 520, borderRadius: Radius.lg, backgroundColor: c.surfaceRaised },
   video: { width: '100%', aspectRatio: 16 / 9, borderRadius: Radius.lg, overflow: 'hidden', backgroundColor: color.black },
   notesInput: { minHeight: 120, textAlignVertical: 'top' },

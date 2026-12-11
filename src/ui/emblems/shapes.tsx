@@ -180,7 +180,40 @@ function key({ fg, tint, paper }: EmblemPaint) {
   );
 }
 
-export const SHAPES = { book, papers, spark, pinPath, bubbles, docSearch, calendar, cap, award, board, key } satisfies Record<
+/** A clipboard with two ticked rows and one open: task lists and study plans. */
+function checklist({ fg, tint, paper, ink }: EmblemPaint) {
+  return (
+    <>
+      <Rect x={14} y={13} width={36} height={42} rx={6} fill={paper} />
+      <Rect x={14} y={13} width={36} height={42} rx={6} fill={tint} stroke={fg} strokeWidth={LINE} />
+      <Rect x={24} y={9} width={16} height={8} rx={3} fill={paper} stroke={fg} strokeWidth={LINE} />
+      {[25, 34].map((y) => (
+        <Path key={y} d={`M20 ${y + 1}L22.6 ${y + 3.6}L27.4 ${y - 1.6}`} stroke={fg} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      ))}
+      <Path d="M31 26H44M31 35H42" stroke={fg} strokeOpacity={0.6} strokeWidth={DETAIL} strokeLinecap="round" />
+      <Rect x={19.5} y={41.5} width={8} height={8} rx={2} fill="none" stroke={fg} strokeOpacity={0.6} strokeWidth={DETAIL} />
+      <Path d="M31 45.5H40" stroke={fg} strokeOpacity={0.6} strokeWidth={DETAIL} strokeLinecap="round" />
+      <Circle cx={48} cy={48} r={8.5} fill={fg} />
+      <Path d="M44.3 48.2L46.9 50.8L51.6 45.6" stroke={ink} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+    </>
+  );
+}
+
+/** A page with a folded corner and a label band: shared documents and PDFs. */
+function docPage({ fg, tint, paper }: EmblemPaint) {
+  return (
+    <>
+      <Path d="M17 10H38L49 21V52C49 54.2 47.2 56 45 56H17C14.8 56 13 54.2 13 52V14C13 11.8 14.8 10 17 10Z" fill={paper} />
+      <Path d="M17 10H38L49 21V52C49 54.2 47.2 56 45 56H17C14.8 56 13 54.2 13 52V14C13 11.8 14.8 10 17 10Z" fill={tint} stroke={fg} strokeWidth={LINE} strokeLinejoin="round" />
+      <Path d="M38 10V18C38 19.7 39.3 21 41 21H49" fill="none" stroke={fg} strokeWidth={LINE} strokeLinejoin="round" />
+      <Path d="M20 28H38M20 34H42M20 40H34" stroke={fg} strokeOpacity={0.6} strokeWidth={DETAIL} strokeLinecap="round" />
+      <Rect x={25} y={45} width={30} height={11} rx={3.5} fill={fg} />
+      <Path d="M30 50.5H50" stroke={paper} strokeOpacity={0.9} strokeWidth={2.2} strokeLinecap="round" />
+    </>
+  );
+}
+
+export const SHAPES = { book, papers, spark, pinPath, bubbles, docSearch, calendar, cap, award, board, key, checklist, document: docPage } satisfies Record<
   string,
   (paint: EmblemPaint) => ReactNode
 >;

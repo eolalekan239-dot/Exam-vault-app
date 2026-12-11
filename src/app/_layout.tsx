@@ -8,6 +8,8 @@ import { Appearance, Platform, StyleSheet } from 'react-native';
 import Animated, { FadeOut, useReducedMotion } from 'react-native-reanimated';
 
 import { BackgroundServices } from '@/components/background-services';
+import { ShareOutboxRunner } from '@/components/share/outbox-runner';
+import { ShareSheetProvider } from '@/components/share/share-sheet';
 import { SplashOverlay } from '@/components/splash-overlay';
 import { Palettes, Radius, type Scheme } from '@/constants/theme';
 import { AppStoreProvider, useStore } from '@/store/app-store';
@@ -74,8 +76,11 @@ function ThemedApp() {
       <MotionProvider level={resolveMotion(data.motion, systemReducedMotion)}>
         <ThemeProvider value={navigationTheme(scheme)}>
           <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-          <RootStack />
+          <ShareSheetProvider>
+            <RootStack />
+          </ShareSheetProvider>
           <BackgroundServices />
+          <ShareOutboxRunner />
           <SchemeFade scheme={scheme} />
           <SplashOverlay ready={ready} />
         </ThemeProvider>
@@ -97,6 +102,17 @@ function RootStack() {
       <Stack.Screen name="portal" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
       <Stack.Screen
         name="school/[id]"
+        options={{
+          presentation: 'formSheet',
+          animation: 'slide_from_bottom',
+          sheetAllowedDetents: 'fitToContents',
+          sheetGrabberVisible: true,
+          sheetCornerRadius: Radius.xl,
+          contentStyle: { backgroundColor: colors.background },
+        }}
+      />
+      <Stack.Screen
+        name="s/[id]"
         options={{
           presentation: 'formSheet',
           animation: 'slide_from_bottom',

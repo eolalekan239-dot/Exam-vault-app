@@ -75,7 +75,9 @@ export async function loadRoomActivity(roomIds: string[]): Promise<Record<string
   return activity;
 }
 
-const MESSAGE_COLUMNS = `id, room_id, author_id, body, link_url, hidden, created_at, author:profiles!chat_messages_author_id_fkey(${AUTHOR_COLUMNS})`;
+// Every column (`*`), so a shared item's id and snapshot come with the message once the sharing
+// update is on the server, and nothing changes before it.
+const MESSAGE_COLUMNS = `*, author:profiles!chat_messages_author_id_fkey(${AUTHOR_COLUMNS})`;
 
 /** A room's latest messages (or older ones before a time), oldest first. */
 export async function loadMessages(roomId: string, before?: string): Promise<{ messages: ChatMessage[]; offline: boolean }> {
