@@ -89,6 +89,16 @@ export function tint(name: AccentName, opacity = 0.14): string {
   return alpha(accents[name].solid, opacity);
 }
 
+/** The accents people's initials can wear. Coral is left out so a face never reads as an error. */
+const PERSON_ACCENTS: readonly AccentName[] = ['violet', 'teal', 'amber', 'green', 'pink', 'sky', 'indigo', 'blue'];
+
+/** A stable accent for a person, from their name, so their initials wear the same colour everywhere. */
+export function personAccent(name: string): AccentName {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) | 0;
+  return PERSON_ACCENTS[Math.abs(hash) % PERSON_ACCENTS.length] ?? 'blue';
+}
+
 /** The accent each part of the app wears, so "violet" always means AI and "amber" exams. */
 export const moduleAccent = {
   home: 'blue',

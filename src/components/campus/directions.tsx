@@ -3,7 +3,7 @@ import { Platform, StyleSheet, View } from 'react-native';
 import { Icon, type IconName } from '@/components/icon';
 import { AppText } from '@/components/text';
 import type { LiveFix, LocationAccess } from '@/hooks/use-live-location';
-import { alpha, color, radius, space } from '@/theme/tokens';
+import { accents, alpha, color, moduleAccent, radius, space } from '@/theme/tokens';
 import { StatusPill } from '@/ui/badges';
 import { Button, IconButton } from '@/ui/button';
 import { Chip } from '@/ui/chip';
@@ -11,6 +11,9 @@ import { categoryInfo } from '@/utils/campus';
 import type { Destination } from '@/utils/campus-places';
 import { aimOf, routeNote, type WalkRoute } from '@/utils/campus-route';
 import { bearingDegrees, compassWord, formatDistance, relativeAngle, turnHint, walkMinutes } from '@/utils/geo';
+
+/** The campus map and places are green. */
+const MAP = accents[moduleAccent.map];
 
 /** Where the student is going, and how: worked out afresh with each GPS fix. */
 export type Trip = {
@@ -170,7 +173,7 @@ export function DirectionsBar({
           <AppText variant="label" numberOfLines={1}>
             {destination.name}
           </AppText>
-          <AppText variant="caption" color={arrived ? color.success : color.accent} tabular numberOfLines={1}>
+          <AppText variant="caption" color={arrived ? color.success : MAP.fg} tabular numberOfLines={1}>
             {status}
           </AppText>
         </View>
@@ -196,7 +199,7 @@ function Guidance({ trip, fix, heading, access, onAllow }: { trip: Trip; fix: Li
   if (!fix || !trip.route) {
     return (
       <View style={styles.prompt}>
-        <Icon name="myLocation" size={18} color={color.accent} />
+        <Icon name="myLocation" size={18} color={MAP.fg} />
         <AppText variant="caption" color={color.textMuted} style={styles.flex}>
           {access === 'granted'
             ? 'Finding where you are…'
@@ -205,7 +208,7 @@ function Guidance({ trip, fix, heading, access, onAllow }: { trip: Trip; fix: Li
               : 'Allow location to see the way there, how far it is and how long the walk takes.'}
         </AppText>
         {access === 'undetermined' || (access === 'blocked' && Platform.OS !== 'web') ? (
-          <Chip label={access === 'blocked' ? 'Settings' : 'Allow'} onPress={onAllow} />
+          <Chip accent={moduleAccent.map} label={access === 'blocked' ? 'Settings' : 'Allow'} onPress={onAllow} />
         ) : null}
       </View>
     );
@@ -261,7 +264,7 @@ function Stat({ icon, value, label }: { icon: IconName; value: string; label: st
   return (
     <View style={styles.stat} accessible accessibilityLabel={`${value} ${label}`}>
       <View style={styles.statTop}>
-        <Icon name={icon} size={15} color={color.accent} />
+        <Icon name={icon} size={15} color={MAP.fg} />
         <AppText variant="headline" tabular numberOfLines={1}>
           {value}
         </AppText>

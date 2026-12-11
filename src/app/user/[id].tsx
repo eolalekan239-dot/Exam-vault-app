@@ -16,7 +16,7 @@ import { announcePost, loadFeed, onPostChange, setLiked, withLike } from '@/serv
 import { fetchProfile } from '@/services/social/profiles';
 import type { FeedPost, ReportTarget, SocialProfile } from '@/services/social/types';
 import { useSocial } from '@/store/social-store';
-import { color, space } from '@/theme/tokens';
+import { accents, color, moduleAccent, space } from '@/theme/tokens';
 import { Avatar } from '@/ui/avatar';
 import { StatusPill, TrustBadge } from '@/ui/badges';
 import { Button, IconButton } from '@/ui/button';
@@ -26,6 +26,9 @@ import { SkeletonCard, SkeletonRow } from '@/ui/skeleton';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 import { levelText } from '@/utils/profile';
+
+/** Campus social (the feed, posts and profiles) is pink. */
+const FEED = accents[moduleAccent.feed];
 
 /**
  * A student's campus profile: name and photo, badges, the friend buttons (or Edit profile on
@@ -219,7 +222,7 @@ function ProfileView({
         </AppText>
         {longBio ? (
           <PressableScale onPress={() => setAboutOpen((v) => !v)} hitSlop={10} accessibilityLabel={aboutOpen ? 'Show less' : 'Read more'}>
-            <AppText variant="label" color={color.accent}>
+            <AppText variant="label" color={FEED.fg}>
               {aboutOpen ? 'Show less' : 'Read more'}
             </AppText>
           </PressableScale>
@@ -261,7 +264,7 @@ function ProfileView({
 
       <Button label="Refresh" icon="refresh" variant="ghost" onPress={() => setReload((n) => n + 1)} />
 
-      <MenuSheet visible={menuOpen} title={name} items={items} onClose={onCloseMenu} />
+      <MenuSheet visible={menuOpen} title={name} items={items} onClose={onCloseMenu} accent={moduleAccent.feed} />
       <ReportSheet target={reporting} onClose={() => setReporting(null)} />
     </>
   );

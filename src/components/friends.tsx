@@ -11,11 +11,14 @@ import { AppText } from '@/components/text';
 import type { useFriendship } from '@/hooks/use-friendship';
 import { friendName } from '@/services/social/friends';
 import type { AuthorSummary } from '@/services/social/types';
-import { color, radius, space, type as t } from '@/theme/tokens';
+import { accents, color, moduleAccent, radius, space, type as t } from '@/theme/tokens';
 import { Avatar } from '@/ui/avatar';
 import { Button } from '@/ui/button';
 import { PressableScale } from '@/ui/pressable-scale';
 import { confirmAction } from '@/utils/confirm';
+
+/** Chat, study rooms and friends are sky. */
+const CHAT = accents[moduleAccent.chat];
 
 export function openChat(person: Pick<AuthorSummary, 'id'> & Partial<AuthorSummary>) {
   router.push({ pathname: '/social/chat/[id]', params: { id: person.id, name: friendName(person) } });
@@ -70,7 +73,7 @@ export function PersonRow({
             {name}
           </AppText>
           {meta ? (
-            <AppText variant="caption" color={unread ? color.accent : color.textFaint} tabular numberOfLines={1}>
+            <AppText variant="caption" color={unread ? CHAT.fg : color.textFaint} tabular numberOfLines={1}>
               {meta}
             </AppText>
           ) : null}

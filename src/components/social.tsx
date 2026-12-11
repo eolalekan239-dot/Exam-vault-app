@@ -30,8 +30,11 @@ import { createStyles, useColors } from '@/theme';
 import { haptic } from '@/utils/haptics';
 import { openPortal } from '@/utils/portal';
 import { timeAgo } from '@/utils/time';
-import { alpha, color, space } from '@/theme/tokens';
+import { accents, alpha, moduleAccent, space, tint, type AccentName } from '@/theme/tokens';
 import { PageSkeleton, Shimmer } from '@/ui/skeleton';
+
+/** Campus social (the feed, posts and profiles) is pink. */
+const FEED = accents[moduleAccent.feed];
 
 /** "5m", "2h", "3d" from a server timestamp. */
 export function when(iso: string) {
@@ -194,7 +197,18 @@ function GateCard({ icon, title, body, action, onAction }: { icon: IconName; tit
 }
 
 /** A tappable web link: videos and heavy resources are shared this way, never uploaded. */
-export function LinkCard({ url, title, note }: { url: string; title?: string | null; note?: string | null }) {
+export function LinkCard({
+  url,
+  title,
+  note,
+  accent = moduleAccent.feed,
+}: {
+  url: string;
+  title?: string | null;
+  note?: string | null;
+  /** The screen's accent for the link icon (videos keep the electric play icon). */
+  accent?: AccentName;
+}) {
   const styles = useStyles();
   const colors = useColors();
   const video = isVideoLink(url);
@@ -205,8 +219,8 @@ export function LinkCard({ url, title, note }: { url: string; title?: string | n
       onPress={() => openPortal(url, title || host)}
       accessibilityLabel={`Open ${video ? 'video' : 'link'}: ${title || host}`}
       style={styles.linkCard}>
-      <View style={[styles.linkIcon, video && styles.linkIconVideo]}>
-        <Icon name={video ? 'play' : 'link'} size={18} color={video ? colors.electric : colors.accent} />
+      <View style={[styles.linkIcon, { backgroundColor: video ? alpha(colors.electric, 0.14) : tint(accent) }]}>
+        <Icon name={video ? 'play' : 'link'} size={18} color={video ? colors.electric : accents[accent].fg} />
       </View>
       <View style={styles.flex}>
         <AppText variant="smallStrong" numberOfLines={2}>
@@ -254,7 +268,7 @@ export function SaveButton({ kind, url, name, mime, compact }: { kind: 'image' |
         accessibilityLabel={state.status === 'busy' ? 'Saving' : label}
         accessibilityState={{ busy: state.status === 'busy' }}
         style={[styles.saveButton, compact && styles.saveButtonCompact]}>
-        <Icon name={icon} size={15} color={state.status === 'busy' ? colors.textMuted : state.status === 'done' ? colors.success : colors.accent} />
+        <Icon name={icon} size={15} color={state.status === 'busy' ? colors.textMuted : state.status === 'done' ? colors.success : FEED.fg} />
         {state.status === 'busy' ? <Shimmer strength={0.14} /> : null}
         <AppText variant="smallStrong" color={state.status === 'done' ? colors.success : colors.text}>
           {state.status === 'busy' ? 'Saving…' : state.status === 'done' ? state.text : state.status === 'error' && state.settings ? 'Open settings' : label}
@@ -453,7 +467,20 @@ function RemoteImageFixed({ src, ratio, dataSaver, onOpen }: { src: string; rati
 export type MenuItem = { label: string; icon: IconName; onPress: () => void; tone?: 'danger' };
 
 /** A list of actions in a sheet (report, block, delete…). */
-export function MenuSheet({ visible, title, items, onClose }: { visible: boolean; title: string; items: MenuItem[]; onClose: () => void }) {
+export function MenuSheet({
+  visible,
+  title,
+  items,
+  onClose,
+  accent,
+}: {
+  visible: boolean;
+  title: string;
+  items: MenuItem[];
+  onClose: () => void;
+  /** The screen's accent for the row icons; the brand accent when left out. */
+  accent?: AccentName;
+}) {
   const styles = useStyles();
   const colors = useColors();
   return (
@@ -470,7 +497,7 @@ export function MenuSheet({ visible, title, items, onClose }: { visible: boolean
             }}
             accessibilityLabel={item.label}
             style={styles.menuRow}>
-            <Icon name={item.icon} size={18} color={item.tone === 'danger' ? colors.danger : colors.accent} />
+            <Icon name={item.icon} size={18} color={item.tone === 'danger' ? colors.danger : accent ? accents[accent].fg : colors.accent} />
             <AppText variant="bodyStrong" color={item.tone === 'danger' ? colors.danger : colors.text}>
               {item.label}
             </AppText>
@@ -606,8 +633,7 @@ const useStyles = createStyles((c) => ({
     borderWidth: 1,
     borderColor: c.border,
   },
-  linkIcon: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accentSoft },
-  linkIconVideo: { backgroundColor: alpha(color.accent, 0.14) },
+  linkIcon: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   fileRow: {
     flexDirection: 'row',
     alignItems: 'center',

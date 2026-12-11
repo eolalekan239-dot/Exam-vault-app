@@ -22,7 +22,7 @@ import { findCampus } from '@/services/campusLocate';
 import { pickTextFile, shareJsonFile } from '@/services/sharing';
 import { makeId, useStore } from '@/store/app-store';
 import type { CampusCategory, CampusPin } from '@/store/types';
-import { alpha, color, mapColor, radius, size, space } from '@/theme/tokens';
+import { accents, alpha, color, mapColor, moduleAccent, radius, size, space } from '@/theme/tokens';
 import { Button, IconButton } from '@/ui/button';
 import { Chip } from '@/ui/chip';
 import { PressableScale } from '@/ui/pressable-scale';
@@ -32,6 +32,9 @@ import { EMPTY_NETWORK, buildGraph, planWalk } from '@/utils/campus-route';
 import { confirmAction } from '@/utils/confirm';
 import { NIGERIA_REGION, distanceMeters, formatCoordinates, hasArrived, regionAround, regionFor, type GeoPoint } from '@/utils/geo';
 import { haptic } from '@/utils/haptics';
+
+/** The campus map and places are green. */
+const MAP = accents[moduleAccent.map];
 
 /** About 10 cm: plenty for a campus, and it keeps the saved data small. */
 const round = (n: number) => Math.round(n * 1e6) / 1e6;
@@ -683,9 +686,10 @@ function CampusMapScreen({ school }: { school: Institution }) {
               showsHorizontalScrollIndicator={false}
               style={styles.chipStrip}
               contentContainerStyle={[styles.chips, side]}>
-              <Chip label="All" icon="filter" selected={category === 'all'} onPress={() => pickCategory('all')} count={destinations.length} />
+              <Chip accent={moduleAccent.map} label="All" icon="filter" selected={category === 'all'} onPress={() => pickCategory('all')} count={destinations.length} />
               {CAMPUS_CATEGORIES.map((c) => (
                 <Chip
+                  accent={moduleAccent.map}
                   key={c.value}
                   label={c.label}
                   icon={c.icon}
@@ -814,7 +818,7 @@ function CampusMapScreen({ school }: { school: Institution }) {
                 </ScrollView>
               ) : (
                 <PressableScale onPress={() => setSheetOpen(true)} accessibilityLabel="Show the panel" style={[styles.peek, side]}>
-                  <Icon name={trip ? categoryInfo(trip.destination.category).icon : 'map'} size={18} color={color.accent} />
+                  <Icon name={trip ? categoryInfo(trip.destination.category).icon : 'map'} size={18} color={MAP.fg} />
                   <AppText variant="label" numberOfLines={1} style={styles.flex}>
                     {trip ? trip.destination.name : `${short} · ${destinations.length} ${destinations.length === 1 ? 'place' : 'places'}`}
                   </AppText>
@@ -877,7 +881,7 @@ function CampusMapScreen({ school }: { school: Institution }) {
 function ExitButton({ onPress }: { onPress: () => void }) {
   return (
     <PressableScale scaleTo={0.94} onPress={onPress} accessibilityLabel="Exit full screen" hitSlop={4} style={styles.exit}>
-      <Icon name="collapse" size={18} color={color.accent} />
+      <Icon name="collapse" size={18} color={MAP.fg} />
       <AppText variant="label">Exit</AppText>
     </PressableScale>
   );
@@ -886,7 +890,7 @@ function ExitButton({ onPress }: { onPress: () => void }) {
 function Notice({ text }: { text: string }) {
   return (
     <View style={styles.notice}>
-      <Icon name="info" size={16} color={color.accent} />
+      <Icon name="info" size={16} color={MAP.fg} />
       <AppText variant="caption" color={color.text} style={styles.flex}>
         {text}
       </AppText>
@@ -930,11 +934,11 @@ function LocationPrompt({
   }
   return (
     <View style={styles.prompt}>
-      <Icon name="myLocation" size={18} color={color.accent} />
+      <Icon name="myLocation" size={18} color={MAP.fg} />
       <AppText variant="caption" color={color.textMuted} style={styles.flex}>
         {text}
       </AppText>
-      {action ? <Chip label={action} onPress={onPress} /> : null}
+      {action ? <Chip accent={moduleAccent.map} label={action} onPress={onPress} /> : null}
     </View>
   );
 }
@@ -942,7 +946,7 @@ function LocationPrompt({
 function EmptyCampus({ short, onAdd, onImport }: { short: string; onAdd: (preset?: Partial<PlaceDraft>) => void; onImport: () => void }) {
   return (
     <View style={styles.card}>
-      <AppText variant="caption" color={color.accent}>
+      <AppText variant="caption" color={MAP.fg}>
         Your campus, your way
       </AppText>
       <AppText variant="title">Map {short}</AppText>
@@ -953,7 +957,7 @@ function EmptyCampus({ short, onAdd, onImport }: { short: string; onAdd: (preset
       <Button label="Add campus location" icon="plus" onPress={() => onAdd()} />
       <View style={styles.wrap}>
         {COMMON_PLACES.slice(0, 6).map((place) => (
-          <Chip key={place.name} label={place.name} icon={categoryInfo(place.category).icon} onPress={() => onAdd({ name: place.name, category: place.category })} />
+          <Chip accent={moduleAccent.map} key={place.name} label={place.name} icon={categoryInfo(place.category).icon} onPress={() => onAdd({ name: place.name, category: place.category })} />
         ))}
       </View>
       <Button label="Import a classmate's map" icon="download" variant="ghost" onPress={onImport} />
@@ -1020,7 +1024,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.input,
     backgroundColor: color.card,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: alpha(color.accent, 0.4),
+    borderColor: alpha(MAP.fg, 0.4),
   },
   noticeFloat: { position: 'absolute', right: 70, zIndex: 3 },
   prompt: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.input, backgroundColor: color.card },

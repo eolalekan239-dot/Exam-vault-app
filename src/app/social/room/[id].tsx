@@ -21,13 +21,16 @@ import { normalizeLink } from '@/services/social/validate';
 import { useSocial } from '@/store/social-store';
 import { useMotion } from '@/theme';
 import { fadeIn, fadeOut } from '@/theme/motion';
-import { alpha, color, radius, size, space } from '@/theme/tokens';
+import { accents, alpha, color, moduleAccent, radius, size, space } from '@/theme/tokens';
 import { Avatar } from '@/ui/avatar';
 import { IconButton } from '@/ui/button';
 import { Composer } from '@/ui/chat';
 import { PressableScale } from '@/ui/pressable-scale';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
+
+/** Chat, study rooms and friends are sky. */
+const CHAT = accents[moduleAccent.chat];
 
 /** A live chat room. New messages arrive over Supabase Realtime; older ones load on scroll. */
 export default function RoomScreen() {
@@ -289,7 +292,7 @@ function RoomChat({ id, name }: { id: string; name: string }) {
             <Animated.View entering={fadeIn(motion)} exiting={fadeOut(motion)} style={styles.details}>
               {topic ? (
                 <View style={styles.pinned}>
-                  <Icon name="megaphone" size={18} color={color.accent} />
+                  <Icon name="megaphone" size={18} color={CHAT.fg} />
                   <AppText variant="caption" color={color.text} style={styles.flex} numberOfLines={3}>
                     {topic}
                   </AppText>
@@ -308,7 +311,7 @@ function RoomChat({ id, name }: { id: string; name: string }) {
                         accessibilityLabel={`${who}${active ? ', active now' : ''}`}
                         style={styles.person}>
                         <Avatar name={who} url={author.avatar_url} size={44} ring={active} />
-                        <AppText variant="caption" numberOfLines={1} color={author.id === me ? color.accent : color.textMuted} style={styles.personName}>
+                        <AppText variant="caption" numberOfLines={1} color={author.id === me ? CHAT.fg : color.textMuted} style={styles.personName}>
                           {author.id === me ? 'You' : who.replace(/^@/, '').split(/\s+/)[0]}
                         </AppText>
                       </PressableScale>
@@ -389,7 +392,7 @@ function RoomChat({ id, name }: { id: string; name: string }) {
           </View>
         </View>
       </KeyboardAvoidingView>
-      <MenuSheet visible={!!menu} title={menu?.title ?? ''} items={menu?.items ?? []} onClose={() => setMenu(null)} />
+      <MenuSheet visible={!!menu} title={menu?.title ?? ''} items={menu?.items ?? []} onClose={() => setMenu(null)} accent={moduleAccent.chat} />
       <ReportSheet target={reporting} onClose={() => setReporting(null)} />
     </Backdrop>
   );

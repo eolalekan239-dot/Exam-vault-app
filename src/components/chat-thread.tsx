@@ -10,11 +10,14 @@ import { FlatList, StyleSheet, View, type StyleProp, type ViewStyle } from 'reac
 import { Icon } from '@/components/icon';
 import { LinkCard } from '@/components/social';
 import { AppText } from '@/components/text';
-import { color, size, space } from '@/theme/tokens';
+import { accents, color, moduleAccent, size, space } from '@/theme/tokens';
 import { Avatar } from '@/ui/avatar';
 import { ChatBubble, ChatTimestamp } from '@/ui/chat';
 import { Skeleton } from '@/ui/skeleton';
 import { chatGap, chatStamp } from '@/utils/time';
+
+/** Chat, study rooms and friends are sky. */
+const CHAT = accents[moduleAccent.chat];
 
 export type ThreadMessage = {
   id: string;
@@ -101,7 +104,7 @@ export function ChatThread({
           <View style={runEnd ? styles.runEnd : undefined}>
             {stamp ? <ChatTimestamp label={chatStamp(at)} /> : null}
             {showNames && !item.mine && runStart ? (
-              <AppText variant="caption" color={color.accent} numberOfLines={1} style={styles.name}>
+              <AppText variant="caption" color={CHAT.fg} numberOfLines={1} style={styles.name}>
                 {item.authorName}
               </AppText>
             ) : null}
@@ -117,7 +120,7 @@ export function ChatThread({
               }
               onLongPress={onMessageMenu && !item.pending ? () => onMessageMenu(item) : undefined}
               accessibilityLabel={`${who}: ${item.body}`}
-              footer={item.link_url ? <LinkCard url={item.link_url} /> : undefined}
+              footer={item.link_url ? <LinkCard url={item.link_url} accent={moduleAccent.chat} /> : undefined}
             />
           </View>
         );

@@ -32,7 +32,10 @@ import type { SavedLinks } from '@/utils/portalResolver';
 import { searchSchools } from '@/utils/schoolSearch';
 import { SUPPORT_EMAIL, Website } from '@/utils/website';
 import { createStyles, SchemeProvider, useColors } from '@/theme';
-import { color, space } from '@/theme/tokens';
+import { accents, color, moduleAccent, space } from '@/theme/tokens';
+
+/** The school directory, links and ProfReady research are indigo. */
+const DIRECTORY = accents[moduleAccent.directory];
 
 /** What the directory list shows, top to bottom. The search box is the first item and sticks to the top. */
 type Item =
@@ -171,7 +174,7 @@ export default function SchoolHubScreen() {
       case 'address':
         return (
           <View style={styles.cell}>
-            <ListRow icon="globe" title={`Open ${hostOf(item.url)}`} subtitle="In SchoolVault's browser" onPress={() => openPortal(item.url)} />
+            <ListRow accent={moduleAccent.directory} icon="globe" title={`Open ${hostOf(item.url)}`} subtitle="In SchoolVault's browser" onPress={() => openPortal(item.url)} />
           </View>
         );
       case 'empty':
@@ -191,6 +194,7 @@ export default function SchoolHubScreen() {
         return (
           <View style={styles.cell}>
             <ListRow
+              accent={moduleAccent.directory}
               icon="search"
               title={`Search the web for “${item.query}”`}
               subtitle="Opens in SchoolVault's browser"
@@ -213,6 +217,7 @@ export default function SchoolHubScreen() {
       <Reveal index={2} style={styles.stack}>
         {active ? (
           <ListRow
+            accent={moduleAccent.directory}
             icon="map"
             title={`${active.acronym || active.name} campus map`}
             subtitle="Faculties, exam halls, library and hostels, with walking directions"
@@ -220,6 +225,7 @@ export default function SchoolHubScreen() {
           />
         ) : null}
         <ListRow
+          accent={moduleAccent.directory}
           icon="vault"
           title="SchoolVault website"
           subtitle="Browse papers, redeem or buy codes, and My access"
@@ -239,7 +245,7 @@ export default function SchoolHubScreen() {
 
   const footer = (
     <View style={styles.footer}>
-      <ListRow icon="mail" title="Fix a link" subtitle="Report a wrong link or a missing school" onPress={reportLink} />
+      <ListRow accent={moduleAccent.directory} icon="mail" title="Fix a link" subtitle="Report a wrong link or a missing school" onPress={reportLink} />
       <AppText variant="small" style={styles.sources}>
         Universities come from the NUC list. Polytechnics and colleges of education come from public lists, so a few may be missing:
         tell us and we&apos;ll add them.
@@ -350,6 +356,7 @@ function SearchBar({
       <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.chips}>
         {CATEGORY_FILTERS.map((filter) => (
           <Chip
+            accent={moduleAccent.directory}
             key={filter.value}
             label={filter.label}
             count={filter.value === 'all' ? total : counts[filter.value]}
@@ -375,7 +382,7 @@ function MySchoolCardBody({ school, saved, onChange }: { school: Institution; sa
   const colors = useColors();
   const styles = useStyles();
   return (
-    <Card gradient style={styles.schoolCard}>
+    <Card gradient accent={moduleAccent.directory} style={styles.schoolCard}>
       <AmbientRipples size={220} />
       <View style={styles.schoolHead}>
         <PressableScale
@@ -391,7 +398,7 @@ function MySchoolCardBody({ school, saved, onChange }: { school: Institution; sa
           </AppText>
         </PressableScale>
         <PressableScale onPress={onChange} accessibilityLabel="Change school" hitSlop={10} style={styles.change}>
-          <AppText variant="smallStrong" color={colors.accent}>
+          <AppText variant="smallStrong" color={DIRECTORY.fg}>
             Change
           </AppText>
         </PressableScale>

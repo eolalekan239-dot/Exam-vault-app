@@ -29,7 +29,10 @@ import { Fab } from '@/ui/button';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 import { PAGE_KIND_LABEL } from '@/utils/pages';
-import { space } from '@/theme/tokens';
+import { accents, moduleAccent, space } from '@/theme/tokens';
+
+/** Campus social (the feed, posts and profiles) is pink. */
+const FEED = accents[moduleAccent.feed];
 
 type Segment = 'campus' | 'feed' | 'news' | 'pages';
 
@@ -89,7 +92,7 @@ export default function FeedScreen() {
         contentStyle={{ paddingBottom: TAB_BAR_HEIGHT + insets.bottom + 104 }}
         refreshControl={
           segment === 'news' ? (
-            <RefreshControl refreshing={news.refreshing} onRefresh={news.refresh} tintColor={colors.accent} colors={[colors.accentFill]} progressBackgroundColor={colors.surface} />
+            <RefreshControl refreshing={news.refreshing} onRefresh={news.refresh} tintColor={FEED.fg} colors={[colors.accentFill]} progressBackgroundColor={colors.surface} />
           ) : segment === 'campus' && campus.canLoad ? (
             <RefreshControl refreshing={campus.refreshing} onRefresh={campus.refresh} tintColor={colors.electric} colors={[colors.electric]} progressBackgroundColor={colors.surface} />
           ) : undefined
@@ -138,6 +141,7 @@ export default function FeedScreen() {
             )}
             <Reveal index={3 + pagePosts.length}>
               <ListRow
+                accent={moduleAccent.feed}
                 icon="store"
                 title="Course storefront"
                 subtitle={

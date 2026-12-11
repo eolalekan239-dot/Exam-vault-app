@@ -24,7 +24,7 @@ import {
   type TemplateSection,
 } from '@/data/thesis';
 import { createStyles, useColors, useMotion } from '@/theme';
-import { space } from '@/theme/tokens';
+import { moduleAccent, space, tint } from '@/theme/tokens';
 
 type Kind = 'thesis' | 'proposal';
 
@@ -60,7 +60,7 @@ export default function TemplatesScreen() {
           />
           <TextField icon="thesis" placeholder="Your topic (optional)" value={title} onChangeText={setTitle} accessibilityLabel="Your topic" />
           <View style={styles.row}>
-            <Chip label="Writing guides" icon={guides ? 'check' : undefined} selected={guides} onPress={() => setGuides(!guides)} />
+            <Chip accent={moduleAccent.directory} label="Writing guides" icon={guides ? 'check' : undefined} selected={guides} onPress={() => setGuides(!guides)} />
             <AppText variant="small" style={styles.flex}>
               {guides ? 'What to write sits under each heading, in [brackets].' : 'Headings only.'}
             </AppText>
@@ -168,6 +168,6 @@ const useStyles = createStyles((c) => ({
   block: { borderRadius: Radius.lg, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, overflow: 'hidden' },
   blockHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, padding: Spacing.lg },
   sections: { gap: Spacing.md, paddingHorizontal: Spacing.lg, paddingBottom: Spacing.lg },
-  section: { gap: space.xxs, paddingLeft: Spacing.sm, borderLeftWidth: 2, borderLeftColor: c.accentSoft },
+  section: { gap: space.xxs, paddingLeft: Spacing.sm, borderLeftWidth: 2, borderLeftColor: tint(moduleAccent.directory, 0.5) },
   note: { flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' },
 }));

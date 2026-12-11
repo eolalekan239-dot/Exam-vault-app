@@ -16,6 +16,7 @@ import { isVideoLink, normalizeLink } from '@/services/social/validate';
 import { useSocial } from '@/store/social-store';
 import { createStyles, useColors } from '@/theme';
 import { haptic } from '@/utils/haptics';
+import { moduleAccent } from '@/theme/tokens';
 
 /** Adds a checked web link to the directory, for the student's school or for every school. */
 export default function AddLinkScreen() {
@@ -88,14 +89,14 @@ function AddLinkForm() {
           </AppText>
         ) : null}
         <TextField value={title} onChangeText={setTitle} placeholder="Title (e.g. MTH 101 limits explained)" maxLength={140} />
-        {link ? <LinkCard url={link} title={title || null} /> : null}
+        {link ? <LinkCard url={link} title={title || null} accent={moduleAccent.directory} /> : null}
       </Reveal>
 
       <Reveal index={1} style={styles.group}>
         <SectionHeader title="Category" />
         <View style={styles.chips}>
           {LINK_CATEGORIES.map((c) => (
-            <Chip key={c.value} label={c.label} icon={c.icon} selected={category === c.value} onPress={() => setCategory(c.value)} />
+            <Chip accent={moduleAccent.directory} key={c.value} label={c.label} icon={c.icon} selected={category === c.value} onPress={() => setCategory(c.value)} />
           ))}
         </View>
       </Reveal>
@@ -105,8 +106,8 @@ function AddLinkForm() {
         <TextField value={courseCode} onChangeText={setCourseCode} placeholder="Course code (optional, e.g. CSC 201)" autoCapitalize="characters" maxLength={20} />
         <TextField value={description} onChangeText={setDescription} placeholder="What's in it? Use #tags to help others find it." multiline maxLength={500} inputStyle={styles.description} />
         <View style={styles.chips}>
-          <Chip label={schoolName ? `Only ${schoolName}` : 'My school'} icon="school" selected={forSchool && !!schoolId} onPress={() => schoolId && setForSchool(true)} />
-          <Chip label="All schools" icon="globe" selected={!forSchool || !schoolId} onPress={() => setForSchool(false)} />
+          <Chip accent={moduleAccent.directory} label={schoolName ? `Only ${schoolName}` : 'My school'} icon="school" selected={forSchool && !!schoolId} onPress={() => schoolId && setForSchool(true)} />
+          <Chip accent={moduleAccent.directory} label="All schools" icon="globe" selected={!forSchool || !schoolId} onPress={() => setForSchool(false)} />
         </View>
         {!schoolId ? <AppText variant="small">Add your school to your campus profile to share links with your school only.</AppText> : null}
       </Reveal>

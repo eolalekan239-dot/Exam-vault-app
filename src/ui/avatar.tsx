@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { AppText } from '@/components/text';
-import { alpha, color, space } from '@/theme/tokens';
+import { accents, color, personAccent, space, tint } from '@/theme/tokens';
 import { PressableScale } from '@/ui/pressable-scale';
 
 /** Initials for a name: "Ada Okafor" → "AO", "@tolu" → "T". */
@@ -14,16 +14,8 @@ export function initials(name: string): string {
   return (first + last).toUpperCase();
 }
 
-const TINTS = [color.primary, color.accent, color.success, color.warning, color.danger];
-
-function tintFor(name: string) {
-  let hash = 0;
-  for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) | 0;
-  return TINTS[Math.abs(hash) % TINTS.length] ?? color.primary;
-}
-
 /**
- * A person's photo, or their initials on a tint picked from their name. `ring` draws the
+ * A person's photo, or their initials in the accent picked from their name. `ring` draws the
  * accent "active" ring used for speakers and online friends.
  */
 export function Avatar({
@@ -44,7 +36,7 @@ export function Avatar({
   style?: StyleProp<ViewStyle>;
 }) {
   const corner = shape === 'circle' ? size / 2 : size * 0.38;
-  const tint = tintFor(name);
+  const hue = personAccent(name);
   const face = url ? (
     <Image
       source={{ uri: url }}
@@ -54,10 +46,10 @@ export function Avatar({
       accessibilityIgnoresInvertColors
     />
   ) : (
-    <View style={[styles.initials, { width: size, height: size, borderRadius: corner, backgroundColor: alpha(tint, 0.22) }]}>
+    <View style={[styles.initials, { width: size, height: size, borderRadius: corner, backgroundColor: tint(hue, 0.22) }]}>
       <AppText
         variant="label"
-        color={tint === color.primary ? color.accent : tint}
+        color={accents[hue].fg}
         style={{ fontSize: Math.max(11, size * 0.36), lineHeight: Math.max(14, size * 0.44) }}
         maxFontSizeMultiplier={1}>
         {initials(name)}

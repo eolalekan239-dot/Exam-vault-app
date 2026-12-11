@@ -28,7 +28,7 @@ import { fetchProfile } from '@/services/social/profiles';
 import type { AuthorSummary, DirectMessage, ReportTarget } from '@/services/social/types';
 import { normalizeLink } from '@/services/social/validate';
 import { useSocial } from '@/store/social-store';
-import { color, size, space } from '@/theme/tokens';
+import { color, moduleAccent, size, space } from '@/theme/tokens';
 import { Avatar } from '@/ui/avatar';
 import { IconButton } from '@/ui/button';
 import { Composer } from '@/ui/chat';
@@ -373,7 +373,7 @@ function PrivateChat({ friendId, initialName }: { friendId: string; initialName?
           </View>
         </View>
       </KeyboardAvoidingView>
-      <MenuSheet visible={!!menu} title={menu?.title ?? ''} items={menu?.items ?? []} onClose={() => setMenu(null)} />
+      <MenuSheet visible={!!menu} title={menu?.title ?? ''} items={menu?.items ?? []} onClose={() => setMenu(null)} accent={moduleAccent.chat} />
       <ReportSheet target={reporting} onClose={() => setReporting(null)} />
     </Backdrop>
   );

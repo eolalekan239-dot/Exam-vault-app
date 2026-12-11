@@ -250,6 +250,7 @@ export function Chip({
   onPress,
   icon,
   count,
+  accent,
 }: {
   label: string;
   selected?: boolean;
@@ -257,8 +258,10 @@ export function Chip({
   icon?: IconName;
   /** A number shown after the label, like how many results the filter has. */
   count?: number;
+  /** The accent of the section this chip filters. */
+  accent?: AccentName;
 }) {
-  return <KitChip label={label} selected={selected} onPress={onPress} icon={icon} count={count} />;
+  return <KitChip label={label} selected={selected} onPress={onPress} icon={icon} count={count} accent={accent} />;
 }
 
 /**

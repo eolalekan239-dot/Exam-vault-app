@@ -18,7 +18,7 @@ import { useSocial } from '@/store/social-store';
 import { createStyles, useColors } from '@/theme';
 import { confirmAction } from '@/utils/confirm';
 import { PageSkeleton } from '@/ui/skeleton';
-import { space } from '@/theme/tokens';
+import { moduleAccent, space } from '@/theme/tokens';
 
 /** The small icon on each alert's avatar, and its colour. */
 const KIND_ICON: Record<NotificationKind, { icon: IconName; tint: 'notification' | 'electric' | 'accent' }> = {
@@ -62,8 +62,8 @@ export default function NotificationsScreen() {
         <SectionHeader title="Also" />
       </Reveal>
       <Reveal index={7} style={{ gap: Spacing.md }}>
-        <ListRow icon="calendar" title="Reminder settings" subtitle="Class reminders, reading alarms, study time and school news alerts" onPress={() => router.push('/notifications')} />
-        <ListRow icon="feed" title="Campus feed" subtitle="Posts from your school and every school" onPress={() => router.navigate({ pathname: '/feed', params: { tab: 'campus' } })} />
+        <ListRow accent={moduleAccent.feed} icon="calendar" title="Reminder settings" subtitle="Class reminders, reading alarms, study time and school news alerts" onPress={() => router.push('/notifications')} />
+        <ListRow accent={moduleAccent.feed} icon="feed" title="Campus feed" subtitle="Posts from your school and every school" onPress={() => router.navigate({ pathname: '/feed', params: { tab: 'campus' } })} />
       </Reveal>
     </Screen>
   );

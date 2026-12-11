@@ -16,7 +16,10 @@ import { haptic } from '@/utils/haptics';
 import { POST_KIND_LABEL as KIND_LABEL } from '@/utils/pages';
 import { hostOf, openPortal } from '@/utils/portal';
 import { timeAgo } from '@/utils/time';
-import { space } from '@/theme/tokens';
+import { accents, moduleAccent, personAccent, space, tint } from '@/theme/tokens';
+
+/** Campus social (the feed, posts and profiles) is pink. */
+const FEED = accents[moduleAccent.feed];
 
 const SKIP_WORDS = new Set(['with', 'and', 'the', 'of', 'for', 'dr', 'prof', 'mr', 'mrs', 'ms', 'engr']);
 
@@ -35,7 +38,6 @@ export function initials(name: string) {
 }
 
 export function Avatar({ name, verified, size = 40 }: { name: string; verified?: boolean; size?: number }) {
-  const colors = useColors();
   const styles = useStyles();
   if (verified && name === 'SchoolVault') {
     return (
@@ -45,8 +47,8 @@ export function Avatar({ name, verified, size = 40 }: { name: string; verified?:
     );
   }
   return (
-    <View style={[styles.avatar, { width: size, height: size, borderRadius: size / 2 }, verified && styles.avatarVerified]}>
-      <AppText variant="smallStrong" color={colors.accent} style={{ fontSize: Math.round(size * 0.34), lineHeight: Math.round(size * 0.42) }}>
+    <View style={[styles.avatar, { width: size, height: size, borderRadius: size / 2, backgroundColor: tint(personAccent(name), 0.22) }, verified && styles.avatarVerified]}>
+      <AppText variant="smallStrong" color={accents[personAccent(name)].fg} style={{ fontSize: Math.round(size * 0.34), lineHeight: Math.round(size * 0.42) }}>
         {initials(name)}
       </AppText>
     </View>
@@ -98,7 +100,7 @@ export function PostCard({
 
       {post.link ? (
         <PressableScale onPress={() => openPortal(post.link!)} accessibilityLabel="Open link" style={styles.attachment}>
-          <Icon name={post.kind === 'class' ? 'video' : 'link'} size={16} color={colors.accent} />
+          <Icon name={post.kind === 'class' ? 'video' : 'link'} size={16} color={FEED.fg} />
           <AppText variant="smallStrong" numberOfLines={1} style={styles.flex}>
             {post.kind === 'class' ? 'Join the class' : hostOf(post.link)}
           </AppText>
@@ -108,7 +110,7 @@ export function PostCard({
 
       {course ? (
         <PressableScale onPress={() => openCourse(course)} accessibilityLabel={`Open ${course.code}`} style={styles.attachment}>
-          <Icon name="syllabus" size={16} color={colors.accent} />
+          <Icon name="syllabus" size={16} color={FEED.fg} />
           <AppText variant="smallStrong" numberOfLines={1} style={styles.flex}>
             {course.code} · {course.title}
           </AppText>

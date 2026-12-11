@@ -12,7 +12,10 @@ import { useSaveNote } from '@/hooks/use-save-note';
 import { proposalText } from '@/data/thesis';
 import { createStyles, useColors } from '@/theme';
 import { checkTopic, suggestTopics } from '@/utils/topics';
-import { space } from '@/theme/tokens';
+import { accents, moduleAccent, space } from '@/theme/tokens';
+
+/** The school directory, links and ProfReady research are indigo. */
+const DIRECTORY = accents[moduleAccent.directory];
 
 const TIPS = [
   'Specific: it names the variables, the people or place, and (for secondary data) the period.',
@@ -55,8 +58,8 @@ export default function TopicsScreen() {
               <View style={styles.idea}>
                 <AppText variant="bodyStrong">{topic}</AppText>
                 <View style={styles.row}>
-                  <Chip label="Check it" icon="checklist" onPress={() => setMine(topic)} />
-                  <Chip label="Start a proposal" icon="note" onPress={() => notes.save(topic, proposalText(topic))} />
+                  <Chip accent={moduleAccent.directory} label="Check it" icon="checklist" onPress={() => setMine(topic)} />
+                  <Chip accent={moduleAccent.directory} label="Start a proposal" icon="note" onPress={() => notes.save(topic, proposalText(topic))} />
                   <CopyButton text={topic} />
                 </View>
               </View>
@@ -79,7 +82,7 @@ export default function TopicsScreen() {
         />
         {checks.map((check) => (
           <View key={check.text} style={styles.check}>
-            <Icon name={check.ok ? 'checkCircle' : 'info'} size={16} color={check.ok ? colors.success : colors.accent} />
+            <Icon name={check.ok ? 'checkCircle' : 'info'} size={16} color={check.ok ? colors.success : DIRECTORY.fg} />
             <AppText variant="small" style={styles.flex}>
               {check.text}
             </AppText>
@@ -91,7 +94,7 @@ export default function TopicsScreen() {
         <AppText variant="bodyStrong">A good topic is</AppText>
         {TIPS.map((tip) => (
           <View key={tip} style={styles.check}>
-            <Icon name="lightbulb" size={14} color={colors.accent} />
+            <Icon name="lightbulb" size={14} color={DIRECTORY.fg} />
             <AppText variant="small" style={styles.flex}>
               {tip}
             </AppText>

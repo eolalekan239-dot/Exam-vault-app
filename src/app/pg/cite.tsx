@@ -15,7 +15,7 @@ import { useSaveNote } from '@/hooks/use-save-note';
 import { createStyles, useColors } from '@/theme';
 import { ymd } from '@/utils/calendar';
 import { formatReference, inTextCitation, plainText, type CitationInput, type CitationStyle, type SourceKind } from '@/utils/citation';
-import { space } from '@/theme/tokens';
+import { moduleAccent, space } from '@/theme/tokens';
 
 const KINDS: { value: SourceKind; label: string }[] = [
   { value: 'journal', label: 'Journal article' },
@@ -89,7 +89,7 @@ export default function CiteScreen() {
           />
           <View style={styles.wrap}>
             {KINDS.map((k) => (
-              <Chip key={k.value} label={k.label} selected={kind === k.value} onPress={() => setKind(k.value)} />
+              <Chip accent={moduleAccent.directory} key={k.value} label={k.label} selected={kind === k.value} onPress={() => setKind(k.value)} />
             ))}
           </View>
           {FIELDS[kind].map((field) => (
@@ -112,7 +112,7 @@ export default function CiteScreen() {
         </Card>
       </Reveal>
 
-      <Card gradient style={styles.card}>
+      <Card gradient accent={moduleAccent.directory} style={styles.card}>
         <AppText variant="caption">Reference list entry</AppText>
         {ready ? (
           <AppText variant="body" selectable>
@@ -134,6 +134,7 @@ export default function CiteScreen() {
             <CopyButton text={plain} label="Copy reference" />
             <CopyButton text={inText} label="Copy in-text" />
             <Chip
+              accent={moduleAccent.directory}
               label={added?.text === plain ? 'In your reference list' : 'Add to my reference list'}
               icon={added?.text === plain ? 'check' : 'plus'}
               selected={added?.text === plain}

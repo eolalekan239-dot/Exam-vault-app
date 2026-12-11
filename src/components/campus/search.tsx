@@ -4,7 +4,7 @@ import { ScrollView, StyleSheet, View, type StyleProp, type TextInputInstance, t
 import { Icon } from '@/components/icon';
 import { AppText } from '@/components/text';
 import type { CampusDataState } from '@/services/campusData';
-import { alpha, color, radius, space } from '@/theme/tokens';
+import { accents, alpha, color, moduleAccent, radius, space } from '@/theme/tokens';
 import { Chip } from '@/ui/chip';
 import { ThinkingIndicator } from '@/ui/glow-mark';
 import { PressableScale } from '@/ui/pressable-scale';
@@ -13,6 +13,9 @@ import { categoryInfo } from '@/utils/campus';
 import { OSM_ATTRIBUTION, OSM_COPYRIGHT_URL, type Destination, type SearchResult } from '@/utils/campus-places';
 import { formatDistance } from '@/utils/geo';
 import { openPortal } from '@/utils/portal';
+
+/** The campus map and places are green. */
+const MAP = accents[moduleAccent.map];
 
 /** The search box floating at the top of the campus map, with a button before it (back or exit). */
 export function CampusSearchBar({
@@ -77,11 +80,11 @@ export function DestinationRow({ destination, meters, onPress, flat }: { destina
         </AppText>
       </View>
       {meters !== null ? (
-        <AppText variant="label" color={color.accent} tabular>
+        <AppText variant="label" color={MAP.fg} tabular>
           {formatDistance(meters)}
         </AppText>
       ) : null}
-      <Icon name="directions" size={18} color={color.accent} />
+      <Icon name="directions" size={18} color={MAP.fg} />
     </PressableScale>
   );
 }
@@ -141,7 +144,7 @@ export function SearchResults({
               Nothing on your campus map matches “{typed}”.
             </AppText>
             <View style={styles.wrap}>
-              <Chip label={`Add “${typed.length > 24 ? `${typed.slice(0, 24)}…` : typed}” as a place`} icon="plus" onPress={() => onAdd(typed)} />
+              <Chip accent={moduleAccent.map} label={`Add “${typed.length > 24 ? `${typed.slice(0, 24)}…` : typed}” as a place`} icon="plus" onPress={() => onAdd(typed)} />
             </View>
           </View>
         ) : null}
@@ -187,7 +190,7 @@ export function CampusDataRow({
           {state.problem}
           {state.data ? ' The places saved earlier still work.' : ''}
         </AppText>
-        <Chip label="Try again" icon="retry" onPress={onRetry} />
+        <Chip accent={moduleAccent.map} label="Try again" icon="retry" onPress={onRetry} />
       </View>
     );
   }
@@ -195,13 +198,13 @@ export function CampusDataRow({
     return (
       <View style={styles.statusColumn}>
         <View style={styles.status}>
-          <Icon name="map" size={18} color={color.accent} />
+          <Icon name="map" size={18} color={MAP.fg} />
           <AppText variant="caption" color={color.textMuted} style={styles.flex}>
             Load your campus’s buildings, halls and walkways from OpenStreetMap, so search and directions cover the whole campus.
           </AppText>
         </View>
         <View style={styles.wrap}>
-          <Chip label={loadHereLabel} icon="download" onPress={onLoadHere} />
+          <Chip accent={moduleAccent.map} label={loadHereLabel} icon="download" onPress={onLoadHere} />
         </View>
       </View>
     );
@@ -212,7 +215,7 @@ export function CampusDataRow({
   return (
     <View style={styles.statusColumn}>
       <View style={styles.status}>
-        <Icon name="map" size={18} color={color.accent} />
+        <Icon name="map" size={18} color={MAP.fg} />
         <AppText variant="caption" color={color.textMuted} style={styles.flex}>
           {count
             ? `${count} campus ${count === 1 ? 'place' : 'places'}${walkways ? ' and walkways' : ''} saved on your phone, ${new Date(data.fetchedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}.`
@@ -221,8 +224,8 @@ export function CampusDataRow({
         </AppText>
       </View>
       <View style={styles.wrap}>
-        <Chip label={state.stale ? 'Update' : 'Refresh'} icon="refresh" onPress={onRetry} />
-        <Chip label={loadHereLabel} icon="download" onPress={onLoadHere} />
+        <Chip accent={moduleAccent.map} label={state.stale ? 'Update' : 'Refresh'} icon="refresh" onPress={onRetry} />
+        <Chip accent={moduleAccent.map} label={loadHereLabel} icon="download" onPress={onLoadHere} />
       </View>
     </View>
   );
