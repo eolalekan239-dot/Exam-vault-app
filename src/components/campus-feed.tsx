@@ -235,7 +235,7 @@ const styles = StyleSheet.create({
     borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: color.danger,
+    backgroundColor: color.dangerSolid,
     borderWidth: 2,
     borderColor: color.card,
   },

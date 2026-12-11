@@ -7,18 +7,25 @@ import { Icon, type IconName } from '@/components/icon';
 import { AppText } from '@/components/text';
 import { useMotion } from '@/theme';
 import { springTo } from '@/theme/motion';
-import { alpha, color, radius, size, space, type as t } from '@/theme/tokens';
+import { accents, alpha, color, radius, size, space, tint as accentTint, type AccentName, type as t } from '@/theme/tokens';
 import { haptic } from '@/utils/haptics';
 
-export type FloatingTab = { key: string; label: string; icon: IconName; badge?: number };
+export type FloatingTab = {
+  key: string;
+  label: string;
+  icon: IconName;
+  badge?: number;
+  /** The section's accent: the selected icon and the pill under it take its colour. */
+  accent?: AccentName;
+};
 
 /** How tall the floating bar is, plus the gap under it: screens leave this much room. */
 export const FLOATING_TAB_BAR_SPACE = size.tabBar + space.sm;
 
 /**
  * The floating pill tab bar: icons with short labels in a frosted pill above the home
- * indicator, a lighter pill sliding under the selected tab (the `indicator` spring), and an
- * optional detached action button beside it.
+ * indicator, a pill tinted with the selected section's accent sliding under it (the `indicator`
+ * spring), and an optional detached action button beside it.
  */
 export function FloatingTabBar({
   tabs,
@@ -52,15 +59,19 @@ export function FloatingTabBar({
     placed.current = true;
   }, [activeIndex, slot, reduced, x]);
   const pill = useAnimatedStyle(() => ({ width: slot, transform: [{ translateX: x.get() }], opacity: slot ? 1 : 0 }));
+  const activeAccent = tabs[activeIndex]?.accent;
 
   return (
     <View style={[styles.wrap, { bottom: Math.max(bottomInset, space.sm) + space.xs }]} pointerEvents="box-none">
       <View style={styles.bar} onLayout={(e) => setWidth(e.nativeEvent.layout.width - 2 * BAR_PAD)} accessibilityRole="tablist">
         {Platform.OS === 'ios' ? <BlurView tint="dark" intensity={50} style={StyleSheet.absoluteFill} /> : null}
-        <Animated.View style={[styles.indicator, pill]} pointerEvents="none" />
+        <Animated.View
+          style={[styles.indicator, activeAccent ? { backgroundColor: accentTint(activeAccent, 0.24) } : null, pill]}
+          pointerEvents="none"
+        />
         {tabs.map((tab, index) => {
           const focused = index === activeIndex;
-          const tint = focused ? color.accent : color.textMuted;
+          const tint = focused ? (tab.accent ? accents[tab.accent].fg : color.accent) : color.textMuted;
           return (
             <Pressable
               key={tab.key}
@@ -78,7 +89,14 @@ export function FloatingTabBar({
                 {tab.badge ? <View style={styles.dot} /> : null}
               </View>
               {allLabels || focused ? (
-                <AppText variant="caption" color={focused ? color.text : color.textMuted} numberOfLines={1} style={styles.label} maxFontSizeMultiplier={1.15}>
+                <AppText
+                  variant="caption"
+                  color={focused ? color.text : color.textMuted}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.8}
+                  style={styles.label}
+                  maxFontSizeMultiplier={1.15}>
                   {tab.label}
                 </AppText>
               ) : null}
@@ -123,7 +141,8 @@ const styles = StyleSheet.create({
     backgroundColor: alpha(color.white, 0.08),
   },
   item: { flex: 1, height: '100%', alignItems: 'center', justifyContent: 'center', gap: space.xxs },
-  label: t.micro,
+  /** Slightly tight so "Questions" fits a fifth of the bar; smaller phones shrink it to fit. */
+  label: { ...t.micro, letterSpacing: -0.2 },
   dot: {
     position: 'absolute',
     top: -2,
@@ -131,7 +150,7 @@ const styles = StyleSheet.create({
     width: 9,
     height: 9,
     borderRadius: 5,
-    backgroundColor: color.danger,
+    backgroundColor: color.dangerSolid,
     borderWidth: 1.5,
     borderColor: color.surface,
   },

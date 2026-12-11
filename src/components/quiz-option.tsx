@@ -7,7 +7,7 @@ import { AppText } from '@/components/text';
 import { Motion, Radius, Spacing } from '@/constants/theme';
 import { haptic } from '@/utils/haptics';
 import { createStyles, useColors } from '@/theme';
-import { space } from '@/theme/tokens';
+import { color, space } from '@/theme/tokens';
 
 export type OptionState = 'idle' | 'selected' | 'correct' | 'wrong' | 'dim';
 
@@ -68,11 +68,11 @@ export function QuizOption({
         <View style={styles.mark}>
           {state === 'selected' || state === 'correct' ? (
             <Animated.View entering={ZoomIn.duration(Motion.base)} style={[styles.dot, { backgroundColor: tone ?? colors.accentFill }]}>
-              <Icon name="check" size={12} color={colors.onAccent} />
+              <Icon name="check" size={12} color={tone ? color.bg : colors.onAccent} />
             </Animated.View>
           ) : state === 'wrong' ? (
             <Animated.View entering={ZoomIn.duration(Motion.base)} style={[styles.dot, { backgroundColor: colors.danger }]}>
-              <Icon name="close" size={11} color={colors.text} />
+              <Icon name="close" size={11} color={color.bg} />
             </Animated.View>
           ) : (
             <View style={styles.empty} />

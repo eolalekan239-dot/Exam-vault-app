@@ -2,18 +2,21 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
 import { AppText } from '@/components/text';
-import { alpha, color, radius, space } from '@/theme/tokens';
+import { accents, alpha, color, radius, space } from '@/theme/tokens';
 
-export type Tone = 'neutral' | 'accent' | 'primary' | 'success' | 'warning' | 'danger';
+export type Tone = 'neutral' | 'accent' | 'primary' | 'success' | 'warning' | 'danger' | 'info';
 
-const HUE: Record<Tone, string> = {
+/** Status colours: success green, warning amber, error coral, info sky; `primary` is brand blue. */
+export const TONE_HUE: Record<Tone, string> = {
   neutral: color.textMuted,
   accent: color.accent,
-  primary: color.accent,
+  primary: accents.blue.fg,
   success: color.success,
   warning: color.warning,
   danger: color.danger,
+  info: color.info,
 };
+const HUE = TONE_HUE;
 
 /**
  * A credential pill: icon, bold label, muted detail ("Verified", "4.8 (150)", "Official site").

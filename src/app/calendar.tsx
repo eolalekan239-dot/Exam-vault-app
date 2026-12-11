@@ -420,7 +420,7 @@ const useStyles = createStyles(() => ({
   strike: { textDecorationLine: 'line-through' },
   bar: { width: 4, alignSelf: 'stretch', borderRadius: 2, marginLeft: 0 },
   check: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: color.borderStrong, alignItems: 'center', justifyContent: 'center' },
-  checked: { backgroundColor: color.success, borderColor: color.success },
+  checked: { backgroundColor: color.successSolid, borderColor: color.successSolid },
   headerActions: { flexDirection: 'row', alignItems: 'center' },
   detail: { gap: space.lg, paddingBottom: space.sm },
   detailHead: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },

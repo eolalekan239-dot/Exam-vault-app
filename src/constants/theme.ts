@@ -54,7 +54,7 @@ const dark = {
   warningSoft: alpha(color.warning, 0.14),
   danger: color.danger,
   dangerSoft: alpha(color.danger, 0.14),
-  notification: color.danger,
+  notification: color.dangerSolid,
   white: color.white,
   overlay: alpha(color.bg, 0.72),
   /** Bars and docks that float over scrolling content. */

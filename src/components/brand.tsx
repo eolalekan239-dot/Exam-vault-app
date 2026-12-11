@@ -50,7 +50,7 @@ const styles = StyleSheet.create({
     width: DOT,
     height: DOT,
     borderRadius: DOT / 2,
-    backgroundColor: color.danger,
+    backgroundColor: color.dangerSolid,
     borderWidth: 1.5,
     borderColor: color.bg,
   },
