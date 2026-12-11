@@ -16,6 +16,7 @@ import type { Note } from '@/store/types';
 import { createStyles, useColors } from '@/theme';
 import { noteTitle, notePreview } from '@/utils/notes';
 import { timeAgo, voiceClock } from '@/utils/time';
+import { space } from '@/theme/tokens';
 
 const PAGE = 30;
 
@@ -141,14 +142,13 @@ const useStyles = createStyles((c) => ({
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   chips: { gap: Spacing.sm },
   card: {
-    gap: 6,
+    gap: space.sm,
     padding: Spacing.lg,
     borderRadius: Radius.lg,
     backgroundColor: c.surface,
     borderWidth: 1,
     borderColor: c.border,
-    boxShadow: c.shadowCard,
   },
   badges: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-  voice: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: Spacing.sm, paddingVertical: 2, borderRadius: Radius.pill, backgroundColor: c.accentSoft },
+  voice: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: Spacing.sm, paddingVertical: space.xxs, borderRadius: Radius.pill, backgroundColor: c.accentSoft },
 }));

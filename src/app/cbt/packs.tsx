@@ -34,9 +34,11 @@ import { useStore } from '@/store/app-store';
 import type { PackMeta, PackSource } from '@/store/types';
 import { createStyles, useColors } from '@/theme';
 import { confirmAction } from '@/utils/confirm';
+import { AUTOFILL_OFF } from '@/utils/autofill';
 import { haptic } from '@/utils/haptics';
 import { hostOf, openPortal } from '@/utils/portal';
 import { timeAgo } from '@/utils/time';
+import { space } from '@/theme/tokens';
 
 const SOURCE_LABEL: Record<PackSource, string> = {
   bundled: 'Ships with SchoolVault',
@@ -282,8 +284,7 @@ export default function PacksScreen() {
               value={keyText}
               onChangeText={setKeyText}
               secureTextEntry
-              autoCapitalize="none"
-              autoCorrect={false}
+              {...AUTOFILL_OFF}
               accessibilityLabel="ALOC API key"
             />
             <PrimaryButton label="Save key" icon="lock" onPress={saveKey} disabled={!keyText.trim()} />
@@ -405,15 +406,14 @@ const useStyles = createStyles((c) => ({
   chips: { gap: Spacing.sm },
   card: { gap: Spacing.md },
   pack: {
-    gap: 6,
+    gap: space.sm,
     padding: Spacing.md,
     borderRadius: Radius.lg,
     backgroundColor: c.surface,
     borderWidth: 1,
     borderColor: c.border,
-    boxShadow: c.shadowCard,
   },
-  action: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 6, paddingRight: Spacing.md },
+  action: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingVertical: space.sm, paddingRight: Spacing.md },
   status: { flexDirection: 'row', gap: Spacing.sm, alignItems: 'flex-start', padding: Spacing.md, borderRadius: Radius.md },
   code: { padding: Spacing.md, borderRadius: Radius.md, backgroundColor: c.surfaceRaised },
 }));

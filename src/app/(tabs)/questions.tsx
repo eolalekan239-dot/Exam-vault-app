@@ -23,6 +23,7 @@ import { useStore } from '@/store/app-store';
 import { openPortal } from '@/utils/portal';
 import { CODE_PRICE_NAIRA, CODE_USES, Website } from '@/utils/website';
 import { createStyles, useColors, useMotion } from '@/theme';
+import { space } from '@/theme/tokens';
 
 export default function PastQuestionsScreen() {
   const styles = useStyles();
@@ -211,7 +212,7 @@ function Step({ label, children, animated }: { label: string; children: ReactNod
 }
 
 const useStyles = createStyles((c) => ({
-  title: { gap: 4, marginTop: Spacing.sm },
+  title: { gap: space.xs, marginTop: Spacing.sm },
   filters: { gap: Spacing.md, paddingHorizontal: 0 },
   step: { gap: Spacing.sm },
   stepLabel: { paddingHorizontal: Spacing.lg },

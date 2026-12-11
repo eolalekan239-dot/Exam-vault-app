@@ -1,19 +1,19 @@
 import { File } from 'expo-file-system';
 import { router, useIsFocused } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Linking, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { KeyboardAvoidingView, Linking, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChatText } from '@/components/ai';
 import { AiKeyCard } from '@/components/ai-setup';
 import { AddStatus, AttachGrid, type AttachOption } from '@/components/attach';
-import { EdgeLightning } from '@/components/edge-lightning';
 import { Icon } from '@/components/icon';
-import { Reveal, VaultLoader } from '@/components/motion';
+import { Reveal } from '@/components/motion';
 import { PressableScale } from '@/components/pressable-scale';
 import { Backdrop, StackHeader } from '@/components/screen';
 import { AppText } from '@/components/text';
-import { Card, Chip, PrimaryButton, IconBadge, IconButton, TextField } from '@/components/ui';
+import { Chip, PrimaryButton, IconBadge, IconButton, TextField } from '@/components/ui';
 import { readingText, SourceThumb } from '@/components/notebook';
 import { RecordingBar } from '@/components/voice';
 import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
@@ -36,7 +36,11 @@ import { useReads, type ReadState } from '@/services/notebook/runs';
 import { deleteRecording, MAX_MESSAGE_SECONDS, transcribe, VOICE_AVAILABLE } from '@/services/voice';
 import { useStore } from '@/store/app-store';
 import type { AppData } from '@/store/types';
-import { createStyles, useColors } from '@/theme';
+import { createStyles, useColors, useMotion } from '@/theme';
+import { enterAnimation } from '@/theme/motion';
+import { color, size, space, type as t } from '@/theme/tokens';
+import { Button } from '@/ui/button';
+import { GlowMark, ThinkingIndicator } from '@/ui/glow-mark';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 import { notePreview, noteTitle } from '@/utils/notes';
@@ -316,10 +320,12 @@ function Assistant() {
   const live = (
     <>
       {assistant.draft ? <ChatText text={assistant.draft} /> : null}
-      <EdgeLightning intensity={0.6} speed={1.2} radius={Radius.pill} style={styles.workingWrap} contentStyle={styles.working}>
-        <ActivityIndicator size="small" color={colors.electric} />
-        <AppText variant="small">{assistant.status ?? (assistant.draft ? 'Writing…' : 'Thinking…')}</AppText>
-      </EdgeLightning>
+      <View style={styles.working} accessibilityLiveRegion="polite">
+        <ThinkingIndicator size={30} showLabel={false} label={assistant.status ?? (assistant.draft ? 'Writing' : 'Thinking')} />
+        <AppText variant="small" color={color.textMuted}>
+          {assistant.status ?? (assistant.draft ? 'Writing…' : 'Thinking…')}
+        </AppText>
+      </View>
     </>
   );
 
@@ -347,12 +353,15 @@ function Assistant() {
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="interactive"
             onContentSizeChange={() => {
-              // New messages scroll into view, except while the key card is open at the top.
-              if (!showKey) scrollRef.current?.scrollToEnd({ animated: true });
+              // New messages scroll into view, except while the key card or the welcome is showing.
+              if (!showKey && !empty) scrollRef.current?.scrollToEnd({ animated: true });
             }}>
             {!assistant.loaded ? (
               <View style={styles.loader}>
-                <VaultLoader label="Opening SchoolVault AI…" />
+                <GlowMark size={150} />
+                <AppText variant="small" color={color.textMuted}>
+                  Opening SchoolVault AI…
+                </AppText>
               </View>
             ) : showKey ? (
               <AiKeyCard
@@ -451,7 +460,7 @@ function Assistant() {
 
               {adder.busy && tray !== 'link' ? (
                 <View style={styles.waitRow}>
-                  <ActivityIndicator size="small" color={colors.accent} />
+                  <ThinkingIndicator size={22} showLabel={false} />
                   <AppText variant="small" numberOfLines={2} style={styles.flex}>
                     {adder.busy}
                   </AppText>
@@ -475,7 +484,7 @@ function Assistant() {
               ) : null}
               {pendingReads.length ? (
                 <View style={styles.waitRow}>
-                  <ActivityIndicator size="small" color={colors.accent} />
+                  <ThinkingIndicator size={22} showLabel={false} />
                   <AppText variant="small" numberOfLines={2} style={styles.flex}>
                     {waitingText(pendingReads, data, reads)}
                   </AppText>
@@ -494,7 +503,7 @@ function Assistant() {
                 />
               ) : dictation.state === 'writing' ? (
                 <View style={styles.writingRow}>
-                  <ActivityIndicator size="small" color={colors.accent} />
+                  <ThinkingIndicator size={22} showLabel={false} />
                   <AppText variant="small" numberOfLines={2} style={styles.flex}>
                     {dictation.draft || 'Writing out what you said…'}
                   </AppText>
@@ -518,7 +527,7 @@ function Assistant() {
                     value={input}
                     onChangeText={setInput}
                     multiline
-                    style={styles.flex}
+                    style={styles.bareField}
                     inputStyle={styles.input}
                     accessibilityLabel="Message SchoolVault AI"
                   />
@@ -683,44 +692,88 @@ function Intro({
   const colors = useColors();
   return (
     <Reveal style={styles.intro}>
-      <Card gradient>
-        <View style={styles.introHead}>
-          <IconBadge name="sparkles" />
-          <View style={styles.flex}>
-            <AppText variant="heading">Ask me, or tell me what to open</AppText>
-            <AppText variant="small">
-              I can see {focus ? 'what you were looking at, ' : ''}your courses, timetable, calendar, CGPA, reading, notes, Study Notebook and practice scores. I explain
-              step by step and quiz you. Tap + to attach photos of the board, lecture videos, documents, links or a saved notebook, and we&apos;ll study them together.
-              Say &quot;take me to the library&quot; or &quot;start a 45-minute reading timer&quot; and I&apos;ll open it.
-            </AppText>
-          </View>
-        </View>
+      <View style={styles.hello}>
+        <GlowMark size={140} />
+        <AppText variant="title" style={styles.center} accessibilityRole="header">
+          How can I help you study?
+        </AppText>
+        <AppText variant="small" style={styles.center}>
+          I can see {focus ? 'what you were looking at, ' : ''}your courses, timetable, calendar, CGPA, reading, notes, Study Notebook and practice scores. I explain
+          step by step and quiz you. Tap + to attach photos of the board, lecture videos, documents, links or a saved notebook, and we&apos;ll study them together.
+          Say &quot;take me to the library&quot; or &quot;start a 45-minute reading timer&quot; and I&apos;ll open it.
+        </AppText>
         {answering ? (
           <PressableScale onPress={() => router.push('/ai-settings')} accessibilityLabel={`Answering with ${answering}. Change in AI settings.`} style={styles.model}>
             <Icon name="bolt" size={14} color={colors.accent} />
-            <AppText variant="caption" style={styles.flex}>
-              Answering with {answering}. Tap to change.
-            </AppText>
+            <AppText variant="caption">Answering with {answering}. Tap to change.</AppText>
           </PressableScale>
         ) : null}
-      </Card>
-
-      <View style={styles.quick}>
-        <AppText variant="caption">Jump straight in</AppText>
-        {quick.map((chip) => (
-          <ActionChip key={chip.label} chip={chip} onPress={() => onRun(chip)} />
-        ))}
       </View>
 
       <View style={styles.quick}>
-        <AppText variant="caption">Or ask</AppText>
-        <View style={styles.chips}>
+        <AppText variant="eyebrow">Jump straight in</AppText>
+        <QuickGrid quick={quick} onRun={onRun} />
+      </View>
+
+      <View style={styles.quick}>
+        <AppText variant="eyebrow">Or ask</AppText>
+        <View style={styles.askGrid}>
           {suggestions.map((s) => (
-            <Chip key={s} label={s} icon="sparkles" onPress={() => onAsk(s)} />
+            <PressableScale key={s} highlight onPress={() => onAsk(s)} accessibilityLabel={s} style={styles.askCard}>
+              <Icon name="sparkles" size={16} color={colors.accent} />
+              <AppText variant="label" numberOfLines={3}>
+                {s}
+              </AppText>
+            </PressableScale>
           ))}
         </View>
       </View>
     </Reveal>
+  );
+}
+
+/** One-tap app actions as a three-column grid: six to start, the rest behind "Show more". */
+function QuickGrid({ quick, onRun }: { quick: AppChip[]; onRun: (chip: AppChip) => void }) {
+  const styles = useStyles();
+  const level = useMotion();
+  const [all, setAll] = useState(false);
+  const shown = all ? quick : quick.slice(0, 6);
+  const rows = Array.from({ length: Math.ceil(shown.length / 3) }, (_, r) => shown.slice(r * 3, r * 3 + 3));
+  return (
+    <View style={styles.quickGrid}>
+      {rows.map((row, r) => (
+        <Animated.View key={r} entering={r >= 2 ? enterAnimation(level, r - 2) : undefined} style={styles.quickRow}>
+          {row.map((chip) => (
+            <PressableScale
+              key={chip.label}
+              highlight
+              onPress={() => onRun(chip)}
+              accessibilityRole="button"
+              accessibilityLabel={chip.label}
+              style={styles.quickTile}>
+              <View style={styles.quickIcon}>
+                <Icon name={chipIcon(chip.action)} size={18} color={color.accent} />
+              </View>
+              <AppText variant="label" numberOfLines={3}>
+                {chip.label}
+              </AppText>
+            </PressableScale>
+          ))}
+          {Array.from({ length: 3 - row.length }, (_, i) => (
+            <View key={`gap-${i}`} style={styles.quickGap} />
+          ))}
+        </Animated.View>
+      ))}
+      {quick.length > 6 ? (
+        <Button
+          label={all ? 'Show less' : 'Show more'}
+          iconRight={all ? 'chevronUp' : 'chevronDown'}
+          variant="secondary"
+          pill
+          onPress={() => setAll((v) => !v)}
+        />
+      ) : null}
+    </View>
   );
 }
 
@@ -769,7 +822,7 @@ function UserBubble({
         </View>
       ) : null}
       <View style={styles.user}>
-        <AppText selectable color={colors.text}>
+        <AppText selectable color={color.white}>
           {item.text}
         </AppText>
       </View>
@@ -842,7 +895,7 @@ function AttachmentChip({ item, data, read, onPress, onRemove }: { item: Attachm
             {detail}
           </AppText>
         </View>
-        {reading ? <ActivityIndicator size="small" color={colors.accent} /> : null}
+        {reading ? <ThinkingIndicator size={22} showLabel={false} /> : null}
       </PressableScale>
       {onRemove ? (
         <PressableScale onPress={onRemove} hitSlop={8} accessibilityLabel={`Remove ${title}`}>
@@ -1147,17 +1200,51 @@ const useStyles = createStyles((c) => ({
     maxWidth: MaxContentWidth,
     alignSelf: 'center',
   },
-  loader: { paddingVertical: Spacing.xxl, alignItems: 'center' },
-  headerActions: { flexDirection: 'row', gap: 4 },
-  intro: { gap: Spacing.lg },
-  introHead: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.md },
+  loader: { paddingVertical: Spacing.xxl, alignItems: 'center', gap: Spacing.md },
+  headerActions: { flexDirection: 'row', gap: space.xs },
+  intro: { gap: Spacing.xl },
+  hello: { alignItems: 'center', gap: Spacing.sm, paddingTop: Spacing.sm },
+  center: { textAlign: 'center' },
+  askGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
+  quickGrid: { gap: Spacing.sm },
+  quickRow: { flexDirection: 'row', gap: Spacing.sm },
+  quickTile: {
+    flex: 1,
+    minHeight: 104,
+    gap: Spacing.sm,
+    padding: Spacing.md,
+    borderRadius: Radius.lg,
+    backgroundColor: c.surface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: c.border,
+  },
+  quickIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: c.accentSoft,
+  },
+  quickGap: { flex: 1 },
+  askCard: {
+    width: '48.5%',
+    flexGrow: 1,
+    minHeight: 88,
+    gap: Spacing.sm,
+    padding: Spacing.md,
+    borderRadius: Radius.lg,
+    backgroundColor: c.surface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: c.border,
+  },
   quick: { gap: Spacing.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
-  userWrap: { alignItems: 'flex-end', gap: 4, marginLeft: Spacing.xxl },
-  userMeta: { flexDirection: 'row', alignItems: 'center', gap: 4, maxWidth: '100%' },
+  userWrap: { alignItems: 'flex-end', gap: space.xs, marginLeft: Spacing.xxl },
+  userMeta: { flexDirection: 'row', alignItems: 'center', gap: space.xs, maxWidth: '100%' },
   userContext: { flexShrink: 1 },
   user: {
-    backgroundColor: c.accentSoft,
+    backgroundColor: c.primary,
     borderRadius: Radius.lg,
     borderBottomRightRadius: Radius.sm,
     paddingHorizontal: Spacing.md,
@@ -1174,8 +1261,7 @@ const useStyles = createStyles((c) => ({
     marginRight: Spacing.lg,
   },
   answerText: { gap: Spacing.xs },
-  workingWrap: { alignSelf: 'flex-start', margin: 4 },
-  working: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingHorizontal: Spacing.md, paddingVertical: 8 },
+  working: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingVertical: space.xs },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1206,7 +1292,7 @@ const useStyles = createStyles((c) => ({
   actionButtons: { flexDirection: 'row', justifyContent: 'flex-end', gap: Spacing.xs },
   smallButton: {
     paddingHorizontal: Spacing.md,
-    paddingVertical: 8,
+    paddingVertical: space.sm,
     borderRadius: Radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: c.borderStrong,
@@ -1215,18 +1301,16 @@ const useStyles = createStyles((c) => ({
   notice: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.sm, paddingHorizontal: Spacing.xs },
   noticeWrap: { gap: Spacing.sm, alignItems: 'flex-start' },
   answerFoot: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-  saveButton: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: Spacing.sm, paddingVertical: 4, borderRadius: Radius.pill, backgroundColor: c.accentSoft },
+  saveButton: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: Spacing.sm, paddingVertical: space.xs, borderRadius: Radius.pill, backgroundColor: c.accentSoft },
   model: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs, paddingTop: Spacing.xs },
   longNote: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.sm, paddingHorizontal: Spacing.xs },
   composer: {
-    paddingHorizontal: Spacing.lg,
+    paddingHorizontal: Spacing.md,
     paddingTop: Spacing.sm,
     gap: Spacing.sm,
     width: '100%',
     maxWidth: MaxContentWidth,
     alignSelf: 'center',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: c.border,
   },
   contextChip: {
     flexDirection: 'row',
@@ -1235,7 +1319,7 @@ const useStyles = createStyles((c) => ({
     alignSelf: 'flex-start',
     maxWidth: '100%',
     paddingHorizontal: Spacing.md,
-    paddingVertical: 6,
+    paddingVertical: space.sm,
     borderRadius: Radius.pill,
     backgroundColor: c.accentSoft,
   },
@@ -1254,14 +1338,25 @@ const useStyles = createStyles((c) => ({
     gap: Spacing.sm,
     minHeight: 48,
     paddingLeft: Spacing.md,
-    paddingRight: 4,
+    paddingRight: space.xs,
     borderRadius: Radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: c.borderStrong,
     backgroundColor: c.surface,
   },
-  inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.xs },
-  input: { maxHeight: 120 },
+  // The message box floats as one rounded card: attach, the text, then send or the microphone.
+  inputRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: space.xxs,
+    padding: space.xs,
+    borderRadius: 26,
+    backgroundColor: c.surface,
+    borderWidth: 1,
+    borderColor: c.borderStrong,
+  },
+  bareField: { flex: 1, borderWidth: 0, backgroundColor: 'transparent', minHeight: 44, paddingHorizontal: space.xs },
+  input: { maxHeight: 120, paddingVertical: (size.touch - t.body.lineHeight) / 2 },
   tray: {
     gap: Spacing.sm,
     padding: Spacing.sm,
@@ -1272,14 +1367,14 @@ const useStyles = createStyles((c) => ({
   },
   trayHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
   waitRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingHorizontal: Spacing.xs },
-  attachRow: { gap: Spacing.sm, paddingVertical: 2 },
+  attachRow: { gap: Spacing.sm, paddingVertical: space.xxs },
   attachChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
     maxWidth: 260,
-    paddingVertical: 6,
-    paddingLeft: 6,
+    paddingVertical: space.sm,
+    paddingLeft: space.sm,
     paddingRight: Spacing.sm,
     borderRadius: Radius.md,
     borderWidth: 1,
@@ -1291,9 +1386,9 @@ const useStyles = createStyles((c) => ({
   attachIcon: { width: 32, height: 32, borderRadius: Radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface },
   attachText: { flexShrink: 1, minWidth: 60 },
   savedList: { maxHeight: 260 },
-  savedHead: { textTransform: 'uppercase', letterSpacing: 0.6, marginTop: Spacing.xs, marginBottom: 4 },
-  savedRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingVertical: Spacing.sm, paddingHorizontal: 4, borderRadius: Radius.md },
+  savedHead: { textTransform: 'uppercase', letterSpacing: 0.6, marginTop: Spacing.xs, marginBottom: space.xs },
+  savedRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingVertical: Spacing.sm, paddingHorizontal: space.xs, borderRadius: Radius.md },
   savedEmpty: { paddingVertical: Spacing.sm },
-  sentAttachments: { alignItems: 'flex-end', gap: 6, maxWidth: '100%' },
-  modeLink: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 2 },
+  sentAttachments: { alignItems: 'flex-end', gap: space.sm, maxWidth: '100%' },
+  modeLink: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingVertical: space.xxs },
 }));

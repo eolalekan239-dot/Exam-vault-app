@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, View } from 'react-native';
+import { Platform, View } from 'react-native';
 
 import { AddStatus, AttachGrid, type AttachOption } from '@/components/attach';
 import { Icon } from '@/components/icon';
@@ -21,8 +21,12 @@ import { clearRead, startRead, startRun, stopRead, useActiveRuns, useReads } fro
 import { useStore } from '@/store/app-store';
 import type { Notebook, NotebookSource } from '@/store/types';
 import { createStyles, useColors } from '@/theme';
+import { color, space } from '@/theme/tokens';
+import { ThinkingIndicator } from '@/ui/glow-mark';
+import { Shimmer } from '@/ui/skeleton';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
+import { timeAgo } from '@/utils/time';
 
 const ADD_OPTIONS: AttachOption[] = ['photos', 'camera', 'video', 'record', 'file', 'link', 'text'];
 const PICKERS: PickFrom[] = ['photos', 'camera', 'video', 'record', 'file'];
@@ -78,6 +82,8 @@ function NotebookMode({ notebook }: { notebook: Notebook }) {
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(notebook.title);
   const [toolNote, setToolNote] = useState<string | null>(null);
+  /** Groups the student folded away. */
+  const [closed, setClosed] = useState<SourceKind[]>([]);
 
   // Opened to add something (SchoolVault AI's "Add photos to CHM 101", or the chat's attach
   // options): the link or text box opens, or the picker. `go` is new each time.
@@ -261,11 +267,13 @@ function NotebookMode({ notebook }: { notebook: Notebook }) {
         </View>
       ) : null}
       {adder.busy ? (
-        <View style={styles.row}>
-          <ActivityIndicator color={colors.accent} />
-          <AppText variant="small" style={styles.flex}>
+        <View style={styles.busy} accessibilityLiveRegion="polite">
+          <AppText variant="small" color={color.textMuted}>
             {adder.busy}
           </AppText>
+          <View style={styles.busyTrack}>
+            <Shimmer strength={0.5} />
+          </View>
         </View>
       ) : null}
       <AddStatus status={adder.status} />
@@ -276,8 +284,7 @@ function NotebookMode({ notebook }: { notebook: Notebook }) {
     <Screen
       header={
         <StackHeader
-          title={notebook.title}
-          subtitle="Notebook Mode"
+          title="Notebook Mode"
           ai={{ kind: 'notebook', id: notebook.id, ...(ticked.length ? { ids: ticked.map((s) => s.id) } : null) }}
           right={
             <View style={styles.headerActions}>
@@ -287,6 +294,18 @@ function NotebookMode({ notebook }: { notebook: Notebook }) {
           }
         />
       }>
+      <Reveal>
+        <View style={styles.docHead}>
+          <AppText variant="title" accessibilityRole="header">
+            {notebook.title}
+          </AppText>
+          <AppText variant="small" color={color.textMuted} tabular>
+            {sources.length ? contentsLine(sources) : 'Empty'}
+            {outputs.length ? ` · ${outputs.length} ${outputs.length === 1 ? 'write-up' : 'write-ups'}` : ''} · Updated {timeAgo(notebook.updatedAt, now)}
+          </AppText>
+        </View>
+      </Reveal>
+
       {renaming ? (
         <Card style={styles.card}>
           <TextField
@@ -349,7 +368,9 @@ function NotebookMode({ notebook }: { notebook: Notebook }) {
                 accessibilityLabel={`${ACTION_INFO[action].label}. ${ACTION_INFO[action].blurb}`}
                 accessibilityState={{ disabled: toolsOff }}
                 style={[styles.tool, toolsOff && styles.toolOff]}>
-                <Icon name={ACTION_INFO[action].icon} size={22} color={toolsOff ? colors.textMuted : colors.accent} />
+                <View style={[styles.toolIcon, toolsOff && styles.toolIconOff]}>
+                  <Icon name={ACTION_INFO[action].icon} size={18} color={toolsOff ? colors.textMuted : colors.accent} />
+                </View>
                 <AppText variant="smallStrong" numberOfLines={2}>
                   {ACTION_INFO[action].label}
                 </AppText>
@@ -399,7 +420,7 @@ function NotebookMode({ notebook }: { notebook: Notebook }) {
           onPress={() => router.push({ pathname: '/notebook/run', params: { run: r.id } })}
           accessibilityLabel={`${ACTION_INFO[r.action].working} Open`}
           style={styles.running}>
-          <ActivityIndicator color={colors.accent} />
+          <ThinkingIndicator size={28} showLabel={false} label={ACTION_INFO[r.action].working} />
           <View style={styles.flex}>
             <AppText variant="bodyStrong" numberOfLines={1}>
               {ACTION_INFO[r.action].working}
@@ -428,12 +449,27 @@ function NotebookMode({ notebook }: { notebook: Notebook }) {
           {GROUPS.map(({ kind, title }) => {
             const group = sources.filter((s) => kindOfSource(s) === kind);
             if (!group.length) return null;
+            const open = !closed.includes(kind);
             return (
               <View key={kind} style={styles.group}>
-                <AppText variant="caption" style={styles.groupTitle}>
-                  {title} · {group.length}
-                </AppText>
-                {group.map((source) => (
+                <PressableScale
+                  onPress={() => {
+                    haptic.select();
+                    setClosed((list) => (open ? [...list, kind] : list.filter((k) => k !== kind)));
+                  }}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: open }}
+                  accessibilityLabel={`${title}, ${group.length}`}
+                  style={styles.groupHead}>
+                  <Icon name={open ? 'chevronDown' : 'chevronRight'} size={16} color={color.textMuted} />
+                  <AppText variant="label" style={styles.flex}>
+                    {title}
+                  </AppText>
+                  <AppText variant="caption" color={color.textFaint} tabular>
+                    {group.length}
+                  </AppText>
+                </PressableScale>
+                {open ? group.map((source) => (
                   <SourceRow
                     key={source.id}
                     source={source}
@@ -447,7 +483,7 @@ function NotebookMode({ notebook }: { notebook: Notebook }) {
                     }}
                     onStop={() => stopRead(source.id)}
                   />
-                ))}
+                )) : null}
               </View>
             );
           })}
@@ -464,21 +500,26 @@ const useStyles = createStyles((c) => ({
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   form: { gap: Spacing.sm },
   buttons: { flexDirection: 'row', gap: Spacing.sm },
-  headerActions: { flexDirection: 'row', gap: 4 },
+  headerActions: { flexDirection: 'row', gap: space.xs },
   pasteInput: { minHeight: 140, textAlignVertical: 'top' },
   tools: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   tool: {
     flexGrow: 1,
     flexBasis: '30%',
     minWidth: 100,
-    gap: 4,
+    gap: Spacing.xs,
     padding: Spacing.md,
     borderRadius: Radius.lg,
     borderWidth: 1,
-    borderColor: c.accentFill,
-    backgroundColor: c.accentSoft,
+    borderColor: c.borderStrong,
+    backgroundColor: c.surface,
   },
-  toolOff: { borderColor: c.border, backgroundColor: c.surface, opacity: 0.7 },
+  toolOff: { borderColor: c.border, opacity: 0.6 },
+  toolIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accentSoft },
+  toolIconOff: { backgroundColor: c.surfaceRaised },
+  docHead: { gap: Spacing.xs },
+  busy: { gap: Spacing.sm },
+  busyTrack: { height: 4, borderRadius: 2, overflow: 'hidden', backgroundColor: c.surfaceRaised },
   running: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -486,9 +527,9 @@ const useStyles = createStyles((c) => ({
     padding: Spacing.md,
     borderRadius: Radius.lg,
     borderWidth: 1,
-    borderColor: c.accentFill,
-    backgroundColor: c.accentSoft,
+    borderColor: c.borderStrong,
+    backgroundColor: c.surfaceRaised,
   },
   group: { gap: Spacing.sm },
-  groupTitle: { textTransform: 'uppercase', letterSpacing: 0.6, marginTop: Spacing.xs },
+  groupHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, minHeight: 44 },
 }));

@@ -4,7 +4,7 @@ import { ScrollView, View } from 'react-native';
 
 import { subjectShort } from '@/components/cbt';
 import { Icon } from '@/components/icon';
-import { Reveal, VaultLoader } from '@/components/motion';
+import { Reveal } from '@/components/motion';
 import { Screen, StackHeader } from '@/components/screen';
 import { AppText } from '@/components/text';
 import { Card, Chip, GhostButton, PrimaryButton, ListRow, SectionHeader, Tile } from '@/components/ui';
@@ -18,6 +18,8 @@ import { haptic } from '@/utils/haptics';
 import { openPortal } from '@/utils/portal';
 import { timeAgo } from '@/utils/time';
 import { Website } from '@/utils/website';
+import { PageSkeleton } from '@/ui/skeleton';
+import { space } from '@/theme/tokens';
 
 const COUNTS = [10, 20, 40, 0];
 
@@ -200,7 +202,7 @@ export default function CbtHubScreen() {
         <SectionHeader title="Your results" />
       </Reveal>
       {bank.loading ? (
-        <VaultLoader label="Opening your question bank…" />
+        <PageSkeleton label="Opening your question bank…" />
       ) : attempts.length ? (
         attempts.map((attempt, i) => {
           const correct = attempt.subjects.reduce((sum, s) => sum + s.correct, 0);
@@ -258,5 +260,5 @@ const useStyles = createStyles(() => ({
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md },
   tile: { flexBasis: '45%', flexGrow: 1 },
   list: { gap: Spacing.md },
-  attempt: { gap: 4 },
+  attempt: { gap: space.xs },
 }));

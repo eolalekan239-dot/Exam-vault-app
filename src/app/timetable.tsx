@@ -1,18 +1,25 @@
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
 import { expandLayout, Reveal, revealEntering } from '@/components/motion';
-import { PressableScale } from '@/components/pressable-scale';
 import { Screen, StackHeader } from '@/components/screen';
 import { AppText } from '@/components/text';
-import { Badge, Card, Chip, EmptyState, PrimaryButton, IconButton, TextField } from '@/components/ui';
-import { Motion, Radius, Spacing } from '@/constants/theme';
+import { EmptyState, TextField } from '@/components/ui';
 import { useNow } from '@/hooks/use-now';
 import { makeId, useStore } from '@/store/app-store';
 import type { ClassEntry, ClassKind } from '@/store/types';
-import { createStyles, SchemeProvider, useColors, useMotion } from '@/theme';
+import { createStyles, useMotion } from '@/theme';
+import { fadeIn } from '@/theme/motion';
+import { alpha, categoryColor, color, radius, size, space } from '@/theme/tokens';
+import { StatusPill } from '@/ui/badges';
+import { BottomSheet } from '@/ui/bottom-sheet';
+import { Button, Fab, IconButton } from '@/ui/button';
+import { DayStrip, type DayStripItem } from '@/ui/calendar';
+import { Chip } from '@/ui/chip';
+import { SegmentedPills } from '@/ui/segmented-pills';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 import { DAY_NAMES, DAYS, formatTime, minutesOf, sortClasses, todayIndex } from '@/utils/time';
@@ -30,9 +37,18 @@ const START_HOURS = [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
+/** Colour of each kind of class: lectures blue, practicals amber, tutorials green, study time sky blue. */
+const KIND_COLOR: Record<ClassKind, string> = {
+  lecture: categoryColor.lecture,
+  lab: categoryColor.task,
+  tutorial: categoryColor.personal,
+  study: categoryColor.study,
+};
+
 export default function TimetableScreen() {
   const styles = useStyles();
   const level = useMotion();
+  const insets = useSafeAreaInsets();
   const now = useNow();
   const { data, dispatch } = useStore();
   const today = todayIndex(now);
@@ -44,186 +60,130 @@ export default function TimetableScreen() {
   const isToday = day === today;
   const current = isToday ? classes.find((c) => minutesOf(c.start) <= minute && minutesOf(c.end) > minute) : undefined;
   const next = isToday ? classes.find((c) => minutesOf(c.start) > minute) : undefined;
+  const days: DayStripItem[] = DAYS.map((name, i) => {
+    const count = data.timetable.filter((c) => c.day === i).length;
+    return { key: String(i), label: i === today ? 'Today' : name, detail: count ? `${count} ${count === 1 ? 'class' : 'classes'}` : 'Free', dot: count > 0 };
+  });
 
   return (
-    <Screen
-      header={
-        <StackHeader
-          title="Timetable"
-          right={<IconButton icon={adding ? 'close' : 'plus'} label={adding ? 'Close form' : 'Add a class'} size={38} onPress={() => setAdding(!adding)} />}
-        />
-      }>
-      <Reveal>
-        <View style={styles.days}>
-          {DAYS.map((name, i) => (
-            <DayPill
-              key={name}
-              label={name}
-              count={data.timetable.filter((c) => c.day === i).length}
-              selected={day === i}
-              today={today === i}
-              onPress={() => setDay(i)}
-            />
-          ))}
-        </View>
-      </Reveal>
+    <>
+      <Screen header={<StackHeader title="Timetable" subtitle={`${data.timetable.length} ${data.timetable.length === 1 ? 'class' : 'classes'} a week`} />} contentStyle={{ paddingBottom: insets.bottom + size.fab + space.xxl * 2 }}>
+        <Reveal>
+          <DayStrip days={days} value={String(day)} onChange={(key) => setDay(Number(key))} />
+        </Reveal>
 
-      <Reveal index={1}>
-        <AppText variant="heading">
-          {isToday ? `Today, ${DAY_NAMES[day]}` : DAY_NAMES[day]}
-          <AppText variant="small">
-            {'  '}
-            {classes.length} {classes.length === 1 ? 'class' : 'classes'}
+        <Reveal index={1}>
+          <AppText variant="headline" accessibilityRole="header">
+            {isToday ? `Today, ${DAY_NAMES[day]}` : DAY_NAMES[day]}
+            <AppText variant="small" color={color.textMuted} tabular>
+              {'  '}
+              {classes.length} {classes.length === 1 ? 'class' : 'classes'}
+            </AppText>
           </AppText>
-        </AppText>
-      </Reveal>
+        </Reveal>
 
-      {adding ? (
-        <Animated.View entering={revealEntering(level)} layout={expandLayout(level)}>
-          <AddClassForm
-            day={day}
-            existing={classes}
-            onAdd={(entry) => {
-              dispatch({ type: 'addClass', entry });
-              haptic.success();
-              setAdding(false);
-            }}
-          />
-        </Animated.View>
-      ) : null}
-
-      {classes.length ? (
-        classes.map((entry, i) => (
-          <Animated.View key={entry.id} entering={revealEntering(level, 2 + i)} layout={expandLayout(level)}>
-            <ClassCard
-              entry={entry}
-              state={entry === current ? 'now' : entry === next ? 'next' : 'none'}
-              onDelete={() =>
-                confirmAction(`Remove ${entry.code}?`, `It will be taken off ${DAY_NAMES[entry.day]}.`, 'Remove').then((ok) => {
-                  if (ok) dispatch({ type: 'removeClass', id: entry.id });
-                })
-              }
+        {classes.length ? (
+          classes.map((entry, i) => (
+            <Animated.View key={entry.id} entering={revealEntering(level, 2 + i)} layout={expandLayout(level)}>
+              <ClassCard
+                entry={entry}
+                state={entry === current ? 'now' : entry === next ? 'next' : 'none'}
+                onDelete={() =>
+                  confirmAction(`Remove ${entry.code}?`, `It will be taken off ${DAY_NAMES[entry.day]}.`, 'Remove').then((ok) => {
+                    if (ok) dispatch({ type: 'removeClass', id: entry.id });
+                  })
+                }
+              />
+            </Animated.View>
+          ))
+        ) : (
+          <Animated.View entering={revealEntering(level, 2)} layout={expandLayout(level)}>
+            <EmptyState
+              icon="calendar"
+              title={`Nothing on ${DAY_NAMES[day]}`}
+              body="Add your lectures, practicals and study time. Home shows your next class."
+              action="Add a class"
+              onAction={() => setAdding(true)}
             />
           </Animated.View>
-        ))
-      ) : !adding ? (
-        <Animated.View entering={revealEntering(level, 2)} layout={expandLayout(level)}>
-          <EmptyState
-            icon="calendar"
-            title={`Nothing on ${DAY_NAMES[day]}`}
-            body="Add your lectures, practicals and study time. Home shows your next class."
-            action="Add a class"
-            onAction={() => setAdding(true)}
-          />
-        </Animated.View>
-      ) : null}
-    </Screen>
-  );
-}
+        )}
+      </Screen>
 
-function DayPill({
-  label,
-  count,
-  selected,
-  today,
-  onPress,
-}: {
-  label: string;
-  count: number;
-  selected: boolean;
-  today: boolean;
-  onPress: () => void;
-}) {
-  const styles = useStyles();
-  const colors = useColors();
-  return (
-    <PressableScale
-      scaleTo={0.94}
-      onPress={() => {
-        haptic.select();
-        onPress();
-      }}
-      accessibilityLabel={`${label}, ${count} classes${today ? ', today' : ''}`}
-      accessibilityState={{ selected }}
-      style={[styles.day, selected && styles.daySelected]}>
-      <AppText variant="smallStrong" color={selected ? colors.onAccent : colors.text}>
-        {label}
-      </AppText>
-      <AppText variant="small" color={selected ? colors.onAccent : colors.textMuted} style={styles.dayCount}>
-        {count || '–'}
-      </AppText>
-      {today ? <View style={[styles.todayDot, selected && styles.todayDotSelected]} /> : null}
-    </PressableScale>
+      <Fab accessibilityLabel="Add a class" onPress={() => setAdding(true)} style={[styles.fab, { bottom: insets.bottom + space.lg }]} />
+
+      <BottomSheet visible={adding} onClose={() => setAdding(false)} title={`New class · ${DAY_NAMES[day]}`}>
+        <AddClassForm
+          day={day}
+          existing={classes}
+          onAdd={(entry) => {
+            dispatch({ type: 'addClass', entry });
+            haptic.success();
+            setAdding(false);
+          }}
+        />
+      </BottomSheet>
+    </>
   );
 }
 
 /**
- * One class. The class happening now is filled with the accent, like the highlighted lesson of a
- * dashboard schedule; the next one has an accent outline.
+ * One class, with a bar in its kind's colour. The class happening now is filled blue; the next
+ * one has a blue outline.
  */
 function ClassCard({ entry, state, onDelete }: { entry: ClassEntry; state: 'now' | 'next' | 'none'; onDelete: () => void }) {
-  const card = (
-    <ClassCardBody entry={entry} state={state} onDelete={onDelete} />
-  );
-  // The accent "now" card keeps dark text in both modes, so it uses the dark palette's onAccent text.
-  return state === 'now' ? <SchemeProvider scheme="dark">{card}</SchemeProvider> : card;
-}
-
-function ClassCardBody({ entry, state, onDelete }: { entry: ClassEntry; state: 'now' | 'next' | 'none'; onDelete: () => void }) {
   const styles = useStyles();
-  const colors = useColors();
   const now = state === 'now';
-  const text = now ? colors.onAccent : undefined;
+  const soft = now ? alpha(color.white, 0.78) : color.textMuted;
   return (
     <View style={[styles.classCard, now && styles.classNow, state === 'next' && styles.classNext]}>
+      <View style={[styles.bar, { backgroundColor: now ? color.white : KIND_COLOR[entry.kind] }]} />
       <View style={styles.times}>
-        <AppText variant="smallStrong" color={text}>
+        <AppText variant="label" tabular color={now ? color.white : color.text}>
           {formatTime(entry.start)}
         </AppText>
-        <View style={[styles.timeLine, now && styles.timeLineNow]} />
-        <AppText variant="small" color={now ? colors.onAccent : undefined}>
+        <AppText variant="caption" tabular color={soft}>
           {formatTime(entry.end)}
         </AppText>
       </View>
       <View style={styles.classBody}>
         <View style={styles.classHead}>
-          <AppText variant="bodyStrong" color={text} numberOfLines={1} style={styles.flex}>
+          <AppText variant="bodyStrong" color={now ? color.white : color.text} numberOfLines={1} style={styles.flex}>
             {entry.code}
             {entry.title ? ` · ${entry.title}` : ''}
           </AppText>
           {now ? (
-            <View style={styles.nowBadge}>
-              <AppText variant="caption" color={colors.onAccent} style={styles.nowText}>
+            // A white pill: the tinted kit pill would be too faint on the blue card.
+            <View style={styles.nowPill}>
+              <View style={styles.nowDot} />
+              <AppText variant="caption" color={color.primary} style={styles.nowText}>
                 Now
               </AppText>
             </View>
           ) : state === 'next' ? (
-            <Badge label="Next" />
+            <StatusPill label="Next" tone="accent" />
           ) : null}
         </View>
         {entry.venue ? (
           <View style={styles.meta}>
-            <Icon name="location" size={13} color={now ? colors.onAccent : colors.textMuted} />
-            <AppText variant="small" color={now ? colors.onAccent : undefined} numberOfLines={1}>
+            <Icon name="location" size={14} color={soft} />
+            <AppText variant="small" color={soft} numberOfLines={1}>
               {entry.venue}
             </AppText>
           </View>
         ) : null}
         {entry.lecturer ? (
           <View style={styles.meta}>
-            <Icon name="person" size={13} color={now ? colors.onAccent : colors.textMuted} />
-            <AppText variant="small" color={now ? colors.onAccent : undefined} numberOfLines={1}>
+            <Icon name="person" size={14} color={soft} />
+            <AppText variant="small" color={soft} numberOfLines={1}>
               {entry.lecturer}
             </AppText>
           </View>
         ) : null}
         <View style={styles.classFoot}>
-          <AppText variant="caption" color={now ? colors.onAccent : colors.textMuted}>
+          <AppText variant="caption" color={soft}>
             {KIND_LABEL[entry.kind]}
           </AppText>
-          <PressableScale hitSlop={10} onPress={onDelete} accessibilityLabel={`Remove ${entry.code}`}>
-            <Icon name="trash" size={16} color={now ? colors.onAccent : colors.textMuted} />
-          </PressableScale>
+          <IconButton icon="trash" label={`Remove ${entry.code}`} variant="ghost" size={36} color={soft} onPress={onDelete} />
         </View>
       </View>
     </View>
@@ -232,7 +192,7 @@ function ClassCardBody({ entry, state, onDelete }: { entry: ClassEntry; state: '
 
 function AddClassForm({ day, existing, onAdd }: { day: number; existing: ClassEntry[]; onAdd: (entry: ClassEntry) => void }) {
   const styles = useStyles();
-  const colors = useColors();
+  const level = useMotion();
   const [code, setCode] = useState('');
   const [title, setTitle] = useState('');
   const [venue, setVenue] = useState('');
@@ -246,8 +206,7 @@ function AddClassForm({ day, existing, onAdd }: { day: number; existing: ClassEn
   const clash = existing.find((c) => minutesOf(c.start) < minutesOf(endTime) && minutesOf(c.end) > minutesOf(startTime));
 
   return (
-    <Card>
-      <AppText variant="caption">New class · {DAY_NAMES[day]}</AppText>
+    <ScrollView style={styles.form} contentContainerStyle={styles.formContent} keyboardShouldPersistTaps="handled">
       <View style={styles.formRow}>
         <TextField
           placeholder="Code, e.g. CHM 101"
@@ -266,35 +225,37 @@ function AddClassForm({ day, existing, onAdd }: { day: number; existing: ClassEn
         <TextField icon="person" placeholder="Lecturer" value={lecturer} onChangeText={setLecturer} maxLength={40} style={styles.flex} accessibilityLabel="Lecturer" />
       </View>
 
-      <AppText variant="smallStrong">Starts</AppText>
+      <AppText variant="label" color={color.textMuted}>
+        Starts
+      </AppText>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
         {START_HOURS.map((h) => (
           <Chip key={h} label={formatTime(`${pad(h)}:00`)} selected={start === h} onPress={() => setStart(h)} />
         ))}
       </ScrollView>
-      <AppText variant="smallStrong">Length</AppText>
+      <AppText variant="label" color={color.textMuted}>
+        Length
+      </AppText>
       <View style={styles.chipRow}>
         {[1, 2, 3, 4].map((h) => (
           <Chip key={h} label={`${h} hr${h > 1 ? 's' : ''}`} selected={hours === h} onPress={() => setHours(h)} />
         ))}
       </View>
-      <AppText variant="smallStrong">Type</AppText>
-      <View style={styles.chipRow}>
-        {KINDS.map((k) => (
-          <Chip key={k.kind} label={k.label} selected={kind === k.kind} onPress={() => setKind(k.kind)} />
-        ))}
-      </View>
+      <AppText variant="label" color={color.textMuted}>
+        Type
+      </AppText>
+      <SegmentedPills options={KINDS.map((k) => ({ value: k.kind, label: k.label }))} value={kind} onChange={setKind} accessibilityLabel="Type" />
 
       {clash ? (
-        <Animated.View entering={FadeIn.duration(Motion.base)} style={styles.clash}>
-          <Icon name="info" size={15} color={colors.danger} />
+        <Animated.View entering={fadeIn(level)} style={styles.clash}>
+          <Icon name="info" size={15} color={color.danger} />
           <AppText variant="small" style={styles.flex}>
             Clashes with {clash.code} ({formatTime(clash.start)}–{formatTime(clash.end)}).
           </AppText>
         </Animated.View>
       ) : null}
 
-      <PrimaryButton
+      <Button
         label={`Add ${formatTime(startTime)}–${formatTime(endTime)}`}
         icon="plus"
         disabled={!code.trim()}
@@ -312,58 +273,54 @@ function AddClassForm({ day, existing, onAdd }: { day: number; existing: ClassEn
           })
         }
       />
-    </Card>
+    </ScrollView>
   );
 }
 
 const useStyles = createStyles((c) => ({
   flex: { flex: 1 },
-  days: { flexDirection: 'row', gap: 6, paddingVertical: 2 },
-  day: {
-    flex: 1,
-    minWidth: 0,
-    paddingVertical: Spacing.sm,
-    alignItems: 'center',
-    gap: 2,
-    borderRadius: Radius.md,
-    backgroundColor: c.surface,
-    borderWidth: 1,
-    borderColor: c.border,
-    boxShadow: c.shadowCard,
-  },
-  daySelected: { backgroundColor: c.accentFill, borderColor: c.accentFill },
-  dayCount: { fontSize: 12 },
-  todayDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: c.accentFill, marginTop: 2 },
-  todayDotSelected: { backgroundColor: c.onAccent },
+  fab: { position: 'absolute', right: space.gutter },
   classCard: {
     flexDirection: 'row',
-    gap: Spacing.md,
-    padding: Spacing.md,
-    borderRadius: Radius.lg,
-    backgroundColor: c.surface,
+    alignItems: 'stretch',
+    gap: space.md,
+    paddingVertical: space.md,
+    paddingRight: space.sm,
+    borderRadius: radius.card,
+    overflow: 'hidden',
+    backgroundColor: color.card,
     borderWidth: 1,
-    borderColor: c.border,
-    boxShadow: c.shadowCard,
+    borderColor: color.border,
   },
-  classNow: { backgroundColor: c.accentFill, borderColor: c.accentFill },
-  classNext: { borderColor: c.accentFill },
-  times: { width: 58, alignItems: 'center', gap: 4 },
-  timeLine: { flex: 1, width: 2, minHeight: 12, borderRadius: 1, backgroundColor: c.borderStrong },
-  timeLineNow: { backgroundColor: 'rgba(26,20,5,0.35)' },
-  classBody: { flex: 1, gap: 4 },
-  classHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-  meta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  classFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 },
-  nowBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: Radius.pill, backgroundColor: 'rgba(26,20,5,0.14)' },
-  nowText: { fontSize: 10, letterSpacing: 0.8 },
-  formRow: { flexDirection: 'row', gap: Spacing.sm },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
+  classNow: { backgroundColor: color.primary, borderColor: color.primary },
+  classNext: { borderColor: color.accent },
+  bar: { width: 4, borderTopRightRadius: 2, borderBottomRightRadius: 2 },
+  times: { width: 64, gap: space.xxs, paddingTop: space.xxs },
+  classBody: { flex: 1, gap: space.xs },
+  classHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 24 },
+  nowPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+    paddingHorizontal: space.sm,
+    paddingVertical: space.xxs,
+    borderRadius: radius.pill,
+    backgroundColor: color.white,
+  },
+  nowDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: color.primary },
+  nowText: { fontWeight: '700' },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: space.xs + space.xxs },
+  classFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  form: { flexGrow: 0 },
+  formContent: { gap: space.md, paddingBottom: space.sm },
+  formRow: { flexDirection: 'row', gap: space.sm },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   clash: {
     flexDirection: 'row',
-    gap: Spacing.sm,
+    gap: space.sm,
     alignItems: 'center',
-    padding: Spacing.sm,
-    borderRadius: Radius.sm,
+    padding: space.md,
+    borderRadius: radius.sm,
     backgroundColor: c.dangerSoft,
   },
 }));

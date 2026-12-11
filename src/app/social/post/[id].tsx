@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { Icon } from '@/components/icon';
-import { Reveal, VaultLoader } from '@/components/motion';
+import { Reveal } from '@/components/motion';
 import { PressableScale } from '@/components/pressable-scale';
 import { Screen, StackHeader } from '@/components/screen';
 import { CampusPostCard, ErrorNote, MenuSheet, OfflineNote, openProfile, ReportSheet, SocialGate, UserAvatar, when, type MenuItem } from '@/components/social';
@@ -18,6 +18,8 @@ import { useSocial } from '@/store/social-store';
 import { createStyles, useColors } from '@/theme';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
+import { PageSkeleton } from '@/ui/skeleton';
+import { space } from '@/theme/tokens';
 
 /** One post with its comments and replies: like, comment, reply, report, block, save and delete. */
 export default function PostScreen() {
@@ -182,7 +184,7 @@ function PostView({ id }: { id: string }) {
     setMenu({ title: 'Comment', items });
   };
 
-  if (state === 'loading') return <VaultLoader label="Loading post…" />;
+  if (state === 'loading') return <PageSkeleton shape="post" label="Loading post…" />;
   if (!post) {
     return (
       <EmptyState
@@ -287,7 +289,7 @@ function CommentRow({
   const open = () => openProfile(comment.author_id);
   return (
     <View style={styles.comment}>
-      <UserAvatar url={comment.author?.avatar_url} name={name} size={small ? 30 : 36} onPress={open} />
+      <UserAvatar url={comment.author?.avatar_url} name={name} size={small ? REPLY_AVATAR : COMMENT_AVATAR} onPress={open} />
       <View style={styles.flex}>
         <View style={styles.bubble}>
           <PressableScale onPress={open} accessibilityLabel={`Open ${name}'s profile`}>
@@ -331,6 +333,9 @@ function RefreshControlLink({ refreshing, onRefresh }: { refreshing: boolean; on
   );
 }
 
+const COMMENT_AVATAR = 36;
+const REPLY_AVATAR = 30;
+
 const useStyles = createStyles((c) => ({
   flex: { flex: 1 },
   composer: { gap: Spacing.sm },
@@ -339,7 +344,7 @@ const useStyles = createStyles((c) => ({
     alignItems: 'center',
     gap: Spacing.sm,
     paddingHorizontal: Spacing.md,
-    paddingVertical: 6,
+    paddingVertical: space.sm,
     borderRadius: Radius.pill,
     backgroundColor: c.surfaceRaised,
     alignSelf: 'flex-start',
@@ -347,10 +352,10 @@ const useStyles = createStyles((c) => ({
   },
   inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.sm },
   thread: { gap: Spacing.sm },
-  reply: { marginLeft: 44 },
+  reply: { marginLeft: COMMENT_AVATAR + space.sm },
   comment: { flexDirection: 'row', gap: Spacing.sm, alignItems: 'flex-start' },
   bubble: {
-    gap: 2,
+    gap: space.xxs,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
     borderRadius: Radius.md,
@@ -358,5 +363,5 @@ const useStyles = createStyles((c) => ({
     borderWidth: 1,
     borderColor: c.border,
   },
-  commentActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.lg, paddingHorizontal: Spacing.sm, paddingTop: 4 },
+  commentActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.lg, paddingHorizontal: Spacing.sm, paddingTop: space.xs },
 }));

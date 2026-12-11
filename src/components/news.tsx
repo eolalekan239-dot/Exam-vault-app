@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { View } from 'react-native';
 
 import { Icon } from '@/components/icon';
-import { Reveal, VaultLoader } from '@/components/motion';
+import { Reveal } from '@/components/motion';
 import { PressableScale } from '@/components/pressable-scale';
 import { AppText } from '@/components/text';
 import { Card, EmptyState, GhostButton, IconBadge } from '@/components/ui';
@@ -13,6 +13,8 @@ import { NEWS_AVAILABLE, type NewsCache, type NewsItem, type NewsResult } from '
 import { createStyles, useColors } from '@/theme';
 import { openSchoolAction } from '@/utils/portalResolver';
 import { timeAgo } from '@/utils/time';
+import { PageSkeleton } from '@/ui/skeleton';
+import { space } from '@/theme/tokens';
 
 export function openArticle(schoolId: string, id: string) {
   router.push({ pathname: '/article', params: { school: schoolId, id } });
@@ -113,9 +115,7 @@ export function SchoolNews({
       return (
         <View style={styles.section}>
           {header}
-          <View style={styles.loader}>
-            <VaultLoader label={`Fetching ${school.acronym} news…`} />
-          </View>
+          <PageSkeleton shape="cards" label={`Fetching ${school.acronym} news…`} />
         </View>
       );
     }
@@ -162,7 +162,6 @@ const useStyles = createStyles((c) => ({
   flex: { flex: 1 },
   section: { gap: Spacing.md },
   headRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
-  loader: { alignItems: 'center', paddingVertical: Spacing.xl },
   card: {
     flexDirection: 'row',
     gap: Spacing.md,
@@ -171,11 +170,10 @@ const useStyles = createStyles((c) => ({
     backgroundColor: c.surface,
     borderWidth: 1,
     borderColor: c.border,
-    boxShadow: c.shadowCard,
   },
-  text: { flex: 1, gap: 4 },
-  meta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  text: { flex: 1, gap: space.xs },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: c.accent },
   thumb: { width: 84, height: 84, borderRadius: Radius.md, backgroundColor: c.surfaceRaised },
-  note: { flexDirection: 'row', gap: 6, alignItems: 'flex-start' },
+  note: { flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' },
 }));

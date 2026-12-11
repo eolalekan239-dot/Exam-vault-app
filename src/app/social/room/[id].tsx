@@ -1,23 +1,31 @@
-import { useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { KeyboardAvoidingView, StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ChatThread, type ThreadMessage } from '@/components/chat-thread';
 import { Icon } from '@/components/icon';
-import { PressableScale } from '@/components/pressable-scale';
 import { Backdrop, Screen, StackHeader } from '@/components/screen';
-import { ErrorNote, LinkCard, MenuSheet, OfflineNote, openProfile, ReportSheet, SocialGate, UserAvatar, when, type MenuItem } from '@/components/social';
+import { useNow } from '@/hooks/use-now';
+import { ErrorNote, MenuSheet, OfflineNote, openProfile, ReportSheet, SocialGate, type MenuItem } from '@/components/social';
 import { AppText } from '@/components/text';
-import { IconButton, TextField } from '@/components/ui';
-import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { TextField } from '@/components/ui';
 import { toSocialError } from '@/services/social/client';
+import { friendName } from '@/services/social/friends';
 import { block } from '@/services/social/moderation';
 import { fetchAuthors } from '@/services/social/profiles';
-import { deleteMessage, loadMessages, MESSAGE_PAGE, sendMessage, subscribeToRoom } from '@/services/social/rooms';
+import { deleteMessage, loadMessages, loadRooms, MESSAGE_PAGE, sendMessage, subscribeToRoom } from '@/services/social/rooms';
 import type { AuthorSummary, ChatMessage, ReportTarget } from '@/services/social/types';
 import { normalizeLink } from '@/services/social/validate';
 import { useSocial } from '@/store/social-store';
-import { createStyles, useColors } from '@/theme';
+import { useMotion } from '@/theme';
+import { fadeIn, fadeOut } from '@/theme/motion';
+import { alpha, color, radius, size, space } from '@/theme/tokens';
+import { Avatar } from '@/ui/avatar';
+import { IconButton } from '@/ui/button';
+import { Composer } from '@/ui/chat';
+import { PressableScale } from '@/ui/pressable-scale';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 
@@ -35,12 +43,15 @@ export default function RoomScreen() {
   return <RoomChat key={id} id={id} name={name || 'Chat room'} />;
 }
 
+/** How recently someone must have written to count as active in the room. */
+const ACTIVE_MS = 10 * 60_000;
+
 function RoomChat({ id, name }: { id: string; name: string }) {
-  const styles = useStyles();
-  const colors = useColors();
   const insets = useSafeAreaInsets();
+  const motion = useMotion();
   const social = useSocial();
   const me = social.userId!;
+  const now = useNow().getTime();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'older'>('loading');
   const [hasOlder, setHasOlder] = useState(false);
@@ -49,9 +60,13 @@ function RoomChat({ id, name }: { id: string; name: string }) {
   const [text, setText] = useState('');
   const [link, setLink] = useState('');
   const [showLink, setShowLink] = useState(false);
+  const [expanded, setExpanded] = useState(true);
+  const [topic, setTopic] = useState<string | null>(null);
+  const [toast, setToast] = useState(true);
   const [menu, setMenu] = useState<{ title: string; items: MenuItem[] } | null>(null);
   const [reporting, setReporting] = useState<{ kind: ReportTarget; id: string; label: string } | null>(null);
   const authors = useRef(new Map<string, AuthorSummary>());
+  const mine = id.startsWith('school-');
 
   const remember = (list: ChatMessage[]) => {
     for (const m of list) if (m.author) authors.current.set(m.author.id, m.author);
@@ -73,6 +88,15 @@ function RoomChat({ id, name }: { id: string; name: string }) {
       .finally(() => {
         if (alive) setStatus('ready');
       });
+    // The room's topic, for the pinned card (the list of rooms is saved on the phone).
+    loadRooms(null)
+      .then(({ rooms }) => {
+        const room = rooms.find((r) => r.id === id);
+        if (alive) setTopic(room?.description ?? (mine ? 'Only students of your school can read and write here.' : null));
+      })
+      .catch(() => {
+        if (alive && mine) setTopic('Only students of your school can read and write here.');
+      });
     const stop = subscribeToRoom(id, async (row) => {
       let author = authors.current.get(row.author_id) ?? null;
       if (!author) {
@@ -89,11 +113,13 @@ function RoomChat({ id, name }: { id: string; name: string }) {
         return [...list, incoming];
       });
     });
+    const hideToast = setTimeout(() => setToast(false), 4500);
     return () => {
       alive = false;
       stop();
+      clearTimeout(hideToast);
     };
-  }, [id]);
+  }, [id, mine]);
 
   const loadOlder = () => {
     const first = messages.find((m) => !m.pending);
@@ -111,13 +137,16 @@ function RoomChat({ id, name }: { id: string; name: string }) {
 
   const typedLink = link.trim();
   const linkUrl = typedLink ? normalizeLink(typedLink) : null;
-  const canSend = social.online && !!text.trim() && (!typedLink || !!linkUrl);
 
   const send = () => {
-    if (!canSend) return;
     const body = text.trim();
+    if (!social.online || !body) return;
+    if (typedLink && !linkUrl) {
+      setError('Links must be web addresses starting with http:// or https://.');
+      return;
+    }
     const tempId = `pending-${Date.now()}`;
-    const mine = social.profile!;
+    const profile = social.profile!;
     const pending: ChatMessage = {
       id: tempId,
       room_id: id,
@@ -126,7 +155,7 @@ function RoomChat({ id, name }: { id: string; name: string }) {
       link_url: linkUrl,
       hidden: false,
       created_at: new Date().toISOString(),
-      author: { id: me, username: mine.username, display_name: mine.display_name, avatar_url: mine.avatar_url, school_name: mine.school_name },
+      author: { id: me, username: profile.username, display_name: profile.display_name, avatar_url: profile.avatar_url, school_name: profile.school_name },
       pending: true,
     };
     setMessages((list) => [...list, pending]);
@@ -134,8 +163,9 @@ function RoomChat({ id, name }: { id: string; name: string }) {
     setLink('');
     setShowLink(false);
     setError(null);
-    const linkArg = linkUrl ?? undefined;
-    sendMessage(id, body, linkArg)
+    setToast(false);
+    setExpanded(false);
+    sendMessage(id, body, linkUrl ?? undefined)
       .then((saved) => {
         haptic.tap();
         setMessages((list) => {
@@ -151,8 +181,9 @@ function RoomChat({ id, name }: { id: string; name: string }) {
       });
   };
 
-  const messageMenu = (message: ChatMessage) => {
-    if (message.pending) return;
+  const messageMenu = (item: ThreadMessage) => {
+    const message = messages.find((m) => m.id === item.id);
+    if (!message || message.pending) return;
     const username = message.author?.username ?? 'student';
     const items: MenuItem[] =
       message.author_id === me
@@ -192,58 +223,140 @@ function RoomChat({ id, name }: { id: string; name: string }) {
     setMenu({ title: 'Message', items });
   };
 
-  // Newest at the bottom: the list is drawn upside down, so it starts at the latest message.
-  const newestFirst = [...messages].reverse();
+  const thread: ThreadMessage[] = useMemo(
+    () =>
+      messages.map((m) => ({
+        id: m.id,
+        body: m.body,
+        link_url: m.link_url,
+        created_at: m.created_at,
+        mine: m.author_id === me,
+        authorId: m.author_id,
+        authorName: m.author ? friendName(m.author) : 'Student',
+        authorAvatar: m.author?.avatar_url,
+        pending: m.pending,
+      })),
+    [messages, me],
+  );
+
+  // Who's been talking, most recent first; those who wrote in the last few minutes get a ring.
+  const people = useMemo(() => {
+    const seen = new Map<string, { author: AuthorSummary; at: number }>();
+    for (let i = messages.length - 1; i >= 0 && seen.size < 8; i--) {
+      const m = messages[i]!;
+      if (m.author && !seen.has(m.author_id)) seen.set(m.author_id, { author: m.author, at: Date.parse(m.created_at) });
+    }
+    return [...seen.values()];
+  }, [messages]);
 
   return (
     <Backdrop>
       <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={-insets.bottom} style={styles.flex}>
         <View style={[styles.flex, { paddingTop: insets.top }]}>
-          <StackHeader title={name} subtitle={offline ? 'Offline · saved messages' : 'Live chat'} ai={false} />
+          <View style={styles.top}>
+            <IconButton
+              icon={expanded ? 'chevronUp' : 'chevronDown'}
+              label={expanded ? 'Hide the room details' : 'Show the room details'}
+              variant="ghost"
+              onPress={() => setExpanded((v) => !v)}
+            />
+            <View style={styles.flex} />
+            <PressableScale
+              scaleTo={0.95}
+              onPress={() => (router.canGoBack() ? router.back() : router.replace('/social/rooms'))}
+              accessibilityLabel="Leave the room"
+              style={styles.leave}>
+              <Icon name="logoutDoor" size={16} color={color.warning} />
+              <AppText variant="label" color={color.warning}>
+                Leave
+              </AppText>
+            </PressableScale>
+          </View>
+
+          <View style={styles.titleBlock}>
+            <View style={styles.kicker}>
+              <Icon name={mine ? 'school' : 'globe'} size={13} color={color.textMuted} />
+              <AppText variant="caption" color={color.textMuted}>
+                {mine ? 'Your school' : 'Every school'} · {offline ? 'Offline, saved messages' : 'Live chat'}
+              </AppText>
+            </View>
+            <AppText variant="title" numberOfLines={1}>
+              {name}
+            </AppText>
+          </View>
+
+          {expanded ? (
+            <Animated.View entering={fadeIn(motion)} exiting={fadeOut(motion)} style={styles.details}>
+              {topic ? (
+                <View style={styles.pinned}>
+                  <Icon name="megaphone" size={18} color={color.accent} />
+                  <AppText variant="caption" color={color.text} style={styles.flex} numberOfLines={3}>
+                    {topic}
+                  </AppText>
+                </View>
+              ) : null}
+              {people.length ? (
+                <View style={styles.people}>
+                  {people.map(({ author, at }) => {
+                    const who = friendName(author);
+                    const active = now - at < ACTIVE_MS;
+                    return (
+                      <PressableScale
+                        key={author.id}
+                        scaleTo={0.95}
+                        onPress={() => openProfile(author.id)}
+                        accessibilityLabel={`${who}${active ? ', active now' : ''}`}
+                        style={styles.person}>
+                        <Avatar name={who} url={author.avatar_url} size={44} ring={active} />
+                        <AppText variant="caption" numberOfLines={1} color={author.id === me ? color.accent : color.textMuted} style={styles.personName}>
+                          {author.id === me ? 'You' : who.replace(/^@/, '').split(/\s+/)[0]}
+                        </AppText>
+                      </PressableScale>
+                    );
+                  })}
+                </View>
+              ) : null}
+            </Animated.View>
+          ) : null}
+
           {offline ? (
             <View style={styles.banner}>
               <OfflineNote text="You're offline. New messages appear when you're back online." />
             </View>
           ) : null}
-          {status === 'loading' ? (
-            <View style={styles.center}>
-              <ActivityIndicator color={colors.electric} />
-            </View>
-          ) : (
-            <FlatList
-              data={newestFirst}
-              inverted
-              keyExtractor={(m) => m.id}
-              renderItem={({ item, index }) => {
-                const older = newestFirst[index + 1];
-                return <MessageRow message={item} mine={item.author_id === me} showName={!older || older.author_id !== item.author_id} onMore={() => messageMenu(item)} />;
-              }}
-              onEndReached={loadOlder}
-              onEndReachedThreshold={0.3}
-              contentContainerStyle={styles.listContent}
-              keyboardShouldPersistTaps="handled"
-              keyboardDismissMode="interactive"
-              ListFooterComponent={
-                status === 'older' ? (
-                  <ActivityIndicator color={colors.textMuted} style={styles.older} />
-                ) : !hasOlder && messages.length ? (
-                  <AppText variant="small" style={styles.startNote}>
-                    Start of the conversation
-                  </AppText>
-                ) : undefined
-              }
-              ListEmptyComponent={
-                <View style={styles.empty}>
-                  <Icon name="people" size={28} color={colors.textMuted} />
-                  <AppText variant="small" style={styles.centerText}>
-                    No messages yet. Say hello!
-                  </AppText>
-                </View>
-              }
-            />
-          )}
 
-          <View style={[styles.composer, { paddingBottom: Math.max(insets.bottom, Spacing.sm) }]}>
+          <ChatThread
+            messages={thread}
+            loading={status === 'loading'}
+            loadingOlder={status === 'older'}
+            hasOlder={hasOlder}
+            onLoadOlder={loadOlder}
+            onMessageMenu={messageMenu}
+            onOpenProfile={openProfile}
+            showNames
+          />
+
+          <View style={[styles.dock, { paddingBottom: Math.max(insets.bottom, space.sm) }]}>
+            {toast && status !== 'loading' ? (
+              <Animated.View entering={fadeIn(motion)} exiting={fadeOut(motion)} style={styles.toast}>
+                <Avatar name={friendName(social.profile)} url={social.profile?.avatar_url} size={24} />
+                <AppText variant="caption" color={color.text} style={styles.flex} numberOfLines={1}>
+                  You joined {name}
+                </AppText>
+                <PressableScale
+                  scaleTo={0.95}
+                  onPress={() => {
+                    setText('Hi everyone! 👋');
+                    setToast(false);
+                  }}
+                  accessibilityLabel="Say hi"
+                  style={styles.sayHi}>
+                  <AppText variant="label" color={color.white}>
+                    Say hi
+                  </AppText>
+                </PressableScale>
+              </Animated.View>
+            ) : null}
             {error ? <ErrorNote message={error} /> : null}
             {showLink ? (
               <View style={styles.linkRow}>
@@ -255,20 +368,24 @@ function RoomChat({ id, name }: { id: string; name: string }) {
                   autoCapitalize="none"
                   autoCorrect={false}
                   keyboardType="url"
-                  style={styles.flex}
                 />
                 {typedLink && !linkUrl ? (
-                  <AppText variant="small" color={colors.danger}>
+                  <AppText variant="caption" color={color.danger}>
                     Not a web link
                   </AppText>
                 ) : null}
               </View>
             ) : null}
-            <View style={styles.inputRow}>
-              <IconButton icon={showLink ? 'close' : 'link'} label={showLink ? 'Remove link' : 'Add a link'} onPress={() => setShowLink((v) => !v)} size={42} />
-              <TextField value={text} onChangeText={setText} placeholder="Message" multiline maxLength={1000} style={styles.flex} inputStyle={styles.input} />
-              <IconButton icon="send" label="Send message" onPress={send} disabled={!canSend} color={colors.accent} size={42} />
-            </View>
+            <Composer
+              value={text}
+              onChangeText={setText}
+              onSend={send}
+              onLink={() => setShowLink((v) => !v)}
+              linkActive={showLink}
+              placeholder={`Message ${name}`}
+              disabled={!social.online}
+              maxLength={1000}
+            />
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -278,73 +395,56 @@ function RoomChat({ id, name }: { id: string; name: string }) {
   );
 }
 
-function MessageRow({ message, mine, showName, onMore }: { message: ChatMessage; mine: boolean; showName: boolean; onMore: () => void }) {
-  const styles = useStyles();
-  const colors = useColors();
-  const name = message.author?.display_name || (message.author ? `@${message.author.username}` : 'Student');
-  return (
-    <View style={[styles.row, mine && styles.rowMine]}>
-      {!mine ? (
-        showName ? (
-          <UserAvatar url={message.author?.avatar_url} name={name} size={30} onPress={() => openProfile(message.author_id)} />
-        ) : (
-          <View style={styles.avatarSpace} />
-        )
-      ) : null}
-      {/* The message is one button (long press for more), and its link card another beside
-          it, not inside it: screen readers then read the message itself and can open the link. */}
-      <View style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleTheirs]}>
-        <PressableScale
-          onLongPress={onMore}
-          delayLongPress={300}
-          accessibilityLabel={`${mine ? 'You' : name}: ${message.body}`}
-          accessibilityHint="Long press for more"
-          style={styles.bubbleText}>
-          {showName && !mine ? (
-            <AppText variant="smallStrong" color={colors.electric} numberOfLines={1}>
-              {name}
-            </AppText>
-          ) : null}
-          <AppText variant="body" selectable>
-            {message.body}
-          </AppText>
-        </PressableScale>
-        {message.link_url ? <LinkCard url={message.link_url} /> : null}
-        <AppText variant="small" style={styles.time}>
-          {message.pending ? 'Sending…' : when(message.created_at)}
-        </AppText>
-      </View>
-    </View>
-  );
-}
-
-const useStyles = createStyles((c) => ({
+const styles = StyleSheet.create({
   flex: { flex: 1 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  centerText: { textAlign: 'center' },
-  banner: { paddingHorizontal: Spacing.lg, paddingBottom: Spacing.sm },
-  listContent: { paddingHorizontal: Spacing.lg, paddingVertical: Spacing.md, gap: Spacing.sm, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
-  older: { marginVertical: Spacing.md },
-  startNote: { textAlign: 'center', marginVertical: Spacing.md },
-  // The list is upside down, so its empty state is flipped back.
-  empty: { alignItems: 'center', gap: Spacing.sm, paddingVertical: Spacing.xl, transform: [{ scaleY: -1 }] },
-  row: { flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.sm, maxWidth: '86%' },
-  rowMine: { alignSelf: 'flex-end' },
-  avatarSpace: { width: 30 },
-  bubble: { gap: 4, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, borderRadius: Radius.lg, flexShrink: 1 },
-  bubbleText: { gap: 4 },
-  bubbleTheirs: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderBottomLeftRadius: 6 },
-  bubbleMine: { backgroundColor: c.accentSoft, borderWidth: 1, borderColor: c.border, borderBottomRightRadius: 6 },
-  time: { alignSelf: 'flex-end', fontSize: 11 },
-  composer: {
-    gap: Spacing.sm,
-    paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: c.border,
-    backgroundColor: c.background,
+  top: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.sm, paddingTop: space.xs },
+  leave: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    minHeight: size.touch - 8,
+    paddingHorizontal: space.lg,
+    marginRight: space.sm,
+    borderRadius: radius.pill,
+    backgroundColor: alpha(color.warning, 0.14),
   },
-  linkRow: { gap: 4 },
-  inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.sm },
-  input: { maxHeight: 120 },
-}));
+  titleBlock: { paddingHorizontal: space.gutter, gap: space.xxs, paddingBottom: space.sm },
+  kicker: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  details: { paddingHorizontal: space.gutter, gap: space.md, paddingBottom: space.md },
+  pinned: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    padding: space.md,
+    borderRadius: radius.card,
+    backgroundColor: color.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: color.border,
+  },
+  people: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
+  person: { width: 56, alignItems: 'center', gap: space.xs },
+  personName: { maxWidth: 56 },
+  banner: { paddingHorizontal: space.gutter, paddingBottom: space.sm },
+  dock: {
+    gap: space.sm,
+    paddingHorizontal: space.gutter,
+    paddingTop: space.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: color.border,
+    backgroundColor: color.surface,
+  },
+  toast: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    paddingVertical: space.xs,
+    paddingLeft: space.sm,
+    paddingRight: space.xs,
+    borderRadius: radius.pill,
+    backgroundColor: color.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: color.border,
+  },
+  sayHi: { paddingHorizontal: space.md, minHeight: 32, justifyContent: 'center', borderRadius: radius.pill, backgroundColor: color.primary },
+  linkRow: { gap: space.xs },
+});

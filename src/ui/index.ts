@@ -1,0 +1,21 @@
+/** The School Vault UI kit: every shared piece of interface, built on `@/theme/tokens` and `@/theme/motion`. */
+export { Avatar, AvatarCluster, initials, type ClusterPerson } from './avatar';
+export { StatusPill, TrustBadge, type Tone } from './badges';
+export { BottomSheet, DockedSheet } from './bottom-sheet';
+export { Button, Fab, IconButton } from './button';
+export { CalendarMonthGrid, DayStrip, dateKey, type DayMark, type DayStripItem } from './calendar';
+export { Card, PromoCard } from './card';
+export { ChatBubble, ChatTimestamp, Composer, VoiceNoteBubble, voiceDuration } from './chat';
+export { Checklist, type ChecklistItem } from './checklist';
+export { Chip, ChipBar, ChipWrap, type ChipBarItem } from './chip';
+export { FloatingComposer, type ComposerKind } from './floating-composer';
+export { FLOATING_TAB_BAR_SPACE, FloatingTabBar, type FloatingTab } from './floating-tab-bar';
+export { GlowMark, ThinkingIndicator } from './glow-mark';
+export { MetaRow } from './meta-row';
+export { MetricGrid, SessionControls, Sparkline, type Metric, type SessionAction, type SparkBand } from './metrics';
+export { OtpInput } from './otp-input';
+export { PressableScale, type PressableScaleProps } from './pressable-scale';
+export { SearchBar } from './search-bar';
+export { SegmentedPills } from './segmented-pills';
+export { PageSkeleton, Shimmer, Skeleton, SkeletonCard, SkeletonList, SkeletonRow, type PageSkeletonShape } from './skeleton';
+export { StatusBanner } from './status-banner';

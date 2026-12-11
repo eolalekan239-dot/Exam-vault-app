@@ -3,17 +3,17 @@
  */
 import type { IconName } from '@/components/icon';
 import type { CampusCategory, CampusPin } from '@/store/types';
-
+import { placeColor } from '@/theme/tokens';
 import { distanceMeters, isValidPoint } from '@/utils/geo';
 
 export const CAMPUS_CATEGORIES: { value: CampusCategory; label: string; one: string; icon: IconName; color: string }[] = [
-  { value: 'faculty', label: 'Faculties', one: 'Faculty', icon: 'graduation', color: '#2F6FED' },
-  { value: 'department', label: 'Departments', one: 'Department', icon: 'building', color: '#7C4DDB' },
-  { value: 'exam', label: 'Exam/ICT', one: 'Exam hall or ICT centre', icon: 'computer', color: '#E0413A' },
-  { value: 'library', label: 'Library', one: 'Library', icon: 'book', color: '#1E9E6A' },
-  { value: 'hostel', label: 'Hostels', one: 'Hostel', icon: 'hostel', color: '#E8792B' },
-  { value: 'admin', label: 'Admin', one: 'Admin office', icon: 'school', color: '#D2409A' },
-  { value: 'other', label: 'Other', one: 'Other place', icon: 'pin', color: '#5B6B82' },
+  { value: 'faculty', label: 'Faculties', one: 'Faculty', icon: 'graduation', color: placeColor.faculty },
+  { value: 'department', label: 'Departments', one: 'Department', icon: 'building', color: placeColor.department },
+  { value: 'exam', label: 'Exam/ICT', one: 'Exam hall or ICT centre', icon: 'computer', color: placeColor.exam },
+  { value: 'library', label: 'Library', one: 'Library', icon: 'book', color: placeColor.library },
+  { value: 'hostel', label: 'Hostels', one: 'Hostel', icon: 'hostel', color: placeColor.hostel },
+  { value: 'admin', label: 'Admin', one: 'Admin office', icon: 'school', color: placeColor.admin },
+  { value: 'other', label: 'Other', one: 'Other place', icon: 'pin', color: placeColor.other },
 ];
 
 const BY_VALUE = new Map(CAMPUS_CATEGORIES.map((c) => [c.value, c]));

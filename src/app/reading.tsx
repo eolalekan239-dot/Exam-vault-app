@@ -16,6 +16,8 @@ import { NOTIFICATIONS_AVAILABLE } from '@/services/notifications';
 import { useStore } from '@/store/app-store';
 import type { ReadingPlan } from '@/store/types';
 import { createStyles, useColors } from '@/theme';
+import { MetricGrid, SessionControls, type Metric } from '@/ui/metrics';
+import { StatusBanner } from '@/ui/status-banner';
 import { relativeDay, streak, WEEKDAYS, weekdayOf, ymd } from '@/utils/calendar';
 import { clock } from '@/utils/cbtSession';
 import { confirmAction } from '@/utils/confirm';
@@ -23,11 +25,20 @@ import { haptic } from '@/utils/haptics';
 import { myCourseCodes } from '@/utils/my-courses';
 import { focusMinutes, hoursMinutes, minutesOn, readingDays, readingTitle, totalSeconds, weekTotals } from '@/utils/reading';
 import { formatTime } from '@/utils/time';
+import { space, type as t } from '@/theme/tokens';
 
 const FOCUS = [25, 30, 45, 50, 60, 90, 120];
 const RESTS = [5, 10, 15, 20, 30];
 const ROUNDS = [2, 3, 4, 5, 6];
 const GOALS = [30, 60, 90, 120, 180, 240];
+
+/** "3h 30m", "45m": short enough for a metric cell. */
+function shortDuration(minutes: number) {
+  const total = Math.max(0, Math.round(minutes));
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  return h ? `${h}h${m ? ` ${m}m` : ''}` : `${m}m`;
+}
 
 function timeOf(at: number) {
   const d = new Date(at);
@@ -41,7 +52,9 @@ export default function ReadingScreen() {
   const { data, dispatch } = useStore();
   const timer = useReadingTimer();
   const permission = useNotificationPermission();
-  const today = ymd(useNow());
+  // Ticks with the timer, so "Ends at" doesn't drift between minute ticks.
+  const now = useNow(1000);
+  const today = ymd(now);
   const [plan, setPlan] = useState<ReadingPlan>({ mode: 'focus', focus: 45, rest: 10, rounds: 4 });
 
   const { sessions, dailyGoal } = data.reading;
@@ -69,6 +82,24 @@ export default function ReadingScreen() {
     if (ok) timer.end(true);
   };
 
+  // The session at a glance, under the ring: what's read, the day's goal, and when it ends.
+  const readMinutes = status ? Math.floor(status.focusSeconds / 60) : 0;
+  const goalShare = Math.round(((todayMinutes + readMinutes) / Math.max(1, dailyGoal)) * 100);
+  const sessionMetrics: Metric[] = status
+    ? [
+        { value: String(readMinutes), unit: 'min', label: 'Read so far' },
+        { value: String(Math.min(goalShare, 999)), unit: '%', label: "Today's goal", tone: goalShare >= 100 ? 'success' : undefined },
+        { value: running ? timeOf(now.getTime() + status.totalRemaining * 1000) : '–', label: status.rounds > 1 ? 'Marathon ends' : 'Ends at' },
+        ...(status.rounds > 1
+          ? ([
+              { value: `${status.round}/${status.rounds}`, label: 'Round' },
+              { value: shortDuration(status.totalRemaining / 60), label: 'Left in all' },
+              { value: String(days), unit: days === 1 ? 'day' : 'days', label: 'Streak', tone: days ? 'warning' : undefined },
+            ] satisfies Metric[])
+          : []),
+      ]
+    : [];
+
   const turnOnAlarms = async () => {
     dispatch({ type: 'notifications', patch: { study: true, readingAlarms: true } });
     if (permission.granted || (await permission.request())) timer.syncAlarms(true);
@@ -82,6 +113,9 @@ export default function ReadingScreen() {
           subtitle={`Today: ${hoursMinutes(todayMinutes)} of ${hoursMinutes(dailyGoal)}`}
         />
       }>
+      {active && status && !running ? (
+        <StatusBanner label="Paused" detail="The clock is stopped. Tap play to carry on." tone="warning" icon="pause" />
+      ) : null}
       {active && status ? (
         <Reveal>
           <Card gradient style={styles.timerCard}>
@@ -106,19 +140,20 @@ export default function ReadingScreen() {
                 })}
               </View>
             ) : null}
-            <AppText variant="small" style={styles.center}>
-              {Math.floor(status.focusSeconds / 60)} min read
-              {status.rounds > 1 ? ` · ${hoursMinutes(status.totalRemaining / 60)} left in the marathon` : ''}
-            </AppText>
-            <View style={styles.actions}>
-              {running ? (
-                <PrimaryButton label="Pause" icon="pause" onPress={timer.pause} style={styles.flex} />
-              ) : (
-                <PrimaryButton label="Resume" icon="play" onPress={timer.resume} style={styles.flex} />
-              )}
-              <GhostButton label="End" icon="stop" onPress={endSession} style={styles.flex} />
-            </View>
-            {status.kind === 'break' ? <GhostButton label="Skip the break" icon="forward" onPress={timer.skipBreak} /> : null}
+            <MetricGrid items={sessionMetrics} style={styles.metrics} />
+            <SessionControls
+              running={running}
+              onToggle={running ? timer.pause : timer.resume}
+              onStop={endSession}
+              stopLabel="End session"
+              right={status.kind === 'break' ? { icon: 'forward', label: 'Skip the break', onPress: timer.skipBreak } : undefined}
+              style={styles.controls}
+            />
+            {status.kind === 'break' ? (
+              <AppText variant="caption" color={colors.textMuted} style={styles.center}>
+                Skip the break with the arrow on the right.
+              </AppText>
+            ) : null}
           </Card>
         </Reveal>
       ) : (
@@ -309,19 +344,20 @@ const useStyles = createStyles((c) => ({
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   card: { gap: Spacing.md },
   timerCard: { gap: Spacing.md, alignItems: 'center' },
-  digits: { fontSize: 46, lineHeight: 54, fontVariant: ['tabular-nums'] },
+  digits: { ...t.timer, fontVariant: ['tabular-nums'] },
   ringLabel: { maxWidth: 150, textAlign: 'center' },
-  rounds: { flexDirection: 'row', gap: 6 },
+  rounds: { flexDirection: 'row', gap: space.sm },
   round: { width: 22, height: 6, borderRadius: 3, backgroundColor: c.surfaceRaised },
   roundDone: { backgroundColor: c.accentFill },
   roundNow: { backgroundColor: c.accentLight },
-  actions: { flexDirection: 'row', gap: Spacing.sm, alignSelf: 'stretch' },
+  metrics: { alignSelf: 'stretch' },
+  controls: { alignSelf: 'stretch' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   chips: { gap: Spacing.sm },
-  note: { flexDirection: 'row', gap: 6, alignItems: 'flex-start' },
-  streak: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: Spacing.sm, paddingVertical: 4, borderRadius: Radius.pill, backgroundColor: c.accentSoft },
+  note: { flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' },
+  streak: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: Spacing.sm, paddingVertical: space.xs, borderRadius: Radius.pill, backgroundColor: c.accentSoft },
   week: { flexDirection: 'row', gap: Spacing.sm, height: 96 },
-  bar: { flex: 1, alignItems: 'center', gap: 4 },
+  bar: { flex: 1, alignItems: 'center', gap: space.xs },
   barTrack: { flex: 1, width: '100%', justifyContent: 'flex-end', borderRadius: Radius.sm, backgroundColor: c.surfaceRaised, overflow: 'hidden' },
   barFill: { width: '100%', borderRadius: Radius.sm },
   barShort: { opacity: 0.55 },

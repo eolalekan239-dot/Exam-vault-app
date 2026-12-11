@@ -6,12 +6,13 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { ActivityIndicator, Linking, Share, View } from 'react-native';
+import { Linking, Share, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { Icon, type IconName } from '@/components/icon';
-import { usePop, VaultLoader } from '@/components/motion';
+import { usePop } from '@/components/motion';
 import { Avatar } from '@/components/post-card';
+import { AvatarCluster } from '@/ui/avatar';
 import { PressableScale } from '@/components/pressable-scale';
 import { RemoteImage } from '@/components/remote-image';
 import { Sheet } from '@/components/sheet';
@@ -29,11 +30,19 @@ import { createStyles, useColors } from '@/theme';
 import { haptic } from '@/utils/haptics';
 import { openPortal } from '@/utils/portal';
 import { timeAgo } from '@/utils/time';
+import { alpha, color, space } from '@/theme/tokens';
+import { PageSkeleton, Shimmer } from '@/ui/skeleton';
 
 /** "5m", "2h", "3d" from a server timestamp. */
 export function when(iso: string) {
   const at = Date.parse(iso);
   return Number.isFinite(at) ? timeAgo(at) : '';
+}
+
+/** "just now", "5m ago", "3d ago", or the date ("12 Dec") for anything older than a week. */
+export function whenAgo(iso: string) {
+  const t = when(iso);
+  return /^\d+[mhd]$/.test(t) ? `${t} ago` : t;
 }
 
 /** A smaller copy of a Cloudinary photo for lists (the original stays full size). */
@@ -139,7 +148,7 @@ export function SocialGate({ children, needProfile = true, intro }: { children: 
       />
     );
   }
-  if (!social.ready) return <VaultLoader label="Checking your account…" />;
+  if (!social.ready) return <PageSkeleton label="Checking your account…" />;
   if (!social.userId) {
     return (
       <GateCard
@@ -153,7 +162,7 @@ export function SocialGate({ children, needProfile = true, intro }: { children: 
   }
   if (needProfile && !social.profile) {
     if (!social.profileChecked) {
-      return social.online ? <VaultLoader label="Loading your profile…" /> : <OfflineNote text="You're offline. Your campus profile loads when you're back online." />;
+      return social.online ? <PageSkeleton shape="profile" label="Loading your profile…" /> : <OfflineNote text="You're offline. Your campus profile loads when you're back online." />;
     }
     return (
       <GateCard
@@ -245,11 +254,8 @@ export function SaveButton({ kind, url, name, mime, compact }: { kind: 'image' |
         accessibilityLabel={state.status === 'busy' ? 'Saving' : label}
         accessibilityState={{ busy: state.status === 'busy' }}
         style={[styles.saveButton, compact && styles.saveButtonCompact]}>
-        {state.status === 'busy' ? (
-          <ActivityIndicator size="small" color={colors.accent} />
-        ) : (
-          <Icon name={icon} size={15} color={state.status === 'done' ? colors.success : colors.accent} />
-        )}
+        <Icon name={icon} size={15} color={state.status === 'busy' ? colors.textMuted : state.status === 'done' ? colors.success : colors.accent} />
+        {state.status === 'busy' ? <Shimmer strength={0.14} /> : null}
         <AppText variant="smallStrong" color={state.status === 'done' ? colors.success : colors.text}>
           {state.status === 'busy' ? 'Saving…' : state.status === 'done' ? state.text : state.status === 'error' && state.settings ? 'Open settings' : label}
         </AppText>
@@ -302,7 +308,7 @@ export function CampusPostCard({
         </PressableScale>
         {onMore ? (
           <PressableScale onPress={onMore} accessibilityLabel="More actions" hitSlop={10} style={styles.more}>
-            <Icon name="grid" size={16} color={colors.textMuted} />
+            <Icon name="more" size={18} color={colors.textMuted} />
           </PressableScale>
         ) : null}
       </View>
@@ -389,6 +395,16 @@ export function CampusPostCard({
           <Icon name="share" size={17} color={colors.textSecondary} />
           <AppText variant="small">Share</AppText>
         </PressableScale>
+        {post.recent_commenters?.length ? (
+          <PressableScale onPress={open} disabled={!open} accessibilityLabel={`${post.commenter_count ?? post.recent_commenters.length} students commented`} style={styles.faces}>
+            <AvatarCluster
+              layout="row"
+              size={22}
+              people={post.recent_commenters.map((p) => ({ id: p.id, name: p.name, url: p.avatar_url }))}
+              total={post.commenter_count}
+            />
+          </PressableScale>
+        ) : null}
       </View>
     </View>
   );
@@ -564,11 +580,10 @@ const useStyles = createStyles((c) => ({
     backgroundColor: c.surface,
     borderWidth: 1,
     borderColor: c.border,
-    boxShadow: c.shadowCard,
   },
   head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-  more: { padding: 4 },
+  more: { padding: space.xs },
   bodyBlock: { gap: Spacing.sm },
   tagRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.sm },
   photo: { width: '100%', borderRadius: Radius.md, backgroundColor: c.surfaceRaised },
@@ -592,7 +607,7 @@ const useStyles = createStyles((c) => ({
     borderColor: c.border,
   },
   linkIcon: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accentSoft },
-  linkIconVideo: { backgroundColor: 'rgba(56,182,255,0.14)' },
+  linkIconVideo: { backgroundColor: alpha(color.accent, 0.14) },
   fileRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -601,23 +616,25 @@ const useStyles = createStyles((c) => ({
     borderRadius: Radius.md,
     backgroundColor: c.surfaceRaised,
   },
-  saveWrap: { gap: 4 },
-  saveCompactWrap: { alignItems: 'flex-end', gap: 4, maxWidth: 220 },
+  saveWrap: { gap: space.xs },
+  saveCompactWrap: { alignItems: 'flex-end', gap: space.xs, maxWidth: 220 },
   saveButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: space.sm,
     paddingHorizontal: Spacing.md,
-    paddingVertical: 8,
+    paddingVertical: space.sm,
     borderRadius: Radius.pill,
     backgroundColor: c.surface,
     borderWidth: 1,
     borderColor: c.border,
+    overflow: 'hidden',
   },
-  saveButtonCompact: { paddingHorizontal: 10, paddingVertical: 6 },
+  saveButtonCompact: { paddingHorizontal: space.md, paddingVertical: space.sm },
   saveErrorCompact: { textAlign: 'right' },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.lg, paddingTop: 2 },
-  action: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4 },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.lg, paddingTop: space.xxs },
+  action: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.xs },
+  faces: { marginLeft: 'auto', paddingVertical: space.xs },
   menu: { gap: Spacing.sm, paddingBottom: Spacing.sm },
   menuRow: {
     flexDirection: 'row',
@@ -630,7 +647,7 @@ const useStyles = createStyles((c) => ({
   reasons: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   reason: {
     paddingHorizontal: Spacing.md,
-    paddingVertical: 8,
+    paddingVertical: space.sm,
     borderRadius: Radius.pill,
     backgroundColor: c.surfaceRaised,
     borderWidth: 1,

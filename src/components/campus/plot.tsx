@@ -3,11 +3,10 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { CampusMapProps } from '@/components/campus/types';
 import { Icon } from '@/components/icon';
-import { PressableScale } from '@/components/pressable-scale';
 import { AppText } from '@/components/text';
-import { Radius } from '@/constants/theme';
 import type { CampusCategory } from '@/store/types';
-import { createStyles, useColors } from '@/theme';
+import { alpha, color, mapColor, radius, space } from '@/theme/tokens';
+import { PressableScale } from '@/ui/pressable-scale';
 import { categoryInfo } from '@/utils/campus';
 import { distanceMeters, plotPoints, scaleBar, type GeoPoint } from '@/utils/geo';
 
@@ -23,8 +22,6 @@ const NEARBY = 3000;
  * offline, on the web, and in Android builds that have no Google Maps key.
  */
 export function CampusPlot({ ref, pins, places, destination, selectedId, user, route, routeKind, padding, onSelect }: CampusMapProps) {
-  const styles = useStyles();
-  const colors = useColors();
   const [size, setSize] = useState({ width: 0, height: 0 });
 
   useImperativeHandle(ref, () => ({ focus() {}, fit() {}, follow() {}, centre: () => null, span: () => null }), []);
@@ -61,7 +58,7 @@ export function CampusPlot({ ref, pins, places, destination, selectedId, user, r
       {size.width ? (
         <>
           {wayAt.slice(1).map((to, i) => (
-            <Line key={`r${i}`} from={wayAt[i]} to={to} color={colors.electric} thin={routeKind !== 'paths'} />
+            <Line key={`r${i}`} from={wayAt[i]} to={to} color={mapColor.route} thin={routeKind !== 'paths'} />
           ))}
           {spots.map((spot, i) => (
             <PlotPin
@@ -78,14 +75,14 @@ export function CampusPlot({ ref, pins, places, destination, selectedId, user, r
           {points.length ? (
             <View style={[styles.scale, { bottom: 10 + (padding?.bottom ?? 0), left: 12 + (padding?.left ?? 0) }]}>
               <View style={[styles.scaleBar, { width: scale.pixels }]} />
-              <AppText variant="small" color={colors.textMuted}>
+              <AppText variant="caption" color={color.textMuted} tabular>
                 {scale.label}
               </AppText>
             </View>
           ) : (
             <View style={styles.empty}>
-              <Icon name="map" size={28} color={colors.textMuted} />
-              <AppText variant="small" style={styles.center}>
+              <Icon name="map" size={28} color={color.textMuted} />
+              <AppText variant="caption" color={color.textMuted} style={styles.center}>
                 Places you add or search for show here, to scale, with north up.
               </AppText>
             </View>
@@ -93,8 +90,8 @@ export function CampusPlot({ ref, pins, places, destination, selectedId, user, r
         </>
       ) : null}
       <View style={[styles.north, { bottom: 10 + (padding?.bottom ?? 0), right: 12 + (padding?.right ?? 0) }]}>
-        <Icon name="arrowUp" size={14} color={colors.textMuted} />
-        <AppText variant="smallStrong" color={colors.textMuted}>
+        <Icon name="arrowUp" size={14} color={color.textMuted} />
+        <AppText variant="label" color={color.textMuted}>
           N
         </AppText>
       </View>
@@ -105,10 +102,9 @@ export function CampusPlot({ ref, pins, places, destination, selectedId, user, r
 type PlotSpot = { id: string; name: string; category: CampusCategory; lat: number; lon: number; faint: boolean };
 
 function PlotPin({ spot, at, width, selected, dim, onPress }: { spot: PlotSpot; at: Spot; width: number; selected: boolean; dim: boolean; onPress: () => void }) {
-  const styles = useStyles();
-  const colors = useColors();
   const info = categoryInfo(spot.category);
-  // On the right-hand side the name goes to the left of the dot, so it isn't cut off.
+  const dot = selected ? 30 : 24;
+  // On the right-hand side the name goes to the left of the pin, so it isn't cut off.
   const flip = at.x > width * 0.6;
   return (
     <PressableScale
@@ -116,22 +112,26 @@ function PlotPin({ spot, at, width, selected, dim, onPress }: { spot: PlotSpot; 
       hitSlop={8}
       onPress={onPress}
       accessibilityLabel={`${spot.name}, ${info.one}`}
+      accessibilityState={{ selected }}
       style={[
         styles.pin,
-        flip ? { right: width - at.x - 9, flexDirection: 'row-reverse' } : { left: at.x - 9 },
-        { top: at.y - 9, opacity: dim ? 0.5 : 1, zIndex: selected ? 2 : 1 },
+        flip ? { right: width - at.x - dot / 2, flexDirection: 'row-reverse' } : { left: at.x - dot / 2 },
+        { top: at.y - dot / 2, opacity: dim ? 0.5 : 1, zIndex: selected ? 2 : 1 },
       ]}>
-      <View style={[styles.dot, { backgroundColor: info.color }, selected && { borderColor: colors.accentFill, transform: [{ scale: 1.3 }] }]} />
-      <AppText variant={selected ? 'smallStrong' : 'small'} color={colors.text} numberOfLines={1} style={styles.label}>
-        {spot.name}
-      </AppText>
+      <View style={[styles.dot, { width: dot, height: dot, borderRadius: dot / 2, backgroundColor: info.color }, selected && styles.dotSelected]}>
+        <Icon name={info.icon} size={selected ? 16 : 13} color={color.white} />
+      </View>
+      <View style={[styles.label, selected && styles.labelSelected]}>
+        <AppText variant={selected ? 'label' : 'caption'} color={color.text} numberOfLines={1}>
+          {spot.name}
+        </AppText>
+      </View>
     </PressableScale>
   );
 }
 
 /** A straight line between two spots: a bar, turned to the right angle. Thin and see-through for a straight-line route. */
-function Line({ from, to, color, thin }: { from: Spot; to: Spot; color: string; thin?: boolean }) {
-  const styles = useStyles();
+function Line({ from, to, color: tint, thin }: { from: Spot; to: Spot; color: string; thin?: boolean }) {
   const length = Math.hypot(to.x - from.x, to.y - from.y);
   const angle = Math.atan2(to.y - from.y, to.x - from.x);
   const height = thin ? 3 : 5;
@@ -140,7 +140,7 @@ function Line({ from, to, color, thin }: { from: Spot; to: Spot; color: string; 
       style={[
         styles.line,
         {
-          backgroundColor: color,
+          backgroundColor: tint,
           opacity: thin ? 0.7 : 1,
           width: length + (thin ? 0 : height),
           height,
@@ -153,18 +153,30 @@ function Line({ from, to, color, thin }: { from: Spot; to: Spot; color: string; 
   );
 }
 
-const useStyles = createStyles((c) => ({
-  plot: { flex: 1, backgroundColor: c.surface, overflow: 'hidden' },
-  gridV: { position: 'absolute', top: 0, bottom: 0, width: StyleSheet.hairlineWidth, backgroundColor: c.border, pointerEvents: 'none' },
-  gridH: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth, backgroundColor: c.border, pointerEvents: 'none' },
-  pin: { position: 'absolute', flexDirection: 'row', alignItems: 'center', gap: 4, maxWidth: 150 },
-  dot: { width: 18, height: 18, borderRadius: 9, borderWidth: 2, borderColor: '#FFFFFF' },
-  label: { flexShrink: 1, textShadowColor: c.surface, textShadowRadius: 3 },
-  me: { position: 'absolute', width: 16, height: 16, borderRadius: 8, backgroundColor: '#2F80ED', borderWidth: 3, borderColor: '#FFFFFF', boxShadow: '0 0 0 6px rgba(47,128,237,0.25)', pointerEvents: 'none' },
-  line: { position: 'absolute', borderRadius: Radius.pill, pointerEvents: 'none' },
+const styles = StyleSheet.create({
+  plot: { flex: 1, backgroundColor: mapColor.ground, overflow: 'hidden' },
+  gridV: { position: 'absolute', top: 0, bottom: 0, width: StyleSheet.hairlineWidth, backgroundColor: color.border, pointerEvents: 'none' },
+  gridH: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth, backgroundColor: color.border, pointerEvents: 'none' },
+  pin: { position: 'absolute', flexDirection: 'row', alignItems: 'center', gap: space.xs, maxWidth: 170 },
+  dot: { alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: color.white },
+  dotSelected: { borderColor: color.accentLight, boxShadow: `0 0 0 4px ${mapColor.youHalo}` },
+  label: { flexShrink: 1, paddingHorizontal: space.sm, paddingVertical: space.xxs, borderRadius: radius.pill, backgroundColor: alpha(color.surface, 0.82) },
+  labelSelected: { backgroundColor: color.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: color.borderStrong },
+  me: {
+    position: 'absolute',
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: mapColor.you,
+    borderWidth: 3,
+    borderColor: color.white,
+    boxShadow: `0 0 0 6px ${mapColor.youHalo}`,
+    pointerEvents: 'none',
+  },
+  line: { position: 'absolute', borderRadius: radius.pill, pointerEvents: 'none' },
   north: { position: 'absolute', alignItems: 'center', pointerEvents: 'none' },
-  scale: { position: 'absolute', gap: 2, pointerEvents: 'none' },
-  scaleBar: { height: 4, borderRadius: 2, backgroundColor: c.textMuted },
-  empty: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 32, pointerEvents: 'none' },
+  scale: { position: 'absolute', gap: space.xxs, pointerEvents: 'none' },
+  scaleBar: { height: 4, borderRadius: 2, backgroundColor: color.textMuted },
+  empty: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center', gap: space.sm, padding: space.xxl, pointerEvents: 'none' },
   center: { textAlign: 'center' },
-}));
+});

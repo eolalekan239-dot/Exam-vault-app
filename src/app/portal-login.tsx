@@ -4,7 +4,6 @@ import { Switch, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { Reveal } from '@/components/motion';
-import { PressableScale } from '@/components/pressable-scale';
 import { Screen, StackHeader } from '@/components/screen';
 import { AppText } from '@/components/text';
 import { Card, EmptyState, GhostButton, PrimaryButton, IconBadge, SectionHeader, TextField } from '@/components/ui';
@@ -16,7 +15,9 @@ import { useStore } from '@/store/app-store';
 import { createStyles, useColors } from '@/theme';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
+import { AUTOFILL_PASSWORD, AUTOFILL_USERNAME } from '@/utils/autofill';
 import { openSchoolAction } from '@/utils/portalResolver';
+import { color, space } from '@/theme/tokens';
 
 /** True when the host is the school's own domain or one of its subdomains. */
 function onDomain(host: string, domain: string) {
@@ -37,10 +38,12 @@ export default function PortalLoginScreen() {
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
   const [otherSite, setOtherSite] = useState('');
   const [confirmed, setConfirmed] = useState(false);
   const [saved, setSaved] = useState(false);
+  // The form shows until a login is saved; then a summary takes its place. The fields leaving
+  // the screen is also what tells the phone's password manager to offer to save the login.
+  const [editing, setEditing] = useState(true);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
@@ -54,6 +57,7 @@ export default function PortalLoginScreen() {
       setOtherSite(login.extraHost ?? '');
       setConfirmed(!!login.extraHost);
       setSaved(true);
+      setEditing(false);
     });
     return () => {
       current = false;
@@ -92,6 +96,7 @@ export default function PortalLoginScreen() {
       });
       dispatch({ type: 'savedLogin', schoolId: school.id, saved: true });
       setSaved(true);
+      setEditing(false);
       haptic.success();
       setMessage(`Saved. SchoolVault fills it in on ${school.acronym}'s sign-in pages.`);
     } catch {
@@ -111,6 +116,7 @@ export default function PortalLoginScreen() {
     setOtherSite('');
     setConfirmed(false);
     setSaved(false);
+    setEditing(true);
     setMessage('Deleted from this phone.');
   };
 
@@ -140,6 +146,27 @@ export default function PortalLoginScreen() {
             <AppText variant="small">Web browsers have no secure storage, so saved logins work only in the SchoolVault app on Android and iPhone.</AppText>
           </Card>
         </Reveal>
+      ) : saved && !editing ? (
+        <Reveal index={1} style={styles.group}>
+          <SectionHeader title={`${school.acronym} portal login`} />
+          <Card>
+            <View style={styles.privacyHead}>
+              <IconBadge name="checkCircle" size={40} />
+              <View style={styles.flex}>
+                <AppText variant="bodyStrong">Login saved</AppText>
+                <AppText variant="small" numberOfLines={1}>
+                  {username} · password ••••••••
+                </AppText>
+              </View>
+            </View>
+            <GhostButton label="Change login" icon="edit" onPress={() => setEditing(true)} />
+          </Card>
+          {message ? (
+            <AppText variant="small" color={colors.textSecondary} style={styles.center}>
+              {message}
+            </AppText>
+          ) : null}
+        </Reveal>
       ) : (
         <Reveal index={1} style={styles.group}>
           <SectionHeader title={`${school.acronym} portal login`} />
@@ -148,10 +175,7 @@ export default function PortalLoginScreen() {
             placeholder="Matric / Reg. no, email or username"
             value={username}
             onChangeText={setUsername}
-            autoCapitalize="none"
-            autoCorrect={false}
-            autoComplete="username"
-            textContentType="username"
+            {...AUTOFILL_USERNAME}
             maxLength={80}
             accessibilityLabel="Matric number, registration number, email or username"
           />
@@ -160,23 +184,10 @@ export default function PortalLoginScreen() {
             placeholder="Portal password"
             value={password}
             onChangeText={setPassword}
-            secureTextEntry={!showPassword}
-            autoCapitalize="none"
-            autoCorrect={false}
-            autoComplete="password"
-            textContentType="password"
+            secureTextEntry
+            {...AUTOFILL_PASSWORD}
             maxLength={128}
             accessibilityLabel="Portal password"
-            right={
-              <PressableScale
-                onPress={() => setShowPassword((v) => !v)}
-                hitSlop={8}
-                accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}>
-                <AppText variant="smallStrong" color={colors.accent}>
-                  {showPassword ? 'Hide' : 'Show'}
-                </AppText>
-              </PressableScale>
-            }
           />
 
           <AppText variant="smallStrong" style={styles.label}>
@@ -210,7 +221,7 @@ export default function PortalLoginScreen() {
                 value={confirmed}
                 onValueChange={setConfirmed}
                 trackColor={{ true: colors.accentFill, false: colors.surfaceRaised }}
-                thumbColor="#FFFFFF"
+                thumbColor={color.white}
                 accessibilityLabel={`Confirm ${extraHost} is your school's portal`}
               />
             </View>
@@ -241,7 +252,7 @@ export default function PortalLoginScreen() {
                 dispatch({ type: 'autofill', patch: { enabled } });
               }}
               trackColor={{ true: colors.accentFill, false: colors.surfaceRaised }}
-              thumbColor="#FFFFFF"
+              thumbColor={color.white}
               accessibilityLabel="Fill in sign-in pages"
             />
           </View>
@@ -259,7 +270,7 @@ export default function PortalLoginScreen() {
                 dispatch({ type: 'autofill', patch: { autoSubmit } });
               }}
               trackColor={{ true: colors.accentFill, false: colors.surfaceRaised }}
-              thumbColor="#FFFFFF"
+              thumbColor={color.white}
               accessibilityLabel="Press Sign in for me"
             />
           </View>
@@ -290,5 +301,5 @@ const useStyles = createStyles(() => ({
   center: { textAlign: 'center' },
   privacyHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingVertical: Spacing.xs },
-  footer: { flexDirection: 'row', gap: 6, alignItems: 'flex-start' },
+  footer: { flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' },
 }));

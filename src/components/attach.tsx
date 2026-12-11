@@ -9,6 +9,7 @@ import { Radius, Spacing } from '@/constants/theme';
 import type { AdderStatus } from '@/hooks/use-notebook-adder';
 import { createStyles, useColors } from '@/theme';
 import { haptic } from '@/utils/haptics';
+import { space } from '@/theme/tokens';
 
 /**
  * What can be added to a notebook or attached to a message: photos and videos from the gallery
@@ -82,9 +83,9 @@ const useStyles = createStyles((c) => ({
     flexBasis: '22%',
     minWidth: 70,
     alignItems: 'center',
-    gap: 6,
+    gap: space.sm,
     paddingVertical: Spacing.sm,
-    paddingHorizontal: 4,
+    paddingHorizontal: space.xs,
     borderRadius: Radius.lg,
     borderWidth: 1,
     borderColor: c.border,

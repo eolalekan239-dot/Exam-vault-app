@@ -12,6 +12,7 @@ import { useSaveNote } from '@/hooks/use-save-note';
 import { proposalText } from '@/data/thesis';
 import { createStyles, useColors } from '@/theme';
 import { checkTopic, suggestTopics } from '@/utils/topics';
+import { space } from '@/theme/tokens';
 
 const TIPS = [
   'Specific: it names the variables, the people or place, and (for secondary data) the period.',
@@ -114,9 +115,9 @@ function Field({ label, placeholder, value, onChange }: { label: string; placeho
 const useStyles = createStyles((c) => ({
   flex: { flex: 1 },
   card: { gap: Spacing.md },
-  field: { gap: 4 },
+  field: { gap: space.xs },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.sm },
-  idea: { gap: Spacing.sm, padding: Spacing.lg, borderRadius: Radius.lg, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, boxShadow: c.shadowCard },
+  idea: { gap: Spacing.sm, padding: Spacing.lg, borderRadius: Radius.lg, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border },
   check: { flexDirection: 'row', gap: Spacing.sm, alignItems: 'flex-start' },
   multi: { minHeight: 64, textAlignVertical: 'top' },
 }));

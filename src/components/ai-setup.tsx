@@ -15,6 +15,7 @@ import { PROVIDER_IDS, PROVIDERS, type ProviderId } from '@/services/ai/provider
 import { keyProblem, maskKey, setAiKey, updateAiSettings, useAiConfig } from '@/services/ai/settings';
 import { createStyles, useColors } from '@/theme';
 import { confirmAction } from '@/utils/confirm';
+import { AUTOFILL_OFF } from '@/utils/autofill';
 import { haptic } from '@/utils/haptics';
 import { openPortal } from '@/utils/portal';
 
@@ -139,8 +140,7 @@ export function AiKeyCard({ provider: initial, choose = false, onClose }: { prov
           value={value}
           onChangeText={setValue}
           secureTextEntry
-          autoCapitalize="none"
-          autoCorrect={false}
+          {...AUTOFILL_OFF}
           accessibilityLabel={info.keyName}
           onSubmitEditing={save}
         />
@@ -161,6 +161,9 @@ export function AiKeyCard({ provider: initial, choose = false, onClose }: { prov
   );
 }
 
+/** The numbered circle before each step: its number sits in the middle. */
+const STEP_NUMBER = 22;
+
 const useStyles = createStyles((c) => ({
   flex: { flex: 1 },
   card: { gap: Spacing.md },
@@ -168,11 +171,11 @@ const useStyles = createStyles((c) => ({
   steps: { gap: Spacing.xs },
   step: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.sm },
   stepNumber: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
+    width: STEP_NUMBER,
+    height: STEP_NUMBER,
+    borderRadius: STEP_NUMBER / 2,
     textAlign: 'center',
-    lineHeight: 22,
+    lineHeight: STEP_NUMBER,
     overflow: 'hidden',
     backgroundColor: c.accentSoft,
     color: c.accent,

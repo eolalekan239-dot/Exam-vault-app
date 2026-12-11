@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 
 import { ChatText, openAssistant } from '@/components/ai';
 import { EdgeLightning } from '@/components/edge-lightning';
@@ -16,6 +16,7 @@ import { ACTION_INFO } from '@/services/notebook/actions';
 import { startRun, stopRun, useRun } from '@/services/notebook/runs';
 import { useStore } from '@/store/app-store';
 import { createStyles, useColors } from '@/theme';
+import { ThinkingIndicator } from '@/ui/glow-mark';
 
 /** A study action as it runs: the write-up streams in, then it's saved in the notebook. */
 export default function NotebookRunScreen() {
@@ -97,7 +98,7 @@ export default function NotebookRunScreen() {
       {run.phase === 'running' ? (
         <EdgeLightning intensity={0.6} contentStyle={styles.card}>
           <View style={styles.row}>
-            <ActivityIndicator color={colors.accent} />
+            <ThinkingIndicator size={26} showLabel={false} label={info.working} style={styles.inlineThinking} />
             <AppText variant="bodyStrong" style={styles.flex}>
               {info.working}
             </AppText>
@@ -176,6 +177,7 @@ export default function NotebookRunScreen() {
 
 const useStyles = createStyles(() => ({
   flex: { flex: 1 },
+  inlineThinking: { paddingVertical: 0 },
   card: { gap: Spacing.md },
   form: { gap: Spacing.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },

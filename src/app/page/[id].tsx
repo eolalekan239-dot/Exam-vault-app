@@ -18,6 +18,7 @@ import { createStyles, useColors } from '@/theme';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 import { PAGE_KIND_LABEL } from '@/utils/pages';
+import { type as t } from '@/theme/tokens';
 
 function inviteMessage(page: Page) {
   return `Join "${page.name}" on SchoolVault: open Feed → Join with a code and enter ${page.inviteCode}.`;
@@ -193,6 +194,6 @@ const useStyles = createStyles((c) => ({
     borderWidth: 1,
     borderColor: c.border,
   },
-  codeChar: { fontSize: 24, lineHeight: 30, fontWeight: 700, color: c.accent },
+  codeChar: { ...t.title, color: c.accent },
   codeActions: { flexDirection: 'row', gap: Spacing.md },
 }));

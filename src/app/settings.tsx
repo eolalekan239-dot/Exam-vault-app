@@ -1,35 +1,30 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
-import { Linking, Switch, View } from 'react-native';
+import { Linking, Pressable, Switch, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { Reveal } from '@/components/motion';
 import { Avatar } from '@/components/post-card';
-import { PressableScale } from '@/components/pressable-scale';
 import { Screen, StackHeader } from '@/components/screen';
 import { AppText } from '@/components/text';
 import { Badge, Card, Chip, GhostButton, IconBadge, ListRow, SectionHeader, TextField } from '@/components/ui';
-import { Palettes, Radius, Spacing, type Scheme } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { getTrack, TRACKS } from '@/data/catalog';
 import { getInstitution, placeOf } from '@/data/institutions';
 import { activeSchoolIdOf } from '@/hooks/use-active-school';
 import { deleteLogin, VAULT_AVAILABLE } from '@/services/vault';
 import { deleteAllRecordings } from '@/services/voice';
 import { useStore } from '@/store/app-store';
-import type { AppearancePreference, MotionPreference, Role } from '@/store/types';
-import { createStyles, LOW_END_DEVICE, useColors, useScheme } from '@/theme';
+import type { MotionPreference, Role } from '@/store/types';
+import { createStyles, LOW_END_DEVICE, useColors } from '@/theme';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 import { openPortal } from '@/utils/portal';
 import { whenSynced } from '@/utils/portalData';
 import { levelOptions, levelText } from '@/utils/profile';
 import { SUPPORT_EMAIL, Website } from '@/utils/website';
+import { color, space } from '@/theme/tokens';
 
-const APPEARANCES: { value: AppearancePreference; label: string }[] = [
-  { value: 'system', label: 'System' },
-  { value: 'light', label: 'Light' },
-  { value: 'dark', label: 'Dark' },
-];
 
 const MOTIONS: { value: MotionPreference; label: string }[] = [
   { value: 'auto', label: 'Auto' },
@@ -180,26 +175,8 @@ export default function SettingsScreen() {
       <ListRow icon="sparkles" title="AI settings" subtitle="Gemini or Pollinations, your key and model" onPress={() => router.push('/ai-settings')} />
       <ListRow icon="book" title="Study Notebook" subtitle="Your files, links and saved AI answers" onPress={() => router.push('/notebook')} />
 
-      <Reveal index={3} style={styles.group}>
-        <SectionHeader title="Appearance" />
-        <View style={styles.appearances}>
-          {APPEARANCES.map((a) => (
-            <AppearanceOption
-              key={a.value}
-              value={a.value}
-              label={a.label}
-              selected={data.appearance === a.value}
-              onPress={() => {
-                haptic.select();
-                dispatch({ type: 'appearance', value: a.value });
-              }}
-            />
-          ))}
-        </View>
-        <AppText variant="small">System follows your phone&apos;s light or dark mode, including automatic switching at night.</AppText>
-      </Reveal>
 
-      <Reveal index={4} style={styles.group}>
+      <Reveal index={3} style={styles.group}>
         <SectionHeader title="Animations" />
         <View style={styles.chips}>
           {MOTIONS.map((m) => (
@@ -213,7 +190,7 @@ export default function SettingsScreen() {
         </AppText>
       </Reveal>
 
-      <Reveal index={5}>
+      <Reveal index={4}>
         <Card>
           <View style={styles.switchRow}>
             <IconBadge name="dataSaver" size={36} />
@@ -228,14 +205,14 @@ export default function SettingsScreen() {
                 dispatch({ type: 'dataSaver', value });
               }}
               trackColor={{ true: colors.accentFill, false: colors.surfaceRaised }}
-              thumbColor="#FFFFFF"
+              thumbColor={color.white}
               accessibilityLabel="Data saver"
             />
           </View>
         </Card>
       </Reveal>
 
-      <Reveal index={6} style={styles.group}>
+      <Reveal index={5} style={styles.group}>
         <SectionHeader title="SchoolVault account" />
         <ListRow icon="login" title="Sign in on the website" subtitle="Your unlocked papers follow your account" onPress={() => openPortal(Website.login, 'Sign in')} />
         <ListRow icon="person" title="Create an account" onPress={() => openPortal(Website.signup, 'Create account')} />
@@ -243,7 +220,7 @@ export default function SettingsScreen() {
         <ListRow icon="ticket" title="Redeem an access code" onPress={() => openPortal(Website.redeem, 'Redeem code')} />
       </Reveal>
 
-      <Reveal index={7} style={styles.group}>
+      <Reveal index={6} style={styles.group}>
         <SectionHeader title="Help" />
         <ListRow icon="info" title="Help centre" onPress={() => openPortal(Website.help, 'Help')} />
         <ListRow
@@ -254,7 +231,7 @@ export default function SettingsScreen() {
         />
       </Reveal>
 
-      <Reveal index={8} style={styles.group}>
+      <Reveal index={7} style={styles.group}>
         <GhostButton
           label="Reset app data"
           icon="trash"
@@ -273,55 +250,16 @@ export default function SettingsScreen() {
             })
           }
         />
-        <View style={styles.about}>
+        {/* A long press opens the hidden component gallery, for checking the design system. */}
+        <Pressable
+          onLongPress={() => router.push('/dev/ui-gallery')}
+          delayLongPress={800}
+          style={styles.about}>
           <Icon name="verified" size={14} color={colors.textMuted} />
           <AppText variant="small">SchoolVault {Constants.expoConfig?.version ?? ''} · examvault.com.ng</AppText>
-        </View>
+        </Pressable>
       </Reveal>
     </Screen>
-  );
-}
-
-/** A small picture of the app in each mode, so the choice is easy to see. */
-function AppearanceOption({
-  value,
-  label,
-  selected,
-  onPress,
-}: {
-  value: AppearancePreference;
-  label: string;
-  selected: boolean;
-  onPress: () => void;
-}) {
-  const styles = useStyles();
-  const current = useScheme();
-  const previews: Scheme[] = value === 'system' ? ['light', 'dark'] : [value];
-  return (
-    <PressableScale
-      onPress={onPress}
-      accessibilityLabel={`${label} appearance`}
-      accessibilityState={{ selected }}
-      style={[styles.appearance, selected && styles.appearanceSelected]}>
-      <View style={styles.preview}>
-        {previews.map((scheme) => {
-          const p = Palettes[scheme];
-          return (
-            <View key={scheme} style={[styles.previewHalf, { backgroundColor: p.background }]}>
-              <View style={[styles.previewCard, { backgroundColor: p.surface, borderColor: p.border }]}>
-                <View style={[styles.previewLine, { backgroundColor: p.text, width: '70%' }]} />
-                <View style={[styles.previewLine, { backgroundColor: p.textMuted, width: '45%' }]} />
-              </View>
-              <View style={[styles.previewBar, { backgroundColor: '#0B1628' }]}>
-                <View style={[styles.previewDot, { backgroundColor: Palettes.dark.accent }]} />
-              </View>
-            </View>
-          );
-        })}
-      </View>
-      <AppText variant="smallStrong">{label}</AppText>
-      {selected ? <AppText variant="caption" style={styles.inUse}>{value === 'system' ? `Now ${current}` : 'On'}</AppText> : null}
-    </PressableScale>
   );
 }
 
@@ -331,35 +269,6 @@ const useStyles = createStyles((c) => ({
   label: { marginTop: Spacing.xs },
   profileHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
-  appearances: { flexDirection: 'row', gap: Spacing.md },
-  appearance: {
-    flex: 1,
-    alignItems: 'center',
-    gap: Spacing.sm,
-    padding: Spacing.sm,
-    paddingBottom: Spacing.md,
-    borderRadius: Radius.lg,
-    backgroundColor: c.surface,
-    borderWidth: 1.5,
-    borderColor: c.border,
-    boxShadow: c.shadowCard,
-  },
-  appearanceSelected: { borderColor: c.accentFill },
-  preview: {
-    flexDirection: 'row',
-    width: '100%',
-    aspectRatio: 1.1,
-    borderRadius: Radius.sm,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: c.border,
-  },
-  previewHalf: { flex: 1, padding: 6, justifyContent: 'space-between' },
-  previewCard: { borderRadius: 5, borderWidth: 1, padding: 5, gap: 4 },
-  previewLine: { height: 3, borderRadius: 2 },
-  previewBar: { height: 12, borderRadius: 4, alignItems: 'center', justifyContent: 'center' },
-  previewDot: { width: 5, height: 5, borderRadius: 3 },
-  inUse: { fontSize: 10, letterSpacing: 0.8 },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
-  about: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: Spacing.sm },
+  about: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, marginTop: Spacing.sm },
 }));

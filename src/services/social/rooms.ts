@@ -9,7 +9,7 @@ import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import { readCache, writeCache } from '@/services/social/cache';
 import { requireSupabase, run, SocialError } from '@/services/social/client';
 import { AUTHOR_COLUMNS } from '@/services/social/profiles';
-import type { ChatMessage, ChatRoom } from '@/services/social/types';
+import type { AuthorSummary, ChatMessage, ChatRoom } from '@/services/social/types';
 import { normalizeLink } from '@/services/social/validate';
 
 export const MESSAGE_PAGE = 40;
@@ -39,6 +39,40 @@ export async function loadRooms(school?: { id: string; name: string } | null): P
     ? [{ id: schoolRoomId(school.id), name: `${school.name} room`, description: 'Only students of your school can read and write here.', sort: -1, mine: true }]
     : [];
   return { rooms: [...own, ...rooms], offline };
+}
+
+/** Who has been talking in a room this week, for its card: up to three faces and a count. */
+export type RoomActivity = { people: AuthorSummary[]; count: number; lastAt: string; lastBody: string };
+
+/**
+ * Recent activity in each room: one query for the last week's messages across the rooms,
+ * grouped on the phone. Rooms nobody wrote in this week are left out.
+ */
+export async function loadRoomActivity(roomIds: string[]): Promise<Record<string, RoomActivity>> {
+  if (!roomIds.length) return {};
+  const sb = requireSupabase();
+  const since = new Date(Date.now() - 7 * 24 * 3600_000).toISOString();
+  const rows = await run<{ room_id: string; author_id: string; body: string; created_at: string; author: AuthorSummary | null }[]>(
+    sb
+      .from('chat_messages')
+      .select(`room_id, author_id, body, created_at, author:profiles!chat_messages_author_id_fkey(${AUTHOR_COLUMNS})`)
+      .in('room_id', roomIds)
+      .eq('hidden', false)
+      .gte('created_at', since)
+      .order('created_at', { ascending: false })
+      .limit(400),
+  );
+  const activity: Record<string, RoomActivity> = {};
+  const seen: Record<string, Set<string>> = {};
+  for (const row of rows) {
+    const room = (activity[row.room_id] ??= { people: [], count: 0, lastAt: row.created_at, lastBody: row.body });
+    const ids = (seen[row.room_id] ??= new Set());
+    if (ids.has(row.author_id)) continue;
+    ids.add(row.author_id);
+    room.count += 1;
+    if (row.author && room.people.length < 3) room.people.push(row.author);
+  }
+  return activity;
 }
 
 const MESSAGE_COLUMNS = `id, room_id, author_id, body, link_url, hidden, created_at, author:profiles!chat_messages_author_id_fkey(${AUTHOR_COLUMNS})`;

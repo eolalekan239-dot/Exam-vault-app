@@ -21,6 +21,7 @@ import { confirmAction } from '@/utils/confirm';
 import { questionsToText } from '@/utils/question-text';
 import { itemText, kindInfo, storeFile } from '@/utils/storefront';
 import { timeAgo } from '@/utils/time';
+import { space } from '@/theme/tokens';
 
 const ADDED: Record<string, string> = {
   new: 'Added to your storefront. It works offline now.',
@@ -211,9 +212,9 @@ function PackCard({ pack }: { pack?: PackMeta }) {
 
 const useStyles = createStyles((c) => ({
   flex: { flex: 1 },
-  actions: { flexDirection: 'row', gap: 4 },
+  actions: { flexDirection: 'row', gap: space.xs },
   head: { gap: Spacing.sm },
-  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   buttons: { gap: Spacing.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   preview: {

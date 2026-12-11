@@ -9,6 +9,7 @@ import { Motion, Radius, Spacing } from '@/constants/theme';
 import type { KeyTopic } from '@/data/catalog';
 import { createStyles, useColors, useMotion } from '@/theme';
 import { haptic } from '@/utils/haptics';
+import { space, type as t } from '@/theme/tokens';
 
 /**
  * Course key points: one expandable topic per syllabus heading. Opening a topic pushes the
@@ -93,6 +94,8 @@ function Topic({ topic, index, open, onToggle }: { topic: KeyTopic; index: numbe
   );
 }
 
+const BULLET = 5;
+
 const useStyles = createStyles((c) => ({
   list: { gap: Spacing.sm },
   topic: {
@@ -101,7 +104,6 @@ const useStyles = createStyles((c) => ({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: c.border,
     overflow: 'hidden',
-    boxShadow: c.shadowCard,
   },
   topicOpen: { borderColor: c.borderStrong },
   head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, padding: Spacing.md },
@@ -113,15 +115,15 @@ const useStyles = createStyles((c) => ({
     justifyContent: 'center',
     backgroundColor: c.accentSoft,
   },
-  headText: { flex: 1, gap: 2 },
+  headText: { flex: 1, gap: space.xxs },
   points: { paddingHorizontal: Spacing.md, paddingBottom: Spacing.md, gap: Spacing.md },
   point: { flexDirection: 'row', gap: Spacing.sm },
-  bullet: { width: 5, height: 5, borderRadius: 3, backgroundColor: c.accentFill, marginTop: 9 },
-  pointText: { flex: 1, gap: 6 },
+  bullet: { width: BULLET, height: BULLET, borderRadius: BULLET / 2, backgroundColor: c.accentFill, marginTop: (t.body.lineHeight - BULLET) / 2 },
+  pointText: { flex: 1, gap: space.sm },
   formula: {
     alignSelf: 'flex-start',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
     borderRadius: 8,
     backgroundColor: c.surfaceRaised,
     borderWidth: StyleSheet.hairlineWidth,

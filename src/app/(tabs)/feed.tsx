@@ -25,9 +25,11 @@ import { useStore } from '@/store/app-store';
 import { useSocial } from '@/store/social-store';
 import type { Page } from '@/store/types';
 import { createStyles, useColors, useGradients } from '@/theme';
+import { Fab } from '@/ui/button';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 import { PAGE_KIND_LABEL } from '@/utils/pages';
+import { space } from '@/theme/tokens';
 
 type Segment = 'campus' | 'feed' | 'news' | 'pages';
 
@@ -255,12 +257,22 @@ function MyPages({ pages, postCount }: { pages: Page[]; postCount: (id: string) 
   );
 }
 
-/** The floating button on Campus: write a post, or first sign in or make a profile. */
+/** The floating "+ Create post" pill on Campus, centred above the tab bar (or Join campus first). */
 function CampusComposeButton() {
+  const styles = useStyles();
+  const insets = useSafeAreaInsets();
   const social = useSocial();
   if (!social.configured || !social.ready) return null;
+  const ready = !!social.userId && !!social.profile;
   const target = !social.userId ? '/social/account' : !social.profile ? '/social/profile-edit' : '/social/compose';
-  return <FloatingButton icon="edit" label={social.userId && social.profile ? 'New campus post' : 'Join campus chat'} onPress={() => router.push(target)} />;
+  return (
+    <Animated.View
+      entering={ZoomIn.duration(Motion.base).delay(240)}
+      pointerEvents="box-none"
+      style={[styles.pillWrap, { bottom: TAB_BAR_HEIGHT + Math.max(insets.bottom, 8) + Spacing.lg }]}>
+      <Fab icon={ready ? 'plus' : 'login'} label={ready ? 'Create post' : 'Join campus'} onPress={() => router.push(target)} />
+    </Animated.View>
+  );
 }
 
 /** Accent button floating above the tab bar: new post, or a new page when there is none yet. */
@@ -301,7 +313,7 @@ function FloatingButton({ icon, label, onPress }: { icon: 'edit' | 'plus'; label
 
 const useStyles = createStyles((c) => ({
   flex: { flex: 1 },
-  title: { gap: 4, marginTop: Spacing.sm },
+  title: { gap: space.xs, marginTop: Spacing.sm },
   section: { gap: Spacing.lg },
   promptHead: { flexDirection: 'row', gap: Spacing.md, alignItems: 'flex-start', marginBottom: Spacing.sm },
   buttons: { flexDirection: 'row', gap: Spacing.md },
@@ -314,7 +326,6 @@ const useStyles = createStyles((c) => ({
     backgroundColor: c.surface,
     borderWidth: 1,
     borderColor: c.border,
-    boxShadow: c.shadowCard,
   },
   note: {
     flexDirection: 'row',
@@ -325,6 +336,7 @@ const useStyles = createStyles((c) => ({
     backgroundColor: c.surfaceRaised,
   },
   fabWrap: { position: 'absolute', right: Spacing.lg },
-  fab: { width: 58, height: 58, borderRadius: 29, boxShadow: c.shadowRaised },
+  pillWrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+  fab: { width: 58, height: 58, borderRadius: 29 },
   fabFill: { flex: 1, borderRadius: 29, alignItems: 'center', justifyContent: 'center' },
 }));

@@ -1,41 +1,48 @@
-import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { ScrollView, useWindowDimensions, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { openAssistant } from '@/components/ai';
-import { VaultShield } from '@/components/brand';
 import { CourseCarousel, CourseRow } from '@/components/course-card';
 import { EdgeLightning } from '@/components/edge-lightning';
-import { Icon } from '@/components/icon';
-import { AmbientRipples, Reveal, TouchRippleCard } from '@/components/motion';
-import { PressableScale } from '@/components/pressable-scale';
+import { Icon, type IconName } from '@/components/icon';
+import { openArticle } from '@/components/news';
+import { Reveal } from '@/components/motion';
 import { QuestionOfTheDay } from '@/components/question-of-day';
 import { SchoolQuickActions } from '@/components/school';
 import { AppHeader, Screen } from '@/components/screen';
-import { Segmented } from '@/components/segmented';
 import { AppText } from '@/components/text';
-import { Card, ListRow, SectionHeader, Tile } from '@/components/ui';
-import { Motion, Radius, Spacing } from '@/constants/theme';
+import { ListRow, SectionHeader, Tile } from '@/components/ui';
 import { getCourse, getTrack, QUIZ_COURSES, STATS, suggestedCourses, type Course } from '@/data/catalog';
 import { getInstitution, type Institution } from '@/data/institutions';
 import { useActiveSchool } from '@/hooks/use-active-school';
 import { useNow } from '@/hooks/use-now';
 import { useReadingTimer } from '@/hooks/use-reading-timer';
+import { readNewsCache, type NewsItem } from '@/services/newsSync';
 import { useStore } from '@/store/app-store';
-import { KIND_LABEL, relativeDay, upcoming as upcomingEvents, ymd } from '@/utils/calendar';
+import { createStyles, useMotion } from '@/theme';
+import { enterAnimation, fadeIn } from '@/theme/motion';
+import { alpha, color, radius, size, space } from '@/theme/tokens';
+import { Button } from '@/ui/button';
+import { Card, PromoCard } from '@/ui/card';
+import { Chip } from '@/ui/chip';
+import { GlowMark } from '@/ui/glow-mark';
+import { PressableScale } from '@/ui/pressable-scale';
+import { SegmentedPills } from '@/ui/segmented-pills';
+import { StatusBanner } from '@/ui/status-banner';
+import { KIND_LABEL, relativeDay, streak, upcoming as upcomingEvents, ymd } from '@/utils/calendar';
 import { clock } from '@/utils/cbtSession';
 import { openPortal } from '@/utils/portal';
 import type { SavedLinks } from '@/utils/portalResolver';
 import { levelText } from '@/utils/profile';
-import { readingTitle } from '@/utils/reading';
+import { minutesOn, readingDays, readingTitle } from '@/utils/reading';
 import { DAY_NAMES, formatTime, greeting, nextClass } from '@/utils/time';
 import { CODE_PRICE_NAIRA, CODE_USES, Website } from '@/utils/website';
-import { createStyles, SchemeProvider, useColors, useGradients } from '@/theme';
 
 export default function HomeScreen() {
   const styles = useStyles();
+  const level = useMotion();
   const { data } = useStore();
   const [segment, setSegment] = useState<'home' | 'questions'>('home');
   const firstName = data.profile.name.trim().split(/\s+/)[0];
@@ -44,30 +51,37 @@ export default function HomeScreen() {
   const incomplete = !data.profile.schoolId || !data.profile.track;
 
   const stage = data.profile.level ? levelText(data.profile.level) : track?.short;
-  const subtitle = [school?.acronym, data.profile.department, stage].filter(Boolean).join(' · ') || `${greeting()}. Let's get you exam-ready.`;
+  const subtitle = [school?.acronym, data.profile.department, stage].filter(Boolean).join(' · ') || "Let's get you exam-ready.";
 
   return (
     <Screen tab header={<AppHeader unread={incomplete} />}>
       <Reveal>
         <View style={styles.welcome}>
-          <AppText variant="display">{firstName ? `Welcome, ${firstName}!` : 'Welcome!'}</AppText>
-          <AppText variant="small">{subtitle}</AppText>
+          <AppText variant="eyebrow" color={color.accent}>
+            {greeting()}
+          </AppText>
+          <AppText variant="display">{firstName ? `Welcome, ${firstName}` : 'Welcome'}</AppText>
+          <AppText variant="small" color={color.textMuted}>
+            {subtitle}
+          </AppText>
         </View>
       </Reveal>
-      <Segmented
+      <SegmentedPills
         options={[
           { value: 'home', label: 'Home' },
           { value: 'questions', label: 'Questions' },
         ]}
         value={segment}
         onChange={setSegment}
+        stretch
+        accessibilityLabel="Show"
       />
       {segment === 'home' ? (
-        <Animated.View key="home" entering={FadeIn.duration(Motion.base)} style={styles.section}>
+        <Animated.View key="home" entering={fadeIn(level)} style={styles.section}>
           <Overview />
         </Animated.View>
       ) : (
-        <Animated.View key="questions" entering={FadeIn.duration(Motion.base)} style={styles.section}>
+        <Animated.View key="questions" entering={fadeIn(level)} style={styles.section}>
           <QuestionsTab track={data.profile.track} />
         </Animated.View>
       )}
@@ -76,8 +90,6 @@ export default function HomeScreen() {
 }
 
 function Overview() {
-  const colors = useColors();
-  const gradients = useGradients();
   const styles = useStyles();
   const { data } = useStore();
   const recent = data.recentCourses.map((id) => getCourse(id)).filter((c): c is Course => !!c);
@@ -89,90 +101,85 @@ function Overview() {
   return (
     <>
       <Reveal index={1}>
-        {/* Brand card: navy in light and dark mode */}
-        <SchemeProvider scheme="dark">
-          <TouchRippleCard
-            accessibilityLabel="Past questions"
-            onPress={() => router.navigate('/questions')}
-            style={styles.hero}>
-            <LinearGradient colors={gradients.hero} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-            <AmbientRipples size={260} />
-            <View style={styles.heroBadge}>
-              <VaultShield size={30} />
-            </View>
-            <View style={styles.heroText}>
-              <AppText variant="title">Past Questions</AppText>
-              <AppText variant="small">{STATS.courses} courses · universities to WAEC · marking schemes included</AppText>
-            </View>
-          </TouchRippleCard>
-        </SchemeProvider>
+        <AskBox />
       </Reveal>
 
+      <ReadingBanner />
+
       <Reveal index={2}>
-        <SectionHeader title={recent.length ? 'Continue studying' : 'Start with these'} action="See all" onAction={() => router.navigate('/questions')} />
+        <SectionHeader title="For you" />
       </Reveal>
       <Reveal index={3}>
+        <ForYou school={school} />
+      </Reveal>
+
+      <Reveal index={4}>
+        <Card
+          variant="hero"
+          onPress={() => router.navigate('/questions')}
+          accessibilityLabel={`Past questions: ${STATS.courses} courses`}
+          style={styles.hero}>
+          <View style={styles.heroIcon}>
+            <Icon name="paper" size={26} color={color.white} />
+          </View>
+          <View style={styles.heroText}>
+            <AppText variant="eyebrow" color={color.accent}>
+              Past questions
+            </AppText>
+            <AppText variant="title">
+              <AppText variant="title" tabular>
+                {STATS.courses}
+              </AppText>{' '}
+              courses, universities to WAEC
+            </AppText>
+            <AppText variant="small" color={color.textMuted}>
+              Marking schemes included
+            </AppText>
+          </View>
+          <View style={styles.heroCta}>
+            <AppText variant="label" color={color.bg}>
+              Browse papers
+            </AppText>
+            <Icon name="arrowRight" size={16} color={color.bg} />
+          </View>
+        </Card>
+      </Reveal>
+
+      <Reveal index={5}>
+        <SectionHeader title={recent.length ? 'Continue studying' : 'Start with these'} action="See all" onAction={() => router.navigate('/questions')} />
+      </Reveal>
+      <Reveal index={6}>
         <CourseCarousel courses={continueList} />
       </Reveal>
 
-      <ReadingPill />
-
-      <Reveal index={4} style={styles.tileGrid}>
-        <View style={styles.tiles}>
-          <Tile icon="grid" label="CBT" onPress={() => router.push('/cbt')} style={styles.tile} />
-          <Tile icon="clock" label="Timetable" onPress={() => router.push('/timetable')} style={styles.tile} />
-          <Tile icon="chart" label="CGPA" onPress={() => router.push('/cgpa')} style={styles.tile} />
-        </View>
-        <View style={styles.tiles}>
-          <Tile icon="calendar" label="Calendar" onPress={() => router.push('/calendar')} style={styles.tile} />
-          <Tile icon="timer" label="Reading" onPress={() => router.push('/reading')} style={styles.tile} />
-          <Tile icon="note" label="Notes" onPress={() => router.push('/notes')} style={styles.tile} />
-        </View>
+      <Reveal index={7}>
+        <SectionHeader title="Study tools" />
       </Reveal>
-
-      <Reveal index={4}>
-        {/* The one featured card on Home gets a quiet edge of lightning. */}
-        <EdgeLightning intensity={0.4} speed={0.7}>
-          <ListRow
-            icon="sparkles"
-            title="Ask SchoolVault AI"
-            subtitle="It knows your courses, timetable, calendar, notes and Study Notebook. Ask it to explain, quiz you or plan your week."
-            onPress={() => openAssistant({ screen: 'Home' })}
-          />
-        </EdgeLightning>
-      </Reveal>
-      <Reveal index={4}>
-        <ListRow
-          icon="book"
-          title="Study Notebook"
-          subtitle={
-            data.notebook.sources.length
-              ? `${data.notebook.sources.length} ${data.notebook.sources.length === 1 ? 'source' : 'sources'}: breakdowns, key points and quizzes from your own materials.`
-              : 'Add PDFs, slides, photos of notes or web links, then get breakdowns, key points and quizzes.'
-          }
-          onPress={() => router.push('/notebook')}
-        />
+      <Reveal index={7}>
+        <ToolGrid school={school} />
       </Reveal>
 
       <ComingUp />
 
       {school ? (
-        <Reveal index={5}>
+        <Reveal index={8}>
           <SchoolShortcuts school={school} saved={data.portalLinks} />
         </Reveal>
       ) : null}
 
-      <Reveal index={6}>
+      <Reveal index={8}>
         {upcoming ? (
-          <Card>
-            <View style={styles.classHead}>
-              <AppText variant="caption">{upcoming.when === 'Now' ? 'In class now' : `Next class · ${upcoming.when}`}</AppText>
-              <Icon name="clock" size={16} color={colors.accent} />
+          <Card style={styles.block}>
+            <View style={styles.blockHead}>
+              <AppText variant="caption" color={color.textMuted}>
+                {upcoming.when === 'Now' ? 'In class now' : `Next class · ${upcoming.when}`}
+              </AppText>
+              <Icon name="clock" size={16} color={color.accent} />
             </View>
-            <AppText variant="heading">
+            <AppText variant="headline">
               {upcoming.entry.code} {upcoming.entry.title}
             </AppText>
-            <AppText variant="small">
+            <AppText variant="small" color={color.textMuted} tabular>
               {DAY_NAMES[upcoming.entry.day]} · {formatTime(upcoming.entry.start)}–{formatTime(upcoming.entry.end)}
               {upcoming.entry.venue ? ` · ${upcoming.entry.venue}` : ''}
             </AppText>
@@ -187,33 +194,13 @@ function Overview() {
         )}
       </Reveal>
 
-      <Reveal index={7} style={styles.list}>
+      <Reveal index={8} style={styles.list}>
         <ListRow
           icon="free"
           title="Free courses"
           subtitle={`${STATS.free} courses are free in full, so you can judge the quality first.`}
           onPress={() => router.navigate({ pathname: '/questions', params: { free: '1' } })}
         />
-        <ListRow
-          icon="lockOpen"
-          title="Unlock papers"
-          subtitle={`₦${CODE_PRICE_NAIRA} opens ${CODE_USES} papers, marking schemes included.`}
-          onPress={() => openPortal(Website.plans, 'Unlock papers')}
-        />
-        <ListRow
-          icon="graduation"
-          title="PG & research"
-          subtitle="Entrance prep, thesis templates, topic and citation helpers."
-          onPress={() => router.push('/pg')}
-        />
-        {school ? (
-          <ListRow
-            icon="map"
-            title={`${school.acronym || 'Campus'} campus map`}
-            subtitle="Faculties, exam halls, the library and hostels, with walking directions."
-            onPress={() => router.push('/campus')}
-          />
-        ) : null}
         {!school ? (
           <ListRow
             icon="school"
@@ -227,44 +214,222 @@ function Overview() {
   );
 }
 
-/** The reading session on the clock, if there is one. */
-function ReadingPill() {
+const ASK_SHORTCUTS: { label: string; icon: IconName; prompt: string }[] = [
+  { label: 'Explain a topic', icon: 'lightbulb', prompt: 'Explain a topic from one of my courses step by step. Ask me which one first.' },
+  { label: 'Quiz me', icon: 'quiz', prompt: 'Quiz me with 5 exam-style questions on one of my courses, one at a time.' },
+  { label: 'Plan my week', icon: 'calendar', prompt: 'Plan my study week around my timetable and what is coming up on my calendar.' },
+];
+
+/** The AI entry point: the glowing mark, a box that opens the chat, and three one-tap asks. */
+function AskBox() {
   const styles = useStyles();
-  const colors = useColors();
+  return (
+    <EdgeLightning intensity={0.35} speed={0.7} radius={radius.card}>
+      <Card variant="raised" style={styles.ask}>
+        <View style={styles.askHead}>
+          <GlowMark size={56} />
+          <View style={styles.flex}>
+            <AppText variant="headline" accessibilityRole="header">
+              How can I help you study?
+            </AppText>
+            <AppText variant="small" color={color.textMuted}>
+              SchoolVault AI knows your courses, timetable, notes and Study Notebook.
+            </AppText>
+          </View>
+        </View>
+        <PressableScale highlight onPress={() => openAssistant({ screen: 'Home' })} accessibilityLabel="Ask SchoolVault AI" style={styles.askField}>
+          <Icon name="sparkles" size={18} color={color.accent} />
+          <AppText variant="body" color={color.textFaint} numberOfLines={1} style={styles.flex}>
+            Ask about a topic, a paper or your week…
+          </AppText>
+          <View style={styles.askSend}>
+            <Icon name="arrowUp" size={18} color={color.white} />
+          </View>
+        </PressableScale>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.askChips}>
+          {ASK_SHORTCUTS.map((item) => (
+            <Chip key={item.label} label={item.label} icon={item.icon} onPress={() => openAssistant({ screen: 'Home', prompt: item.prompt })} />
+          ))}
+        </ScrollView>
+      </Card>
+    </EdgeLightning>
+  );
+}
+
+/** The reading session on the clock, if there is one. */
+function ReadingBanner() {
   const { active, status } = useReadingTimer({ primary: false });
   if (!active || !status) return null;
   const running = !!active.runningSince;
   return (
-    <PressableScale highlight onPress={() => router.push('/reading')} accessibilityLabel="Open the reading timer" style={styles.pill}>
-      <Icon name="timer" size={18} color={colors.accent} />
-      <View style={styles.flex}>
-        <AppText variant="bodyStrong">
-          {status.kind === 'break' ? 'Break' : readingTitle(active) || 'Reading'}
-          {status.rounds > 1 ? ` · Round ${status.round} of ${status.rounds}` : ''}
+    <StatusBanner
+      tone="accent"
+      icon="timer"
+      label={`${status.kind === 'break' ? 'Break' : readingTitle(active) || 'Reading'}${status.rounds > 1 ? ` · Round ${status.round} of ${status.rounds}` : ''}`}
+      detail={running ? 'On the clock' : 'Paused'}
+      onPress={() => router.push('/reading')}
+      trailing={
+        <AppText variant="headline" color={color.accent} tabular>
+          {clock(Math.ceil(status.remaining))}
         </AppText>
-        <AppText variant="small">{running ? 'On the clock' : 'Paused'}</AppText>
-      </View>
-      <AppText variant="heading" color={colors.accent} style={styles.digits}>
-        {clock(Math.ceil(status.remaining))}
-      </AppText>
-    </PressableScale>
+      }
+    />
+  );
+}
+
+/** "For you" callouts: the reading streak, the newest school story not yet read, and the paper pack. */
+function ForYou({ school }: { school: Institution | undefined }) {
+  const styles = useStyles();
+  const { width } = useWindowDimensions();
+  const { data } = useStore();
+  const today = ymd(useNow());
+  const story = useUnreadStory(school);
+
+  const { sessions, dailyGoal } = data.reading;
+  const days = streak(readingDays(sessions), today);
+  const left = Math.max(0, Math.round(dailyGoal - minutesOn(sessions, today)));
+  // Cards fill most of the row so the next one peeks in from the edge.
+  const cardWidth = Math.min(width - space.gutter * 2 - space.xxl, 420);
+
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      snapToInterval={cardWidth + space.md}
+      decelerationRate="fast"
+      contentContainerStyle={styles.shelf}
+      style={styles.bleed}>
+      <PromoCard
+        eyebrow="Reading"
+        tone="warning"
+        icon="flame"
+        title={days > 0 ? `${days}-day reading streak` : 'Start a reading streak'}
+        body={
+          days === 0
+            ? `Read for ${dailyGoal} minutes today, then keep it up each day.`
+            : left > 0
+              ? `${left} min to go for today's goal. Keep it going.`
+              : "Today's goal is done. See you tomorrow."
+        }
+        action={left > 0 ? 'Start reading' : 'See my week'}
+        onAction={() => router.push('/reading')}
+        style={[styles.promo, { width: cardWidth }]}
+      />
+      {school && story ? (
+        <PromoCard
+          eyebrow={`${school.acronym || 'Campus'} news`}
+          tone="accent"
+          icon="news"
+          title={story.title}
+          body={story.date ? relativeDay(ymd(new Date(story.date)), today) : undefined}
+          action="Read"
+          onAction={() => openArticle(school.id, story.id)}
+          style={[styles.promo, { width: cardWidth }]}
+        />
+      ) : null}
+      <PromoCard
+        eyebrow="Exam pack"
+        tone="primary"
+        icon="lockOpen"
+        title="Unlock a paper pack"
+        body={`₦${CODE_PRICE_NAIRA} opens ${CODE_USES} papers, marking schemes included.`}
+        action="See plans"
+        onAction={() => openPortal(Website.plans, 'Unlock papers')}
+        style={[styles.promo, { width: cardWidth }]}
+      />
+    </ScrollView>
+  );
+}
+
+/** The newest story saved on the phone for this school that the student hasn't opened. Reads only what's saved. */
+function useUnreadStory(school: Institution | undefined) {
+  const [found, setFound] = useState<{ schoolId: string; item: NewsItem | null } | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      if (!school) return;
+      let current = true;
+      readNewsCache(school.id).then((cache) => {
+        if (!current) return;
+        const item = cache?.items.find((i) => !cache.read.includes(i.id)) ?? null;
+        setFound({ schoolId: school.id, item });
+      });
+      return () => {
+        current = false;
+      };
+    }, [school]),
+  );
+  return school && found?.schoolId === school.id ? found.item : null;
+}
+
+type Tool = { icon: IconName; label: string; go: () => void };
+
+/** The study tools as a three-column grid: six to start, the rest behind "Show more". */
+function ToolGrid({ school }: { school: Institution | undefined }) {
+  const styles = useStyles();
+  const level = useMotion();
+  const [more, setMore] = useState(false);
+  const tools: Tool[] = [
+    { icon: 'grid', label: 'CBT', go: () => router.push('/cbt') },
+    { icon: 'clock', label: 'Timetable', go: () => router.push('/timetable') },
+    { icon: 'chart', label: 'CGPA', go: () => router.push('/cgpa') },
+    { icon: 'calendar', label: 'Calendar', go: () => router.push('/calendar') },
+    { icon: 'timer', label: 'Reading', go: () => router.push('/reading') },
+    { icon: 'note', label: 'Notes', go: () => router.push('/notes') },
+  ];
+  const extra: Tool[] = [
+    { icon: 'notebook', label: 'Notebook', go: () => router.push('/notebook') },
+    { icon: 'graduation', label: 'PG & research', go: () => router.push('/pg') },
+    school
+      ? { icon: 'map', label: 'Campus map', go: () => router.push('/campus') }
+      : { icon: 'school', label: 'School Hub', go: () => router.navigate('/school-hub') },
+  ];
+  const rows = (list: Tool[]) =>
+    Array.from({ length: Math.ceil(list.length / 3) }, (_, r) => list.slice(r * 3, r * 3 + 3));
+
+  return (
+    <View style={styles.grid}>
+      {rows(tools).map((row, r) => (
+        <View key={r} style={styles.tiles}>
+          {row.map((tool) => (
+            <Tile key={tool.label} icon={tool.icon} label={tool.label} onPress={tool.go} style={styles.tile} />
+          ))}
+        </View>
+      ))}
+      {more
+        ? rows(extra).map((row, r) => (
+            <Animated.View key={`more-${r}`} entering={enterAnimation(level, r)} style={styles.tiles}>
+              {row.map((tool) => (
+                <Tile key={tool.label} icon={tool.icon} label={tool.label} onPress={tool.go} style={styles.tile} />
+              ))}
+            </Animated.View>
+          ))
+        : null}
+      <Button
+        label={more ? 'Show less' : 'Show more'}
+        iconRight={more ? 'chevronUp' : 'chevronDown'}
+        variant="secondary"
+        pill
+        onPress={() => setMore((v) => !v)}
+      />
+    </View>
   );
 }
 
 /** The next things on the student's calendar. */
 function ComingUp() {
   const styles = useStyles();
-  const colors = useColors();
   const { data } = useStore();
   const today = ymd(useNow());
   const next = upcomingEvents(data.calendar, today, 2);
   if (!next.length) return null;
   return (
-    <Card style={styles.school}>
-      <View style={styles.classHead}>
-        <AppText variant="caption">Coming up</AppText>
-        <PressableScale onPress={() => router.push('/calendar')} hitSlop={10} accessibilityLabel="Open the calendar">
-          <AppText variant="smallStrong" color={colors.accent}>
+    <Card style={styles.block}>
+      <View style={styles.blockHead}>
+        <AppText variant="caption" color={color.textMuted}>
+          Coming up
+        </AppText>
+        <PressableScale onPress={() => router.push('/calendar')} hitSlop={12} accessibilityLabel="Open the calendar">
+          <AppText variant="label" color={color.accent}>
             Calendar
           </AppText>
         </PressableScale>
@@ -272,19 +437,21 @@ function ComingUp() {
       {next.map((event) => (
         <PressableScale
           key={event.id}
+          highlight
           onPress={() => router.push({ pathname: '/calendar', params: { date: event.date } })}
           accessibilityLabel={`${event.title}, ${relativeDay(event.date, today)}`}
           style={styles.event}>
+          <View style={styles.eventDot} />
           <View style={styles.flex}>
             <AppText variant="bodyStrong" numberOfLines={1}>
               {event.title}
             </AppText>
-            <AppText variant="small">
+            <AppText variant="small" color={color.textMuted} tabular>
               {relativeDay(event.date, today)}
               {event.time ? ` · ${formatTime(event.time)}` : ''} · {KIND_LABEL[event.kind]}
             </AppText>
           </View>
-          <Icon name="chevronRight" size={16} color={colors.textMuted} />
+          <Icon name="chevronRight" size={16} color={color.textFaint} />
         </PressableScale>
       ))}
     </Card>
@@ -293,14 +460,15 @@ function ComingUp() {
 
 /** The student's school portal, one tap per page, right on Home. */
 function SchoolShortcuts({ school, saved }: { school: Institution; saved: SavedLinks }) {
-  const colors = useColors();
   const styles = useStyles();
   return (
-    <Card style={styles.school}>
-      <View style={styles.classHead}>
-        <AppText variant="caption">{school.acronym} portal</AppText>
-        <PressableScale onPress={() => router.navigate('/school-hub')} hitSlop={10} accessibilityLabel="Open School Hub">
-          <AppText variant="smallStrong" color={colors.accent}>
+    <Card style={styles.block}>
+      <View style={styles.blockHead}>
+        <AppText variant="caption" color={color.textMuted}>
+          {school.acronym} portal
+        </AppText>
+        <PressableScale onPress={() => router.navigate('/school-hub')} hitSlop={12} accessibilityLabel="Open School Hub">
+          <AppText variant="label" color={color.accent}>
             School Hub
           </AppText>
         </PressableScale>
@@ -330,45 +498,70 @@ function QuestionsTab({ track }: { track?: string }) {
   );
 }
 
-const useStyles = createStyles((c) => ({
-  welcome: { gap: 4, marginTop: Spacing.sm },
-  section: { gap: Spacing.lg },
-  hero: {
-    height: 176,
-    borderRadius: Radius.xl,
-    padding: Spacing.lg,
-    justifyContent: 'space-between',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: c.borderStrong,
-  },
-  heroBadge: {
-    width: 46,
-    height: 46,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(10,20,38,0.55)',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: c.borderStrong,
-  },
-  heroText: { gap: 2 },
-  tileGrid: { gap: Spacing.md },
-  tiles: { flexDirection: 'row', gap: Spacing.md },
-  tile: { flex: 1 },
+const useStyles = createStyles(() => ({
+  welcome: { gap: space.xs, marginTop: space.sm },
+  section: { gap: space.lg },
   flex: { flex: 1 },
-  pill: {
+
+  ask: { gap: space.md },
+  askHead: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  askField: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.md,
-    padding: Spacing.lg,
-    borderRadius: Radius.lg,
-    backgroundColor: c.accentSoft,
+    gap: space.sm,
+    minHeight: size.input,
+    paddingLeft: space.lg,
+    paddingRight: space.xs + space.xxs,
+    borderRadius: radius.input,
+    backgroundColor: color.surface,
     borderWidth: 1,
-    borderColor: c.accentFill,
+    borderColor: color.borderStrong,
   },
-  digits: { fontVariant: ['tabular-nums'] },
-  event: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-  classHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  list: { gap: Spacing.md },
-  school: { gap: Spacing.md },
+  askSend: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: color.primary,
+  },
+  askChips: { gap: space.sm },
+
+  // The promo shelf runs edge to edge; the screen's gutter becomes its inner padding.
+  bleed: { marginHorizontal: -space.gutter },
+  shelf: { paddingHorizontal: space.gutter, gap: space.md },
+  promo: { minHeight: 156 },
+
+  hero: { gap: space.lg, minHeight: 188 },
+  heroIcon: {
+    width: 52,
+    height: 52,
+    borderRadius: radius.button,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: alpha(color.primary, 0.55),
+    borderWidth: 1,
+    borderColor: alpha(color.accent, 0.4),
+  },
+  heroText: { gap: space.xs },
+  heroCta: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs + space.xxs,
+    minHeight: size.buttonSmall,
+    paddingHorizontal: space.lg,
+    borderRadius: radius.pill,
+    backgroundColor: color.text,
+  },
+
+  grid: { gap: space.md },
+  tiles: { flexDirection: 'row', gap: space.md },
+  tile: { flex: 1 },
+
+  block: { gap: space.md },
+  blockHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  event: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: size.touch },
+  eventDot: { width: 8, height: 8, borderRadius: radius.pill, backgroundColor: color.accent },
+  list: { gap: space.md },
 }));

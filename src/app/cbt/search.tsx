@@ -4,7 +4,7 @@ import { ScrollView, View } from 'react-native';
 
 import { QuestionView, SolutionCard, subjectShort } from '@/components/cbt';
 import { Icon } from '@/components/icon';
-import { Reveal, VaultLoader } from '@/components/motion';
+import { Reveal } from '@/components/motion';
 import { PressableScale } from '@/components/pressable-scale';
 import { Screen, StackHeader } from '@/components/screen';
 import { AppText } from '@/components/text';
@@ -15,6 +15,8 @@ import { searchQuestions, SUBJECTS } from '@/services/questionBank';
 import { useStore } from '@/store/app-store';
 import { createStyles, useColors } from '@/theme';
 import type { BankItem } from '@/utils/cbtSession';
+import { PageSkeleton } from '@/ui/skeleton';
+import { space } from '@/theme/tokens';
 
 const PAGE = 25;
 /** How many search results "Practise these" takes along. */
@@ -79,7 +81,7 @@ export default function SearchQuestionsScreen() {
       </ScrollView>
 
       {bank.loading ? (
-        <VaultLoader label="Opening your question bank…" />
+        <PageSkeleton label="Opening your question bank…" />
       ) : results.length ? (
         <>
           <View style={styles.head}>
@@ -202,8 +204,7 @@ const useStyles = createStyles((c) => ({
     backgroundColor: c.surface,
     borderWidth: 1,
     borderColor: c.border,
-    boxShadow: c.shadowCard,
   },
-  toggle: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' },
-  note: { flexDirection: 'row', gap: 6, alignItems: 'center' },
+  toggle: { flexDirection: 'row', alignItems: 'center', gap: space.sm, alignSelf: 'flex-start' },
+  note: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
 }));

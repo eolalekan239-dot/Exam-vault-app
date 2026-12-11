@@ -6,6 +6,7 @@ import MapView, { Marker, Polyline, type Region } from 'react-native-maps';
 
 import { CampusPlot } from '@/components/campus/plot';
 import type { CampusMapProps } from '@/components/campus/types';
+import { mapColor } from '@/theme/tokens';
 import { categoryInfo } from '@/utils/campus';
 import { CAMPUS_DELTA, type GeoPoint } from '@/utils/geo';
 
@@ -22,8 +23,6 @@ export const MAPS_READY = Platform.OS === 'ios' || isRunningInExpoGo() || extra?
 /** Whether the student can move the map under a fixed cross to pick a spot. */
 export const CAN_PICK_ON_MAP = MAPS_READY;
 
-/** Walking routes are drawn in electric blue so they stand out on map tiles in both modes. */
-const ROUTE_COLOR = '#1E9BFF';
 
 const toLatLng = (p: GeoPoint) => ({ latitude: p.lat, longitude: p.lon });
 
@@ -153,7 +152,7 @@ function NativeMap({
       {route && route.length > 1 ? (
         <Polyline
           coordinates={route.map(toLatLng)}
-          strokeColor={ROUTE_COLOR}
+          strokeColor={mapColor.routeOnTiles}
           strokeWidth={routeKind === 'paths' ? 6 : 4}
           lineDashPattern={routeKind === 'paths' ? undefined : [10, 8]}
           lineCap="round"

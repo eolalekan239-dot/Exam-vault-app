@@ -17,6 +17,7 @@ import { classOf, cumulative, formatGpa } from '@/utils/grades';
 import { openPortal } from '@/utils/portal';
 import { timeAgo } from '@/utils/time';
 import { Website } from '@/utils/website';
+import { space } from '@/theme/tokens';
 
 export default function VaultScreen() {
   const styles = useStyles();
@@ -192,17 +193,16 @@ function Stat({ icon, value, label }: { icon: 'quiz' | 'trophy' | 'bookmarkFill'
 
 const useStyles = createStyles((c) => ({
   flex: { flex: 1 },
-  title: { gap: 4, marginTop: Spacing.sm },
+  title: { gap: space.xs, marginTop: Spacing.sm },
   stats: { flexDirection: 'row', gap: Spacing.md },
   stat: {
     flex: 1,
-    gap: 2,
+    gap: space.xxs,
     padding: Spacing.md,
     borderRadius: Radius.md,
     backgroundColor: c.surface,
     borderWidth: 1,
     borderColor: c.border,
-    boxShadow: c.shadowCard,
   },
   tileGrid: { gap: Spacing.md },
   tiles: { flexDirection: 'row', gap: Spacing.md },
@@ -216,7 +216,6 @@ const useStyles = createStyles((c) => ({
     backgroundColor: c.surface,
     borderWidth: 1,
     borderColor: c.border,
-    boxShadow: c.shadowCard,
   },
   historyRow: {
     gap: Spacing.sm,
@@ -225,7 +224,6 @@ const useStyles = createStyles((c) => ({
     backgroundColor: c.surface,
     borderWidth: 1,
     borderColor: c.border,
-    boxShadow: c.shadowCard,
   },
   historyHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   list: { gap: Spacing.md },

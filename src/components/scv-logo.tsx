@@ -32,6 +32,7 @@ import Animated, {
 import Svg, { Path } from 'react-native-svg';
 
 import LOGO from '@/constants/scv-logo.json';
+import { color } from '@/theme/tokens';
 import { useMotion } from '@/theme';
 
 /** The light behind the letters (scripts/render-scv-logo.mjs): wide and soft, and hugging the edges. */
@@ -85,7 +86,7 @@ export type ScvLogoProps = {
   fill?: string;
 };
 
-export function ScvLogo({ width, active = true, speed = 1, fill = LOGO.fill }: ScvLogoProps) {
+export function ScvLogo({ width, active = true, speed = 1, fill = color.bg }: ScvLogoProps) {
   const level = useMotion();
   const moving = active && level !== 'reduced';
   const sweeping = moving && level === 'full';
@@ -135,10 +136,10 @@ export function ScvLogo({ width, active = true, speed = 1, fill = LOGO.fill }: S
   return (
     <View style={{ width: size.width, height: size.height }} accessible accessibilityRole="header" accessibilityLabel="School Vault">
       <Animated.View style={[StyleSheet.absoluteFill, wide]} renderToHardwareTextureAndroid pointerEvents="none">
-        <Image source={GLOW_WIDE} style={StyleSheet.absoluteFill} contentFit="fill" accessible={false} />
+        <Image source={GLOW_WIDE} style={StyleSheet.absoluteFill} contentFit="fill" aria-hidden />
       </Animated.View>
       <Animated.View style={[StyleSheet.absoluteFill, edge]} renderToHardwareTextureAndroid pointerEvents="none">
-        <Image source={GLOW_EDGE} style={StyleSheet.absoluteFill} contentFit="fill" accessible={false} />
+        <Image source={GLOW_EDGE} style={StyleSheet.absoluteFill} contentFit="fill" aria-hidden />
       </Animated.View>
       {sweeping
         ? SWEEPS.map((source, i) => <SweepStep key={i} step={i + 1} source={source} flow={flow} breath={breath} low={edgeLow} />)
@@ -184,7 +185,19 @@ function SweepStep({
   });
   return (
     <Animated.View style={[StyleSheet.absoluteFill, style]} renderToHardwareTextureAndroid pointerEvents="none">
-      <Image source={source} style={StyleSheet.absoluteFill} contentFit="fill" accessible={false} />
+      <Image source={source} style={StyleSheet.absoluteFill} contentFit="fill" aria-hidden />
     </Animated.View>
+  );
+}
+
+const MARK_BOX = `${(CW - LOGO.width) / 2} ${(CH - LOGO.height) / 2} ${LOGO.width} ${LOGO.height}`;
+
+/** The letters alone, without the light, cropped to their outline: for small marks. */
+export function ScvMark({ width, fill = color.text }: { width: number; fill?: string }) {
+  const height = (width * LOGO.height) / LOGO.width;
+  return (
+    <Svg width={width} height={height} viewBox={MARK_BOX} aria-hidden pointerEvents="none">
+      <Path d={LOGO.path} fill={fill} />
+    </Svg>
   );
 }

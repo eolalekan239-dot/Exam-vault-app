@@ -1,12 +1,12 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useDeferredValue, useMemo, useState, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { VaultShield, Wordmark } from '@/components/brand';
 import { Icon } from '@/components/icon';
-import { AmbientRipples, Reveal, stepEntering, stepExiting } from '@/components/motion';
+import { Reveal, stepEntering, stepExiting } from '@/components/motion';
 import { PressableScale } from '@/components/pressable-scale';
 import { Backdrop } from '@/components/screen';
 import { AppText } from '@/components/text';
@@ -17,6 +17,10 @@ import { categoryForTrack, getInstitution, placeAfterName, placeOf } from '@/dat
 import { useStore } from '@/store/app-store';
 import type { Profile, Role } from '@/store/types';
 import { createStyles, useColors, useMotion } from '@/theme';
+import { alpha, color, space } from '@/theme/tokens';
+import { StatusPill } from '@/ui/badges';
+import { Button } from '@/ui/button';
+import { GlowMark } from '@/ui/glow-mark';
 import { haptic } from '@/utils/haptics';
 import { levelOptions } from '@/utils/profile';
 import { searchSchools } from '@/utils/schoolSearch';
@@ -86,41 +90,41 @@ export default function OnboardingScreen() {
   );
 }
 
+/**
+ * The welcome screen: a deep navy wash with a soft glow, the SCV mark lit from behind, the
+ * app's name, a few facts and a "Get started →" pill at the bottom.
+ */
 function Welcome({ onStart }: { onStart: () => void }) {
   const styles = useStyles();
   return (
     <View style={styles.welcome}>
+      <LinearGradient
+        colors={[alpha(color.primary, 0.3), alpha(color.primary, 0.08), alpha(color.bg, 0)]}
+        locations={[0, 0.45, 1]}
+        style={styles.wash}
+        pointerEvents="none"
+      />
       <View style={styles.welcomeMark}>
-        <AmbientRipples size={360} centered />
         <Reveal>
-          <VaultShield size={136} />
+          <GlowMark size={260} />
         </Reveal>
       </View>
       <Reveal index={1} style={styles.welcomeText}>
-        <Wordmark size={30} />
-        <AppText variant="body" style={styles.center}>
+        <AppText variant="display" style={styles.center} accessibilityRole="header">
+          School Vault
+        </AppText>
+        <AppText variant="body" color={color.textMuted} style={styles.center}>
           Past questions with marking schemes, free key points, practice quizzes and your campus, in one app.
         </AppText>
       </Reveal>
       <Reveal index={2} style={styles.facts}>
-        <Fact icon="questions" text={`${STATS.courses} courses`} />
-        <Fact icon="free" text={`${STATS.free} free`} />
-        <Fact icon="school" text="Uni · Poly · COE · WAEC" />
+        <StatusPill icon="questions" label={`${STATS.courses} courses`} tone="accent" />
+        <StatusPill icon="free" label={`${STATS.free} free`} tone="success" />
+        <StatusPill icon="school" label="Uni · Poly · COE · WAEC" />
       </Reveal>
       <Reveal index={3} style={styles.fill}>
-        <PrimaryButton label="Get started" icon="arrowRight" onPress={onStart} />
+        <Button label="Get started" iconRight="arrowRight" pill onPress={onStart} />
       </Reveal>
-    </View>
-  );
-}
-
-function Fact({ icon, text }: { icon: 'questions' | 'free' | 'school'; text: string }) {
-  const styles = useStyles();
-  const colors = useColors();
-  return (
-    <View style={styles.fact}>
-      <Icon name={icon} size={14} color={colors.accent} />
-      <AppText variant="smallStrong">{text}</AppText>
     </View>
   );
 }
@@ -318,50 +322,41 @@ const useStyles = createStyles((c) => ({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: Spacing.lg,
+    paddingHorizontal: space.gutter,
     paddingBottom: Spacing.sm,
     width: '100%',
     maxWidth: MaxContentWidth,
     alignSelf: 'center',
   },
   topButton: { minWidth: 44, height: 40, alignItems: 'center', justifyContent: 'center' },
-  dots: { flexDirection: 'row', gap: 6 },
+  dots: { flexDirection: 'row', gap: space.sm },
   dot: { width: 18, height: 4, borderRadius: 2, backgroundColor: c.borderStrong },
   dotOn: { backgroundColor: c.accentFill },
   welcome: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'flex-end',
-    gap: Spacing.xl,
-    paddingHorizontal: Spacing.xl,
+    gap: space.xl,
+    paddingHorizontal: space.xl,
     width: '100%',
     maxWidth: 520,
     alignSelf: 'center',
   },
+  // The wash runs past the screen's edges so its glow never shows a hard side.
+  wash: { position: 'absolute', top: -200, left: -400, right: -400, height: '85%' },
   welcomeMark: { flex: 1, width: '100%', alignItems: 'center', justifyContent: 'center' },
-  welcomeText: { alignItems: 'center', gap: Spacing.md },
-  facts: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: Spacing.sm },
-  fact: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: Radius.pill,
-    backgroundColor: c.surface,
-    borderWidth: 1,
-    borderColor: c.border,
-  },
+  welcomeText: { alignItems: 'center', gap: space.md },
+  facts: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.sm },
   stepContent: {
     gap: Spacing.md,
-    paddingHorizontal: Spacing.lg,
+    paddingHorizontal: space.gutter,
     paddingBottom: Spacing.xl,
     width: '100%',
     maxWidth: MaxContentWidth,
     alignSelf: 'center',
   },
   stepHead: { gap: Spacing.xs, marginBottom: Spacing.sm },
-  footer: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
+  footer: { paddingHorizontal: space.gutter, paddingTop: Spacing.sm, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
   row: { flexDirection: 'row', gap: Spacing.md },
   group: { gap: Spacing.sm, marginTop: Spacing.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
@@ -370,12 +365,12 @@ const useStyles = createStyles((c) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.md,
+    minHeight: 64,
     padding: Spacing.md,
     borderRadius: Radius.lg,
     backgroundColor: c.surface,
     borderWidth: 1.5,
     borderColor: c.border,
-    boxShadow: c.shadowCard,
   },
   optionSelected: { borderColor: c.accentFill },
   radio: {

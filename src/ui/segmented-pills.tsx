@@ -1,0 +1,76 @@
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+
+import { Icon, type IconName } from '@/components/icon';
+import { AppText } from '@/components/text';
+import { color, radius, size, space } from '@/theme/tokens';
+import { PressableScale } from '@/ui/pressable-scale';
+import { haptic } from '@/utils/haptics';
+
+export type PillOption<T extends string> = { value: T; label: string; icon?: IconName };
+
+/**
+ * A row of outline pills with one choice filled blue (Going / Maybe / Skip, Event / Task /
+ * Reminder). `value` may be null when nothing is chosen yet.
+ */
+export function SegmentedPills<T extends string>({
+  options,
+  value,
+  onChange,
+  stretch,
+  style,
+  accessibilityLabel,
+}: {
+  options: PillOption<T>[];
+  value: T | null;
+  onChange: (value: T) => void;
+  /** Share the row's width equally instead of hugging the labels. */
+  stretch?: boolean;
+  style?: StyleProp<ViewStyle>;
+  accessibilityLabel?: string;
+}) {
+  return (
+    <View style={[styles.row, style]} accessibilityRole="radiogroup" accessibilityLabel={accessibilityLabel}>
+      {options.map((option) => {
+        const selected = option.value === value;
+        const fg = selected ? color.white : color.text;
+        return (
+          <PressableScale
+            key={option.value}
+            scaleTo={0.95}
+            onPress={() => {
+              if (selected) return;
+              haptic.select();
+              onChange(option.value);
+            }}
+            hitSlop={{ top: (size.touch - 38) / 2, bottom: (size.touch - 38) / 2 }}
+            accessibilityRole="radio"
+            accessibilityLabel={option.label}
+            accessibilityState={{ selected, checked: selected }}
+            style={[styles.pill, selected ? styles.selected : styles.idle, stretch && styles.stretch]}>
+            {option.icon ? <Icon name={option.icon} size={15} color={fg} /> : null}
+            <AppText variant="label" color={fg} numberOfLines={1}>
+              {option.label}
+            </AppText>
+          </PressableScale>
+        );
+      })}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  pill: {
+    height: 38,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.sm,
+    paddingHorizontal: space.lg,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+  },
+  idle: { borderColor: color.borderStrong, backgroundColor: 'transparent' },
+  selected: { borderColor: color.primary, backgroundColor: color.primary },
+  stretch: { flex: 1 },
+});

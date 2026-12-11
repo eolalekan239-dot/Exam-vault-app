@@ -1,10 +1,10 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, View } from 'react-native';
+import { Linking, View } from 'react-native';
 
 import { EdgeLightning } from '@/components/edge-lightning';
 import { Icon } from '@/components/icon';
-import { Reveal, VaultLoader } from '@/components/motion';
+import { Reveal } from '@/components/motion';
 import { PressableScale } from '@/components/pressable-scale';
 import { Screen, StackHeader } from '@/components/screen';
 import { ErrorNote, MenuSheet, OfflineNote, SocialGate, UserAvatar, type MenuItem } from '@/components/social';
@@ -22,6 +22,8 @@ import { useSocial } from '@/store/social-store';
 import { createStyles, useColors } from '@/theme';
 import { haptic } from '@/utils/haptics';
 import { levelOptions, levelText } from '@/utils/profile';
+import { PageSkeleton } from '@/ui/skeleton';
+import { space } from '@/theme/tokens';
 
 /** The campus profile form: name, @username, About you, school, faculty, department, level and photo. */
 export default function ProfileEditScreen() {
@@ -33,7 +35,7 @@ export default function ProfileEditScreen() {
         {ready ? (
           <ProfileForm key={social.profile?.id ?? 'new'} existing={social.profile} />
         ) : social.online ? (
-          <VaultLoader label="Loading your profile…" />
+          <PageSkeleton shape="profile" label="Loading your profile…" />
         ) : (
           <OfflineNote text="You're offline. Your campus profile can be edited when you're back online." />
         )}
@@ -171,7 +173,7 @@ function ProfileForm({ existing }: { existing: SocialProfile | null }) {
           <UserAvatar url={draft.avatar_url} name={draft.display_name || 'You'} size={96} onPress={() => setMenu(true)} />
         )}
         <PressableScale onPress={() => setMenu(true)} disabled={photo.status === 'uploading'} accessibilityLabel="Change photo" style={styles.photoButton}>
-          {photo.status === 'uploading' ? <ActivityIndicator size="small" color={colors.electric} /> : <Icon name="camera" size={16} color={colors.accent} />}
+          <Icon name="camera" size={16} color={photo.status === 'uploading' ? colors.textMuted : colors.accent} />
           <AppText variant="smallStrong">{photo.status === 'uploading' ? 'Uploading photo…' : draft.avatar_url ? 'Change photo' : 'Add a photo'}</AppText>
         </PressableScale>
         {photo.status === 'done' ? (
@@ -200,7 +202,6 @@ function ProfileForm({ existing }: { existing: SocialProfile | null }) {
           autoCapitalize="none"
           autoCorrect={false}
           maxLength={20}
-          right={nameStatus.kind === 'checking' ? <ActivityIndicator size="small" color={colors.textMuted} /> : null}
           style={styles.usernameField}
           inputStyle={styles.usernameInput}
           accessibilityLabel="Username"
@@ -291,9 +292,9 @@ const useStyles = createStyles((c) => ({
   photoButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: space.sm,
     paddingHorizontal: Spacing.md,
-    paddingVertical: 8,
+    paddingVertical: space.sm,
     borderRadius: Radius.pill,
     backgroundColor: c.surface,
     borderWidth: 1,
@@ -302,7 +303,7 @@ const useStyles = createStyles((c) => ({
   group: { gap: Spacing.sm },
   usernameField: { paddingLeft: Spacing.md },
   usernameInput: { fontWeight: 600 },
-  statusRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingHorizontal: 4 },
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingHorizontal: space.xs },
   bio: { minHeight: 88, textAlignVertical: 'top' },
   counter: { alignSelf: 'flex-end' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },

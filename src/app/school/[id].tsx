@@ -16,6 +16,7 @@ import { createStyles, useColors } from '@/theme';
 import { haptic } from '@/utils/haptics';
 import { ACTION_INFO, describeDestination, openSchoolAction, PORTAL_ACTIONS, savedLinkKey } from '@/utils/portalResolver';
 import { SUPPORT_EMAIL } from '@/utils/website';
+import { space } from '@/theme/tokens';
 
 /**
  * A school's sheet, opened from the School Hub directory: where each of its buttons goes,
@@ -217,7 +218,7 @@ const useStyles = createStyles((c) => ({
     alignSelf: 'center',
   },
   head: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.md },
-  headText: { flex: 1, gap: 2 },
+  headText: { flex: 1, gap: space.xxs },
   group: {
     borderRadius: Radius.lg,
     backgroundColor: c.surface,
@@ -225,7 +226,7 @@ const useStyles = createStyles((c) => ({
     borderColor: c.border,
     overflow: 'hidden',
   },
-  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingHorizontal: Spacing.md, minHeight: 58, paddingVertical: 8 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingHorizontal: Spacing.md, minHeight: 58, paddingVertical: space.sm },
   rowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border },
   rowIcon: {
     width: 34,
@@ -235,7 +236,7 @@ const useStyles = createStyles((c) => ({
     justifyContent: 'center',
     backgroundColor: c.accentSoft,
   },
-  rowText: { flex: 1, gap: 1 },
+  rowText: { flex: 1, gap: space.xxs },
   note: { flexDirection: 'row', gap: Spacing.sm, alignItems: 'flex-start', paddingHorizontal: Spacing.xs },
   noteText: { flex: 1 },
   mine: {
@@ -247,5 +248,5 @@ const useStyles = createStyles((c) => ({
     borderRadius: Radius.md,
     backgroundColor: c.accentSoft,
   },
-  report: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: Spacing.xs },
+  report: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, paddingVertical: Spacing.xs },
 }));

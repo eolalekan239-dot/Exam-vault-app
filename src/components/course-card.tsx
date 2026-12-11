@@ -20,6 +20,7 @@ import { getTrack, levelLabel, type Course } from '@/data/catalog';
 import { useStore } from '@/store/app-store';
 import { haptic } from '@/utils/haptics';
 import { createStyles, useColors, useGradients } from '@/theme';
+import { space, type as t } from '@/theme/tokens';
 
 const CARD_W = 232;
 const GAP = 12;
@@ -186,9 +187,9 @@ const useStyles = createStyles((c) => ({
     borderColor: c.accentFill,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 4,
+    paddingHorizontal: space.xs,
   },
-  stampText: { textAlign: 'center', fontSize: 11, letterSpacing: 0.6 },
-  rowText: { flex: 1, gap: 3 },
-  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 2 },
+  stampText: { textAlign: 'center', fontSize: t.micro.fontSize, lineHeight: t.micro.lineHeight, letterSpacing: 0.6 },
+  rowText: { flex: 1, gap: space.xxs },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.xxs },
 }));

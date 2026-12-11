@@ -67,3 +67,24 @@ export function voiceClock(seconds: number) {
   const rest = String(s % 60).padStart(2, '0');
   return h ? `${h}:${String(m).padStart(2, '0')}:${rest}` : `${m}:${rest}`;
 }
+
+const DAY = 86_400_000;
+
+/**
+ * A chat timestamp: "9:16 AM" today, "Yesterday, 9:16 AM", "Mon, 9:16 AM" within the week,
+ * "12 Dec, 9:16 AM" before that.
+ */
+export function chatStamp(timestamp: number, now = new Date()) {
+  const at = new Date(timestamp);
+  const time = at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  if (timestamp >= today) return time;
+  if (timestamp >= today - DAY) return `Yesterday, ${time}`;
+  if (timestamp >= today - 6 * DAY) return `${at.toLocaleDateString(undefined, { weekday: 'short' })}, ${time}`;
+  return `${at.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}, ${time}`;
+}
+
+/** Whether two chat messages are far enough apart (15 minutes, or another day) for a new timestamp. */
+export function chatGap(earlier: number, later: number) {
+  return later - earlier > 15 * 60_000 || new Date(earlier).toDateString() !== new Date(later).toDateString();
+}

@@ -41,7 +41,8 @@ const GAP = 13;
 const MARGIN = 80;
 const FADE = 24;
 /** The letters' face: the opening screen's background, so they read as dark cut-outs. */
-const FILL = '#070B16';
+// The letters' colour: the app canvas (`color.bg` in src/theme/tokens.ts), so they read as cut-outs.
+const FILL = '#060B14';
 /** The blue of the light, and a lighter blue for the brighter light that runs across. */
 const BLUE = '#3A7DF2';
 const BRIGHT_BLUE = '#5C97FF';
@@ -235,7 +236,6 @@ if (preview) {
     height: H,
     width: Math.round(W * 100) / 100,
     canvas: [CW, CH],
-    fill: FILL,
     path: PATH,
     sweepSteps: SWEEP.steps,
   };

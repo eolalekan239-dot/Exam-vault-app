@@ -1,59 +1,39 @@
-import { LinearGradient } from 'expo-linear-gradient';
+/**
+ * The app's older component names, now drawn by the shared UI kit in `src/ui`. Screens can keep
+ * importing these; new code can use `@/ui` directly.
+ */
 import { useState, type ReactNode, type Ref } from 'react';
-import {
-  ActivityIndicator,
-  StyleSheet,
-  TextInput,
-  View,
-  type StyleProp,
-  type TextInputInstance,
-  type TextInputProps,
-  type TextStyle,
-  type ViewStyle,
-} from 'react-native';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import { StyleSheet, TextInput, View, type StyleProp, type TextInputInstance, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
-import { PressableScale } from '@/components/pressable-scale';
 import { AppText } from '@/components/text';
-import { Motion, Radius, Spacing } from '@/constants/theme';
-import { createStyles, useColors, useGradients, useMotion, useScheme } from '@/theme';
+import { alpha, color, noFocusRing, radius, size as sizes, space, type as t } from '@/theme/tokens';
+import { StatusPill } from '@/ui/badges';
+import { Button, IconButton as KitIconButton } from '@/ui/button';
+import { Card as KitCard } from '@/ui/card';
+import { Chip as KitChip } from '@/ui/chip';
+import { PressableScale } from '@/ui/pressable-scale';
 import { haptic } from '@/utils/haptics';
 
-/** Navy surface card with a hairline border. */
-export function Card({
-  children,
-  style,
-  gradient,
-}: {
-  children: ReactNode;
-  style?: StyleProp<ViewStyle>;
-  gradient?: boolean;
-}) {
-  const gradients = useGradients();
-  const styles = useStyles();
-  if (gradient) {
-    return (
-      <LinearGradient colors={gradients.card} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.card, style]}>
-        {children}
-      </LinearGradient>
-    );
-  }
-  return <View style={[styles.card, style]}>{children}</View>;
+/** The dark card. `gradient` gives it the deep-blue wash used for focal cards. */
+export function Card({ children, style, gradient }: { children: ReactNode; style?: StyleProp<ViewStyle>; gradient?: boolean }) {
+  return (
+    <KitCard variant={gradient ? 'hero' : 'default'} style={style}>
+      {children}
+    </KitCard>
+  );
 }
 
-/** Accent icon in a soft rounded square, as in the mockup's list rows. */
+/** An icon on a soft tinted rounded square, as in list rows. */
 export function IconBadge({ name, size = 40, tone = 'accent' }: { name: IconName; size?: number; tone?: 'accent' | 'muted' }) {
-  const colors = useColors();
-  const styles = useStyles();
   return (
     <View
       style={[
         styles.iconBadge,
         { width: size, height: size, borderRadius: size * 0.3 },
-        tone === 'muted' && { backgroundColor: colors.surfaceRaised },
+        tone === 'muted' && { backgroundColor: color.cardHigh },
       ]}>
-      <Icon name={name} size={size * 0.5} color={tone === 'accent' ? colors.accent : colors.textSecondary} />
+      <Icon name={name} size={size * 0.5} color={tone === 'accent' ? color.accent : color.textMuted} />
     </View>
   );
 }
@@ -73,8 +53,6 @@ export function ListRow({
   right?: ReactNode;
   accessibilityLabel?: string;
 }) {
-  const colors = useColors();
-  const styles = useStyles();
   return (
     <PressableScale
       onPress={() => {
@@ -96,12 +74,12 @@ export function ListRow({
           </AppText>
         ) : null}
       </View>
-      {right ?? (onPress ? <Icon name="chevronRight" size={16} color={colors.textMuted} /> : null)}
+      {right ?? (onPress ? <Icon name="chevronRight" size={16} color={color.textFaint} /> : null)}
     </PressableScale>
   );
 }
 
-/** Square tile with an accent icon and a label (Syllabus / Questions / Solutions). */
+/** A square tile with an icon and a label (Syllabus / Questions / Solutions). */
 export function Tile({
   icon,
   label,
@@ -115,8 +93,6 @@ export function Tile({
   selected?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
-  const colors = useColors();
-  const styles = useStyles();
   return (
     <PressableScale
       onPress={() => {
@@ -126,8 +102,8 @@ export function Tile({
       accessibilityLabel={label}
       accessibilityState={{ selected }}
       style={[styles.tile, selected && styles.tileSelected, style]}>
-      <Icon name={icon} size={26} color={colors.accent} />
-      <AppText variant="smallStrong" style={styles.tileLabel} numberOfLines={1}>
+      <Icon name={icon} size={26} color={color.accent} />
+      <AppText variant="smallStrong" style={styles.center} numberOfLines={1}>
         {label}
       </AppText>
     </PressableScale>
@@ -149,44 +125,7 @@ export function PrimaryButton({
   loading?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
-  const colors = useColors();
-  const gradients = useGradients();
-  const styles = useStyles();
-  const level = useMotion();
-  const inactive = !!disabled && !loading;
-  // Once a button has waited in its neutral state, its accent fades in when it becomes ready.
-  const [waited, setWaited] = useState(inactive);
-  if (inactive && !waited) setWaited(true);
-  return (
-    <PressableScale
-      onPress={() => {
-        haptic.tap();
-        onPress();
-      }}
-      disabled={disabled || loading}
-      accessibilityLabel={label}
-      accessibilityState={{ disabled: disabled || loading }}
-      style={[styles.buttonShell, style]}>
-      {inactive ? (
-        <View style={[styles.button, styles.buttonInactive]}>
-          {icon ? <Icon name={icon} size={18} color={colors.textMuted} /> : null}
-          <AppText variant="bodyStrong" color={colors.textMuted}>
-            {label}
-          </AppText>
-        </View>
-      ) : (
-        <Animated.View entering={waited && level !== 'reduced' ? FadeIn.duration(Motion.base) : undefined}>
-          <LinearGradient colors={gradients.accent} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.button}>
-            {loading ? <ActivityIndicator color={colors.onAccent} /> : null}
-            {icon && !loading ? <Icon name={icon} size={18} color={colors.onAccent} /> : null}
-            <AppText variant="bodyStrong" color={colors.onAccent}>
-              {label}
-            </AppText>
-          </LinearGradient>
-        </Animated.View>
-      )}
-    </PressableScale>
-  );
+  return <Button label={label} onPress={onPress} disabled={disabled} icon={icon} loading={loading} style={style} />;
 }
 
 export function GhostButton({
@@ -204,34 +143,16 @@ export function GhostButton({
   tone?: 'default' | 'danger';
   disabled?: boolean;
 }) {
-  const colors = useColors();
-  const styles = useStyles();
-  const color = tone === 'danger' ? colors.danger : colors.text;
-  return (
-    <PressableScale
-      onPress={() => {
-        haptic.tap();
-        onPress();
-      }}
-      disabled={disabled}
-      accessibilityLabel={label}
-      accessibilityState={{ disabled: !!disabled }}
-      style={[styles.ghost, disabled && styles.disabled, style]}>
-      {icon ? <Icon name={icon} size={18} color={tone === 'danger' ? colors.danger : colors.accent} /> : null}
-      <AppText variant="bodyStrong" color={color}>
-        {label}
-      </AppText>
-    </PressableScale>
-  );
+  return <Button label={label} onPress={onPress} icon={icon} variant={tone === 'danger' ? 'danger' : 'secondary'} disabled={disabled} style={style} />;
 }
 
-/** Small round icon button used in headers and toolbars. */
+/** A small round icon button for headers and toolbars. It always takes a 44 pt touch. */
 export function IconButton({
   icon,
   onPress,
   label,
   disabled,
-  color,
+  color: tint,
   size = 40,
 }: {
   icon: IconName;
@@ -241,56 +162,20 @@ export function IconButton({
   color?: string;
   size?: number;
 }) {
-  const colors = useColors();
-  const styles = useStyles();
-  return (
-    <PressableScale
-      scaleTo={0.9}
-      onPress={() => {
-        haptic.tap();
-        onPress();
-      }}
-      disabled={disabled}
-      accessibilityLabel={label}
-      accessibilityState={{ disabled }}
-      hitSlop={6}
-      style={[
-        styles.iconButton,
-        { width: size, height: size, borderRadius: size / 2 },
-        disabled && styles.disabled,
-      ]}>
-      <Icon name={icon} size={size * 0.45} color={color ?? colors.text} />
-    </PressableScale>
-  );
+  return <KitIconButton icon={icon} onPress={onPress} label={label} disabled={disabled} color={tint} size={size} />;
 }
 
 export function Badge({ label, tone = 'accent' }: { label: string; tone?: 'accent' | 'success' | 'muted' | 'danger' }) {
-  const colors = useColors();
-  const styles = useStyles();
-  const palette = {
-    accent: { bg: colors.accentSoft, fg: colors.accent },
-    success: { bg: colors.successSoft, fg: colors.success },
-    danger: { bg: colors.dangerSoft, fg: colors.danger },
-    muted: { bg: colors.surfaceRaised, fg: colors.textSecondary },
-  }[tone];
-  return (
-    <View style={[styles.badge, { backgroundColor: palette.bg }]}>
-      <AppText variant="caption" color={palette.fg} style={styles.badgeText}>
-        {label}
-      </AppText>
-    </View>
-  );
+  return <StatusPill label={label} tone={tone === 'muted' ? 'neutral' : tone} dot={false} style={styles.badge} />;
 }
 
 export function SectionHeader({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
-  const colors = useColors();
-  const styles = useStyles();
   return (
     <View style={styles.sectionHeader}>
-      <AppText variant="heading">{title}</AppText>
+      <AppText variant="headline">{title}</AppText>
       {action && onAction ? (
-        <PressableScale onPress={onAction} hitSlop={8} accessibilityLabel={action}>
-          <AppText variant="smallStrong" color={colors.accent}>
+        <PressableScale onPress={onAction} hitSlop={12} accessibilityLabel={action}>
+          <AppText variant="label" color={color.accent}>
             {action}
           </AppText>
         </PressableScale>
@@ -312,11 +197,10 @@ export function EmptyState({
   action?: string;
   onAction?: () => void;
 }) {
-  const styles = useStyles();
   return (
-    <Card style={styles.empty}>
+    <KitCard style={styles.empty}>
       <IconBadge name={icon} size={52} />
-      <AppText variant="heading" style={styles.center}>
+      <AppText variant="headline" style={styles.center}>
         {title}
       </AppText>
       {body ? (
@@ -324,8 +208,8 @@ export function EmptyState({
           {body}
         </AppText>
       ) : null}
-      {action && onAction ? <GhostButton label={action} onPress={onAction} style={styles.emptyAction} /> : null}
-    </Card>
+      {action && onAction ? <Button label={action} variant="secondary" onPress={onAction} style={styles.emptyAction} /> : null}
+    </KitCard>
   );
 }
 
@@ -343,31 +227,13 @@ export function Chip({
   /** A number shown after the label, like how many results the filter has. */
   count?: number;
 }) {
-  const colors = useColors();
-  const styles = useStyles();
-  return (
-    <PressableScale
-      scaleTo={0.94}
-      onPress={() => {
-        haptic.select();
-        onPress();
-      }}
-      accessibilityLabel={count === undefined ? label : `${label}, ${count}`}
-      accessibilityState={{ selected }}
-      style={[styles.chip, selected && styles.chipSelected]}>
-      {icon ? <Icon name={icon} size={14} color={selected ? colors.onAccent : colors.accent} /> : null}
-      <AppText variant="smallStrong" color={selected ? colors.onAccent : colors.text}>
-        {label}
-      </AppText>
-      {count !== undefined ? (
-        <AppText variant="small" color={selected ? colors.onAccent : colors.textMuted} style={styles.chipCount}>
-          {count}
-        </AppText>
-      ) : null}
-    </PressableScale>
-  );
+  return <KitChip label={label} selected={selected} onPress={onPress} icon={icon} count={count} />;
 }
 
+/**
+ * A text field. A password field (`secureTextEntry`) gets an eye button that shows what's been
+ * typed, so it can be checked before it's sent; pass `right` to put something else there.
+ */
 export function TextField({
   icon,
   style,
@@ -376,6 +242,7 @@ export function TextField({
   onBlur,
   right,
   ref,
+  secureTextEntry,
   ...rest
 }: TextInputProps & {
   icon?: IconName;
@@ -385,19 +252,20 @@ export function TextField({
   right?: ReactNode;
   ref?: Ref<TextInputInstance>;
 }) {
-  const colors = useColors();
-  const styles = useStyles();
-  const scheme = useScheme();
   const [focused, setFocused] = useState(false);
+  const [shown, setShown] = useState(false);
+  const eye = secureTextEntry && right === undefined;
   return (
     <View style={[styles.field, focused && styles.fieldFocused, style]}>
-      {icon ? <Icon name={icon} size={18} color={focused ? colors.accent : colors.textMuted} /> : null}
+      {icon ? <Icon name={icon} size={18} color={focused ? color.accent : color.textMuted} /> : null}
       <TextInput
         ref={ref}
-        placeholderTextColor={colors.textMuted}
-        selectionColor={colors.accent}
+        placeholderTextColor={color.textFaint}
+        selectionColor={color.accent}
+        cursorColor={color.accent}
         style={[styles.input, inputStyle]}
-        keyboardAppearance={scheme}
+        keyboardAppearance="dark"
+        secureTextEntry={secureTextEntry && !shown}
         onFocus={(e) => {
           setFocused(true);
           onFocus?.(e);
@@ -408,122 +276,77 @@ export function TextField({
         }}
         {...rest}
       />
-      {right}
+      {eye ? (
+        <PressableScale
+          scaleTo={0.88}
+          hitSlop={10}
+          onPress={() => {
+            haptic.select();
+            setShown((v) => !v);
+          }}
+          accessibilityRole="switch"
+          accessibilityLabel="Show password"
+          accessibilityState={{ checked: shown }}
+          style={styles.eye}>
+          <Icon name={shown ? 'eyeOff' : 'eye'} size={20} color={shown ? color.accent : color.textMuted} />
+        </PressableScale>
+      ) : (
+        right
+      )}
     </View>
   );
 }
 
 export function Divider() {
-  const styles = useStyles();
   return <View style={styles.divider} />;
 }
 
-const useStyles = createStyles((c) => ({
-  card: {
-    backgroundColor: c.surface,
-    borderRadius: Radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: c.border,
-    padding: Spacing.lg,
-    gap: Spacing.sm,
-    overflow: 'hidden',
-    boxShadow: c.shadowCard,
-  },
-  iconBadge: { backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' },
+const styles = StyleSheet.create({
+  iconBadge: { backgroundColor: alpha(color.accent, 0.12), alignItems: 'center', justifyContent: 'center' },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.md,
-    padding: Spacing.md,
-    backgroundColor: c.surface,
-    borderRadius: Radius.lg,
+    gap: space.md,
+    minHeight: 64,
+    padding: space.md,
+    backgroundColor: color.card,
+    borderRadius: radius.card,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: c.border,
-    boxShadow: c.shadowCard,
+    borderColor: color.border,
   },
-  rowText: { flex: 1, gap: 2 },
+  rowText: { flex: 1, gap: space.xxs },
   tile: {
     flex: 1,
     minHeight: 92,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Spacing.sm,
-    padding: Spacing.md,
-    backgroundColor: c.surface,
-    borderRadius: Radius.md,
+    gap: space.sm,
+    padding: space.md,
+    backgroundColor: color.card,
+    borderRadius: radius.card,
     borderWidth: 1,
-    borderColor: c.border,
-    boxShadow: c.shadowCard,
+    borderColor: color.border,
   },
-  tileSelected: { borderColor: c.accentFill, backgroundColor: c.surfaceRaised },
-  tileLabel: { textAlign: 'center' },
-  buttonShell: { borderRadius: Radius.md, overflow: 'hidden' },
-  button: {
-    height: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.sm,
-    paddingHorizontal: Spacing.xl,
-  },
-  disabled: { opacity: 0.45 },
-  buttonInactive: { backgroundColor: c.surfaceRaised, borderWidth: 1, borderColor: c.border, borderRadius: Radius.md },
-  ghost: {
-    height: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.sm,
-    paddingHorizontal: Spacing.lg,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: c.borderStrong,
-    backgroundColor: c.surface,
-  },
-  iconButton: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: c.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: c.borderStrong,
-  },
-  badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: Radius.pill, alignSelf: 'flex-start' },
-  badgeText: { fontSize: 10, letterSpacing: 0.8 },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: Spacing.sm,
-  },
-  empty: { alignItems: 'center', paddingVertical: Spacing.xl, gap: Spacing.md },
+  tileSelected: { borderColor: color.primary, backgroundColor: color.cardHigh },
   center: { textAlign: 'center' },
-  emptyAction: { alignSelf: 'stretch', marginTop: Spacing.xs },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: Radius.pill,
-    backgroundColor: c.surface,
-    borderWidth: 1,
-    borderColor: c.border,
-  },
-  chipSelected: { backgroundColor: c.accentFill, borderColor: c.accentFill },
-  chipCount: { fontVariant: ['tabular-nums'] },
+  badge: { alignSelf: 'flex-start' },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space.sm, minHeight: 32 },
+  empty: { alignItems: 'center', paddingVertical: space.xl, gap: space.md },
+  emptyAction: { alignSelf: 'stretch', marginTop: space.xs },
   field: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.sm,
-    paddingHorizontal: Spacing.md,
-    minHeight: 48,
-    borderRadius: Radius.md,
+    gap: space.sm,
+    paddingHorizontal: space.md + space.xxs,
+    minHeight: sizes.input,
+    borderRadius: radius.input,
     borderWidth: 1,
-    borderColor: c.border,
-    backgroundColor: c.surface,
+    borderColor: color.border,
+    backgroundColor: color.card,
   },
-  fieldFocused: { borderColor: c.accentFill },
+  fieldFocused: { borderColor: color.accent },
   // No focus outline: the field's own border takes the accent instead (the web draws one otherwise).
-  input: { flex: 1, color: c.text, fontSize: 15, paddingVertical: 12, outlineWidth: 0 },
-  divider: { height: StyleSheet.hairlineWidth, backgroundColor: c.border },
-}));
+  input: { flex: 1, minWidth: 0, ...t.body, color: color.text, paddingVertical: (sizes.input - 2 - t.body.lineHeight) / 2, ...noFocusRing },
+  eye: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: color.border },
+});
