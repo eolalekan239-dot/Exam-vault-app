@@ -12,10 +12,10 @@ import { useNotificationPermission } from '@/hooks/use-notification-permission';
 import { useNow } from '@/hooks/use-now';
 import { rescheduleStudyReminders } from '@/services/notifications';
 import { makeId, useStore } from '@/store/app-store';
-import type { CalendarEvent, CalendarKind, ClassEntry } from '@/store/types';
+import type { CalendarEvent, CalendarKind, ClassEntry, Rsvp } from '@/store/types';
 import { createStyles } from '@/theme';
-import { categoryColor, color, radius, size, space, type as t } from '@/theme/tokens';
-import { StatusPill, type Tone } from '@/ui/badges';
+import { accents, alpha, categoryAccent, color, radius, size, space, tint, type AccentName, type Category, type as t } from '@/theme/tokens';
+import { StatusPill } from '@/ui/badges';
 import { BottomSheet } from '@/ui/bottom-sheet';
 import { Button, Fab, IconButton } from '@/ui/button';
 import { CalendarMonthGrid, type DayMark } from '@/ui/calendar';
@@ -24,12 +24,12 @@ import { Chip } from '@/ui/chip';
 import { MetaRow } from '@/ui/meta-row';
 import { PressableScale } from '@/ui/pressable-scale';
 import { SegmentedPills } from '@/ui/segmented-pills';
-import { addDays, eventsOn, KIND_LABEL, MONTHS, parseYmd, relativeDay, shortDate, upcoming, weekdayOf, ymd } from '@/utils/calendar';
+import { addDays, eventsOn, KIND_CATEGORY, KIND_LABEL, MONTHS, parseYmd, relativeDay, shortDate, upcoming, weekdayOf, ymd } from '@/utils/calendar';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 import { formatTime } from '@/utils/time';
 
-const KINDS: CalendarKind[] = ['exam', 'test', 'assignment', 'class', 'reading', 'other'];
+const KINDS: CalendarKind[] = ['exam', 'test', 'assignment', 'class', 'reading', 'event', 'other'];
 const HOURS = [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21];
 const MINUTES = [0, 15, 30, 45];
 const REMINDERS = [
@@ -41,17 +41,24 @@ const REMINDERS = [
 ];
 const pad = (n: number) => String(n).padStart(2, '0');
 
-/** Four colour groups on the grid: lectures, study, exams and tests, and tasks. */
-type Group = 'lecture' | 'study' | 'exam' | 'task';
-const GROUP_OF: Record<CalendarKind, Group> = { class: 'lecture', reading: 'study', exam: 'exam', test: 'exam', assignment: 'task', other: 'task' };
-const GROUP_TONE: Record<Group, Tone> = { lecture: 'primary', study: 'accent', exam: 'danger', task: 'warning' };
-const LEGEND: { group: Group; label: string }[] = [
+/** Colour groups on the grid: lectures blue, study teal, exams amber, deadlines coral, events pink, tasks violet. */
+const LEGEND: { group: Category; label: string }[] = [
   { group: 'lecture', label: 'Lecture' },
   { group: 'study', label: 'Study' },
   { group: 'exam', label: 'Exam' },
+  { group: 'deadline', label: 'Deadline' },
+  { group: 'event', label: 'Event' },
   { group: 'task', label: 'Task' },
 ];
-const kindColor = (kind: CalendarKind) => categoryColor[GROUP_OF[kind]];
+const accentOf = (kind: CalendarKind) => categoryAccent[KIND_CATEGORY[kind]];
+const kindColor = (kind: CalendarKind) => accents[accentOf(kind)].fg;
+/** A calendar block: its category's tint over the card, with a hairline in the same colour. */
+const tinted = (accent: AccentName) => ({ backgroundColor: tint(accent, 0.12), borderColor: alpha(accents[accent].fg, 0.22) });
+const RSVP: { value: Rsvp; label: string; icon: 'checkCircle' | 'quiz' | 'close'; accent: 'green' | 'amber' | 'coral' }[] = [
+  { value: 'going', label: 'Going', icon: 'checkCircle', accent: 'green' },
+  { value: 'maybe', label: 'Maybe', icon: 'quiz', accent: 'amber' },
+  { value: 'skip', label: 'Skip', icon: 'close', accent: 'coral' },
+];
 const reminderLabel = (minutes = 30) => REMINDERS.find((r) => r.minutes === minutes)?.label ?? `${minutes} min before`;
 
 type Draft = Omit<CalendarEvent, 'id'> & { id?: string };
@@ -108,6 +115,11 @@ export default function CalendarScreen() {
     haptic.select();
     dispatch({ type: 'saveEvent', event: { ...event, done } });
   };
+  const setRsvp = (event: CalendarEvent, rsvp: Rsvp) => {
+    if (event.rsvp === rsvp) return;
+    haptic.select();
+    dispatch({ type: 'saveEvent', event: { ...event, rsvp } });
+  };
 
   const dayTitle = relativeDay(selected, today);
   return (
@@ -154,7 +166,7 @@ export default function CalendarScreen() {
             <View style={styles.legend} aria-hidden>
               {LEGEND.map((item) => (
                 <View key={item.group} style={styles.legendItem}>
-                  <View style={[styles.legendDot, { backgroundColor: categoryColor[item.group] }]} />
+                  <View style={[styles.legendDot, { backgroundColor: accents[categoryAccent[item.group]].fg }]} />
                   <AppText variant="caption" color={color.textMuted}>
                     {item.label}
                   </AppText>
@@ -173,9 +185,13 @@ export default function CalendarScreen() {
               <EventRow key={event.id} event={event} today={today} onPress={() => setSheet({ mode: 'detail', id: event.id })} onToggle={() => setDone(event, !event.done)} />
             ))}
             {classes.map((entry) => (
-              <View key={entry.id} style={styles.event} accessible accessibilityLabel={`Class: ${entry.code} ${entry.title}, ${formatTime(entry.start)} to ${formatTime(entry.end)}`}>
+              <View
+                key={entry.id}
+                style={[styles.event, tinted('blue')]}
+                accessible
+                accessibilityLabel={`Class: ${entry.code} ${entry.title}, ${formatTime(entry.start)} to ${formatTime(entry.end)}`}>
+                <View style={[styles.bar, { backgroundColor: accents.blue.solid }]} />
                 <View style={styles.eventMain}>
-                  <View style={[styles.bar, { backgroundColor: categoryColor.lecture }]} />
                   <View style={styles.eventText}>
                     <AppText variant="bodyStrong" numberOfLines={1}>
                       {entry.code} {entry.title}
@@ -186,7 +202,7 @@ export default function CalendarScreen() {
                     </AppText>
                   </View>
                 </View>
-                <StatusPill label="Lecture" tone="primary" style={styles.eventPill} />
+                <StatusPill label="Lecture" accent="blue" style={styles.eventPill} />
               </View>
             ))}
           </View>
@@ -234,7 +250,7 @@ export default function CalendarScreen() {
             onDelete={sheet.draft.id ? () => remove(sheet.draft as CalendarEvent) : undefined}
           />
         ) : shown ? (
-          <EventDetail event={shown} today={today} onDone={(done) => setDone(shown, done)} />
+          <EventDetail event={shown} today={today} onDone={(done) => setDone(shown, done)} onRsvp={(rsvp) => setRsvp(shown, rsvp)} />
         ) : null}
       </BottomSheet>
     </>
@@ -259,7 +275,7 @@ function monthMarks(events: CalendarEvent[], timetable: ClassEntry[], year: numb
   }
   if (timetable.length) {
     for (let day = from; day <= to; day = addDays(day, 1)) {
-      for (const c of classesOn(timetable, day)) (marks[day] ??= []).push({ color: categoryColor.lecture, label: `Class: ${c.code}` });
+      for (const c of classesOn(timetable, day)) (marks[day] ??= []).push({ color: accents.blue.fg, label: `Class: ${c.code}` });
     }
   }
   return marks;
@@ -269,15 +285,20 @@ function EventRow({ event, today, showDate, onPress, onToggle }: { event: Calend
   const styles = useStyles();
   return (
     // The row and its done button sit side by side: a button can't hold another button on the web.
-    <View style={[styles.event, event.done && styles.eventDone]}>
+    <View style={[styles.event, tinted(accentOf(event.kind)), event.done && styles.eventDone]}>
+      <View style={[styles.bar, { backgroundColor: accents[accentOf(event.kind)].solid }]} />
       <PressableScale highlight onPress={onPress} accessibilityLabel={`${KIND_LABEL[event.kind]}: ${event.title}. Details`} style={styles.eventMain}>
-        <View style={[styles.bar, { backgroundColor: kindColor(event.kind) }]} />
         <View style={styles.eventText}>
           <AppText variant="bodyStrong" numberOfLines={2} style={event.done ? styles.strike : undefined}>
             {event.title}
           </AppText>
           <AppText variant="small" color={color.textMuted} tabular numberOfLines={2}>
-            {[showDate ? relativeDay(event.date, today) : null, event.time ? formatTime(event.time) : 'All day', KIND_LABEL[event.kind], event.note].filter(Boolean).join(' · ')}
+            {[showDate ? relativeDay(event.date, today) : null, event.time ? formatTime(event.time) : 'All day'].filter(Boolean).join(' · ')}
+            {' · '}
+            <AppText variant="small" color={kindColor(event.kind)}>
+              {event.rsvp ? `${KIND_LABEL[event.kind]} · ${RSVP.find((r) => r.value === event.rsvp)?.label}` : KIND_LABEL[event.kind]}
+            </AppText>
+            {event.note ? ` · ${event.note}` : ''}
           </AppText>
         </View>
       </PressableScale>
@@ -295,9 +316,18 @@ function EventRow({ event, today, showDate, onPress, onToggle }: { event: Calend
 }
 
 /** One item: its colour, title and time, its reminder and note, and whether it's done. */
-function EventDetail({ event, today, onDone }: { event: CalendarEvent; today: string; onDone: (done: boolean) => void }) {
+function EventDetail({
+  event,
+  today,
+  onDone,
+  onRsvp,
+}: {
+  event: CalendarEvent;
+  today: string;
+  onDone: (done: boolean) => void;
+  onRsvp: (rsvp: Rsvp) => void;
+}) {
   const styles = useStyles();
-  const group = GROUP_OF[event.kind];
   const when = relativeDay(event.date, today);
   return (
     <View style={styles.detail}>
@@ -310,7 +340,15 @@ function EventDetail({ event, today, onDone }: { event: CalendarEvent; today: st
           </AppText>
         </View>
       </View>
-      <StatusPill label={KIND_LABEL[event.kind]} tone={GROUP_TONE[group]} style={styles.kindPill} />
+      <StatusPill label={KIND_LABEL[event.kind]} accent={accentOf(event.kind)} style={styles.kindPill} />
+      {event.kind === 'event' ? (
+        <View style={styles.status}>
+          <AppText variant="label" color={color.textMuted}>
+            Are you going?
+          </AppText>
+          <SegmentedPills options={RSVP} value={event.rsvp ?? null} onChange={onRsvp} stretch accessibilityLabel="Are you going?" />
+        </View>
+      ) : null}
       <View>
         <MetaRow
           icon="bell"
@@ -347,7 +385,12 @@ function EventForm({ draft, today, onChange, onDelete }: { draft: Draft; today: 
   return (
     <ScrollView style={styles.form} contentContainerStyle={styles.formContent} keyboardShouldPersistTaps="handled">
       <TextField placeholder="What is it? e.g. MTH 201 exam" value={draft.title} onChangeText={(title) => set({ title })} maxLength={80} accessibilityLabel="Title" />
-      <SegmentedPills options={KINDS.map((kind) => ({ value: kind, label: KIND_LABEL[kind] }))} value={draft.kind} onChange={(kind) => set({ kind })} accessibilityLabel="Type" />
+      <SegmentedPills
+        options={KINDS.map((kind) => ({ value: kind, label: KIND_LABEL[kind], accent: accentOf(kind) }))}
+        value={draft.kind}
+        onChange={(kind) => set({ kind })}
+        accessibilityLabel="Type"
+      />
 
       <View>
         <MetaRow
@@ -418,7 +461,7 @@ const useStyles = createStyles(() => ({
   checkHit: { minWidth: size.touch, minHeight: size.touch, alignItems: 'center', justifyContent: 'center', marginRight: space.sm },
   eventDone: { opacity: 0.6 },
   strike: { textDecorationLine: 'line-through' },
-  bar: { width: 4, alignSelf: 'stretch', borderRadius: 2, marginLeft: 0 },
+  bar: { width: 3, alignSelf: 'stretch' },
   check: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: color.borderStrong, alignItems: 'center', justifyContent: 'center' },
   checked: { backgroundColor: color.successSolid, borderColor: color.successSolid },
   headerActions: { flexDirection: 'row', alignItems: 'center' },

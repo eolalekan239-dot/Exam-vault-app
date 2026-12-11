@@ -2,15 +2,16 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
 import { AppText } from '@/components/text';
-import { color, radius, size, space } from '@/theme/tokens';
+import { accents, color, radius, size, space, type AccentName } from '@/theme/tokens';
 import { PressableScale } from '@/ui/pressable-scale';
 import { haptic } from '@/utils/haptics';
 
-export type PillOption<T extends string> = { value: T; label: string; icon?: IconName };
+/** `accent` fills the chosen pill with that colour's light tone (Going green, Maybe amber, Skip coral). */
+export type PillOption<T extends string> = { value: T; label: string; icon?: IconName; accent?: AccentName };
 
 /**
- * A row of outline pills with one choice filled blue (Going / Maybe / Skip, Event / Task /
- * Reminder). `value` may be null when nothing is chosen yet.
+ * A row of outline pills with one choice filled blue, or in the option's own accent (Going /
+ * Maybe / Skip, Lecture / Exam / Task). `value` may be null when nothing is chosen yet.
  */
 export function SegmentedPills<T extends string>({
   options,
@@ -32,7 +33,9 @@ export function SegmentedPills<T extends string>({
     <View style={[styles.row, style]} accessibilityRole="radiogroup" accessibilityLabel={accessibilityLabel}>
       {options.map((option) => {
         const selected = option.value === value;
-        const fg = selected ? color.white : color.text;
+        const hue = option.accent ? accents[option.accent].fg : null;
+        // A light accent fill takes dark text; the brand blue fill takes white.
+        const fg = selected ? (hue ? color.bg : color.white) : color.text;
         return (
           <PressableScale
             key={option.value}
@@ -46,7 +49,7 @@ export function SegmentedPills<T extends string>({
             accessibilityRole="radio"
             accessibilityLabel={option.label}
             accessibilityState={{ selected, checked: selected }}
-            style={[styles.pill, selected ? styles.selected : styles.idle, stretch && styles.stretch]}>
+            style={[styles.pill, selected ? styles.selected : styles.idle, selected && hue ? { backgroundColor: hue, borderColor: hue } : null, stretch && styles.stretch]}>
             {option.icon ? <Icon name={option.icon} size={15} color={fg} /> : null}
             <AppText variant="label" color={fg} numberOfLines={1}>
               {option.label}

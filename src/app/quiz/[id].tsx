@@ -19,7 +19,10 @@ import { haptic } from '@/utils/haptics';
 import { openPortal } from '@/utils/portal';
 import { CODE_PRICE_NAIRA, CODE_USES, Website } from '@/utils/website';
 import { createStyles, useColors, useMotion } from '@/theme';
-import { size, type as t } from '@/theme/tokens';
+import { accents, type as t, moduleAccent, size } from '@/theme/tokens';
+
+/** CBT practice and exams are amber. */
+const CBT = accents[moduleAccent.cbt];
 
 function shuffled(n: number) {
   const order = Array.from({ length: n }, (_, i) => i);
@@ -204,7 +207,7 @@ export default function QuizScreen() {
             <Animated.View entering={revealEntering(level)}>
               <Card style={correct ? styles.good : styles.bad}>
                 <View style={styles.reviewHead}>
-                  <Icon name={correct ? 'checkCircle' : 'lightbulb'} size={18} color={correct ? colors.success : colors.accent} />
+                  <Icon name={correct ? 'checkCircle' : 'lightbulb'} size={18} color={correct ? colors.success : CBT.fg} />
                   <AppText variant="bodyStrong" color={correct ? colors.success : colors.text}>
                     {correct ? 'Correct!' : `The answer is ${item.o[item.k]}`}
                   </AppText>

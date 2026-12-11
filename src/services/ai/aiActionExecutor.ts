@@ -504,7 +504,7 @@ const NEXT_PAGE: Partial<Record<SchoolNext, PortalAction>> = {
   website: 'website',
 };
 
-const CALENDAR_KINDS: CalendarKind[] = ['exam', 'test', 'assignment', 'class', 'reading', 'other'];
+const CALENDAR_KINDS: CalendarKind[] = ['exam', 'test', 'assignment', 'class', 'reading', 'event', 'other'];
 const NOTEBOOK_ADD: NotebookAddMode[] = ['photos', 'camera', 'video', 'record', 'file', 'link', 'text'];
 const SUBJECT_SLUGS = SUBJECTS.map((s) => s.slug);
 const DEFAULT_COUNT = 20;

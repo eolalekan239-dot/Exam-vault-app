@@ -16,13 +16,14 @@ export const KIND_LABEL: Record<CalendarKind, string> = {
   assignment: 'Assignment',
   class: 'Class',
   reading: 'Reading',
+  event: 'Event',
   other: 'Other',
 };
 
 /**
  * The colour group each kind of calendar item belongs to: classes are lectures (blue), reading is
- * study (teal), exams and tests are exams (amber), assignments are deadlines (coral) and anything
- * else is a task (violet).
+ * study (teal), exams and tests are exams (amber), assignments are deadlines (coral), events are
+ * pink and anything else is a task (violet).
  */
 export const KIND_CATEGORY: Record<CalendarKind, Category> = {
   class: 'lecture',
@@ -30,6 +31,7 @@ export const KIND_CATEGORY: Record<CalendarKind, Category> = {
   exam: 'exam',
   test: 'exam',
   assignment: 'deadline',
+  event: 'event',
   other: 'task',
 };
 

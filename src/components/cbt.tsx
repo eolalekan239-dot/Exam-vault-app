@@ -14,7 +14,10 @@ import { createStyles, useColors } from '@/theme';
 import { CALC_START, pendingLabel, pressKey, type CalcKey } from '@/utils/calculator';
 import { clock, type BankItem } from '@/utils/cbtSession';
 import { haptic } from '@/utils/haptics';
-import { space, type as t } from '@/theme/tokens';
+import { accents, type as t, moduleAccent, space, tint } from '@/theme/tokens';
+
+/** CBT practice and exams are amber. */
+const CBT = accents[moduleAccent.cbt];
 
 export function subjectShort(slug: string) {
   return SUBJECTS.find((s) => s.slug === slug)?.short ?? slug.slice(0, 3).toUpperCase();
@@ -30,7 +33,7 @@ export function TimerPill({ seconds }: { seconds: number }) {
       style={[styles.timer, low && { backgroundColor: colors.dangerSoft, borderColor: colors.danger }]}
       accessibilityRole="timer"
       accessibilityLabel={`${Math.ceil(seconds / 60)} minutes left`}>
-      <Icon name="clock" size={13} color={low ? colors.danger : colors.accent} />
+      <Icon name="clock" size={13} color={low ? colors.danger : CBT.fg} />
       <AppText variant="smallStrong" color={low ? colors.danger : colors.text} style={styles.timerText}>
         {clock(seconds)}
       </AppText>
@@ -54,7 +57,7 @@ export function Passage({ text }: { text: string }) {
       </AppText>
       {long ? (
         <PressableScale onPress={() => setOpen(!open)} hitSlop={8} accessibilityLabel={open ? 'Fold the passage' : 'Show the whole passage'}>
-          <AppText variant="smallStrong" color={colors.accent}>
+          <AppText variant="smallStrong" color={CBT.fg}>
             {open ? 'Fold passage' : 'Show the whole passage'}
           </AppText>
         </PressableScale>
@@ -120,7 +123,7 @@ export function SolutionCard({ question, picked }: { question: BankQuestion; pic
   return (
     <Card style={right ? styles.good : styles.neutral}>
       <View style={styles.row}>
-        <Icon name={right ? 'checkCircle' : picked === undefined ? 'info' : 'lightbulb'} size={18} color={right ? colors.success : colors.accent} />
+        <Icon name={right ? 'checkCircle' : picked === undefined ? 'info' : 'lightbulb'} size={18} color={right ? colors.success : CBT.fg} />
         <AppText variant="bodyStrong" color={right ? colors.success : colors.text} style={styles.flex}>
           {right ? 'Correct!' : `${picked === undefined ? 'Not answered. ' : ''}The answer is ${letter}: ${question.o[question.k]}`}
         </AppText>
@@ -202,7 +205,7 @@ export function CalculatorSheet({ visible, onClose }: { visible: boolean; onClos
                   onPress={() => press(key)}
                   accessibilityLabel={KEY_LABELS[key] ?? key}
                   style={[styles.key, op && styles.keyOp, equals && styles.keyEquals]}>
-                  <AppText variant="title" color={equals ? colors.onAccent : op ? colors.accent : colors.text}>
+                  <AppText variant="title" color={equals ? colors.onAccent : op ? CBT.fg : colors.text}>
                     {key}
                   </AppText>
                 </PressableScale>
@@ -340,7 +343,7 @@ const useStyles = createStyles((c) => ({
     borderColor: c.border,
   },
   timerText: { fontVariant: ['tabular-nums'] },
-  passage: { gap: Spacing.sm, padding: Spacing.md, borderRadius: Radius.md, backgroundColor: c.surfaceRaised, borderLeftWidth: 3, borderLeftColor: c.accentFill },
+  passage: { gap: Spacing.sm, padding: Spacing.md, borderRadius: Radius.md, backgroundColor: c.surfaceRaised, borderLeftWidth: 3, borderLeftColor: accents[moduleAccent.cbt].solid },
   question: { gap: Spacing.md },
   questionText: { lineHeight: t.question.lineHeight },
   options: { gap: Spacing.sm },
@@ -364,7 +367,7 @@ const useStyles = createStyles((c) => ({
     borderWidth: 1,
     borderColor: c.border,
   },
-  keyOp: { backgroundColor: c.accentSoft },
+  keyOp: { backgroundColor: tint(moduleAccent.cbt, 0.18) },
   keyEquals: { backgroundColor: c.accentFill, borderColor: c.accentFill },
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: space.sm },

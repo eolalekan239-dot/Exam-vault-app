@@ -251,7 +251,10 @@ export type Note = {
   updatedAt: number;
 };
 
-export type CalendarKind = 'exam' | 'test' | 'assignment' | 'class' | 'reading' | 'other';
+export type CalendarKind = 'exam' | 'test' | 'assignment' | 'class' | 'reading' | 'event' | 'other';
+
+/** An answer to an event: going, maybe or skipping it. */
+export type Rsvp = 'going' | 'maybe' | 'skip';
 
 export type CalendarEvent = {
   id: string;
@@ -265,6 +268,8 @@ export type CalendarEvent = {
   /** Minutes before the event to remind, when it has a time. */
   remind?: number;
   done?: boolean;
+  /** For events (a departmental meeting, a seminar): whether the student is going. */
+  rsvp?: Rsvp;
 };
 
 export type ReadingSession = { id: string; minutes: number; courseCode?: string; /** What was read, like "Organic chemistry". */ topic?: string; mode: 'focus' | 'marathon'; at: number };
