@@ -14,7 +14,7 @@ import { placeOf, type Institution, type InstitutionCategory } from '@/data/inst
 import { createStyles, useColors } from '@/theme';
 import { haptic } from '@/utils/haptics';
 import { ACTION_INFO, openSchoolAction, PORTAL_ACTIONS, savedLinkKey, type SavedLinks } from '@/utils/portalResolver';
-import { space, type as t } from '@/theme/tokens';
+import { accents, alpha, space, tint, type AccentName, type as t } from '@/theme/tokens';
 
 export const CATEGORY_ICON: Record<InstitutionCategory, IconName> = {
   University: 'school',
@@ -73,7 +73,7 @@ export const SchoolRow = memo(function SchoolRow({
  * The school's five actions as round buttons in one row. Each opens the in-app browser
  * on that page; an accent dot marks an action with a page the student saved.
  */
-export function SchoolQuickActions({ school, saved }: { school: Institution; saved: SavedLinks }) {
+export function SchoolQuickActions({ school, saved, accent }: { school: Institution; saved: SavedLinks; accent?: AccentName }) {
   const colors = useColors();
   const styles = useStyles();
   return (
@@ -91,8 +91,8 @@ export function SchoolQuickActions({ school, saved }: { school: Institution; sav
             }}
             accessibilityLabel={`${school.acronym} ${info.label}${hasSaved ? ', saved page' : ''}`}
             style={styles.quick}>
-            <View style={styles.quickIcon}>
-              <Icon name={info.icon} size={20} color={colors.accent} />
+            <View style={[styles.quickIcon, accent ? { backgroundColor: tint(accent), borderColor: alpha(accents[accent].fg, 0.25) } : null]}>
+              <Icon name={info.icon} size={20} color={accent ? accents[accent].fg : colors.accent} />
               {hasSaved ? <View style={styles.savedDot} /> : null}
             </View>
             <AppText variant="small" color={colors.text} numberOfLines={2} maxFontSizeMultiplier={1.3} style={styles.quickLabel}>

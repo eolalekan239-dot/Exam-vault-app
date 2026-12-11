@@ -27,6 +27,7 @@ import { loadAllQuestions, starterPack, SUBJECTS, subjectName, subjectSlug } fro
 import type { StoreAction } from '@/store/app-store';
 import { contentsLine, kindOfSource, makeNotebook, notebooksByRecent } from '@/services/notebook/notebooks';
 import type { ActiveReading, AppData, CalendarEvent, CalendarKind, Note, Notebook, NotebookSource } from '@/store/types';
+import type { AccentName } from '@/theme/tokens';
 import { parseYmd, shortDate } from '@/utils/calendar';
 import { allDestinations, bestDestination, searchDestinations } from '@/utils/campus-places';
 import { bankItems, countBySubject } from '@/utils/cbtSession';
@@ -263,6 +264,59 @@ export function chipIcon(action: AppAction): IconName {
       return action.run ? NOTEBOOK_INFO[action.run].icon : action.add ? NOTEBOOK_ADD_ICON[action.add] : 'book';
     case 'portal':
       return PORTAL_INFO[action.page].icon;
+  }
+}
+
+/** Each screen's section colour, so an action tile looks like the place it opens. */
+const SCREEN_ACCENT: Record<AppScreen, AccentName> = {
+  home: 'blue',
+  courses: 'amber',
+  my_vault: 'teal',
+  school_hub: 'indigo',
+  school: 'indigo',
+  social_feed: 'pink',
+  school_news: 'pink',
+  chat: 'violet',
+  cbt_practice: 'amber',
+  question_packs: 'amber',
+  notes: 'sky',
+  note: 'sky',
+  voice_note: 'sky',
+  study_notebook: 'teal',
+  notebook_source: 'teal',
+  notebook_output: 'teal',
+  calendar: 'coral',
+  timetable: 'blue',
+  cgpa: 'indigo',
+  reading_timer: 'teal',
+  campus_map: 'green',
+  storefront: 'pink',
+  storefront_page: 'pink',
+  news_article: 'pink',
+  course: 'amber',
+  pg_research: 'indigo',
+  profile: 'blue',
+  notifications: 'sky',
+  ai_settings: 'violet',
+  website_past_papers: 'amber',
+  website_plans: 'amber',
+};
+
+/** The accent of the part of the app an action opens: the map green, the timer teal, practice amber. */
+export function chipAccent(action: AppAction): AccentName {
+  switch (action.type) {
+    case 'open':
+      return SCREEN_ACCENT[action.screen];
+    case 'campus':
+      return 'green';
+    case 'reading':
+      return 'teal';
+    case 'practice':
+      return 'amber';
+    case 'notebook':
+      return 'teal';
+    case 'portal':
+      return 'indigo';
   }
 }
 

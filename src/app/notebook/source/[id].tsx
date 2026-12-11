@@ -23,7 +23,7 @@ import { createStyles, useColors } from '@/theme';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 import { openPortal } from '@/utils/portal';
-import { color, space } from '@/theme/tokens';
+import { accents, color, moduleAccent, space } from '@/theme/tokens';
 import { ThinkingIndicator } from '@/ui/glow-mark';
 import { PageSkeleton } from '@/ui/skeleton';
 
@@ -122,7 +122,7 @@ function SourceReader({ source }: { source: NotebookSource }) {
       {media && video ? <VideoPreview uri={media} /> : null}
       <Card style={styles.card}>
         <View style={styles.row}>
-          <Icon name={sourceIcon(source.format)} size={18} color={colors.accent} />
+          <Icon name={sourceIcon(source.format)} size={18} color={accents[moduleAccent.notebook].fg} />
           <AppText variant="small" style={styles.flex}>
             {sourceMeta(source)}
           </AppText>
@@ -179,7 +179,7 @@ function SourceReader({ source }: { source: NotebookSource }) {
       {video ? (
         <Card style={styles.card}>
           <View style={styles.row}>
-            <Icon name="sparkles" size={16} color={colors.accent} />
+            <Icon name="sparkles" size={16} color={accents[moduleAccent.ai].fg} />
             <AppText variant="bodyStrong" style={styles.flex}>
               {writtenByAi ? 'Written out by AI' : 'Write it out with AI'}
             </AppText>
@@ -227,7 +227,7 @@ function SourceReader({ source }: { source: NotebookSource }) {
       {video ? (
         <Card style={styles.card}>
           <View style={styles.row}>
-            <Icon name="pencil" size={16} color={colors.accent} />
+            <Icon name="pencil" size={16} color={accents[moduleAccent.notebook].fg} />
             <AppText variant="bodyStrong" style={styles.flex}>
               Your notes or transcript
             </AppText>

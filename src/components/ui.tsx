@@ -15,10 +15,20 @@ import { Chip as KitChip } from '@/ui/chip';
 import { PressableScale } from '@/ui/pressable-scale';
 import { haptic } from '@/utils/haptics';
 
-/** The dark card. `gradient` gives it the deep-blue wash used for focal cards. */
-export function Card({ children, style, gradient }: { children: ReactNode; style?: StyleProp<ViewStyle>; gradient?: boolean }) {
+/** The dark card. `gradient` gives it the deep-blue wash used for focal cards (or `accent`'s wash). */
+export function Card({
+  children,
+  style,
+  gradient,
+  accent,
+}: {
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  gradient?: boolean;
+  accent?: AccentName;
+}) {
   return (
-    <KitCard variant={gradient ? 'hero' : 'default'} style={style}>
+    <KitCard variant={gradient ? 'hero' : 'default'} accent={accent} style={style}>
       {children}
     </KitCard>
   );

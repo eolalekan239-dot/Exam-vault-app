@@ -3,6 +3,7 @@
  * time zone, so an exam on the 12th stays on the 12th wherever the phone is.
  */
 import type { CalendarEvent, CalendarKind } from '@/store/types';
+import type { Category } from '@/theme/tokens';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -16,6 +17,20 @@ export const KIND_LABEL: Record<CalendarKind, string> = {
   class: 'Class',
   reading: 'Reading',
   other: 'Other',
+};
+
+/**
+ * The colour group each kind of calendar item belongs to: classes are lectures (blue), reading is
+ * study (teal), exams and tests are exams (amber), assignments are deadlines (coral) and anything
+ * else is a task (violet).
+ */
+export const KIND_CATEGORY: Record<CalendarKind, Category> = {
+  class: 'lecture',
+  reading: 'study',
+  exam: 'exam',
+  test: 'exam',
+  assignment: 'deadline',
+  other: 'task',
 };
 
 export function ymd(date: Date) {

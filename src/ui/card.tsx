@@ -15,11 +15,12 @@ export type CardVariant = 'default' | 'raised' | 'outline' | 'hero';
 /**
  * The dark card: one step above the canvas with a 1 px hairline, 20 pt corners, no shadow.
  * `raised` sits a step higher, `outline` has no fill, `hero` gets the deep-blue wash used for
- * focal cards. With `onPress` the whole card is tappable.
+ * focal cards (or, with `accent`, that section's wash). With `onPress` the whole card is tappable.
  */
 export function Card({
   children,
   variant = 'default',
+  accent,
   onPress,
   style,
   padded = true,
@@ -27,16 +28,19 @@ export function Card({
 }: {
   children: ReactNode;
   variant?: CardVariant;
+  /** The hero wash in a section's colour (teal for the Study Notebook, say) instead of brand blue. */
+  accent?: AccentName;
   onPress?: () => void;
   style?: StyleProp<ViewStyle>;
   padded?: boolean;
   accessibilityLabel?: string;
 }) {
+  const wash = accent ? accents[accent].solid : color.primary;
   const body = (
     <>
       {variant === 'hero' ? (
         <LinearGradient
-          colors={[alpha(color.primary, 0.42), alpha(color.primary, 0.1), color.card]}
+          colors={[alpha(wash, accent ? 0.3 : 0.42), alpha(wash, accent ? 0.08 : 0.1), color.card]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={StyleSheet.absoluteFill}
@@ -45,7 +49,7 @@ export function Card({
       {children}
     </>
   );
-  const look = [styles.card, LOOK[variant], padded && styles.padded, style];
+  const look = [styles.card, LOOK[variant], variant === 'hero' && accent ? { borderColor: alpha(accents[accent].fg, 0.22) } : null, padded && styles.padded, style];
   if (onPress) {
     return (
       <PressableScale

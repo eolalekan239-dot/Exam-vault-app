@@ -19,8 +19,10 @@ import type { Notebook, NotebookFormat, NotebookOutput, NotebookSource } from '@
 import { createStyles, useColors } from '@/theme';
 import { bodyBlocks } from '@/utils/storefront';
 import { timeAgo, voiceClock } from '@/utils/time';
-import { space, type as t } from '@/theme/tokens';
+import { accents, moduleAccent, space, type as t } from '@/theme/tokens';
 import { ThinkingIndicator } from '@/ui/glow-mark';
+
+const NOTEBOOK = accents[moduleAccent.notebook];
 
 const FORMAT_ICON: Partial<Record<NotebookFormat, IconName>> = {
   pdf: 'paper',
@@ -98,7 +100,7 @@ export function SourceThumb({ source, size = THUMB }: { source: NotebookSource; 
   }
   return (
     <View style={[styles.thumb, styles.thumbIcon, box]}>
-      <Icon name={sourceIcon(source.format)} size={Math.round(size * 0.42)} color={colors.accent} />
+      <Icon name={sourceIcon(source.format)} size={Math.round(size * 0.42)} color={NOTEBOOK.fg} />
       {source.format === 'video' && source.seconds ? (
         <View style={styles.thumbTime}>
           <AppText variant="caption" color={colors.onAccent} style={styles.thumbTimeText}>
@@ -143,7 +145,7 @@ export function SourceRow({
         accessibilityLabel={`Use ${source.title} for study actions`}
         hitSlop={8}
         style={styles.tick}>
-        <Icon name={ticked ? 'boxChecked' : 'box'} size={22} color={ready ? (ticked ? colors.accent : colors.textMuted) : colors.border} />
+        <Icon name={ticked ? 'boxChecked' : 'box'} size={22} color={ready ? (ticked ? NOTEBOOK.fg : colors.textMuted) : colors.border} />
       </PressableScale>
       <PressableScale
         highlight
@@ -208,7 +210,7 @@ export function NotebookCard({ notebook, sources, outputs, now, onPress }: { not
   return (
     <PressableScale highlight onPress={onPress} accessibilityLabel={`${notebook.title}. ${contents}${made}. Open in Notebook Mode`} style={styles.notebook}>
       <View style={styles.notebookIcon}>
-        <Icon name="book" size={20} color={colors.accent} />
+        <Icon name="book" size={20} color={NOTEBOOK.fg} />
       </View>
       <View style={styles.flex}>
         <AppText variant="bodyStrong" numberOfLines={2}>
@@ -245,7 +247,7 @@ export function OutputRow({ output, now }: { output: NotebookOutput; now: number
       accessibilityLabel={`${output.title}. ${kind.label}. Open`}
       style={styles.output}>
       <View style={styles.outputIcon}>
-        <Icon name={kind.icon} size={18} color={colors.accent} />
+        <Icon name={kind.icon} size={18} color={NOTEBOOK.fg} />
       </View>
       <View style={styles.flex}>
         <AppText variant="bodyStrong" numberOfLines={2}>
