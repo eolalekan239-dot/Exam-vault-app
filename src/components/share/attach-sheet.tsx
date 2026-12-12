@@ -1,11 +1,12 @@
 /**
- * The "+" in a chat: share something from the app into this chat — a place on campus, the weekly
- * timetable, the week's tasks, a reading plan or a PDF from the phone. Picking one opens the share
- * sheet with this chat already ticked, where a message, more chats or the feed can be added.
+ * The "+" in a chat: share something from the app into this chat — a place on campus, the student's
+ * live location, the weekly timetable, the week's tasks, a reading plan or a PDF from the phone.
+ * Picking one opens the share sheet with this chat already ticked, where a message, more chats or
+ * the feed can be added. Live location goes to this chat only, after the student picks how long.
  */
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
 import { useShareSheet, type ChatTarget, type ShareInput } from '@/components/share/share-sheet';
@@ -17,10 +18,14 @@ import { ensureCampusData, useCampusData } from '@/services/campusData';
 import { SHARE_LOOK } from '@/services/share/actions';
 import { pickPdf } from '@/services/share/api';
 import { placeDraft, tasksDraft, timetableDraft } from '@/services/share/drafts';
+import { LIVE_DURATIONS, startLive, stopLive, timeLeft, useLiveSession, type LiveMinutes } from '@/services/share/live';
 import { useStore } from '@/store/app-store';
+import { useSocial } from '@/store/social-store';
 import { accents, color, radius, space, type AccentName } from '@/theme/tokens';
 import type { EmblemName } from '@/ui/emblems';
 import { BottomSheet } from '@/ui/bottom-sheet';
+import { Button } from '@/ui/button';
+import { Chip } from '@/ui/chip';
 import { IconTile } from '@/ui/icon-tile';
 import { PressableScale } from '@/ui/pressable-scale';
 import { addDays, ymd } from '@/utils/calendar';
@@ -37,8 +42,11 @@ export function AttachSheet({ visible, onClose, to }: { visible: boolean; onClos
   const { data } = useStore();
   const school = useActiveSchool();
   const shareSheet = useShareSheet();
-  const today = ymd(useNow());
-  const [step, setStep] = useState<'menu' | 'place'>('menu');
+  const now = useNow(15_000);
+  const today = ymd(now);
+  const live = useLiveSession();
+  const sharingHere = !!live && live.chat.kind === to.kind && live.chat.id === to.id;
+  const [step, setStep] = useState<'menu' | 'place' | 'live'>('menu');
   const [problem, setProblem] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   // Each time it opens, it starts at the menu.
@@ -84,6 +92,13 @@ export function AttachSheet({ visible, onClose, to }: { visible: boolean; onClos
       onPress: () => setStep('place'),
     },
     {
+      key: 'live',
+      title: sharingHere ? 'Sharing your live location here' : 'My live location',
+      detail: sharingHere && live ? `${timeLeft(live.until, now.getTime())}. Stop it here or from the bar at the top.` : 'Share where you are for 15 min, 1 hour or 8 hours',
+      look: 'live_location',
+      onPress: () => setStep('live'),
+    },
+    {
       key: 'timetable',
       title: 'My timetable',
       detail: classes.length ? `${plural(classes.length, 'class', 'classes')} a week` : 'Your timetable is empty',
@@ -123,11 +138,11 @@ export function AttachSheet({ visible, onClose, to }: { visible: boolean; onClos
     <BottomSheet
       visible={visible}
       onClose={onClose}
-      title={step === 'menu' ? `Share in ${to.name}` : 'Share a place'}
-      subtitle={step === 'menu' ? 'You can add a message before it sends' : school ? (school.acronym || school.name) : undefined}
+      title={step === 'menu' ? `Share in ${to.name}` : step === 'live' ? 'Share your live location' : 'Share a place'}
+      subtitle={step === 'menu' ? 'You can add a message before it sends' : step === 'live' ? `In ${to.name} only` : school ? (school.acronym || school.name) : undefined}
       snapPoints={step === 'place' ? [0.85] : undefined}
       headerRight={
-        step === 'place' ? (
+        step !== 'menu' ? (
           <PressableScale onPress={() => setStep('menu')} accessibilityRole="button" accessibilityLabel="Back to the share menu" style={styles.back}>
             <Icon name="back" size={18} color={color.textMuted} />
           </PressableScale>
@@ -144,6 +159,8 @@ export function AttachSheet({ visible, onClose, to }: { visible: boolean; onClos
             </AppText>
           ) : null}
         </View>
+      ) : step === 'live' ? (
+        <LiveConsent to={to} onShared={onClose} />
       ) : school ? (
         <PlacePicker
           schoolId={school.id}
@@ -157,6 +174,104 @@ export function AttachSheet({ visible, onClose, to }: { visible: boolean; onClos
         />
       ) : null}
     </BottomSheet>
+  );
+}
+
+/**
+ * Consent for live location: who will see it, for how long (the student picks; nothing is on by
+ * default), and what happens in the background. Sharing starts only when they tap the button.
+ */
+function LiveConsent({ to, onShared }: { to: ChatTarget; onShared: () => void }) {
+  const social = useSocial();
+  const live = useLiveSession();
+  const now = useNow(15_000).getTime();
+  const [minutes, setMinutes] = useState<LiveMinutes>(15);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<{ text: string; settings?: boolean } | null>(null);
+  const here = !!live && live.chat.kind === to.kind && live.chat.id === to.id;
+  const elsewhere = live && !here ? live.chat.name : null;
+  const green = accents.green;
+
+  const start = async () => {
+    if (!social.userId || busy) return;
+    setBusy(true);
+    setProblem(null);
+    const result = await startLive({ userId: social.userId, chat: { kind: to.kind, id: to.id, name: to.name }, minutes });
+    setBusy(false);
+    if (result.ok) {
+      haptic.success();
+      onShared();
+    } else {
+      haptic.error();
+      setProblem({ text: result.problem, settings: result.openSettings });
+    }
+  };
+
+  if (here && live) {
+    return (
+      <View style={styles.live}>
+        <View style={styles.liveNote}>
+          <Icon name="location" size={18} color={green.fg} />
+          <AppText variant="small" style={styles.flex}>
+            You’re sharing your live location here: {timeLeft(live.until, now)}.
+          </AppText>
+        </View>
+        <Button
+          label="Stop sharing"
+          icon="stop"
+          variant="danger"
+          onPress={() => {
+            stopLive().catch(() => {});
+            onShared();
+          }}
+        />
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.live}>
+      <AppText variant="small" color={color.textMuted}>
+        {to.name} will see where you are on a map, moving as you move, until the time runs out or you stop. Nobody outside this chat can see it.
+      </AppText>
+      <View style={styles.durations} accessibilityRole="radiogroup" accessibilityLabel="How long to share">
+        {LIVE_DURATIONS.map((option) => (
+          <Chip key={option.minutes} label={option.label} accent="green" selected={minutes === option.minutes} onPress={() => setMinutes(option.minutes)} />
+        ))}
+      </View>
+      <View style={styles.liveNote}>
+        <Icon name="info" size={16} color={color.textMuted} />
+        <AppText variant="caption" color={color.textMuted} style={styles.flex}>
+          While SchoolVault is in the background or closed, sharing pauses and the chat sees that it’s paused. It picks up again when you come back.
+        </AppText>
+      </View>
+      {elsewhere ? (
+        <View style={styles.liveNote}>
+          <Icon name="info" size={16} color={accents.amber.fg} />
+          <AppText variant="caption" color={accents.amber.fg} style={styles.flex}>
+            This stops sharing in {elsewhere}. You can share in one chat at a time.
+          </AppText>
+        </View>
+      ) : null}
+      {!social.online ? (
+        <AppText variant="small" color={color.danger}>
+          You’re offline. Live location needs a connection.
+        </AppText>
+      ) : null}
+      {problem ? (
+        <AppText variant="small" color={color.danger} accessibilityLiveRegion="polite">
+          {problem.text}
+        </AppText>
+      ) : null}
+      <Button
+        label={`Share for ${LIVE_DURATIONS.find((d) => d.minutes === minutes)?.long ?? 'a while'}`}
+        icon="location"
+        loading={busy}
+        disabled={!social.online || !social.userId || busy}
+        onPress={() => void start()}
+      />
+      {problem?.settings ? <Button label="Open phone settings" variant="secondary" onPress={() => void Linking.openSettings().catch(() => {})} /> : null}
+    </View>
   );
 }
 
@@ -288,4 +403,7 @@ const styles = StyleSheet.create({
   dot: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   empty: { gap: space.sm, paddingVertical: space.md, alignItems: 'flex-start' },
   mapLink: { flexDirection: 'row', alignItems: 'center', gap: space.xs, minHeight: 36 },
+  live: { gap: space.md, paddingBottom: space.sm },
+  liveNote: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
+  durations: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
 });

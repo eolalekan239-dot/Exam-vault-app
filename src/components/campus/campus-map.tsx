@@ -36,6 +36,7 @@ function NativeMap({
   pins,
   places,
   destination,
+  destinationColor,
   selectedId,
   route,
   routeKind = 'straight',
@@ -141,7 +142,7 @@ function NativeMap({
           coordinate={toLatLng(destination)}
           title={destination.name}
           description={destination.kind}
-          pinColor={categoryInfo(destination.category).color}
+          pinColor={destinationColor ?? categoryInfo(destination.category).color}
           zIndex={4}
           onPress={() => {
             markerTapAt.current = Date.now();

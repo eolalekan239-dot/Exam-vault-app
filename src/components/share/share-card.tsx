@@ -14,7 +14,9 @@ import { Icon } from '@/components/icon';
 import { MenuSheet } from '@/components/menu-sheet';
 import { MapThumb } from '@/components/share/map-thumb';
 import { AppText } from '@/components/text';
+import { useNow } from '@/hooks/use-now';
 import { moreActions, primaryAction, SHARE_LOOK, type ShareActionKey } from '@/services/share/actions';
+import { ago, clock, stopLive, timeLeft, useLastKnownPosition, useLivePoint, useLiveSession } from '@/services/share/live';
 import { kindLabel, metaLine, type SharePreview } from '@/services/share/model';
 import { useMotion } from '@/theme';
 import { pulse } from '@/theme/motion';
@@ -23,6 +25,7 @@ import { IconButton } from '@/ui/button';
 import { IconTile } from '@/ui/icon-tile';
 import { PressableScale } from '@/ui/pressable-scale';
 import { KIND_CATEGORY } from '@/utils/calendar';
+import { distanceMeters, formatDistance, walkMinutes } from '@/utils/geo';
 import { haptic } from '@/utils/haptics';
 
 /** The colour group of a block's kind: classes are lectures, labs and tutorials too. */
@@ -74,16 +77,29 @@ export function ShareCard({
   const [menu, setMenu] = useState(false);
   const look = SHARE_LOOK[preview.type];
   const hue = accents[look.accent];
-  const primary = primaryAction(preview);
-  const more = moreActions(preview, !!mine);
   const waiting = sending || !!problem;
-  const act = (key: ShareActionKey) => (onAction ? onAction(key) : openShare(preview.id, key));
+  const live = useLiveCard(preview, !!mine, !still && !waiting);
+  const ended = live?.state === 'ended';
+  const primary = primaryAction(preview, !!mine);
+  const more = moreActions(preview, !!mine);
+  const act = (key: ShareActionKey) => {
+    if (onAction) return onAction(key);
+    // Stopping a live location happens right here: nothing to open first.
+    if (key === 'stop') {
+      haptic.tap();
+      stopLive(preview.id).catch(() => {});
+      return;
+    }
+    openShare(preview.id, key);
+  };
   const open = onPress ?? (() => openShare(preview.id));
-  const meta = metaLine(preview, meters);
+  const meta = live?.meta ?? metaLine(preview, meters);
+  const spoken = live?.spoken ?? meta;
   const p = preview.peek;
 
   const interactive = !still && !waiting;
-  const showMore = interactive && more.length > 0;
+  // An ended live location has nothing left to do but open (which says it ended).
+  const showMore = interactive && !ended && more.length > 0;
   const hasMap = preview.type === 'location' && p.lat !== undefined && p.lon !== undefined;
   // The ⋯ button sits over the card's top row, beside the part that opens it rather than inside it
   // (a button inside a button is invalid on the web and confusing to screen readers).
@@ -93,7 +109,7 @@ export function ShareCard({
   const top = (
     <>
       {hasMap ? <MapThumb lat={p.lat!} lon={p.lon!} category={p.category} height={MAP_HEIGHT} /> : null}
-      {preview.type === 'live_location' ? <LiveHeader /> : null}
+      {preview.type === 'live_location' ? <LiveHeader active={!live || live.state === 'live'} /> : null}
       <View style={styles.head}>
         <IconTile emblem={preview.type === 'location' || preview.type === 'live_location' ? undefined : look.emblem} icon={look.icon} accent={look.accent} size={42} />
         <View style={styles.text}>
@@ -101,8 +117,13 @@ export function ShareCard({
             {preview.title}
           </AppText>
           {meta ? (
-            <AppText variant="small" color={color.textMuted} tabular numberOfLines={1}>
+            <AppText variant="small" color={live?.state === 'live' ? accents.green.fg : color.textMuted} tabular numberOfLines={live ? 2 : 1}>
               {meta}
+            </AppText>
+          ) : null}
+          {live?.detail ? (
+            <AppText variant="small" color={color.textMuted} tabular numberOfLines={1}>
+              {live.detail}
             </AppText>
           ) : null}
         </View>
@@ -152,7 +173,7 @@ export function ShareCard({
           {onRemove ? <SmallAction label="Remove" icon="trash" fg={color.danger} onPress={onRemove} /> : null}
         </View>
       ) : null}
-      {interactive ? (
+      {interactive && !ended ? (
         <PressableScale
           onPress={() => {
             haptic.tap();
@@ -179,13 +200,13 @@ export function ShareCard({
             onLongPress={onLongPress}
             delayLongPress={350}
             scaleTo={0.985}
-            accessibilityLabel={`${look.noun}: ${preview.title}. ${meta}`}
+            accessibilityLabel={`${look.noun}: ${preview.title}. ${spoken}`}
             accessibilityHint={onLongPress ? 'Opens it. Long press for message options' : 'Opens it'}
             style={styles.top}>
             {top}
           </PressableScale>
         ) : (
-          <View style={styles.top} accessible accessibilityLabel={`${look.noun}: ${preview.title}${meta ? `. ${meta}` : ''}`}>
+          <View style={styles.top} accessible accessibilityLabel={`${look.noun}: ${preview.title}${spoken ? `. ${spoken}` : ''}`}>
             {top}
           </View>
         )}
@@ -238,24 +259,79 @@ function Progress({ done, total, fg }: { done: number; total: number; fg: string
   );
 }
 
-/** Live location's header: a green dot with a ring that pulses (still when motion is reduced). */
-function LiveHeader() {
+/**
+ * What a live location card says, kept up to date: the sender sees the time left; the chat sees
+ * whether it's live, paused or over, and how far away it is (from where the phone was last seen,
+ * without asking for location). Null for every other share.
+ */
+function useLiveCard(
+  preview: SharePreview,
+  mine: boolean,
+  enabled: boolean,
+): { meta: string; detail?: string; spoken?: string; state: 'live' | 'paused' | 'ended' } | null {
+  const isLive = preview.type === 'live_location';
+  const until = preview.expires_at ?? preview.peek.until ?? null;
+  const session = useLiveSession();
+  const ownHere = isLive && mine && session?.shareId === preview.id ? session : null;
+  const point = useLivePoint(isLive && enabled && !ownHere ? preview.id : null, until);
+  const here = useLastKnownPosition(isLive && enabled && !mine && point.status === 'live');
+  const now = useNow(15_000).getTime();
+  if (!isLive) return null;
+  const untilMs = until ? Date.parse(until) : NaN;
+  const untilText = Number.isNaN(untilMs) ? '' : ` · until ${clock(untilMs)}`;
+  if (!enabled) return { meta: `Live${untilText}`, state: 'live' };
+  if (ownHere) {
+    return ownHere.paused
+      ? { meta: `Paused · ${timeLeft(ownHere.until, now)}`, state: 'paused' }
+      : { meta: `You’re sharing · ${timeLeft(ownHere.until, now)}`, state: 'live' };
+  }
+  switch (point.status) {
+    case 'loading':
+      return { meta: `Live${untilText}`, state: 'live' };
+    case 'ended':
+      return { meta: 'Sharing ended', state: 'ended' };
+    case 'offline':
+      return { meta: point.point ? `Last seen ${ago(point.point.updatedAt, now)} · you’re offline` : `Live${untilText}`, state: 'paused' };
+    case 'live': {
+      const at = point.point;
+      if (at.paused === 'background') return { meta: mine ? 'Paused while the app is in the background' : 'Paused while their app is in the background', state: 'paused' };
+      if (at.paused === 'user') return { meta: `Paused${untilText}`, state: 'paused' };
+      if (now - at.updatedAt > 3 * 60_000) return { meta: `Last update ${ago(at.updatedAt, now)}${untilText}`, state: 'paused' };
+      if (mine) return { meta: `You’re sharing${untilText}`, state: 'live' };
+      const meters = here ? distanceMeters(here, at) : null;
+      if (meters === null) return { meta: `Live${untilText}`, state: 'live' };
+      // Its own short line, so it isn't cut off in a narrow chat bubble; the route view says "approx.".
+      const distance = formatDistance(meters);
+      const walk = walkMinutes(meters);
+      return {
+        meta: `Live${untilText}`,
+        detail: `${distance} · ${walk} min walk`,
+        spoken: `Live${untilText}. About ${distance} away, about a ${walk} minute walk`,
+        state: 'live',
+      };
+    }
+  }
+}
+
+/** Live location's header: a green dot with a ring that pulses while live (still when paused, over or motion is reduced). */
+function LiveHeader({ active }: { active: boolean }) {
   const level = useMotion();
   const ring = useSharedValue(0);
   useEffect(() => {
-    if (level === 'reduced') return;
+    if (level === 'reduced' || !active) return;
     ring.value = pulse();
     return () => {
       ring.value = withTiming(0, { duration: 0 });
     };
-  }, [level, ring]);
+  }, [level, ring, active]);
   const ringStyle = useAnimatedStyle(() => ({ opacity: 0.55 * (1 - ring.value), transform: [{ scale: 1 + ring.value * 1.6 }] }));
   const green = accents.green;
+  const dotColor = active ? green.fg : color.textFaint;
   return (
-    <View style={[styles.live, { backgroundColor: tint('green', 0.1) }]} aria-hidden>
+    <View style={[styles.live, { backgroundColor: active ? tint('green', 0.1) : color.cardHigh }]} aria-hidden>
       <View style={styles.dotWrap}>
-        <Animated.View style={[styles.ring, { backgroundColor: green.fg }, ringStyle]} />
-        <View style={[styles.dot, { backgroundColor: green.fg, borderColor: color.bg }]} />
+        {active ? <Animated.View style={[styles.ring, { backgroundColor: green.fg }, ringStyle]} /> : null}
+        <View style={[styles.dot, { backgroundColor: dotColor, borderColor: color.bg }]} />
       </View>
     </View>
   );

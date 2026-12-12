@@ -220,6 +220,16 @@ export function removeShare(id: string) {
   update(id, () => null);
 }
 
+/**
+ * Tells open chats about a share delivered without the outbox (a live location, which is sent
+ * at once or not at all), so it shows straight away like any other.
+ */
+export function announceDelivered(job: OutboxJob, delivery: OutboxDelivery) {
+  const item = { job, delivery: { ...delivery, sent: true }, at: Date.now() };
+  delivered = [...delivered.filter((d) => Date.now() - d.at < KEEP_DELIVERED_MS), item];
+  for (const listener of deliveredListeners) listener(item);
+}
+
 /** Calls back whenever a share reaches a chat or the feed, so an open list can load it. */
 export function onShareDelivered(listener: (item: DeliveredShare) => void): () => void {
   deliveredListeners.add(listener);

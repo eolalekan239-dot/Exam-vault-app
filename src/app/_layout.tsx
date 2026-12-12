@@ -4,10 +4,11 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { useEffect, useState } from 'react';
-import { Appearance, Platform, StyleSheet } from 'react-native';
+import { Appearance, Platform, StyleSheet, View } from 'react-native';
 import Animated, { FadeOut, useReducedMotion } from 'react-native-reanimated';
 
 import { BackgroundServices } from '@/components/background-services';
+import { LiveLocationBanner, LiveLocationRunner, LiveScreenInsets } from '@/components/share/live-banner';
 import { ShareOutboxRunner } from '@/components/share/outbox-runner';
 import { ShareSheetProvider } from '@/components/share/share-sheet';
 import { SplashOverlay } from '@/components/splash-overlay';
@@ -77,10 +78,17 @@ function ThemedApp() {
         <ThemeProvider value={navigationTheme(scheme)}>
           <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
           <ShareSheetProvider>
-            <RootStack />
+            <View style={styles.app}>
+              {/* While a live location is shared, its bar sits above every screen. */}
+              <LiveLocationBanner />
+              <View style={styles.app}>
+                <RootStack />
+              </View>
+            </View>
           </ShareSheetProvider>
           <BackgroundServices />
           <ShareOutboxRunner />
+          <LiveLocationRunner />
           <SchemeFade scheme={scheme} />
           <SplashOverlay ready={ready} />
         </ThemeProvider>
@@ -97,7 +105,8 @@ function RootStack() {
         headerShown: false,
         contentStyle: { backgroundColor: colors.background },
         animation: 'slide_from_right',
-      }}>
+      }}
+      screenLayout={({ children, options }) => <LiveScreenInsets presentation={options.presentation}>{children}</LiveScreenInsets>}>
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="portal" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
       <Stack.Screen
@@ -122,6 +131,7 @@ function RootStack() {
           contentStyle: { backgroundColor: colors.background },
         }}
       />
+      <Stack.Screen name="trace/[id]" />
       <Stack.Screen name="onboarding" options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }} />
       <Stack.Screen name="quiz/[id]" options={{ gestureEnabled: false }} />
       <Stack.Screen name="cbt/exam" options={{ gestureEnabled: false }} />
@@ -168,3 +178,7 @@ function SchemeFade({ scheme }: { scheme: Scheme }) {
     />
   );
 }
+
+const styles = StyleSheet.create({
+  app: { flex: 1 },
+});

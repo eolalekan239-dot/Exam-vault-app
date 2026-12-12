@@ -21,11 +21,12 @@ export type ShareActionKey =
   | 'notebook'
   | 'download'
   | 'apps'
+  | 'stop'
   | 'delete';
 
 export type ShareAction = { key: ShareActionKey; label: string; icon: IconName };
 
-export const SHARE_ACTION_KEYS: readonly ShareActionKey[] = ['map', 'directions', 'save', 'trace', 'maps', 'timetable', 'calendar', 'device', 'view', 'planner', 'notebook', 'download', 'apps', 'delete'];
+export const SHARE_ACTION_KEYS: readonly ShareActionKey[] = ['map', 'directions', 'save', 'trace', 'maps', 'timetable', 'calendar', 'device', 'view', 'planner', 'notebook', 'download', 'apps', 'stop', 'delete'];
 
 export function isShareAction(value: unknown): value is ShareActionKey {
   return typeof value === 'string' && (SHARE_ACTION_KEYS as readonly string[]).includes(value);
@@ -40,13 +41,13 @@ export const SHARE_LOOK: Record<ShareType, { accent: AccentName; emblem: EmblemN
   pdf: { accent: 'teal', emblem: 'document', icon: 'doc', noun: 'PDF' },
 };
 
-/** The card's one primary action. */
-export function primaryAction(preview: Pick<SharePreview, 'type' | 'peek'>): ShareAction {
+/** The card's one primary action. The sender's own live location offers to stop it instead. */
+export function primaryAction(preview: Pick<SharePreview, 'type' | 'peek'>, mine = false): ShareAction {
   switch (preview.type) {
     case 'location':
       return { key: 'map', label: 'View on map', icon: 'map' };
     case 'live_location':
-      return { key: 'trace', label: 'Trace route', icon: 'navigate' };
+      return mine ? { key: 'stop', label: 'Stop sharing', icon: 'stop' } : { key: 'trace', label: 'Trace route', icon: 'navigate' };
     case 'schedule':
       return preview.peek.from === 'calendar'
         ? { key: 'calendar', label: 'Add to my calendar', icon: 'calendar' }
@@ -66,7 +67,8 @@ export function moreActions(preview: Pick<SharePreview, 'type' | 'peek'>, mine: 
       list.push({ key: 'directions', label: 'Directions', icon: 'directions' }, { key: 'save', label: 'Save place', icon: 'bookmark' });
       break;
     case 'live_location':
-      list.push({ key: 'maps', label: 'Open in Google or Apple Maps', icon: 'navigate' });
+      if (mine) list.push({ key: 'trace', label: 'See it on the map', icon: 'map' });
+      else list.push({ key: 'maps', label: 'Open in Google or Apple Maps', icon: 'directions' });
       break;
     case 'schedule':
       list.push({ key: 'device', label: 'Add to phone calendar', icon: 'calendar' }, { key: 'view', label: 'View', icon: 'eye' });
@@ -79,6 +81,7 @@ export function moreActions(preview: Pick<SharePreview, 'type' | 'peek'>, mine: 
       break;
   }
   if (preview.type !== 'live_location') list.push({ key: 'apps', label: 'Send to other apps', icon: 'share' });
-  if (mine) list.push({ key: 'delete', label: 'Delete share', icon: 'trash' });
+  // A live location is stopped rather than deleted: stopping deletes its point.
+  if (mine && preview.type !== 'live_location') list.push({ key: 'delete', label: 'Delete share', icon: 'trash' });
   return list;
 }

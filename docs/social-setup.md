@@ -70,6 +70,11 @@ run only the new file, the same way.
    place, a timetable, a task list or a PDF into chats, rooms and the feed. Adds the `shares`
    table, a `share_id` and `share_preview` column to `chat_messages`, `direct_messages` and
    `posts`, and the `open_share` and `delete_share` functions. It needs the friends file first.
+3. [`20261212120000_live_location.sql`](../supabase/migrations/20261212120000_live_location.sql):
+   live location in a chat, for 15 minutes, 1 hour or 8 hours. Adds the `live_locations`
+   table (one point per share, readable only by the chat it was shared in) and the
+   `put_live_location` and `stop_live_location` functions, and adds the table to the Realtime
+   publication. It needs the sharing file first.
 
 **Tables from an older setup.** If the project already has a table with one of these names
 that came from another setup (in the SchoolVault project: `profiles`, `posts` and `chat_messages`,

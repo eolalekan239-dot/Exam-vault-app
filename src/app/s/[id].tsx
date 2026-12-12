@@ -20,6 +20,7 @@ import { downloadFile } from '@/services/social/media';
 import { isShareAction, moreActions, primaryAction, SHARE_LOOK, type ShareActionKey } from '@/services/share/actions';
 import { cachedShare, deleteShare, openShare, type OpenResult } from '@/services/share/api';
 import { applyClasses, applyEvents, classesToAdd, copyMessage, eventsToAdd, exportToCalendar, pinToAdd, savePdfToNotebook } from '@/services/share/copy';
+import { clock, fetchLivePoint, mapsUrl, stopLive } from '@/services/share/live';
 import { blockWhen, formatBytes, isShareId, kindLabel, newShareId, previewOf, shareLink, shareText, type Share, type ShareOf, type ShareType } from '@/services/share/model';
 import { useStore } from '@/store/app-store';
 import { useSocial } from '@/store/social-store';
@@ -97,7 +98,12 @@ export default function ShareRoute() {
       case 'location': {
         const p = target.payload;
         const schoolId = getInstitution(p.schoolId)?.id ?? data.activeSchoolId ?? data.profile.schoolId;
-        if (key === 'map' || key === 'directions') {
+        if (key === 'directions') {
+          // The same route view as a live location, without the live updates.
+          router.replace({ pathname: '/trace/[id]', params: { id: target.id } });
+          return null;
+        }
+        if (key === 'map') {
           router.replace({
             pathname: '/campus',
             params: {
@@ -107,7 +113,7 @@ export default function ShareRoute() {
               name: p.name,
               cat: p.category ?? 'other',
               share: target.id,
-              walk: key === 'directions' ? '1' : '0',
+              walk: '0',
               // A fresh token each time, so opening the same place again still moves the map.
               go: newShareId(),
             },
@@ -184,8 +190,24 @@ export default function ShareRoute() {
         }
         break;
       }
-      case 'live_location':
-        return { tone: 'problem', message: 'Live location opens with the live map in the next update.' };
+      case 'live_location': {
+        if (key === 'trace') {
+          router.replace({ pathname: '/trace/[id]', params: { id: target.id } });
+          return null;
+        }
+        if (key === 'maps') {
+          const point = await fetchLivePoint(target.id);
+          if (!point) return { tone: 'problem', message: 'Their live location isn’t available right now. It may have ended.' };
+          await Linking.openURL(mapsUrl(point).url);
+          return null;
+        }
+        if (key === 'stop') {
+          await stopLive(target.id);
+          setResult({ status: 'expired', type: 'live_location', title: target.title });
+          return { tone: 'done', message: 'Stopped. The chat no longer sees your location.' };
+        }
+        break;
+      }
     }
     if (key === 'apps') {
       // Only a link share opens for people outside the chat it was sent in, so others get the text alone.
@@ -240,6 +262,9 @@ export default function ShareRoute() {
       if (!result) return <Loading />;
       switch (result.status) {
         case 'expired':
+          if (result.type === 'live_location') {
+            return <Calm icon="clock" title="Live location ended" body="Sharing was stopped, or the time chosen ran out. Ask them to share it again." type="live_location" />;
+          }
           return <Calm icon="clock" title={result.title ? `“${result.title}” has expired` : 'This share has expired'} body="Ask the sender to share it again." type={result.type} />;
         case 'deleted':
           return <Calm icon="trash" title={result.title ? `“${result.title}” was deleted` : 'This share was deleted'} body="The sender deleted it. Anything you copied from it is still yours." type={result.type} />;
@@ -263,7 +288,7 @@ export default function ShareRoute() {
       }
     }
     const mine = share.owner_id === social.userId;
-    const primary = primaryAction(previewOf(share));
+    const primary = primaryAction(previewOf(share), mine);
     const more = moreActions(previewOf(share), mine).filter((a) => a.key !== 'view' || share.type === 'pdf');
     return (
       <>
@@ -407,7 +432,12 @@ function Details({ share }: { share: Share }) {
       );
     }
     case 'live_location':
-      return null;
+      return (
+        <View style={styles.details}>
+          <Line icon="clock" text={`Live until ${clock(Date.parse(share.payload.until))}. It stops sooner if they stop sharing.`} />
+          <Line icon="lock" text="Only the people in the chat it was shared in can see it." />
+        </View>
+      );
   }
 }
 
