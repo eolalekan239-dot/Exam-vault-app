@@ -9,6 +9,7 @@ import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import { readCache, writeCache } from '@/services/social/cache';
 import { requireSupabase, run, SocialError } from '@/services/social/client';
 import { AUTHOR_COLUMNS } from '@/services/social/profiles';
+import type { SuggestionTag } from '@/services/social/suggestions';
 import type { AuthorSummary, ChatMessage, ChatRoom } from '@/services/social/types';
 import { normalizeLink } from '@/services/social/validate';
 
@@ -96,7 +97,8 @@ export async function loadMessages(roomId: string, before?: string): Promise<{ m
   }
 }
 
-export async function sendMessage(roomId: string, body: string, link?: string): Promise<ChatMessage> {
+/** Sends a message; `tag` (feature, bug, portal or study) only where the room offers tags. */
+export async function sendMessage(roomId: string, body: string, link?: string, tag?: SuggestionTag | null): Promise<ChatMessage> {
   const text = body.trim();
   if (!text) throw new SocialError('invalid', 'Write a message first.');
   if (text.length > 1000) throw new SocialError('invalid', 'Keep messages under 1,000 characters.');
@@ -107,7 +109,12 @@ export async function sendMessage(roomId: string, body: string, link?: string): 
   }
   const sb = requireSupabase();
   return run<ChatMessage>(
-    sb.from('chat_messages').insert({ room_id: roomId, body: text, link_url: linkUrl }).select(MESSAGE_COLUMNS).single(),
+    // The tag goes only when there is one, so rooms keep working on a database without tags yet.
+    sb
+      .from('chat_messages')
+      .insert({ room_id: roomId, body: text, link_url: linkUrl, ...(tag ? { tag } : null) })
+      .select(MESSAGE_COLUMNS)
+      .single(),
     "Your message couldn't be sent. Try again.",
   );
 }

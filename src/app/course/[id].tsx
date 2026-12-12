@@ -6,6 +6,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AskAiInline } from '@/components/ai';
+import { ExamvaultCourseSection } from '@/components/examvault-sync';
 import { Icon } from '@/components/icon';
 import { KeyPointsList } from '@/components/key-points';
 import { AmbientRipples, Reveal, usePop } from '@/components/motion';
@@ -111,16 +112,20 @@ export default function CourseScreen() {
                   Key points from the {track?.curriculum ?? 'official'} syllabus. Free for everyone.
                 </AppText>
                 <KeyPointsList topics={topics} />
+                <ExamvaultCourseSection courseCode={course.code} part="keyPoints" />
                 <AskAiInline label="Study this course with SchoolVault AI" focus={{ kind: 'course', id: course.id }} />
               </>
             ) : (
-              <EmptyState
-                icon="syllabus"
-                title="Key points coming soon"
-                body="SchoolVault hasn't published key points for this course yet."
-                action="Open course on SchoolVault"
-                onAction={openOnSite}
-              />
+              <>
+                <EmptyState
+                  icon="syllabus"
+                  title="Key points coming soon"
+                  body="SchoolVault hasn't published key points for this course yet."
+                  action="Open course on SchoolVault"
+                  onAction={openOnSite}
+                />
+                <ExamvaultCourseSection courseCode={course.code} part="keyPoints" />
+              </>
             )
           ) : null}
 
@@ -152,6 +157,7 @@ export default function CourseScreen() {
                   onAction={openOnSite}
                 />
               )}
+              <ExamvaultCourseSection courseCode={course.code} part="questions" />
             </>
           ) : null}
 

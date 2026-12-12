@@ -160,6 +160,17 @@ A NotebookLM-style study hub (`src/app/notebook/`, `src/services/notebook/`), sa
 - **Documents** of any type: PDF, Word (DOCX), PowerPoint (PPTX), Excel (XLSX), OpenDocument, EPUB, RTF, plain text, Markdown, CSV, JSON, HTML, code and pictures (up to 60 MB). Their text is read on the phone. Scanned PDFs, which have no text to read, are read by Gemini (up to 14 MB).
 - **Website links**: the page is fetched and its readable text kept (headings, paragraphs, lists and tables, without menus, adverts and scripts). Pages that need scripts or turn apps away are read through the r.jina.ai reader service instead, which then sees the link, and the source says so. **Paste text** adds typed or copied notes.
 
+## Workspaces
+
+The profile side panel (tap your photo in the header) switches between four workspaces: **Applicant**, **Undergraduate**, **Postgraduate** and **Lecturer**. The school, campus social (feed, friends, private chat and rooms, including Suggestions), the Study Notebook and SchoolVault AI, the timetable and calendar, and the campus map are in all four. The rest follows the workspace (`src/services/roles.ts`, `src/hooks/use-workspace.ts`):
+
+- **Applicant** (Admission Hub, `src/app/admission/`): the UTME simulator, WAEC, NECO and Post-UTME practice (ALOC), the Direct Entry checker, IJMB, JUPEB, NCE and Pre-Degree packs (the Supabase `question_bank` plus AI syllabus drills) and the target school's admission portal.
+- **Undergraduate**: SchoolVault's courses and past questions, CBT practice, the CGPA calculator and the student portal. Course pages show departmental past questions, marking schemes and key points from the examvault.com.ng backend once `EXPO_PUBLIC_EXAMVAULT_API_URL` and a read-only `EXPO_PUBLIC_EXAMVAULT_API_KEY` are set (`src/services/examvaultApi.ts`, kept on the phone for offline use).
+- **Postgraduate** (Research Hub, `src/app/pg/`): the thesis studio (APA 7, Harvard or IEEE), the concept note and proposal builder, journal and galley proof checks, AI defence practice, a readiness checklist with PG entrance practice, and scholarships, fellowships and research internships.
+- **Lecturer** (Faculty Hub, `src/app/faculty/`): a TETFund NRF concept note builder, peer-review replies, promotion and APER points, NUC CCMAS course outlines and lecture notes, exam papers with marking schemes (PDF export, and sending questions to the undergraduate bank for approval), supervision, and a lecturer card on the campus profile.
+
+Each school has four portal links where known (`src/data/rolePortals.json`): admission, returning students, the postgraduate school and staff. The SQL for the Suggestions room, the question bank and lecturer cards is `supabase/migrations/20261213120000_roles_and_suggestions.sql` ([docs/social-setup.md](docs/social-setup.md)).
+
 ## Campus social
 
 Accounts, profiles, the inter-school feed, comments, rooms, links and notifications (`src/app/social/`, `src/app/user/[id].tsx`, `src/components/campus-feed.tsx` and `src/components/social.tsx`), on Supabase (`src/services/social/`, state in `src/store/social-store.tsx`).

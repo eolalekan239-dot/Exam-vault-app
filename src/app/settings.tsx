@@ -15,13 +15,14 @@ import { activeSchoolIdOf } from '@/hooks/use-active-school';
 import { deleteLogin, VAULT_AVAILABLE } from '@/services/vault';
 import { deleteAllRecordings } from '@/services/voice';
 import { useStore } from '@/store/app-store';
-import type { MotionPreference, Role } from '@/store/types';
+import type { MotionPreference } from '@/store/types';
 import { createStyles, LOW_END_DEVICE, useColors } from '@/theme';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 import { openPortal } from '@/utils/portal';
 import { whenSynced } from '@/utils/portalData';
-import { levelOptions, levelText } from '@/utils/profile';
+import { levelText } from '@/utils/profile';
+import { levelOptionsFor, switchWorkspacePatch, workspaceOf, WORKSPACE_INFO, WORKSPACES } from '@/services/roles';
 import { SUPPORT_EMAIL, Website } from '@/utils/website';
 import { color, space } from '@/theme/tokens';
 
@@ -39,7 +40,10 @@ export default function SettingsScreen() {
   const { profile } = data;
   const school = getInstitution(profile.schoolId);
   const track = getTrack(profile.track);
-  const levels = levelOptions(profile.track);
+  const workspace = workspaceOf(profile);
+  const levels = levelOptionsFor(workspace, profile.track);
+  // Applicants keep a target school whatever they're writing; students at a tertiary school, PG students and lecturers have one.
+  const hasSchool = track?.kind === 'tertiary' || (workspace !== null && workspace !== 'undergraduate');
 
   const patch = (p: Partial<typeof profile>) => dispatch({ type: 'profile', patch: p });
   const summary = [school?.acronym ?? track?.short, levelText(profile.level)].filter(Boolean).join(' · ');
@@ -61,7 +65,7 @@ export default function SettingsScreen() {
                 {summary || 'Add your school and level'}
               </AppText>
             </View>
-            <Badge label={profile.role === 'lecturer' ? 'Lecturer' : 'Student'} />
+            <Badge label={workspace ? WORKSPACE_INFO[workspace].label : profile.role === 'lecturer' ? 'Lecturer' : 'Student'} />
           </View>
         </Card>
       </Reveal>
@@ -77,13 +81,25 @@ export default function SettingsScreen() {
           maxLength={40}
           accessibilityLabel="Your name"
         />
-        <View style={styles.chips}>
-          {(['student', 'lecturer'] as Role[]).map((role) => (
-            <Chip key={role} label={role === 'student' ? 'Student' : 'Lecturer'} selected={profile.role === role} onPress={() => patch({ role })} />
+        <AppText variant="smallStrong" style={styles.label}>
+          Workspace
+        </AppText>
+        <View style={styles.chips} accessibilityRole="radiogroup">
+          {WORKSPACES.map((w) => (
+            <Chip
+              key={w}
+              label={WORKSPACE_INFO[w].label}
+              icon={WORKSPACE_INFO[w].icon}
+              selected={workspace === w}
+              onPress={() => patch(switchWorkspacePatch(profile, w))}
+            />
           ))}
         </View>
+        <AppText variant="small" style={styles.label}>
+          {workspace ? WORKSPACE_INFO[workspace].blurb : 'Pick the one that fits: Home and the second tab follow it. You can also switch from the shield at the top left.'}
+        </AppText>
         <AppText variant="smallStrong" style={styles.label}>
-          Studying for
+          {workspace === 'lecturer' ? 'Kind of school' : workspace === 'applicant' ? 'Preparing for' : 'Studying for'}
         </AppText>
         <View style={styles.chips}>
           {TRACKS.map((t) => (
@@ -91,7 +107,9 @@ export default function SettingsScreen() {
               key={t.slug}
               label={t.short}
               selected={profile.track === t.slug}
-              onPress={() => patch({ track: t.slug, level: undefined, schoolId: t.kind === 'tertiary' ? profile.schoolId : undefined })}
+              onPress={() =>
+                patch({ track: t.slug, level: undefined, schoolId: t.kind === 'tertiary' || workspace === 'applicant' ? profile.schoolId : undefined })
+              }
             />
           ))}
         </View>
@@ -107,10 +125,10 @@ export default function SettingsScreen() {
             </View>
           </>
         ) : null}
-        {track?.kind === 'tertiary' ? (
+        {hasSchool ? (
           <ListRow
             icon="school"
-            title={school ? school.name : 'Choose your school'}
+            title={school ? school.name : workspace === 'applicant' ? 'Choose your target school' : 'Choose your school'}
             subtitle={school ? `${school.acronym} · ${placeOf(school)} · change it in School Hub` : 'Search every Nigerian school in School Hub'}
             onPress={() => router.navigate('/school-hub')}
           />

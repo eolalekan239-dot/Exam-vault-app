@@ -509,6 +509,56 @@ export async function fetchAloc(options: { key: string; subject: string; exam: A
   return { questions, creditsRemaining };
 }
 
+/**
+ * SchoolVault's own ALOC key, set when the app is built (EXPO_PUBLIC_ALOC_TOKEN), so applicants can
+ * practise without a key of their own. ALOC keys are made for apps to call ALOC directly, so this
+ * one ships inside the app like the Supabase publishable key: use a key whose credits you can
+ * afford to share, never an account password. A student's own key, when they save one, is used first.
+ */
+export function appAlocKey(): string | null {
+  const value = process.env.EXPO_PUBLIC_ALOC_TOKEN?.trim();
+  return value && value.length >= 8 ? value : null;
+}
+
+/** The key to ask ALOC with: the student's own, else SchoolVault's, else none. */
+export async function alocKeyToUse(): Promise<{ key: string; own: boolean } | null> {
+  const own = await getAlocKey();
+  if (own) return { key: own, own: true };
+  const shared = appAlocKey();
+  return shared ? { key: shared, own: false } : null;
+}
+
+export const ALOC_EXAM_LABEL: Record<AlocExam, string> = { jamb: 'JAMB (UTME)', waec: 'WAEC', neco: 'NECO', post_utme: 'Post-UTME' };
+
+/**
+ * Downloads a pack of ALOC questions and saves its questions on the phone. The caller adds the
+ * returned pack to the store (dispatch savePack). Null `pack` means nothing came: see `error`.
+ */
+export async function downloadAlocPack(options: {
+  subject: string;
+  exam: AlocExam;
+  year?: number;
+  count: number;
+}): Promise<{ pack: PackMeta | null; questions: number; error?: string; creditsRemaining?: number; noKey?: boolean }> {
+  const access = await alocKeyToUse();
+  if (!access) return { pack: null, questions: 0, noKey: true, error: 'Add an ALOC key to download past questions.' };
+  const result = await fetchAloc({ key: access.key, ...options });
+  if (!result.questions.length) {
+    return { pack: null, questions: 0, creditsRemaining: result.creditsRemaining, error: result.error ?? 'ALOC sent no questions for that choice. Try another year or exam.' };
+  }
+  const title = `${subjectName(options.subject)} · ${ALOC_EXAM_LABEL[options.exam]}${options.year ? ` ${options.year}` : ''}`;
+  const pack = makePackMeta(
+    `aloc-${options.subject}-${options.exam}-${options.year || 'mixed'}-${Date.now().toString(36)}`,
+    title,
+    result.questions,
+    'aloc',
+    'aloc.com.ng',
+    options.exam,
+  );
+  await saveQuestions(pack.id, result.questions);
+  return { pack, questions: result.questions.length, creditsRemaining: result.creditsRemaining, error: result.error };
+}
+
 const ALOC_KEY = 'aloc-api-key';
 /** The web has no secure storage: there the key is kept only until the page closes. */
 let webAlocKey: string | null = null;

@@ -15,6 +15,7 @@ import { noteTitle } from '@/utils/notes';
 import { levelText } from '@/utils/profile';
 import { itemText, kindInfo } from '@/utils/storefront';
 import { voiceClock } from '@/utils/time';
+import { workspaceLine, workspaceOf } from '@/services/roles';
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E'];
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -103,6 +104,7 @@ export function contextMessage(data: AppData, now: Date, screen: string) {
   if (profile.level) who.push(levelText(profile.level));
   if (profile.department) who.push(clip(profile.department, 80));
   lines.push(`- User: ${who.join(', ')}`);
+  lines.push(`- Workspace: ${workspaceLine(workspaceOf(profile))}`);
   const own = schoolLine(profile.schoolId);
   lines.push(`- Their school: ${own ?? 'not chosen yet'}`);
   const active = data.activeSchoolId && data.activeSchoolId !== profile.schoolId ? schoolLine(data.activeSchoolId) : undefined;
@@ -138,6 +140,8 @@ export function packSource(pack: PackMeta | undefined) {
     case 'url':
     case 'file':
       return 'a pack the student imported from a file or link';
+    case 'bank':
+      return "SchoolVault's shared question bank (questions checked by its team before they appear)";
     default:
       return 'a question pack';
   }

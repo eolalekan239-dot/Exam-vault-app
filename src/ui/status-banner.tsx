@@ -52,11 +52,11 @@ export function StatusBanner({
     <>
       {icon ? <Icon name={icon} size={18} color={c.fg} /> : null}
       <View style={styles.text}>
-        <AppText variant="label" color={c.fg} style={styles.center} numberOfLines={1}>
+        <AppText variant="label" color={c.fg} style={styles.center} numberOfLines={3}>
           {label}
         </AppText>
         {detail ? (
-          <AppText variant="caption" color={c.fg} style={[styles.center, styles.detail]} numberOfLines={2}>
+          <AppText variant="caption" color={c.fg} style={[styles.center, styles.detail]} numberOfLines={3}>
             {detail}
           </AppText>
         ) : null}

@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { Appearance, Platform, StyleSheet, View } from 'react-native';
 import Animated, { FadeOut, useReducedMotion } from 'react-native-reanimated';
 
+import { ProfilePanelHost } from '@/components/profile-panel';
 import { BackgroundServices } from '@/components/background-services';
 import { LiveLocationBanner, LiveLocationRunner, LiveScreenInsets } from '@/components/share/live-banner';
 import { ShareOutboxRunner } from '@/components/share/outbox-runner';
@@ -85,6 +86,7 @@ function ThemedApp() {
                 <RootStack />
               </View>
             </View>
+            <ProfilePanelHost />
           </ShareSheetProvider>
           <BackgroundServices />
           <ShareOutboxRunner />

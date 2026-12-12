@@ -1,0 +1,168 @@
+{
+ "checked": "2026-12",
+ "note": "Official role portals, checked by loading each address. The returning-student portal comes from loginUrl in nigerianInstitutions.json.",
+ "schools": {
+  "abdulkadir-kure-university-minna": {
+   "staff_portal_url": "https://staff.akum.edu.ng/login"
+  },
+  "abu": {
+   "applicant_portal_url": "https://portal.abu.edu.ng/forms",
+   "staff_portal_url": "https://portal.abu.edu.ng/staff"
+  },
+  "admiralty-university-ibusa": {
+   "postgrad_portal_url": "https://spgs.adun.edu.ng"
+  },
+  "air-force-institute-of-technology-kaduna": {
+   "applicant_portal_url": "https://apply.afit.edu.ng",
+   "postgrad_portal_url": "https://spgs.afit.edu.ng"
+  },
+  "akwa-ibom-state-university-ikot-akpaden": {
+   "postgrad_portal_url": "https://spgs.aksu.edu.ng"
+  },
+  "alex-ekwueme-federal-university-ndufu-alike": {
+   "applicant_portal_url": "https://apply.funai.edu.ng"
+  },
+  "babcock-university-ilishan-remo": {
+   "postgrad_portal_url": "https://babcock.edu.ng/postgraduate"
+  },
+  "bamidele-olumilua-university-of-education-science-and-technology": {
+   "postgrad_portal_url": "https://pgportal.bouesti.edu.ng"
+  },
+  "chukwuemeka-odumegwu-ojukwu-university-uli": {
+   "applicant_portal_url": "https://apply.coou.edu.ng",
+   "staff_portal_url": "https://staffportal.coou.edu.ng"
+  },
+  "dennis-osadebay-university-asaba": {
+   "staff_portal_url": "https://staff.dou.edu.ng"
+  },
+  "federal-university-dutse": {
+   "applicant_portal_url": "https://putme.fud.edu.ng",
+   "postgrad_portal_url": "https://pg.fud.edu.ng",
+   "staff_portal_url": "https://staff.fud.edu.ng"
+  },
+  "federal-university-dutsin-ma": {
+   "postgrad_portal_url": "https://pgs.fudutsinma.edu.ng"
+  },
+  "federal-university-gusau": {
+   "postgrad_portal_url": "https://pgs.fugusau.edu.ng"
+  },
+  "federal-university-of-applied-sciences-kachia": {
+   "applicant_portal_url": "https://apply.fuask.edu.ng"
+  },
+  "federal-university-of-health-sciences-otukpo": {
+   "applicant_portal_url": "https://apply.fuhso.edu.ng"
+  },
+  "federal-university-of-petroleum-resources-effurun": {
+   "postgrad_portal_url": "https://soap.fupre.edu.ng/pg/"
+  },
+  "federal-university-of-science-and-technology-epe": {
+   "applicant_portal_url": "https://admissions.fustech.edu.ng"
+  },
+  "federal-university-of-technology-owerri": {
+   "staff_portal_url": "https://staff.futo.edu.ng"
+  },
+  "federal-university-otuoke": {
+   "postgrad_portal_url": "https://spgs.fuotuoke.edu.ng"
+  },
+  "federal-university-oye-ekiti": {
+   "applicant_portal_url": "https://putme.fuoye.edu.ng",
+   "postgrad_portal_url": "https://spgs.fuoye.edu.ng/application-portal",
+   "staff_portal_url": "https://staff.fuoye.edu.ng"
+  },
+  "futa": {
+   "postgrad_portal_url": "https://pgportal.futa.edu.ng"
+  },
+  "gombe-state-university-gombe": {
+   "applicant_portal_url": "https://apply.gsu.edu.ng"
+  },
+  "kaduna-state-university-kaduna": {
+   "staff_portal_url": "https://staff.kasu.edu.ng"
+  },
+  "lasu": {
+   "postgrad_portal_url": "https://studentservices.lasu.edu.ng/pg_application/newstudents/"
+  },
+  "lautech": {
+   "applicant_portal_url": "https://apply.lautech.edu.ng/en/logon",
+   "postgrad_portal_url": "https://pgschool.lautech.edu.ng/application"
+  },
+  "nasarawa-state-university-keffi": {
+   "postgrad_portal_url": "https://spgs.nsuk.edu.ng"
+  },
+  "nigerian-army-university-biu": {
+   "postgrad_portal_url": "https://spgs.naub.edu.ng"
+  },
+  "nigerian-defence-academy-kaduna": {
+   "postgrad_portal_url": "https://spgs.nda.edu.ng"
+  },
+  "oau": {
+   "applicant_portal_url": "https://admissions.oauife.edu.ng",
+   "postgrad_portal_url": "https://pgapply.oauife.edu.ng"
+  },
+  "olabisi-onabanjo-university-ago-iwoye": {
+   "applicant_portal_url": "https://putme.oouagoiwoye.edu.ng",
+   "postgrad_portal_url": "https://pgs.oouagoiwoye.edu.ng/portal/application",
+   "staff_portal_url": "https://staff.oouagoiwoye.edu.ng"
+  },
+  "osun-state-university-osogbo": {
+   "applicant_portal_url": "https://admissions.uniosun.edu.ng"
+  },
+  "rivers-state-university-port-harcourt": {
+   "applicant_portal_url": "https://apply.rsu.edu.ng"
+  },
+  "sule-lamido-university-kafin-hausa": {
+   "postgrad_portal_url": "https://spgs.slu.edu.ng"
+  },
+  "taraba-state-university-jalingo": {
+   "applicant_portal_url": "https://apply.tsuniversity.edu.ng",
+   "staff_portal_url": "https://staff.tsuniversity.edu.ng"
+  },
+  "ui": {
+   "applicant_portal_url": "https://admissions.ui.edu.ng",
+   "postgrad_portal_url": "https://pgcollege.ui.edu.ng"
+  },
+  "unical": {
+   "staff_portal_url": "https://staffportal.unical.edu.ng"
+  },
+  "unilag": {
+   "postgrad_portal_url": "https://spgs.unilag.edu.ng",
+   "staff_portal_url": "https://staff.unilag.edu.ng"
+  },
+  "unilorin": {
+   "applicant_portal_url": "https://admissions.unilorin.edu.ng",
+   "postgrad_portal_url": "https://uilpgportal.unilorin.edu.ng"
+  },
+  "university-of-abuja-gwagwalada": {
+   "postgrad_portal_url": "https://portal.uniabuja.edu.ng"
+  },
+  "university-of-aeronautics-and-aerospace-engineering-ezza": {
+   "applicant_portal_url": "https://apply.uaae.edu.ng/apply"
+  },
+  "university-of-cross-river-state": {
+   "applicant_portal_url": "https://admissions.unicross.edu.ng"
+  },
+  "university-of-delta-agbor": {
+   "applicant_portal_url": "https://admissions.unidel.edu.ng",
+   "postgrad_portal_url": "https://pgschool.unidel.edu.ng"
+  },
+  "university-of-ilesa": {
+   "applicant_portal_url": "https://admissions.unilesa.edu.ng"
+  },
+  "university-of-uyo": {
+   "applicant_portal_url": "https://admissions.uniuyo.edu.ng"
+  },
+  "unizik": {
+   "applicant_portal_url": "https://apply.unizik.edu.ng",
+   "postgrad_portal_url": "https://spgs.unizik.edu.ng",
+   "staff_portal_url": "https://staffportal.unizik.edu.ng"
+  },
+  "unn": {
+   "postgrad_portal_url": "https://spgs.unn.edu.ng"
+  },
+  "yobe-state-university-damaturu": {
+   "postgrad_portal_url": "https://ysu.edu.ng/pgschool/web/"
+  },
+  "yusuf-maitama-sule-university-kano": {
+   "postgrad_portal_url": "https://pg.nwu.edu.ng"
+  }
+ }
+}

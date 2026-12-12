@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -58,6 +58,27 @@ function markClosing() {
   };
 }
 
+/**
+ * When a Modal sheet or panel is on screen: it mounts a frame after it's asked to open, and not
+ * while another is closing; it stays mounted while it slides away, until `unmount` is called.
+ */
+export function useModalMount(visible: boolean) {
+  const othersClosing = useSyncExternalStore(onClosingChange, closingCount, closingCount) > 0;
+  const [mounted, setMounted] = useState(false);
+  // Opens a frame later, once a sheet closing at the same moment has said so, and not while one is.
+  useEffect(() => {
+    if (!visible || mounted || othersClosing) return;
+    const frame = requestAnimationFrame(() => {
+      if (closingCount() === 0) setMounted(true);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [visible, mounted, othersClosing]);
+  const closing = mounted && !visible;
+  useEffect(() => (closing ? markClosing() : undefined), [closing]);
+  const unmount = useCallback(() => setMounted(false), []);
+  return { mounted, unmount };
+}
+
 /** Fraction of the window (≤ 1) or points (> 1). */
 export type SnapPoint = number;
 
@@ -96,18 +117,7 @@ export function BottomSheet({
   headerRight?: ReactNode;
   showClose?: boolean;
 }) {
-  const othersClosing = useSyncExternalStore(onClosingChange, closingCount, closingCount) > 0;
-  const [mounted, setMounted] = useState(false);
-  // Opens a frame later, once a sheet closing at the same moment has said so, and not while one is.
-  useEffect(() => {
-    if (!visible || mounted || othersClosing) return;
-    const frame = requestAnimationFrame(() => {
-      if (closingCount() === 0) setMounted(true);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [visible, mounted, othersClosing]);
-  const closing = mounted && !visible;
-  useEffect(() => (closing ? markClosing() : undefined), [closing]);
+  const { mounted, unmount } = useModalMount(visible);
   if (!mounted) return null;
   return (
     <Modal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
@@ -115,7 +125,7 @@ export function BottomSheet({
         <SheetBody
           visible={visible}
           onClose={onClose}
-          onHidden={() => setMounted(false)}
+          onHidden={unmount}
           title={title}
           subtitle={subtitle}
           footer={footer}

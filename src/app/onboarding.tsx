@@ -15,14 +15,14 @@ import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { STATS, TRACKS } from '@/data/catalog';
 import { categoryForTrack, getInstitution, placeAfterName, placeOf } from '@/data/institutions';
 import { useStore } from '@/store/app-store';
-import type { Profile, Role } from '@/store/types';
+import type { Profile } from '@/store/types';
 import { createStyles, useColors, useMotion } from '@/theme';
 import { alpha, color, moduleAccent, space } from '@/theme/tokens';
 import { StatusPill } from '@/ui/badges';
 import { Button } from '@/ui/button';
 import { GlowMark } from '@/ui/glow-mark';
 import { haptic } from '@/utils/haptics';
-import { levelOptions } from '@/utils/profile';
+import { levelOptionsFor, switchWorkspacePatch, WORKSPACE_INFO, WORKSPACES } from '@/services/roles';
 import { searchSchools } from '@/utils/schoolSearch';
 
 type Step = 'welcome' | 'you' | 'track' | 'school';
@@ -38,7 +38,9 @@ export default function OnboardingScreen() {
 
   const track = TRACKS.find((t) => t.slug === draft.track);
   const tertiary = track?.kind === 'tertiary';
-  const steps: Step[] = tertiary ? ['welcome', 'you', 'track', 'school'] : ['welcome', 'you', 'track'];
+  // Applicants pick a target school whatever they're writing; postgraduates and lecturers always have a school.
+  const withSchool = tertiary || (!!draft.workspace && draft.workspace !== 'undergraduate');
+  const steps: Step[] = withSchool ? ['welcome', 'you', 'track', 'school'] : ['welcome', 'you', 'track'];
   const index = steps.indexOf(step);
 
   const patch = (p: Partial<Profile>) => setDraft((d) => ({ ...d, ...p }));
@@ -82,7 +84,7 @@ export default function OnboardingScreen() {
         <Animated.View key={step} entering={entering} exiting={exiting} style={styles.flex}>
           {step === 'welcome' ? <Welcome onStart={next} /> : null}
           {step === 'you' ? <AboutYou draft={draft} onChange={patch} onNext={next} /> : null}
-          {step === 'track' ? <TrackStep draft={draft} onChange={patch} onNext={next} last={!tertiary} /> : null}
+          {step === 'track' ? <TrackStep draft={draft} onChange={patch} onNext={next} last={!withSchool} /> : null}
           {step === 'school' ? <SchoolStep draft={draft} onChange={patch} onNext={next} /> : null}
         </Animated.View>
       </View>
@@ -147,20 +149,29 @@ function StepShell({ title, body, children, footer }: { title: string; body: str
 
 function AboutYou({ draft, onChange, onNext }: { draft: Profile; onChange: (p: Partial<Profile>) => void; onNext: () => void }) {
   const styles = useStyles();
-  const roles: { role: Role; label: string; icon: 'person' | 'people' }[] = [
-    { role: 'student', label: 'Student', icon: 'people' },
-    { role: 'lecturer', label: 'Lecturer', icon: 'person' },
-  ];
   return (
     <StepShell
       title="About you"
-      body="SchoolVault shapes Home and the Feed around you. You can change this later."
+      body="Pick how you'll use School Vault: Home and your second tab follow it. Switch any time from the shield at the top left."
       footer={<PrimaryButton label="Continue" icon="arrowRight" onPress={onNext} />}>
-      <Reveal index={1} style={styles.row}>
-        {roles.map((r) => (
-          <Tile key={r.role} icon={r.icon} label={r.label} selected={draft.role === r.role} onPress={() => onChange({ role: r.role })} />
+      <Reveal index={1} style={styles.roleGrid}>
+        {WORKSPACES.map((w) => (
+          <View key={w} style={styles.roleCell}>
+            <Tile
+              icon={WORKSPACE_INFO[w].icon}
+              accent={WORKSPACE_INFO[w].accent}
+              label={WORKSPACE_INFO[w].label}
+              selected={draft.workspace === w}
+              onPress={() => onChange(switchWorkspacePatch(draft, w))}
+            />
+          </View>
         ))}
       </Reveal>
+      {draft.workspace ? (
+        <AppText variant="small" style={styles.roleBlurb}>
+          {WORKSPACE_INFO[draft.workspace].who}. {WORKSPACE_INFO[draft.workspace].blurb}
+        </AppText>
+      ) : null}
       <Reveal index={2} style={styles.group}>
         <AppText variant="smallStrong">Your name</AppText>
         <TextField
@@ -195,7 +206,7 @@ function TrackStep({
   const colors = useColors();
   return (
     <StepShell
-      title={draft.role === 'lecturer' ? 'Where do you teach?' : 'What are you studying for?'}
+      title={draft.role === 'lecturer' ? 'Where do you teach?' : draft.workspace === 'applicant' ? 'What are you preparing for?' : 'What are you studying for?'}
       body="Pick the one that fits. Past questions and practice follow it."
       footer={<PrimaryButton label={last ? 'Finish' : 'Continue'} icon={last ? 'check' : 'arrowRight'} onPress={onNext} disabled={!draft.track} />}>
       {TRACKS.map((t, i) => {
@@ -206,7 +217,11 @@ function TrackStep({
               highlight
               onPress={() => {
                 haptic.select();
-                onChange({ track: t.slug, level: undefined, schoolId: t.kind === 'tertiary' ? draft.schoolId : undefined });
+                onChange({
+                  track: t.slug,
+                  level: undefined,
+                  schoolId: t.kind === 'tertiary' || (draft.workspace && draft.workspace !== 'undergraduate') ? draft.schoolId : undefined,
+                });
               }}
               accessibilityLabel={t.name}
               accessibilityState={{ selected }}
@@ -243,12 +258,18 @@ function SchoolStep({ draft, onChange, onNext }: { draft: Profile; onChange: (p:
   const shown = found.slice(0, SCHOOL_LIMIT);
   // The chosen school stays at the top, even when the search no longer matches it.
   const schools = chosen && !shown.includes(chosen) ? [chosen, ...shown] : shown;
-  const levels = levelOptions(draft.track);
+  const levels = levelOptionsFor(draft.workspace ?? null, draft.track);
 
   return (
     <StepShell
-      title="Your school"
-      body="School Hub opens your portal, course registration, results and news inside the app."
+      title={draft.workspace === 'applicant' ? 'Your target school' : draft.workspace === 'lecturer' ? 'Where you teach' : 'Your school'}
+      body={
+        draft.workspace === 'applicant'
+          ? 'The Admission Hub opens its admission portal, Post-UTME practice and news inside the app. You can skip this.'
+          : draft.workspace === 'lecturer'
+            ? 'The Faculty Hub opens its staff portal, and the campus map and news follow it.'
+            : 'School Hub opens your portal, course registration, results and news inside the app.'
+      }
       footer={<PrimaryButton label="Finish" icon="check" onPress={onNext} />}>
       {levels.length ? (
         <Reveal index={1} style={styles.group}>
@@ -358,6 +379,9 @@ const useStyles = createStyles((c) => ({
   stepHead: { gap: Spacing.xs, marginBottom: Spacing.sm },
   footer: { paddingHorizontal: space.gutter, paddingTop: Spacing.sm, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
   row: { flexDirection: 'row', gap: Spacing.md },
+  roleGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md },
+  roleCell: { flexBasis: '46%', flexGrow: 1, flexDirection: 'row' },
+  roleBlurb: { marginTop: -Spacing.xs },
   group: { gap: Spacing.sm, marginTop: Spacing.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   list: { gap: Spacing.md },

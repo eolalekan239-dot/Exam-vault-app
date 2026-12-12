@@ -1,6 +1,6 @@
 /**
  * School pieces shared by the School Hub, the school sheet and Home: a directory row,
- * and the row of one-tap actions (Login, Course reg, Results, News, Website).
+ * and the row of one-tap actions (the workspace's portals, or Login, Course reg, Results, News, Website).
  */
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -13,7 +13,7 @@ import { Radius, Spacing } from '@/constants/theme';
 import { placeOf, type Institution, type InstitutionCategory } from '@/data/institutions';
 import { createStyles, useColors } from '@/theme';
 import { haptic } from '@/utils/haptics';
-import { ACTION_INFO, openSchoolAction, PORTAL_ACTIONS, savedLinkKey, type SavedLinks } from '@/utils/portalResolver';
+import { ACTION_INFO, openSchoolAction, savedLinkKey, STUDENT_PAGES, type PortalAction, type SavedLinks } from '@/utils/portalResolver';
 import { accents, alpha, space, tint, type AccentName, type as t } from '@/theme/tokens';
 
 export const CATEGORY_ICON: Record<InstitutionCategory, IconName> = {
@@ -70,15 +70,26 @@ export const SchoolRow = memo(function SchoolRow({
 });
 
 /**
- * The school's five actions as round buttons in one row. Each opens the in-app browser
- * on that page; an accent dot marks an action with a page the student saved.
+ * The school's actions as round buttons in one row (the workspace's portals, or a returning
+ * student's five pages). Each opens the in-app browser on that page; an accent dot marks an
+ * action with a page the student saved.
  */
-export function SchoolQuickActions({ school, saved, accent }: { school: Institution; saved: SavedLinks; accent?: AccentName }) {
+export function SchoolQuickActions({
+  school,
+  saved,
+  accent,
+  actions = STUDENT_PAGES,
+}: {
+  school: Institution;
+  saved: SavedLinks;
+  accent?: AccentName;
+  actions?: PortalAction[];
+}) {
   const colors = useColors();
   const styles = useStyles();
   return (
     <View style={styles.quickRow}>
-      {PORTAL_ACTIONS.map((action) => {
+      {actions.map((action) => {
         const info = ACTION_INFO[action];
         const hasSaved = !!saved[savedLinkKey(school.id, action)];
         return (

@@ -1,4 +1,4 @@
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ScrollView, useWindowDimensions, View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -11,6 +11,9 @@ import { openArticle } from '@/components/news';
 import { Reveal } from '@/components/motion';
 import { QuestionOfTheDay } from '@/components/question-of-day';
 import { SchoolQuickActions } from '@/components/school';
+import { HubHero, ShortcutRows } from '@/components/workspace/hub';
+import { useWorkspace } from '@/hooks/use-workspace';
+import { canUse, portalPagesFor, schoolWord, WORKSPACE_INFO } from '@/services/roles';
 import { AppHeader, Screen } from '@/components/screen';
 import { AppText } from '@/components/text';
 import { ListRow, SectionHeader, Tile } from '@/components/ui';
@@ -21,13 +24,14 @@ import { useNow } from '@/hooks/use-now';
 import { useReadingTimer } from '@/hooks/use-reading-timer';
 import { readNewsCache, type NewsItem } from '@/services/newsSync';
 import { useStore } from '@/store/app-store';
+import type { Workspace } from '@/store/types';
 import { createStyles, useMotion } from '@/theme';
 import { enterAnimation, fadeIn } from '@/theme/motion';
 import { accents, categoryAccent, color, moduleAccent, radius, size, space, type AccentName } from '@/theme/tokens';
 import { Button } from '@/ui/button';
 import { Card, PromoCard } from '@/ui/card';
 import { Chip } from '@/ui/chip';
-import { Emblem, Monogram } from '@/ui/emblems';
+import { Emblem, Monogram, type EmblemName } from '@/ui/emblems';
 import { GlowMark } from '@/ui/glow-mark';
 import { PressableScale } from '@/ui/pressable-scale';
 import { SegmentedPills } from '@/ui/segmented-pills';
@@ -45,14 +49,18 @@ export default function HomeScreen() {
   const styles = useStyles();
   const level = useMotion();
   const { data } = useStore();
-  const [segment, setSegment] = useState<'home' | 'questions'>('home');
+  const { workspace, can } = useWorkspace();
+  const [picked, setSegment] = useState<'home' | 'questions'>('home');
+  // The Questions segment (SchoolVault's course questions) is the Undergraduate workspace's.
+  const questions = can('courses');
+  const segment = questions ? picked : 'home';
   const firstName = data.profile.name.trim().split(/\s+/)[0];
   const school = getInstitution(data.profile.schoolId);
   const track = getTrack(data.profile.track);
   const incomplete = !data.profile.schoolId || !data.profile.track;
 
   const stage = data.profile.level ? levelText(data.profile.level) : track?.short;
-  const subtitle = [school?.acronym, data.profile.department, stage].filter(Boolean).join(' · ') || "Let's get you exam-ready.";
+  const subtitle = [school?.acronym, data.profile.department, stage].filter(Boolean).join(' · ') || WELCOME_LINE[workspace ?? 'undergraduate'];
 
   return (
     <Screen tab header={<AppHeader unread={incomplete} />}>
@@ -67,16 +75,18 @@ export default function HomeScreen() {
           </AppText>
         </View>
       </Reveal>
-      <SegmentedPills
-        options={[
-          { value: 'home', label: 'Home' },
-          { value: 'questions', label: 'Questions' },
-        ]}
-        value={segment}
-        onChange={setSegment}
-        stretch
-        accessibilityLabel="Show"
-      />
+      {questions ? (
+        <SegmentedPills
+          options={[
+            { value: 'home', label: 'Home' },
+            { value: 'questions', label: 'Questions' },
+          ]}
+          value={segment}
+          onChange={setSegment}
+          stretch
+          accessibilityLabel="Show"
+        />
+      ) : null}
       {segment === 'home' ? (
         <Animated.View key="home" entering={fadeIn(level)} style={styles.section}>
           <Overview />
@@ -90,9 +100,35 @@ export default function HomeScreen() {
   );
 }
 
+/** The welcome line when the profile has no school or level yet. */
+const WELCOME_LINE: Record<Workspace, string> = {
+  applicant: "Let's get you admitted.",
+  undergraduate: "Let's get you exam-ready.",
+  postgraduate: 'Your research, one step at a time.',
+  lecturer: 'Your teaching and research tools in one place.',
+};
+
+/** What the timetable prompt says in each workspace. */
+const TIMETABLE_LINE: Record<Workspace, string> = {
+  applicant: 'Plan your UTME and Post-UTME reading, with reminders before each session.',
+  undergraduate: 'See your next lecture here and never miss a venue change.',
+  postgraduate: 'Your classes, seminars and supervisor meetings, with reminders.',
+  lecturer: 'Your lectures, office hours and venues, with reminders.',
+};
+
+/** What the School Hub prompt says when no school is picked yet. */
+const SCHOOL_LINE: Record<Workspace, string> = {
+  applicant: 'Find your target school, then open its admission portal, Post-UTME forms and news in one tap.',
+  undergraduate: 'Find your school, then open its login, course registration, results and news in one tap.',
+  postgraduate: 'Find your school, then open its postgraduate school portal, results and news in one tap.',
+  lecturer: 'Find where you teach, then open its staff portal and news in one tap.',
+};
+
 function Overview() {
   const styles = useStyles();
   const { data } = useStore();
+  const { workspace, can } = useWorkspace();
+  const courses = can('courses');
   const recent = data.recentCourses.map((id) => getCourse(id)).filter((c): c is Course => !!c);
   const continueList = recent.length ? recent : suggestedCourses(data.profile.track, 8);
   const upcoming = nextClass(data.timetable);
@@ -102,7 +138,7 @@ function Overview() {
   return (
     <>
       <Reveal index={1}>
-        <AskBox />
+        <AskBox workspace={workspace} />
       </Reveal>
 
       <ReadingBanner />
@@ -111,53 +147,67 @@ function Overview() {
         <SectionHeader title="For you" />
       </Reveal>
       <Reveal index={3}>
-        <ForYou school={school} />
+        <ForYou school={school} workspace={workspace} />
       </Reveal>
 
-      <Reveal index={4}>
-        <Card
-          variant="hero"
-          onPress={() => router.navigate('/questions')}
-          accessibilityLabel={`Past questions: ${STATS.courses} courses`}
-          style={styles.hero}>
-          <View style={styles.heroTop}>
-            <View style={styles.heroText}>
-              <AppText variant="eyebrow" color={accents[moduleAccent.exams].fg}>
-                Past questions
-              </AppText>
-              <AppText variant="title">
-                <AppText variant="title" tabular>
-                  {STATS.courses}
-                </AppText>{' '}
-                courses, universities to WAEC
-              </AppText>
-              <AppText variant="small" color={color.textMuted}>
-                Marking schemes included
-              </AppText>
+      {courses ? (
+        <Reveal index={4}>
+          <Card
+            variant="hero"
+            onPress={() => router.navigate('/questions')}
+            accessibilityLabel={`Past questions: ${STATS.courses} courses`}
+            style={styles.hero}>
+            <View style={styles.heroTop}>
+              <View style={styles.heroText}>
+                <AppText variant="eyebrow" color={accents[moduleAccent.exams].fg}>
+                  Past questions
+                </AppText>
+                <AppText variant="title">
+                  <AppText variant="title" tabular>
+                    {STATS.courses}
+                  </AppText>{' '}
+                  courses, universities to WAEC
+                </AppText>
+                <AppText variant="small" color={color.textMuted}>
+                  Marking schemes included
+                </AppText>
+              </View>
+              <Emblem name="papers" accent={moduleAccent.exams} size={76} float />
             </View>
-            <Emblem name="papers" accent={moduleAccent.exams} size={76} float />
+            <View style={styles.heroCta}>
+              <AppText variant="label" color={color.bg}>
+                Browse papers
+              </AppText>
+              <Icon name="arrowRight" size={16} color={color.bg} />
+            </View>
+          </Card>
+        </Reveal>
+      ) : workspace ? (
+        <HubHero workspace={workspace}>
+          <View style={styles.hubActions}>
+            <Button label={`Open ${WORKSPACE_INFO[workspace].hub}`} icon="arrowRight" compact onPress={() => router.navigate('/questions')} />
           </View>
-          <View style={styles.heroCta}>
-            <AppText variant="label" color={color.bg}>
-              Browse papers
-            </AppText>
-            <Icon name="arrowRight" size={16} color={color.bg} />
-          </View>
-        </Card>
-      </Reveal>
+        </HubHero>
+      ) : null}
 
-      <Reveal index={5}>
-        <SectionHeader title={recent.length ? 'Continue studying' : 'Start with these'} action="See all" onAction={() => router.navigate('/questions')} />
-      </Reveal>
-      <Reveal index={6}>
-        <CourseCarousel courses={continueList} />
-      </Reveal>
+      {courses ? (
+        <>
+          <Reveal index={5}>
+            <SectionHeader title={recent.length ? 'Continue studying' : 'Start with these'} action="See all" onAction={() => router.navigate('/questions')} />
+          </Reveal>
+          <Reveal index={6}>
+            <CourseCarousel courses={continueList} />
+          </Reveal>
+        </>
+      ) : workspace ? (
+        <ShortcutRows workspace={workspace} school={school} title="Jump back in" />
+      ) : null}
 
       <Reveal index={7}>
         <SectionHeader title="Study tools" />
       </Reveal>
       <Reveal index={7}>
-        <ToolGrid school={school} />
+        <ToolGrid school={school} workspace={workspace} />
       </Reveal>
 
       <ComingUp />
@@ -190,26 +240,28 @@ function Overview() {
             icon="calendar"
             accent={moduleAccent.timetable}
             title="Add your timetable"
-            subtitle="See your next lecture here and never miss a venue change."
+            subtitle={TIMETABLE_LINE[workspace ?? 'undergraduate']}
             onPress={() => router.push('/timetable')}
           />
         )}
       </Reveal>
 
       <Reveal index={8} style={styles.list}>
-        <ListRow
-          icon="free"
-          accent="green"
-          title="Free courses"
-          subtitle={`${STATS.free} courses are free in full, so you can judge the quality first.`}
-          onPress={() => router.navigate({ pathname: '/questions', params: { free: '1' } })}
-        />
+        {courses ? (
+          <ListRow
+            icon="free"
+            accent="green"
+            title="Free courses"
+            subtitle={`${STATS.free} courses are free in full, so you can judge the quality first.`}
+            onPress={() => router.navigate({ pathname: '/questions', params: { free: '1' } })}
+          />
+        ) : null}
         {!school ? (
           <ListRow
             icon="school"
             accent={moduleAccent.portal}
-            title="My school portal"
-            subtitle="Find your school, then open its login, course registration, results and news in one tap."
+            title={workspace === 'applicant' ? 'My target school' : 'My school portal'}
+            subtitle={SCHOOL_LINE[workspace ?? 'undergraduate']}
             onPress={() => router.navigate('/school-hub')}
           />
         ) : null}
@@ -218,15 +270,44 @@ function Overview() {
   );
 }
 
-const ASK_SHORTCUTS: { label: string; icon: IconName; prompt: string }[] = [
-  { label: 'Explain a topic', icon: 'lightbulb', prompt: 'Explain a topic from one of my courses step by step. Ask me which one first.' },
-  { label: 'Quiz me', icon: 'quiz', prompt: 'Quiz me with 5 exam-style questions on one of my courses, one at a time.' },
-  { label: 'Plan my week', icon: 'calendar', prompt: 'Plan my study week around my timetable and what is coming up on my calendar.' },
-];
+type Ask = { label: string; icon: IconName; prompt: string };
+
+/** Three one-tap asks for each workspace; the undergraduate ones also show before a workspace is picked. */
+const ASK_SHORTCUTS: Record<Workspace, Ask[]> = {
+  applicant: [
+    { label: 'Explain a topic', icon: 'lightbulb', prompt: 'Explain a topic from one of my UTME subjects step by step, at JAMB level. Ask me which subject and topic first.' },
+    { label: 'Quiz me', icon: 'quiz', prompt: 'Quiz me with 5 UTME-style questions, one at a time. Ask me which subject first.' },
+    { label: 'Plan my prep', icon: 'calendar', prompt: 'Plan my UTME and Post-UTME preparation week by week around my timetable and calendar.' },
+  ],
+  undergraduate: [
+    { label: 'Explain a topic', icon: 'lightbulb', prompt: 'Explain a topic from one of my courses step by step. Ask me which one first.' },
+    { label: 'Quiz me', icon: 'quiz', prompt: 'Quiz me with 5 exam-style questions on one of my courses, one at a time.' },
+    { label: 'Plan my week', icon: 'calendar', prompt: 'Plan my study week around my timetable and what is coming up on my calendar.' },
+  ],
+  postgraduate: [
+    { label: 'Sharpen my topic', icon: 'target', prompt: 'Help me sharpen my research topic into a clear problem, aim and objectives. Ask me about my field first.' },
+    { label: 'Defence question', icon: 'quiz', prompt: 'Ask me one tough question a defence panel might ask about my study, then give feedback on my answer.' },
+    { label: 'Plan my week', icon: 'calendar', prompt: 'Plan my research week around my timetable, my supervisor meetings and what is coming up on my calendar.' },
+  ],
+  lecturer: [
+    { label: 'Learning outcomes', icon: 'syllabus', prompt: 'Help me write measurable learning outcomes for one of my courses. Ask me the course first.' },
+    { label: 'Set questions', icon: 'paper', prompt: 'Set 5 multiple-choice questions with a marking scheme for a topic I teach. Ask me the course and topic first.' },
+    { label: 'Plan my week', icon: 'calendar', prompt: 'Plan my week around my lectures, office hours, supervision and what is coming up on my calendar.' },
+  ],
+};
+
+/** What the assistant says it knows, by workspace. */
+const ASK_LINE: Record<Workspace, string> = {
+  applicant: 'SchoolVault AI knows your subjects, target school, timetable and Study Notebook.',
+  undergraduate: 'SchoolVault AI knows your courses, timetable, notes and Study Notebook.',
+  postgraduate: 'SchoolVault AI knows your research tools, timetable, notes and Study Notebook.',
+  lecturer: 'SchoolVault AI knows your faculty tools, timetable, notes and Study Notebook.',
+};
 
 /** The AI entry point: the glowing mark, a box that opens the chat, and three one-tap asks. */
-function AskBox() {
+function AskBox({ workspace }: { workspace: Workspace | null }) {
   const styles = useStyles();
+  const asks = ASK_SHORTCUTS[workspace ?? 'undergraduate'];
   return (
     <EdgeLightning intensity={0.35} speed={0.7} radius={radius.card}>
       <Card variant="raised" style={styles.ask}>
@@ -234,10 +315,10 @@ function AskBox() {
           <GlowMark size={56} />
           <View style={styles.flex}>
             <AppText variant="headline" accessibilityRole="header">
-              How can I help you study?
+              {workspace === 'lecturer' ? 'How can I help today?' : 'How can I help you study?'}
             </AppText>
             <AppText variant="small" color={color.textMuted}>
-              SchoolVault AI knows your courses, timetable, notes and Study Notebook.
+              {ASK_LINE[workspace ?? 'undergraduate']}
             </AppText>
           </View>
         </View>
@@ -251,7 +332,7 @@ function AskBox() {
           </View>
         </PressableScale>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.askChips}>
-          {ASK_SHORTCUTS.map((item) => (
+          {asks.map((item) => (
             <Chip key={item.label} label={item.label} icon={item.icon} accent={moduleAccent.ai} onPress={() => openAssistant({ screen: 'Home', prompt: item.prompt })} />
           ))}
         </ScrollView>
@@ -284,8 +365,9 @@ function ReadingBanner() {
 }
 
 /** "For you" callouts: the reading streak, the newest school story not yet read, and the paper pack. */
-function ForYou({ school }: { school: Institution | undefined }) {
+function ForYou({ school, workspace }: { school: Institution | undefined; workspace: Workspace | null }) {
   const styles = useStyles();
+  const promo = workspace && workspace !== 'undergraduate' ? WORKSPACE_PROMO[workspace] : null;
   const { width } = useWindowDimensions();
   const { data } = useStore();
   const today = ymd(useNow());
@@ -333,19 +415,60 @@ function ForYou({ school }: { school: Institution | undefined }) {
           style={[styles.promo, { width: cardWidth }]}
         />
       ) : null}
-      <PromoCard
-        eyebrow="Exam pack"
-        accent={moduleAccent.exams}
-        emblem="key"
-        title="Unlock a paper pack"
-        body={`₦${CODE_PRICE_NAIRA} opens ${CODE_USES} papers, marking schemes included.`}
-        action="See plans"
-        onAction={() => openPortal(Website.plans, 'Unlock papers')}
-        style={[styles.promo, { width: cardWidth }]}
-      />
+      {promo ? (
+        <PromoCard
+          eyebrow={promo.eyebrow}
+          accent={WORKSPACE_INFO[workspace as Workspace].accent}
+          emblem={promo.emblem}
+          title={promo.title}
+          body={promo.body}
+          action={promo.action}
+          onAction={() => router.push(promo.href)}
+          style={[styles.promo, { width: cardWidth }]}
+        />
+      ) : (
+        <PromoCard
+          eyebrow="Exam pack"
+          accent={moduleAccent.exams}
+          emblem="key"
+          title="Unlock a paper pack"
+          body={`₦${CODE_PRICE_NAIRA} opens ${CODE_USES} papers, marking schemes included.`}
+          action="See plans"
+          onAction={() => openPortal(Website.plans, 'Unlock papers')}
+          style={[styles.promo, { width: cardWidth }]}
+        />
+      )}
     </ScrollView>
   );
 }
+
+/** Each workspace's own "For you" card, in place of the undergraduate paper pack. */
+const WORKSPACE_PROMO: Record<Exclude<Workspace, 'undergraduate'>, { eyebrow: string; emblem: EmblemName; title: string; body: string; action: string; href: Href }> = {
+  applicant: {
+    eyebrow: 'UTME',
+    emblem: 'checklist',
+    title: 'Sit a full UTME simulation',
+    body: 'Use of English and three subjects: 180 questions in 2 hours, marked out of 400.',
+    action: 'Start practising',
+    href: '/cbt',
+  },
+  postgraduate: {
+    eyebrow: 'Funding',
+    emblem: 'award',
+    title: 'Scholarships and fellowships',
+    body: 'PTDF, TETFund, Chevening, Commonwealth, DAAD and research internships, with official links.',
+    action: 'See what to apply for',
+    href: '/pg/funding',
+  },
+  lecturer: {
+    eyebrow: 'Promotion',
+    emblem: 'document',
+    title: 'Track your promotion points',
+    body: 'Publications, co-authorship splits and APER scores, rank by rank to Professor.',
+    action: 'Open the calculator',
+    href: '/faculty/promotion',
+  },
+};
 
 /** The newest story saved on the phone for this school that the student hasn't opened. Reads only what's saved. */
 function useUnreadStory(school: Institution | undefined) {
@@ -370,25 +493,28 @@ function useUnreadStory(school: Institution | undefined) {
 type Tool = { icon: IconName; label: string; accent: AccentName; go: () => void };
 
 /** The study tools as a three-column grid: six to start, the rest behind "Show more". */
-function ToolGrid({ school }: { school: Institution | undefined }) {
+function ToolGrid({ school, workspace }: { school: Institution | undefined; workspace: Workspace | null }) {
   const styles = useStyles();
   const level = useMotion();
   const [more, setMore] = useState(false);
-  const tools: Tool[] = [
-    { icon: 'grid', label: 'CBT', accent: moduleAccent.cbt, go: () => router.push('/cbt') },
+  const hub = workspace && workspace !== 'undergraduate' ? WORKSPACE_INFO[workspace] : null;
+  const all: (Tool | false)[] = [
+    !!hub && { icon: hub.icon, label: hub.tab.label, accent: hub.accent, go: () => router.navigate('/questions') },
+    (canUse(workspace, 'courses') || canUse(workspace, 'entryExams')) && { icon: 'grid', label: 'CBT', accent: moduleAccent.cbt, go: () => router.push('/cbt') },
     { icon: 'clock', label: 'Timetable', accent: moduleAccent.timetable, go: () => router.push('/timetable') },
-    { icon: 'chart', label: 'CGPA', accent: 'indigo', go: () => router.push('/cgpa') },
+    canUse(workspace, 'cgpa') && { icon: 'chart', label: 'CGPA', accent: 'indigo', go: () => router.push('/cgpa') },
     { icon: 'calendar', label: 'Calendar', accent: moduleAccent.deadlines, go: () => router.push('/calendar') },
     { icon: 'timer', label: 'Reading', accent: moduleAccent.study, go: () => router.push('/reading') },
     { icon: 'note', label: 'Notes', accent: 'sky', go: () => router.push('/notes') },
-  ];
-  const extra: Tool[] = [
     { icon: 'notebook', label: 'Notebook', accent: moduleAccent.notebook, go: () => router.push('/notebook') },
-    { icon: 'graduation', label: 'PG & research', accent: moduleAccent.research, go: () => router.push('/pg') },
+    workspace === null && { icon: 'graduation', label: 'PG & research', accent: moduleAccent.research, go: () => router.push('/pg') },
     school
       ? { icon: 'map', label: 'Campus map', accent: moduleAccent.map, go: () => router.push('/campus') }
       : { icon: 'school', label: 'School Hub', accent: moduleAccent.directory, go: () => router.navigate('/school-hub') },
   ];
+  const list = all.filter((tool): tool is Tool => !!tool);
+  const tools = list.slice(0, 6);
+  const extra = list.slice(6);
   const rows = (list: Tool[]) =>
     Array.from({ length: Math.ceil(list.length / 3) }, (_, r) => list.slice(r * 3, r * 3 + 3));
 
@@ -410,13 +536,15 @@ function ToolGrid({ school }: { school: Institution | undefined }) {
             </Animated.View>
           ))
         : null}
-      <Button
-        label={more ? 'Show less' : 'Show more'}
-        iconRight={more ? 'chevronUp' : 'chevronDown'}
-        variant="secondary"
-        pill
-        onPress={() => setMore((v) => !v)}
-      />
+      {extra.length ? (
+        <Button
+          label={more ? 'Show less' : 'Show more'}
+          iconRight={more ? 'chevronUp' : 'chevronDown'}
+          variant="secondary"
+          pill
+          onPress={() => setMore((v) => !v)}
+        />
+      ) : null}
     </View>
   );
 }
@@ -467,13 +595,15 @@ function ComingUp() {
 /** The student's school portal, one tap per page, right on Home. */
 function SchoolShortcuts({ school, saved }: { school: Institution; saved: SavedLinks }) {
   const styles = useStyles();
+  const { workspace } = useWorkspace();
+  const portalPages = portalPagesFor(workspace);
   return (
     <Card style={styles.block}>
       <View style={styles.schoolBar}>
         <Monogram text={school.acronym || school.name} size={40} />
         <View style={styles.flex}>
           <AppText variant="eyebrow" color={accents[moduleAccent.portal].fg}>
-            Your school
+            {schoolWord(workspace)}
           </AppText>
           <AppText variant="bodyStrong" numberOfLines={1}>
             {school.name}
@@ -485,7 +615,7 @@ function SchoolShortcuts({ school, saved }: { school: Institution; saved: SavedL
           </AppText>
         </PressableScale>
       </View>
-      <SchoolQuickActions school={school} saved={saved} accent={moduleAccent.portal} />
+      <SchoolQuickActions school={school} saved={saved} accent={moduleAccent.portal} actions={portalPages} />
     </Card>
   );
 }
@@ -568,4 +698,5 @@ const useStyles = createStyles(() => ({
   event: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: size.touch },
   eventDot: { width: 8, height: 8, borderRadius: radius.pill },
   list: { gap: space.md },
+  hubActions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
 }));

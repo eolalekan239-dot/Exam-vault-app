@@ -8,6 +8,7 @@ import { Screen, StackHeader } from '@/components/screen';
 import { CampusPostCard, ErrorNote, MenuSheet, OfflineNote, ReportSheet, SocialGate, whenAgo, type MenuItem } from '@/components/social';
 import { AppText } from '@/components/text';
 import { EmptyState } from '@/components/ui';
+import { LecturerCardSection } from '@/components/workspace/lecturer-card';
 import { getInstitution } from '@/data/institutions';
 import { useFriendship } from '@/hooks/use-friendship';
 import { toSocialError } from '@/services/social/client';
@@ -244,6 +245,8 @@ function ProfileView({
           ) : null}
         </View>
       </Reveal>
+
+      {profile.role === 'lecturer' && !blocked ? <LecturerCardSection userId={profile.id} mine={mine} index={5} /> : null}
 
       <View style={styles.divider} />
 

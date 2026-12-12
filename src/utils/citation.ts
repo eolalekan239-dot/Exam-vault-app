@@ -1,11 +1,17 @@
 /**
- * Reference-list entries and in-text citations in APA (7th edition) and Harvard (the
- * "Cite Them Right" form most Nigerian departments use). Italic parts are marked so the app
- * can show them in italics; copying gives plain text.
+ * Reference-list entries and in-text citations in APA (7th edition), Harvard (the "Cite Them
+ * Right" form most Nigerian departments use) and IEEE (engineering and computing). Italic parts
+ * are marked so the app can show them in italics; copying gives plain text.
  */
 
 export type SourceKind = 'journal' | 'book' | 'web';
-export type CitationStyle = 'apa' | 'harvard';
+export type CitationStyle = 'apa' | 'harvard' | 'ieee';
+
+export const CITATION_STYLES: { value: CitationStyle; label: string }[] = [
+  { value: 'apa', label: 'APA 7th' },
+  { value: 'harvard', label: 'Harvard' },
+  { value: 'ieee', label: 'IEEE' },
+];
 
 export type CitationInput = {
   kind: SourceKind;
@@ -59,6 +65,8 @@ export function parseAuthors(text: string): Author[] {
 
 const apaName = (a: Author) => (a.initials.length ? `${a.surname}, ${a.initials.join(' ')}` : a.surname);
 const harvardName = (a: Author) => (a.initials.length ? `${a.surname}, ${a.initials.join('')}` : a.surname);
+/** IEEE puts the initials first: "T. O. Adebayo". */
+const ieeeName = (a: Author) => (a.initials.length ? `${a.initials.join(' ')} ${a.surname}` : a.surname);
 
 function apaAuthors(list: Author[]) {
   const names = list.map(apaName);
@@ -73,6 +81,15 @@ function harvardAuthors(list: Author[]) {
   if (names.length <= 1) return names.join('');
   if (names.length >= 4) return `${names[0]} et al.`;
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
+/** Up to six authors are listed; with more, the first author and "et al.". */
+function ieeeAuthors(list: Author[]) {
+  const names = list.map(ieeeName);
+  if (names.length > 6) return `${names[0]} et al.`;
+  if (names.length <= 1) return names.join('');
+  if (names.length === 2) return `${names[0]} and ${names[1]}`;
+  return `${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}`;
 }
 
 const clean = (text?: string) => (text ?? '').trim().replace(/\s+/g, ' ');
@@ -99,8 +116,19 @@ export function longDate(value?: string) {
   return `${Number(match[3])} ${MONTHS[Number(match[2]) - 1]} ${match[1]}`;
 }
 
+const SHORT_MONTHS = ['Jan.', 'Feb.', 'Mar.', 'Apr.', 'May', 'Jun.', 'Jul.', 'Aug.', 'Sep.', 'Oct.', 'Nov.', 'Dec.'];
+
+/** "2025-01-12" → "Jan. 12, 2025", the form IEEE uses for access dates. */
+export function ieeeDate(value?: string) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(clean(value));
+  if (!match) return clean(value);
+  return `${SHORT_MONTHS[Number(match[2]) - 1]} ${Number(match[3])}, ${match[1]}`;
+}
+
+const doiOnly = (doi?: string) => clean(doi).replace(/^https?:\/\/(dx\.)?doi\.org\//i, '').replace(/^doi:\s*/i, '');
+
 function doiLink(doi?: string) {
-  const d = clean(doi).replace(/^https?:\/\/(dx\.)?doi\.org\//i, '').replace(/^doi:\s*/i, '');
+  const d = doiOnly(doi);
   return d ? `https://doi.org/${d}` : '';
 }
 
@@ -144,6 +172,8 @@ export function formatReference(style: CitationStyle, input: CitationInput): Seg
     return trimSegments(out);
   }
 
+  if (style === 'ieee') return trimSegments(ieeeReference(input, authors, title, container));
+
   // Harvard
   const who = harvardAuthors(authors);
   add(`${who || title} (${yearOf(input)}) `);
@@ -172,14 +202,68 @@ export function formatReference(style: CitationStyle, input: CitationInput): Seg
   return trimSegments(out);
 }
 
+/**
+ * IEEE: initials before surnames, article titles in quotation marks, the journal or book in
+ * italics, and the year at the end. The [1], [2]… numbers are left to the student, because they
+ * follow the order in which sources are first cited.
+ */
+function ieeeReference(input: CitationInput, authors: Author[], title: string, container: string): Segment[] {
+  const out: Segment[] = [];
+  const add = (text: string, italic = false) => {
+    if (text) out.push({ text, italic });
+  };
+  const who = ieeeAuthors(authors);
+  const year = clean(input.year) || 'n.d.';
+  const url = clean(input.url);
+
+  if (input.kind === 'journal') {
+    if (who) add(`${who}, `);
+    add(`“${title},” `);
+    add(container || 'Journal', true);
+    if (clean(input.volume)) add(`, vol. ${clean(input.volume)}`);
+    if (clean(input.issue)) add(`, no. ${clean(input.issue)}`);
+    const pages = dash(clean(input.pages));
+    if (pages) add(`, ${pages.includes('–') ? 'pp.' : 'p.'} ${pages}`);
+    add(`, ${year}`);
+    const doi = doiOnly(input.doi);
+    if (doi) add(`, doi: ${doi}`);
+    add('.');
+    if (!doi && url) add(` [Online]. Available: ${url}`);
+    return out;
+  }
+
+  if (input.kind === 'book') {
+    if (who) add(`${who}, `);
+    add(title, true);
+    if (clean(input.edition)) add(`, ${ordinal(input.edition!)} ed`);
+    add('. ');
+    const place = bare(input.place);
+    const publisher = bare(input.publisher);
+    add(`${[place, publisher].filter(Boolean).join(': ')}${place || publisher ? ', ' : ''}${year}.`);
+    if (url) add(` [Online]. Available: ${url}`);
+    return out;
+  }
+
+  // A web page: Author. “Title.” Website. URL (accessed Mon. DD, YYYY).
+  if (who) add(`${stop(who)} `);
+  add(`“${stop(title)}” `);
+  if (container && container !== who) add(`${stop(container)} `);
+  if (url) add(`${url}${clean(input.accessed) ? ` (accessed ${ieeeDate(input.accessed)})` : ''}.`);
+  return out;
+}
+
 function trimSegments(segments: Segment[]) {
   const out = segments.filter((s) => s.text);
   if (out.length) out[out.length - 1] = { ...out[out.length - 1], text: out[out.length - 1].text.trimEnd() };
   return out;
 }
 
-/** The citation inside the text: (Adebayo & Okafor, 2021), (Adebayo et al., 2021). */
-export function inTextCitation(style: CitationStyle, input: CitationInput) {
+/**
+ * The citation inside the text: (Adebayo & Okafor, 2021), (Adebayo et al., 2021). IEEE uses the
+ * source's number in square brackets instead, [1] for the first source cited.
+ */
+export function inTextCitation(style: CitationStyle, input: CitationInput, number = 1) {
+  if (style === 'ieee') return `[${number}]`;
   const authors = parseAuthors(input.authors);
   const year = yearOf(input);
   const names = authors.map((a) => a.surname);

@@ -7,7 +7,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { FlatList, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { Icon } from '@/components/icon';
+import { Icon, type IconName } from '@/components/icon';
 import { ShareCard } from '@/components/share/share-card';
 import { LinkCard } from '@/components/social';
 import { AppText } from '@/components/text';
@@ -15,8 +15,9 @@ import type { ShareTarget } from '@/services/share/api';
 import { autoBody, previewOf, shareOfRow, type SharePreview } from '@/services/share/model';
 import type { OutboxJob } from '@/services/share/outbox';
 import { pendingFor, removeShare, retryShare } from '@/services/share/outbox';
-import { accents, color, moduleAccent, size, space } from '@/theme/tokens';
+import { accents, color, moduleAccent, size, space, type AccentName } from '@/theme/tokens';
 import { Avatar } from '@/ui/avatar';
+import { StatusPill } from '@/ui/badges';
 import { ChatBubble, ChatTimestamp } from '@/ui/chat';
 import { Skeleton } from '@/ui/skeleton';
 import { chatGap, chatStamp } from '@/utils/time';
@@ -41,6 +42,8 @@ export type ThreadMessage = {
   share?: SharePreview | null;
   /** A share that stopped sending: why, with Try again and Remove. */
   shareProblem?: string;
+  /** A tag on the message (the Suggestions room's Feature, Bug, Portal or Study), drawn above it. */
+  tag?: { label: string; icon: IconName; accent: AccentName };
   onRetryShare?: () => void;
   onRemoveShare?: () => void;
 };
@@ -150,6 +153,11 @@ export function ChatThread({
                 {item.authorName}
               </AppText>
             ) : null}
+            {item.tag ? (
+              <View style={[styles.tag, item.mine && styles.tagMine]}>
+                <StatusPill label={item.tag.label} icon={item.tag.icon} accent={item.tag.accent} />
+              </View>
+            ) : null}
             <ChatBubble
               // A share's own card says what it is: the automatic "Shared a place: …" text isn't repeated.
               text={item.share && item.body === autoBody(item.share) ? undefined : item.body}
@@ -214,6 +222,8 @@ const styles = StyleSheet.create({
   runEnd: { marginBottom: space.sm },
   share: { width: 280, maxWidth: '100%', marginTop: space.xs },
   name: { marginLeft: AVATAR + space.sm, marginTop: space.xs },
+  tag: { marginLeft: AVATAR + space.sm, marginTop: space.xxs, marginBottom: space.xxs, alignItems: 'flex-start' },
+  tagMine: { marginLeft: 0, alignItems: 'flex-end' },
   older: { alignItems: 'center', paddingVertical: space.md },
   // The list is upside down, so its empty state is turned back.
   empty: { alignItems: 'center', gap: space.sm, paddingVertical: space.xxl, transform: [{ scaleY: -1 }] },

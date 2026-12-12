@@ -75,6 +75,15 @@ run only the new file, the same way.
    table (one point per share, readable only by the chat it was shared in) and the
    `put_live_location` and `stop_live_location` functions, and adds the table to the Realtime
    publication. It needs the sharing file first.
+4. [`20261213120000_roles_and_suggestions.sql`](../supabase/migrations/20261213120000_roles_and_suggestions.sql):
+   the four workspaces. Adds the **Suggestions** room (ideas, feature requests, bug reports and
+   feedback, with optional Feature, Bug, Portal and Study tags on room messages), the
+   `question_bank` table (IJMB, JUPEB, NCE, Pre-Degree and PG entrance questions in ALOC's
+   shape, and exam papers lecturers send for undergraduates) and the `lecturer_cards` table
+   (office hours, research interests, Google Scholar and ORCID on a lecturer's campus
+   profile). It needs the live location file first. Questions lecturers send wait as
+   `pending`; approve one in the SQL Editor with
+   `update public.question_bank set status = 'approved' where id = '<question id>';`.
 
 **Tables from an older setup.** If the project already has a table with one of these names
 that came from another setup (in the SchoolVault project: `profiles`, `posts` and `chat_messages`,

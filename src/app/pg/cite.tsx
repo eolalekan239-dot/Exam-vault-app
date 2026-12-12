@@ -14,7 +14,7 @@ import { useNow } from '@/hooks/use-now';
 import { useSaveNote } from '@/hooks/use-save-note';
 import { createStyles, useColors } from '@/theme';
 import { ymd } from '@/utils/calendar';
-import { formatReference, inTextCitation, plainText, type CitationInput, type CitationStyle, type SourceKind } from '@/utils/citation';
+import { CITATION_STYLES, formatReference, inTextCitation, plainText, type CitationInput, type CitationStyle, type SourceKind } from '@/utils/citation';
 import { moduleAccent, space } from '@/theme/tokens';
 
 const KINDS: { value: SourceKind; label: string }[] = [
@@ -43,7 +43,7 @@ const FIELDS: Record<SourceKind, FieldSpec[]> = {
     { key: 'year', label: 'Year', placeholder: '2008', numeric: true },
     { key: 'title', label: 'Book title', placeholder: 'Introduction to educational research' },
     { key: 'edition', label: 'Edition (leave blank for the first)', placeholder: '2' },
-    { key: 'place', label: 'Place of publication (Harvard)', placeholder: 'Ibadan' },
+    { key: 'place', label: 'Place of publication (Harvard and IEEE)', placeholder: 'Ibadan, Nigeria' },
     { key: 'publisher', label: 'Publisher', placeholder: 'Heinemann Educational Books' },
     { key: 'url', label: 'Link, for an e-book (optional)', placeholder: 'https://…' },
   ],
@@ -57,7 +57,7 @@ const FIELDS: Record<SourceKind, FieldSpec[]> = {
   ],
 };
 
-/** References and in-text citations in APA 7 and Harvard. */
+/** References and in-text citations in APA 7, Harvard and IEEE. */
 export default function CiteScreen() {
   const styles = useStyles();
   const colors = useColors();
@@ -76,17 +76,10 @@ export default function CiteScreen() {
   const plain = plainText(reference);
 
   return (
-    <Screen header={<StackHeader title="Citation helper" subtitle="APA 7 · Harvard" />}>
+    <Screen header={<StackHeader title="Citation helper" subtitle="APA 7 · Harvard · IEEE" />}>
       <Reveal>
         <Card style={styles.card}>
-          <Segmented
-            options={[
-              { value: 'apa', label: 'APA 7th' },
-              { value: 'harvard', label: 'Harvard' },
-            ]}
-            value={style}
-            onChange={setStyle}
-          />
+          <Segmented options={CITATION_STYLES} value={style} onChange={setStyle} />
           <View style={styles.wrap}>
             {KINDS.map((k) => (
               <Chip accent={moduleAccent.directory} key={k.value} label={k.label} selected={kind === k.value} onPress={() => setKind(k.value)} />
@@ -127,8 +120,13 @@ export default function CiteScreen() {
         )}
         <AppText variant="caption">In the text</AppText>
         <AppText variant="bodyStrong" selectable>
-          {ready ? inText : '(Author, Year)'}
+          {ready ? inText : style === 'ieee' ? '[1]' : '(Author, Year)'}
         </AppText>
+        {style === 'ieee' ? (
+          <AppText variant="small" color={colors.textMuted}>
+            IEEE numbers sources in the order you first cite them. Put the same number before this entry in your reference list: [1], [2] and so on.
+          </AppText>
+        ) : null}
         {ready ? (
           <View style={styles.wrap}>
             <CopyButton text={plain} label="Copy reference" />
@@ -154,8 +152,8 @@ export default function CiteScreen() {
       <View style={styles.note}>
         <Icon name="info" size={14} color={colors.textMuted} />
         <AppText variant="small" color={colors.textMuted} style={styles.flex}>
-          Italics show in the app; when you paste, set the italic parts again (journal name and volume, or the book title). Check the reference against
-          your department&apos;s style guide.
+          Italics show in the app; when you paste, set the italic parts again (the journal name, and for APA the volume, or the book title). Check
+          the reference against your department&apos;s style guide.
         </AppText>
       </View>
     </Screen>

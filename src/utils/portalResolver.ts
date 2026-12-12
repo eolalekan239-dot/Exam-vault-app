@@ -13,16 +13,29 @@
  * The in-app browser opens the first and moves down the list when a guessed address
  * doesn't exist, so the student always ends up somewhere useful.
  *
- * Guesses only ever use the school's own domain, never a made-up one.
+ * Guesses only ever use the school's own domain, never a made-up one. The three role portals
+ * (applicant, postgraduate school, staff) are never guessed: many schools answer every made-up
+ * subdomain with a placeholder page, which would look like a working portal. They open the
+ * school's checked link, or a search of its site.
  */
 import { router } from 'expo-router';
 
 import type { IconName } from '@/components/icon';
 import { websiteOf, type Institution } from '@/data/institutions';
 
-export type PortalAction = 'login' | 'courseReg' | 'results' | 'news' | 'website';
+export type PortalAction = 'login' | 'courseReg' | 'results' | 'news' | 'website' | 'applicant' | 'postgrad' | 'staff';
 
-export const PORTAL_ACTIONS: PortalAction[] = ['login', 'courseReg', 'results', 'news', 'website'];
+/** Every page the School Hub can open. */
+export const PORTAL_ACTIONS: PortalAction[] = ['login', 'courseReg', 'results', 'news', 'website', 'applicant', 'postgrad', 'staff'];
+
+/** A returning student's five buttons: the set shown before workspaces, and still the undergraduate one. */
+export const STUDENT_PAGES: PortalAction[] = ['login', 'courseReg', 'results', 'news', 'website'];
+
+/** Each school's four portals, one per workspace: applicants, returning students, postgraduates and staff. */
+export const ROLE_PORTALS: PortalAction[] = ['applicant', 'login', 'postgrad', 'staff'];
+
+/** The pages that aren't one of the four portals. */
+export const SCHOOL_PAGES: PortalAction[] = ['courseReg', 'results', 'news', 'website'];
 
 export const ACTION_INFO: Record<PortalAction, { label: string; short: string; hint: string; icon: IconName; search: string }> = {
   login: { label: 'Student login', short: 'Login', hint: 'Student portal sign-in', icon: 'login', search: 'student portal login' },
@@ -36,7 +49,25 @@ export const ACTION_INFO: Record<PortalAction, { label: string; short: string; h
   results: { label: 'Check results', short: 'Results', hint: 'Results and transcripts', icon: 'results', search: 'check results' },
   news: { label: 'News & bulletins', short: 'News', hint: 'Notices and calendar', icon: 'news', search: 'news' },
   website: { label: 'Main website', short: 'Website', hint: 'Official homepage', icon: 'globe', search: '' },
+  applicant: {
+    label: 'Admission portal',
+    short: 'Admission',
+    hint: 'Post-UTME forms, uploads and admission status',
+    icon: 'ticket',
+    search: 'post utme admission portal',
+  },
+  postgrad: {
+    label: 'Postgraduate school',
+    short: 'PG school',
+    hint: 'PGD, Master’s, M.Phil. and Ph.D. applications',
+    icon: 'thesis',
+    search: 'postgraduate school application portal',
+  },
+  staff: { label: 'Staff portal', short: 'Staff', hint: 'Leave, appraisal, result upload, staff email', icon: 'building', search: 'staff portal' },
 };
+
+/** The three portals that are only ever opened from a checked link or a search, never guessed. */
+const UNGUESSED: PortalAction[] = ['applicant', 'postgrad', 'staff'];
 
 /**
  * saved: the student saved this page on this phone. official: the school's own link.
@@ -85,12 +116,15 @@ export function resolvePortal(school: Institution, action: PortalAction, saved: 
   if (action === 'results') add(school.resultsUrl, 'official');
   if (action === 'news') add(school.newsUrl, 'official');
   if (action === 'website') add(home, 'official');
+  if (action === 'applicant') add(school.applicantPortalUrl, 'official');
+  if (action === 'postgrad') add(school.postgradPortalUrl, 'official');
+  if (action === 'staff') add(school.staffPortalUrl, 'official');
   if (action === 'courseReg' || action === 'results') {
     // Course registration and results sit behind the student portal's sign-in.
     add(saved[savedLinkKey(school.id, 'login')], 'saved');
     add(school.loginUrl, 'official');
   }
-  if (domain) {
+  if (domain && !UNGUESSED.includes(action)) {
     if (portal) {
       for (const sub of PORTAL_SUBDOMAINS) add(`https://${sub}.${domain}`, 'guess');
     } else if (action === 'news') {

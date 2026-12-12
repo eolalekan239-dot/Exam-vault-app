@@ -26,8 +26,8 @@ import { ACTION_INFO as NOTEBOOK_INFO, NOTEBOOK_ACTIONS, type NotebookAction } f
 import { loadAllQuestions, starterPack, SUBJECTS, subjectName, subjectSlug } from '@/services/questionBank';
 import type { StoreAction } from '@/store/app-store';
 import { contentsLine, kindOfSource, makeNotebook, notebooksByRecent } from '@/services/notebook/notebooks';
-import type { ActiveReading, AppData, CalendarEvent, CalendarKind, Note, Notebook, NotebookSource } from '@/store/types';
-import type { AccentName } from '@/theme/tokens';
+import type { ActiveReading, AppData, CalendarEvent, CalendarKind, Note, Notebook, NotebookSource, Workspace } from '@/store/types';
+import { moduleAccent, type AccentName } from '@/theme/tokens';
 import { parseYmd, shortDate } from '@/utils/calendar';
 import { allDestinations, bestDestination, searchDestinations } from '@/utils/campus-places';
 import { bankItems, countBySubject } from '@/utils/cbtSession';
@@ -36,6 +36,7 @@ import { ACTION_INFO as PORTAL_INFO, type PortalAction } from '@/utils/portalRes
 import { readingPlanFor, readingTitle, upcomingAlarms, type Alarm } from '@/utils/reading';
 import { normalizeText, searchSchools } from '@/utils/schoolSearch';
 import { normalizeCourseCode } from '@/utils/storefront';
+import { switchWorkspacePatch, WORKSPACE_INFO, WORKSPACES, workspaceLine, workspaceOf } from '@/services/roles';
 import { Website } from '@/utils/website';
 
 /* ------------------------------------------------------------ screens */
@@ -74,7 +75,27 @@ const SCREENS: Record<AppScreen, ScreenInfo> = {
   storefront_page: { title: 'Storefront page', icon: 'store', route: '/storefront/[id]' },
   news_article: { title: 'News story', icon: 'news', route: '/article' },
   course: { title: 'Course', icon: 'syllabus', route: '/course/[id]' },
-  pg_research: { title: 'PG & research', icon: 'graduation', route: '/pg' },
+  pg_research: { title: 'Research Hub', icon: 'graduation', route: '/pg' },
+  admission_hub: { title: 'Admission Hub', icon: 'ticket', route: '/admission' },
+  entry_practice: { title: 'WAEC, NECO and Post-UTME practice', icon: 'quiz', route: '/admission/practice' },
+  direct_entry_checker: { title: 'Direct Entry checker', icon: 'checklist', route: '/admission/direct-entry' },
+  entry_packs: { title: 'IJMB, JUPEB, NCE and Pre-Degree packs', icon: 'layers', route: '/admission/packs' },
+  thesis_studio: { title: 'Thesis studio', icon: 'thesis', route: '/pg/thesis' },
+  concept_note: { title: 'Concept note and proposal', icon: 'doc', route: '/pg/concept' },
+  journal_checker: { title: 'Journal submission checker', icon: 'checklist', route: '/pg/journal' },
+  defense_practice: { title: 'Defence practice', icon: 'target', route: '/pg/defense' },
+  pg_readiness: { title: 'PG admission readiness', icon: 'checklist', route: '/pg/readiness' },
+  pg_funding: { title: 'Scholarships and fellowships', icon: 'trophy', route: '/pg/funding' },
+  citations: { title: 'Citation helper', icon: 'quote', route: '/pg/cite' },
+  faculty_hub: { title: 'Faculty Hub', icon: 'building', route: '/faculty' },
+  grant_concept_note: { title: 'NRF concept note', icon: 'lightbulb', route: '/faculty/nrf' },
+  reviewer_response: { title: 'Reviewer response', icon: 'chat', route: '/faculty/rebuttal' },
+  promotion_calculator: { title: 'Promotion points', icon: 'chart', route: '/faculty/promotion' },
+  course_outline: { title: 'Course outline and lecture notes', icon: 'syllabus', route: '/faculty/outline' },
+  exam_papers: { title: 'Exam papers', icon: 'paper', route: '/faculty/papers' },
+  supervision: { title: 'Supervision', icon: 'people', route: '/faculty/supervision' },
+  lecturer_card: { title: 'Lecturer card', icon: 'person', route: '/faculty/card' },
+  suggestions_room: { title: 'Suggestions room', icon: 'lightbulb', route: '/social/room/[id]', params: { id: 'suggestions' } },
   profile: { title: 'Profile and settings', icon: 'person', route: '/settings' },
   notifications: { title: 'Notifications', icon: 'bell', route: '/notifications' },
   ai_settings: { title: 'AI settings', icon: 'settings', route: '/ai-settings' },
@@ -145,6 +166,11 @@ export function openTarget(screen: AppScreen, id: string | undefined, data: AppD
     case 'campus_map':
       if (!key) return route('/campus');
       return getInstitution(key) ? route('/campus', { school: key }) : missing("That school isn't in the app's list.");
+    case 'courses': {
+      // The second tab is the workspace's hub outside the Undergraduate workspace, so past questions open as a screen of their own.
+      const workspace = workspaceOf(data.profile);
+      return workspace && workspace !== 'undergraduate' ? route('/courses') : route('/questions');
+    }
     default: {
       const info = SCREENS[screen];
       return info.route ? route(info.route, info.params) : missing("That screen isn't in this version of the app.");
@@ -294,7 +320,27 @@ const SCREEN_ACCENT: Record<AppScreen, AccentName> = {
   storefront_page: 'pink',
   news_article: 'pink',
   course: 'amber',
-  pg_research: 'indigo',
+  pg_research: moduleAccent.postgraduate,
+  admission_hub: moduleAccent.admission,
+  entry_practice: moduleAccent.admission,
+  direct_entry_checker: moduleAccent.admission,
+  entry_packs: moduleAccent.admission,
+  thesis_studio: moduleAccent.postgraduate,
+  concept_note: moduleAccent.postgraduate,
+  journal_checker: moduleAccent.postgraduate,
+  defense_practice: moduleAccent.postgraduate,
+  pg_readiness: moduleAccent.postgraduate,
+  pg_funding: moduleAccent.postgraduate,
+  citations: moduleAccent.postgraduate,
+  faculty_hub: moduleAccent.faculty,
+  grant_concept_note: moduleAccent.faculty,
+  reviewer_response: moduleAccent.faculty,
+  promotion_calculator: moduleAccent.faculty,
+  course_outline: moduleAccent.faculty,
+  exam_papers: moduleAccent.faculty,
+  supervision: moduleAccent.faculty,
+  lecturer_card: moduleAccent.faculty,
+  suggestions_room: moduleAccent.suggestions,
   profile: 'blue',
   notifications: 'sky',
   ai_settings: 'violet',
@@ -494,7 +540,19 @@ function chipOutcome(action: AppAction, data: AppData, run: boolean, extra: Reco
 
 const runFlag = (input: Input) => flag(input, 'run', false);
 
-const SCHOOL_NEXT = ['none', 'campus_map', 'school_page', 'portal_login', 'course_registration', 'results', 'news', 'website'] as const;
+const SCHOOL_NEXT = [
+  'none',
+  'campus_map',
+  'school_page',
+  'portal_login',
+  'course_registration',
+  'results',
+  'news',
+  'website',
+  'admission_portal',
+  'postgrad_portal',
+  'staff_portal',
+] as const;
 type SchoolNext = (typeof SCHOOL_NEXT)[number];
 const NEXT_PAGE: Partial<Record<SchoolNext, PortalAction>> = {
   portal_login: 'login',
@@ -502,6 +560,9 @@ const NEXT_PAGE: Partial<Record<SchoolNext, PortalAction>> = {
   results: 'results',
   news: 'news',
   website: 'website',
+  admission_portal: 'applicant',
+  postgrad_portal: 'postgrad',
+  staff_portal: 'staff',
 };
 
 const CALENDAR_KINDS: CalendarKind[] = ['exam', 'test', 'assignment', 'class', 'reading', 'event', 'other'];
@@ -513,7 +574,7 @@ export const ACTION_TOOLS: ToolSpec[] = [
   {
     name: 'open_screen',
     description:
-      "Opens a screen of the app. run true: the student asked to open or go to it, so the app opens it as soon as your answer is written. run false: a button for them to tap, for an offer or a next step. Screens: home; courses (course catalogue and past questions); my_vault (saved courses, study tools, quiz history); school_hub (every Nigerian school's website and portals); school (id: a school id: its page with website and portal links); social_feed (campus feed and class pages); school_news (the followed school's news); chat (this chat); cbt_practice (CBT practice and the UTME simulator); question_packs; notes; note (id); voice_note (a new note that starts recording the student's voice as it opens: a lecture, an idea, a reading aloud; they can then have AI write it out); study_notebook; notebook_source (id); notebook_output (id: a saved write-up); calendar; timetable; cgpa; reading_timer; campus_map (id optional: a school id); storefront; storefront_page (id); news_article (id); course (id: catalogue course id); pg_research (postgraduate entrance prep, thesis templates, research topics and citations); profile (profile and settings); notifications; ai_settings (AI service, model and key); website_past_papers (paid past papers on examvault.com.ng); website_plans (SchoolVault access plans). To start something on a screen, use navigate_campus_location, start_reading_timer, start_practice or open_notebook_mode instead.",
+      "Opens a screen of the app. run true: the student asked to open or go to it, so the app opens it as soon as your answer is written. run false: a button for them to tap, for an offer or a next step. Screens: home; courses (course catalogue and past questions); my_vault (saved courses, study tools, quiz history); school_hub (every Nigerian school's website and portals); school (id: a school id: its page with website and portal links); social_feed (campus feed and class pages); school_news (the followed school's news); chat (this chat); cbt_practice (CBT practice and the UTME simulator); question_packs; notes; note (id); voice_note (a new note that starts recording the student's voice as it opens: a lecture, an idea, a reading aloud; they can then have AI write it out); study_notebook; notebook_source (id); notebook_output (id: a saved write-up); calendar; timetable; cgpa; reading_timer; campus_map (id optional: a school id); storefront; storefront_page (id); news_article (id); course (id: catalogue course id); pg_research (the Research Hub: postgraduate tools); admission_hub (the Admission Hub: UTME, Direct Entry and the target school's admission portal); entry_practice (WAEC, NECO and Post-UTME practice); direct_entry_checker (Direct Entry eligibility and subject combinations: A-level, IJMB, JUPEB, NCE, ND, HND); entry_packs (IJMB, JUPEB, NCE and Pre-Degree packs and AI syllabus drills); thesis_studio (thesis and dissertation chapters in APA 7, Harvard or IEEE); concept_note (the 5-page Ph.D./M.Phil. concept note and proposal builder); journal_checker (journal submission and galley proof checks); defense_practice (an AI examiner for proposal and thesis defences); pg_readiness (transcript, NYSC, referee and supervisor checklist, PG entrance practice); pg_funding (scholarships, fellowships and research internships); citations (APA 7, Harvard and IEEE references); faculty_hub (the Faculty Hub: lecturer tools); grant_concept_note (TETFund NRF concept note); reviewer_response (peer-review rebuttal letters); promotion_calculator (promotion and APER points); course_outline (NUC CCMAS 14-week outlines and lecture notes); exam_papers (exam papers and marking schemes); supervision (supervisees and meetings); lecturer_card (the lecturer's campus card: office hours, research interests, Google Scholar, ORCID); suggestions_room (the Suggestions room: ideas, feature requests and bug reports for SchoolVault); profile (profile and settings); notifications; ai_settings (AI service, model and key); website_past_papers (paid past papers on examvault.com.ng); website_plans (SchoolVault access plans). To start something on a screen, use navigate_campus_location, start_reading_timer, start_practice or open_notebook_mode instead.",
     parameters: obj(
       {
         screen: oneOf(APP_SCREENS, 'The screen.'),
@@ -526,7 +587,7 @@ export const ACTION_TOOLS: ToolSpec[] = [
   {
     name: 'select_school',
     description:
-      "Switches the school the app follows (for school news, the campus map and portal links) to the school the student names: a name, acronym or id, like \"UNILAG\" or \"Federal University of Technology, Akure\". The student's own school in their profile stays. It changes the app at once, with an Undo card, so only when the student asks or agrees. then: what to open next (campus_map, school_page, portal_login, course_registration, results, news, website or none); run true opens it after your answer, false shows it as a button. If the name fits several schools, the result lists them: ask which one.",
+      "Switches the school the app follows (for school news, the campus map and portal links) to the school the student names: a name, acronym or id, like \"UNILAG\" or \"Federal University of Technology, Akure\". The student's own school in their profile stays. It changes the app at once, with an Undo card, so only when the student asks or agrees. then: what to open next (campus_map, school_page, portal_login (returning students), course_registration, results, news, website, admission_portal (applicants: admission and Post-UTME), postgrad_portal (the PG school's applications), staff_portal or none); run true opens it after your answer, false shows it as a button. If the name fits several schools, the result lists them: ask which one.",
     parameters: obj(
       {
         school: str('The school: its name, acronym or id.'),
@@ -534,6 +595,19 @@ export const ACTION_TOOLS: ToolSpec[] = [
         run: bool('true to open `then` after your answer, false to show it as a button.'),
       },
       ['school', 'run'],
+    ),
+  },
+  {
+    name: 'switch_workspace',
+    description:
+      "Switches the app's workspace, which decides what the app shows: applicant (JAMB, UTME, WAEC, NECO, Post-UTME, Direct Entry and admission), undergraduate (SchoolVault courses, past questions, CBT, CGPA and the student portal), postgraduate (thesis, proposals, defence practice, PG admission and funding) or lecturer (grants, promotion, course outlines, exam papers, supervision and the staff portal). The school, campus social, Study Notebook, planner and campus map stay in every workspace. It changes the app at once, with an Undo card, so only when the student asks or clearly agrees. open_hub true (default) also offers the workspace's hub; run true opens it after your answer.",
+    parameters: obj(
+      {
+        workspace: oneOf(WORKSPACES, 'The workspace to switch to.'),
+        open_hub: bool("true to open or offer the workspace's hub. Default true."),
+        run: bool('true to open the hub after your answer, false to show it as a button.'),
+      },
+      ['workspace', 'run'],
     ),
   },
   {
@@ -637,6 +711,8 @@ export function actionStatus(name: string): string | null {
       return 'Opening your Study Notebook…';
     case 'create_note_or_task':
       return 'Saving…';
+    case 'switch_workspace':
+      return 'Switching workspace…';
     default:
       return null;
   }
@@ -940,8 +1016,49 @@ export async function runActionTool(name: string, input: Input, env: ToolEnv): P
       return openNotebookMode(input, env);
     case 'create_note_or_task':
       return createNoteOrTask(input, env);
+    case 'switch_workspace':
+      return switchWorkspace(input, env);
     default:
       return null;
   }
+}
+
+/* ---------- switch_workspace */
+
+/** Each workspace's hub, as a screen to open after switching. */
+const WORKSPACE_HUB: Record<Workspace, AppScreen> = {
+  applicant: 'admission_hub',
+  undergraduate: 'courses',
+  postgraduate: 'pg_research',
+  lecturer: 'faculty_hub',
+};
+
+export function switchWorkspace(input: Input, env: ToolEnv): ToolOutcome {
+  const workspace = choice(input, 'workspace', WORKSPACES);
+  const open = flag(input, 'open_hub', true);
+  const run = runFlag(input);
+  const data = env.data();
+  const before = workspaceOf(data.profile);
+  const info = WORKSPACE_INFO[workspace];
+  const hub: AppAction = { type: 'open', screen: WORKSPACE_HUB[workspace] };
+  const chip = open ? chipFor(hub, data) : undefined;
+  const plan = chip ? (run ? { then_opens_after_your_answer: chip.label } : { then_button: chip.label }) : null;
+  if (before === workspace) {
+    return { content: json({ already_in: workspaceLine(workspace), ...plan }), ...(chip ? { chip, auto: run } : null) };
+  }
+  const { workspace: oldWorkspace, role, level } = data.profile;
+  env.dispatch({ type: 'profile', patch: switchWorkspacePatch(data.profile, workspace) });
+  const action: AiAction = {
+    icon: 'layers',
+    title: 'Switched your workspace',
+    detail: `${info.label} · ${info.hub}${before ? ` · was ${WORKSPACE_INFO[before].label}` : ''}`,
+    open: chip ?? chipFor(hub, data),
+    undo: [{ type: 'profile', patch: { workspace: oldWorkspace, role, level } }],
+  };
+  return {
+    content: json({ switched_to: workspaceLine(workspace), previous: before ? workspaceLine(before) : null, shows: info.blurb, ...plan }),
+    action,
+    ...(chip ? { chip, auto: run } : null),
+  };
 }
 
