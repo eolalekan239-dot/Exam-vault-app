@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AskAiButton } from '@/components/ai';
 import { BrandBadge, Wordmark } from '@/components/brand';
+import { openProfilePanel } from '@/components/profile-panel';
 import { PressableScale } from '@/components/pressable-scale';
 import { AppText } from '@/components/text';
 import { IconButton } from '@/components/ui';
@@ -99,8 +100,9 @@ export function AppHeader({ unread, onBell }: { unread?: boolean; onBell?: () =>
       </View>
       <PressableScale
         scaleTo={0.9}
-        onPress={() => router.push('/settings')}
-        accessibilityLabel="Profile and settings"
+        onPress={openProfilePanel}
+        accessibilityLabel="Profile, workspace and school"
+        accessibilityHint="Opens the side panel: switch between applicant, undergraduate, postgraduate and lecturer"
         hitSlop={8}>
         <BrandBadge size={34} dot={unread} />
       </PressableScale>

@@ -12,6 +12,7 @@ import { Badge, Card, Chip, GhostButton, PrimaryButton, IconButton, SectionHeade
 import { Radius, Spacing } from '@/constants/theme';
 import {
   ALOC_EXAMS,
+  appAlocKey,
   deleteQuestions,
   fetchAloc,
   fetchPackFromUrl,
@@ -30,6 +31,7 @@ import {
 import { addPickedFile } from '@/services/notebook/add';
 import { notebookToAddTo } from '@/services/notebook/notebooks';
 import { isOtherDocument, shareJsonFile } from '@/services/sharing';
+import { useWorkspace } from '@/hooks/use-workspace';
 import { useStore } from '@/store/app-store';
 import type { PackMeta, PackSource } from '@/store/types';
 import { createStyles, useColors } from '@/theme';
@@ -50,6 +52,7 @@ const SOURCE_LABEL: Record<PackSource, string> = {
   file: 'From a file',
   store: 'From the storefront',
   written: 'Written on this phone',
+  bank: 'From the SchoolVault question bank',
 };
 const EXAM_LABEL: Record<AlocExam, string> = { jamb: 'JAMB (UTME)', waec: 'WAEC', neco: 'NECO', post_utme: 'Post-UTME' };
 const ALOC_COUNTS = [15, 30, 45];
@@ -61,11 +64,16 @@ export default function PacksScreen() {
   const styles = useStyles();
   const colors = useColors();
   const { data, dispatch } = useStore();
+  // ALOC's JAMB, WAEC, NECO and Post-UTME downloads are the Applicant workspace's (and everyone's before one is picked).
+  const entry = useWorkspace().can('entryExams');
   const starter = starterPack().meta;
   const packs = [starter, ...data.packs];
 
   // ALOC
   const [keySaved, setKeySaved] = useState<boolean | null>(null);
+  // SchoolVault's own ALOC key (set when the app is built): with it, no key of one's own is needed.
+  const shared = !!appAlocKey();
+  const [ownKeyForm, setOwnKeyForm] = useState(false);
   const [keyText, setKeyText] = useState('');
   const [alocSubject, setAlocSubject] = useState('english');
   const [exam, setExam] = useState<AlocExam>('jamb');
@@ -101,6 +109,7 @@ export default function PacksScreen() {
     await setAlocKey(key);
     setKeyText('');
     setKeySaved(true);
+    setOwnKeyForm(false);
     setStatus({ tone: 'success', text: 'ALOC key saved in secure storage on this phone.' });
   };
 
@@ -112,7 +121,7 @@ export default function PacksScreen() {
   };
 
   const downloadAloc = async () => {
-    const key = await getAlocKey();
+    const key = (await getAlocKey()) ?? appAlocKey();
     if (!key) {
       setKeySaved(false);
       return;
@@ -266,71 +275,78 @@ export default function PacksScreen() {
         </Reveal>
       ))}
 
-      <SectionHeader title="Add real past questions" />
-      <Card style={styles.card}>
-        <View style={styles.row}>
-          <Icon name="download" size={18} color={CBT.fg} />
-          <AppText variant="heading" style={styles.flex}>
-            From ALOC
+      <SectionHeader title={entry ? 'Add real past questions' : 'Add questions'} />
+      {entry ? (
+        <Card style={styles.card}>
+          <View style={styles.row}>
+            <Icon name="download" size={18} color={CBT.fg} />
+            <AppText variant="heading" style={styles.flex}>
+              From ALOC
+            </AppText>
+            {keySaved ? <Badge label="Key saved" tone="success" /> : shared ? <Badge label="Ready" tone="success" /> : null}
+          </View>
+          <AppText variant="small">
+            {shared
+              ? 'JAMB, WAEC, NECO and Post-UTME past questions from the ALOC question bank, through SchoolVault’s access. Have your own ALOC key? Add it to use your own credits; it stays in secure storage on this phone and is sent only to ALOC.'
+              : 'JAMB, WAEC, NECO and Post-UTME past questions from the ALOC question bank, with your own ALOC key. The key stays in secure storage on this phone and is sent only to ALOC.'}
           </AppText>
-          {keySaved ? <Badge label="Key saved" tone="success" /> : null}
-        </View>
-        <AppText variant="small">
-          JAMB, WAEC, NECO and Post-UTME past questions from the ALOC question bank, with your own ALOC key. The key stays in secure storage on
-          this phone and is sent only to ALOC.
-        </AppText>
-        {keySaved === false ? (
-          <>
-            <TextField
-              icon="key"
-              placeholder="Paste your ALOC API key"
-              value={keyText}
-              onChangeText={setKeyText}
-              secureTextEntry
-              {...AUTOFILL_OFF}
-              accessibilityLabel="ALOC API key"
-            />
-            <PrimaryButton label="Save key" icon="lock" onPress={saveKey} disabled={!keyText.trim()} />
-            <GhostButton label="Get a key at aloc.com.ng" icon="openExternal" onPress={() => openPortal('https://aloc.com.ng/docs', 'ALOC')} />
-          </>
-        ) : keySaved ? (
-          <>
-            <AppText variant="caption" color={colors.textMuted}>
-              Subject
-            </AppText>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-              {SUBJECTS.map((s) => (
-                <Chip key={s.slug} label={s.name} selected={alocSubject === s.slug} onPress={() => setAlocSubject(s.slug)} />
-              ))}
-            </ScrollView>
-            <AppText variant="caption" color={colors.textMuted}>
-              Exam
-            </AppText>
-            <View style={styles.wrap}>
-              {ALOC_EXAMS.map((e) => (
-                <Chip key={e} label={EXAM_LABEL[e]} selected={exam === e} onPress={() => setExam(e)} />
-              ))}
-            </View>
-            <View style={styles.inline}>
+          {keySaved === false && (!shared || ownKeyForm) ? (
+            <>
               <TextField
-                icon="calendar"
-                placeholder="Year (optional)"
-                value={year}
-                onChangeText={setYear}
-                keyboardType="number-pad"
-                maxLength={4}
-                style={styles.flex}
-                accessibilityLabel="Exam year"
+                icon="key"
+                placeholder="Paste your ALOC API key"
+                value={keyText}
+                onChangeText={setKeyText}
+                secureTextEntry
+                {...AUTOFILL_OFF}
+                accessibilityLabel="ALOC API key"
               />
-              {ALOC_COUNTS.map((n) => (
-                <Chip key={n} label={String(n)} selected={alocCount === n} onPress={() => setAlocCount(n)} />
-              ))}
-            </View>
-            <PrimaryButton label={`Download ${alocCount} questions`} icon="download" onPress={downloadAloc} loading={busy === 'aloc'} disabled={!!busy} />
-            <GhostButton label="Remove ALOC key" tone="danger" onPress={removeKey} />
-          </>
-        ) : null}
-      </Card>
+              <PrimaryButton label="Save key" icon="lock" onPress={saveKey} disabled={!keyText.trim()} />
+              <GhostButton label="Get a key at aloc.com.ng" icon="openExternal" onPress={() => openPortal('https://aloc.com.ng/docs', 'ALOC')} />
+            </>
+          ) : keySaved || (keySaved === false && shared) ? (
+            <>
+              <AppText variant="caption" color={colors.textMuted}>
+                Subject
+              </AppText>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+                {SUBJECTS.map((s) => (
+                  <Chip key={s.slug} label={s.name} selected={alocSubject === s.slug} onPress={() => setAlocSubject(s.slug)} />
+                ))}
+              </ScrollView>
+              <AppText variant="caption" color={colors.textMuted}>
+                Exam
+              </AppText>
+              <View style={styles.wrap}>
+                {ALOC_EXAMS.map((e) => (
+                  <Chip key={e} label={EXAM_LABEL[e]} selected={exam === e} onPress={() => setExam(e)} />
+                ))}
+              </View>
+              <View style={styles.inline}>
+                <TextField
+                  icon="calendar"
+                  placeholder="Year (optional)"
+                  value={year}
+                  onChangeText={setYear}
+                  keyboardType="number-pad"
+                  maxLength={4}
+                  style={styles.flex}
+                  accessibilityLabel="Exam year"
+                />
+                {ALOC_COUNTS.map((n) => (
+                  <Chip key={n} label={String(n)} selected={alocCount === n} onPress={() => setAlocCount(n)} />
+                ))}
+              </View>
+              <PrimaryButton label={`Download ${alocCount} questions`} icon="download" onPress={downloadAloc} loading={busy === 'aloc'} disabled={!!busy} />
+              {keySaved ? (
+                <GhostButton label="Remove ALOC key" tone="danger" onPress={removeKey} />
+              ) : (
+                <GhostButton label="Use my own ALOC key" icon="key" onPress={() => setOwnKeyForm(true)} />
+              )}
+            </>
+          ) : null}
+        </Card>
+      ) : null}
 
       <Card style={styles.card}>
         <View style={styles.row}>

@@ -47,6 +47,26 @@ export const APP_SCREENS = [
   'news_article',
   'course',
   'pg_research',
+  'admission_hub',
+  'entry_practice',
+  'direct_entry_checker',
+  'entry_packs',
+  'thesis_studio',
+  'concept_note',
+  'journal_checker',
+  'defense_practice',
+  'pg_readiness',
+  'pg_funding',
+  'citations',
+  'faculty_hub',
+  'grant_concept_note',
+  'reviewer_response',
+  'promotion_calculator',
+  'course_outline',
+  'exam_papers',
+  'supervision',
+  'lecturer_card',
+  'suggestions_room',
   'profile',
   'notifications',
   'ai_settings',
@@ -88,7 +108,7 @@ export type AppChip = { action: AppAction; label: string };
 
 /** A change SchoolVault AI made, as a card in the chat. Undo replays `undo` in order. */
 export type AiAction = {
-  icon: 'note' | 'calendar' | 'clock' | 'calculator' | 'flame' | 'quiz' | 'store' | 'school';
+  icon: 'note' | 'calendar' | 'clock' | 'calculator' | 'flame' | 'quiz' | 'store' | 'school' | 'layers';
   title: string;
   detail: string;
   open?: AppChip;
@@ -102,7 +122,18 @@ export type AiAction = {
 export type UndoStep = Extract<
   StoreAction,
   {
-    type: 'deleteNote' | 'deleteEvent' | 'removeClass' | 'removeCgpaCourse' | 'removeSemester' | 'readingGoal' | 'targetCgpa' | 'removePack' | 'deleteStoreItem' | 'activeSchool';
+    type:
+      | 'deleteNote'
+      | 'deleteEvent'
+      | 'removeClass'
+      | 'removeCgpaCourse'
+      | 'removeSemester'
+      | 'readingGoal'
+      | 'targetCgpa'
+      | 'removePack'
+      | 'deleteStoreItem'
+      | 'activeSchool'
+      | 'profile';
   }
 >;
 

@@ -14,7 +14,10 @@ import { activeSchoolIdOf } from '@/hooks/use-active-school';
 import { useStore } from '@/store/app-store';
 import { createStyles, useColors } from '@/theme';
 import { haptic } from '@/utils/haptics';
-import { ACTION_INFO, describeDestination, openSchoolAction, PORTAL_ACTIONS, savedLinkKey } from '@/utils/portalResolver';
+import { ACTION_INFO, describeDestination, openSchoolAction, ROLE_PORTALS, savedLinkKey, SCHOOL_PAGES, type PortalAction } from '@/utils/portalResolver';
+import { useWorkspace } from '@/hooks/use-workspace';
+import { WORKSPACE_INFO } from '@/services/roles';
+import { StatusPill } from '@/ui/badges';
 import { SUPPORT_EMAIL } from '@/utils/website';
 import { accents, moduleAccent, space, tint } from '@/theme/tokens';
 
@@ -33,6 +36,7 @@ export default function SchoolSheet() {
   const { height } = useWindowDimensions();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data, dispatch } = useStore();
+  const { workspace } = useWorkspace();
   const school = getInstitution(id);
   const close = () => (router.canGoBack() ? router.back() : router.replace('/school-hub'));
 
@@ -99,8 +103,28 @@ export default function SchoolSheet() {
           <IconButton icon="close" label="Close" size={34} onPress={close} />
         </View>
 
+        <AppText variant="eyebrow" color={DIRECTORY.fg} accessibilityRole="header">
+          Portals
+        </AppText>
         <View style={styles.group}>
-          {PORTAL_ACTIONS.map((action, i) => (
+          {ROLE_PORTALS.map((action, i) => (
+            <ActionRow
+              key={action}
+              first={i === 0}
+              icon={ACTION_INFO[action].icon}
+              title={PORTAL_WHO[action] ?? ACTION_INFO[action].label}
+              detail={describeDestination(school, action, data.portalLinks)}
+              saved={!!data.portalLinks[savedLinkKey(school.id, action)]}
+              yours={workspace ? WORKSPACE_INFO[workspace].portal === action : false}
+              onPress={() => openSchoolAction(school, action)}
+            />
+          ))}
+        </View>
+        <AppText variant="eyebrow" color={DIRECTORY.fg} accessibilityRole="header">
+          Pages
+        </AppText>
+        <View style={styles.group}>
+          {SCHOOL_PAGES.map((action, i) => (
             <ActionRow
               key={action}
               first={i === 0}
@@ -108,6 +132,7 @@ export default function SchoolSheet() {
               title={ACTION_INFO[action].label}
               detail={describeDestination(school, action, data.portalLinks)}
               saved={!!data.portalLinks[savedLinkKey(school.id, action)]}
+              yours={false}
               onPress={() => openSchoolAction(school, action)}
             />
           ))}
@@ -166,11 +191,20 @@ export default function SchoolSheet() {
   );
 }
 
+/** Who each of the four portals is for. */
+const PORTAL_WHO: Partial<Record<PortalAction, string>> = {
+  applicant: 'Applicants · Admission and Post-UTME',
+  login: 'Returning students · Student portal',
+  postgrad: 'Postgraduates · PG school applications',
+  staff: 'Staff and lecturers · Staff portal',
+};
+
 function ActionRow({
   icon,
   title,
   detail,
   saved,
+  yours,
   first,
   onPress,
 }: {
@@ -178,6 +212,8 @@ function ActionRow({
   title: string;
   detail: string;
   saved: boolean;
+  /** The portal for the workspace in front. */
+  yours: boolean;
   first: boolean;
   onPress: () => void;
 }) {
@@ -191,7 +227,7 @@ function ActionRow({
         haptic.tap();
         onPress();
       }}
-      accessibilityLabel={`${title}. ${detail}`}
+      accessibilityLabel={`${title}. ${detail}${yours ? '. Your workspace’s portal' : ''}`}
       style={[styles.row, !first && styles.rowDivider]}>
       <View style={styles.rowIcon}>
         <Icon name={icon} size={18} color={DIRECTORY.fg} />
@@ -204,6 +240,7 @@ function ActionRow({
           {detail}
         </AppText>
       </View>
+      {yours ? <StatusPill label="Yours" accent={moduleAccent.directory} /> : null}
       {saved ? <Icon name="bookmarkFill" size={16} color={DIRECTORY.fg} /> : null}
       <Icon name="chevronRight" size={14} color={colors.textMuted} />
     </PressableScale>

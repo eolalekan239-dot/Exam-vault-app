@@ -8,6 +8,8 @@ import { Icon } from '@/components/icon';
 import { AmbientRipples, Reveal } from '@/components/motion';
 import { PressableScale } from '@/components/pressable-scale';
 import { SchoolQuickActions, SchoolRow } from '@/components/school';
+import { useWorkspace } from '@/hooks/use-workspace';
+import { portalPagesFor } from '@/services/roles';
 import { AppHeader, Backdrop } from '@/components/screen';
 import { AppText } from '@/components/text';
 import { Card, Chip, PrimaryButton, IconBadge, ListRow, TextField } from '@/components/ui';
@@ -379,6 +381,8 @@ function MySchoolCard(props: { school: Institution; saved: SavedLinks; onChange:
 }
 
 function MySchoolCardBody({ school, saved, onChange }: { school: Institution; saved: SavedLinks; onChange: () => void }) {
+  const { workspace } = useWorkspace();
+  const portalPages = portalPagesFor(workspace);
   const colors = useColors();
   const styles = useStyles();
   return (
@@ -410,7 +414,7 @@ function MySchoolCardBody({ school, saved, onChange }: { school: Institution; sa
           {school.baseDomain ? ` · ${school.baseDomain}` : ''}
         </AppText>
       </View>
-      <SchoolQuickActions school={school} saved={saved} />
+      <SchoolQuickActions school={school} saved={saved} actions={portalPages} />
     </Card>
   );
 }

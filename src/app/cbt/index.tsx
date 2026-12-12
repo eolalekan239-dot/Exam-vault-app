@@ -10,6 +10,7 @@ import { AppText } from '@/components/text';
 import { Card, Chip, GhostButton, PrimaryButton, ListRow, SectionHeader, Tile } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useQuestionBank } from '@/hooks/use-question-bank';
+import { useWorkspace } from '@/hooks/use-workspace';
 import { examPlan, subjectName, SUBJECTS } from '@/services/questionBank';
 import { useStore } from '@/store/app-store';
 import { createStyles, useColors } from '@/theme';
@@ -26,12 +27,17 @@ const CBT = accents[moduleAccent.cbt];
 
 const COUNTS = [10, 20, 40, 0];
 
-/** CBT practice: the UTME simulator, practice by subject and topic, tools and history. */
+/**
+ * CBT practice: the UTME simulator, practice by subject and topic, tools and history. The simulator,
+ * the aggregate calculator and the subject checker are for applicants (and everyone before a
+ * workspace is picked).
+ */
 export default function CbtHubScreen() {
   const styles = useStyles();
   const colors = useColors();
   const { data } = useStore();
   const bank = useQuestionBank();
+  const entry = useWorkspace().can('entryExams');
   const params = useLocalSearchParams<{ subjects?: string }>();
   const [electives, setElectives] = useState<string[]>(() =>
     (params.subjects ?? '')
@@ -66,48 +72,50 @@ export default function CbtHubScreen() {
 
   return (
     <Screen header={<StackHeader title="CBT practice" subtitle="Works offline" />}>
-      <Reveal>
-        <Card gradient accent={moduleAccent.cbt} style={styles.card}>
-          <View style={styles.row}>
-            <Icon name="timer" size={20} color={CBT.fg} />
-            <AppText variant="title" style={styles.flex}>
-              UTME simulator
-            </AppText>
-          </View>
-          <AppText variant="small">Use of English and three subjects, timed at the UTME&apos;s pace, with a calculator and a question grid.</AppText>
-          <AppText variant="caption" color={colors.textMuted}>
-            Your three subjects {electives.length ? `(${electives.length}/3)` : ''}
-          </AppText>
-          <View style={styles.wrap}>
-            {SUBJECTS.filter((s) => s.slug !== 'english').map((s) => (
-              <Chip key={s.slug} label={s.name} count={bank.counts[s.slug] ?? 0} selected={electives.includes(s.slug)} onPress={() => toggleElective(s.slug)} />
-            ))}
-          </View>
-          {plan ? (
-            <>
-              <AppText variant="small">
-                {plan.total} questions · {duration(plan.minutes)} ·{' '}
-                {['english', ...electives].map((s) => `${subjectShort(s)} ${plan.counts[s]}`).join(', ')}
+      {entry ? (
+        <Reveal>
+          <Card gradient accent={moduleAccent.cbt} style={styles.card}>
+            <View style={styles.row}>
+              <Icon name="timer" size={20} color={CBT.fg} />
+              <AppText variant="title" style={styles.flex}>
+                UTME simulator
               </AppText>
-              <PrimaryButton
-                label="Start simulator"
-                icon="play"
-                disabled={plan.total === 0}
-                onPress={() => router.push({ pathname: '/cbt/exam', params: { mode: 'exam', subjects: ['english', ...electives].join(',') } })}
-              />
-              <GhostButton
-                label="Check these subjects for your course"
-                icon="checklist"
-                onPress={() => router.push({ pathname: '/cbt/combination', params: { subjects: electives.join(',') } })}
-              />
-            </>
-          ) : (
-            <AppText variant="small" color={colors.textMuted}>
-              Pick three subjects to set up your exam.
+            </View>
+            <AppText variant="small">Use of English and three subjects, timed at the UTME&apos;s pace, with a calculator and a question grid.</AppText>
+            <AppText variant="caption" color={colors.textMuted}>
+              Your three subjects {electives.length ? `(${electives.length}/3)` : ''}
             </AppText>
-          )}
-        </Card>
-      </Reveal>
+            <View style={styles.wrap}>
+              {SUBJECTS.filter((s) => s.slug !== 'english').map((s) => (
+                <Chip key={s.slug} label={s.name} count={bank.counts[s.slug] ?? 0} selected={electives.includes(s.slug)} onPress={() => toggleElective(s.slug)} />
+              ))}
+            </View>
+            {plan ? (
+              <>
+                <AppText variant="small">
+                  {plan.total} questions · {duration(plan.minutes)} ·{' '}
+                  {['english', ...electives].map((s) => `${subjectShort(s)} ${plan.counts[s]}`).join(', ')}
+                </AppText>
+                <PrimaryButton
+                  label="Start simulator"
+                  icon="play"
+                  disabled={plan.total === 0}
+                  onPress={() => router.push({ pathname: '/cbt/exam', params: { mode: 'exam', subjects: ['english', ...electives].join(',') } })}
+                />
+                <GhostButton
+                  label="Check these subjects for your course"
+                  icon="checklist"
+                  onPress={() => router.push({ pathname: '/cbt/combination', params: { subjects: electives.join(',') } })}
+                />
+              </>
+            ) : (
+              <AppText variant="small" color={colors.textMuted}>
+                Pick three subjects to set up your exam.
+              </AppText>
+            )}
+          </Card>
+        </Reveal>
+      ) : null}
 
       <Reveal index={1}>
         <Card style={styles.card}>
@@ -179,8 +187,8 @@ export default function CbtHubScreen() {
 
       <Reveal index={2} style={styles.tiles}>
         <Tile icon="search" accent={moduleAccent.cbt} label="Search" onPress={() => router.push('/cbt/search')} style={styles.tile} />
-        <Tile icon="calculator" accent={moduleAccent.cbt} label="Aggregate" onPress={() => router.push('/cbt/aggregate')} style={styles.tile} />
-        <Tile icon="checklist" accent={moduleAccent.cbt} label="Subjects" onPress={() => router.push('/cbt/combination')} style={styles.tile} />
+        {entry ? <Tile icon="calculator" accent={moduleAccent.cbt} label="Aggregate" onPress={() => router.push('/cbt/aggregate')} style={styles.tile} /> : null}
+        {entry ? <Tile icon="checklist" accent={moduleAccent.cbt} label="Subjects" onPress={() => router.push('/cbt/combination')} style={styles.tile} /> : null}
         <Tile icon="layers" accent={moduleAccent.cbt} label="Packs" onPress={() => router.push('/cbt/packs')} style={styles.tile} />
       </Reveal>
 
@@ -235,7 +243,7 @@ export default function CbtHubScreen() {
         })
       ) : (
         <Card>
-          <AppText variant="small">Your simulator and practice scores appear here.</AppText>
+          <AppText variant="small">{entry ? 'Your simulator and practice scores appear here.' : 'Your practice scores appear here.'}</AppText>
         </Card>
       )}
 
@@ -247,8 +255,9 @@ export default function CbtHubScreen() {
           </AppText>
         </View>
         <AppText variant="small">
-          The starter pack has original practice questions written for SchoolVault in the UTME style. They are not real JAMB papers. Add real past
-          questions from ALOC with your own free key, or import a pack your lecturer or classmate shared.
+          {entry
+            ? 'The starter pack has original practice questions written for SchoolVault in the UTME style. They are not real JAMB papers. Add real past questions from ALOC with your own free key, or import a pack your lecturer or classmate shared.'
+            : 'The starter pack has original practice questions written for SchoolVault. Import a pack your lecturer or classmate shared, from a link or a file.'}
         </AppText>
         <GhostButton label="Full past papers on SchoolVault" icon="questions" onPress={() => openPortal(Website.browse, 'SchoolVault')} />
       </Card>

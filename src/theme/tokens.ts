@@ -123,6 +123,12 @@ export const moduleAccent = {
   research: 'indigo',
   portal: 'indigo',
   deadlines: 'coral',
+  /** The four workspaces: applicants amber (entry exams), undergraduates blue, postgraduates indigo, lecturers teal. */
+  admission: 'amber',
+  undergraduate: 'blue',
+  postgraduate: 'indigo',
+  faculty: 'teal',
+  suggestions: 'violet',
 } as const satisfies Record<string, AccentName>;
 
 export type Module = keyof typeof moduleAccent;

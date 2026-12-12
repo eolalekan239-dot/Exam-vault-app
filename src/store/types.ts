@@ -1,8 +1,16 @@
 export type Role = 'student' | 'lecturer';
 
+/**
+ * Which part of the app is in front: what an applicant, an undergraduate, a postgraduate student or a
+ * lecturer needs. Picked in the profile panel; `role` follows it (lecturer, or student for the others).
+ */
+export type Workspace = 'applicant' | 'undergraduate' | 'postgraduate' | 'lecturer';
+
 export type Profile = {
   name: string;
   role: Role;
+  /** Unset for people who set up the app before workspaces: see services/roles, workspaceOf. */
+  workspace?: Workspace;
   schoolId?: string;
   /** Website track slug: university, polytechnic, waec, ... */
   track?: string;
@@ -314,7 +322,7 @@ export type CbtAttempt = {
   at: number;
 };
 
-export type PackSource = 'bundled' | 'aloc' | 'url' | 'file' | 'store' | 'written';
+export type PackSource = 'bundled' | 'aloc' | 'url' | 'file' | 'store' | 'written' | 'bank';
 
 export type PackMeta = {
   id: string;

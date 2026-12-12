@@ -28,6 +28,7 @@ import { notePreview, noteTitle, voiceSummary } from '@/utils/notes';
 import { elapsedOf, minutesOn, readingDays, weekTotals } from '@/utils/reading';
 import { itemText, matchesItem, MAX_BODY, MAX_DESCRIPTION, MAX_TITLE, normalizeCourseCode } from '@/utils/storefront';
 import { DAY_NAMES, minutesOf, voiceClock } from '@/utils/time';
+import { workspaceLine, workspaceOf } from '@/services/roles';
 
 export type { ToolEnv, ToolOutcome } from '@/services/ai/types';
 export { json } from '@/services/ai/input';
@@ -262,6 +263,7 @@ async function getAppData(input: Input, env: ToolEnv): Promise<ToolOutcome> {
         content: json({
           name: profile.name || null,
           role: profile.role,
+          workspace: workspaceLine(workspaceOf(profile)),
           level: profile.level ?? null,
           department: profile.department ?? null,
           track: getTrack(profile.track)?.name ?? null,

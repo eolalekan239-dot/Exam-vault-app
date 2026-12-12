@@ -15,8 +15,14 @@
  * Direct links (loginUrl, courseRegUrl, resultsUrl, newsUrl) are the school's own links,
  * taken from its homepage and opened to check they work. Everything else is worked out by
  * utils/portalResolver.ts. Students can report a wrong link from the School Hub ("Fix a link").
+ *
+ * Each school has four portals, one per workspace: the applicant (admission and Post-UTME)
+ * portal, the returning-student portal (loginUrl), the School of Postgraduate Studies'
+ * application portal and the staff portal. The other three come from rolePortals.json, again
+ * only links that were opened and checked; a school without one gets a search of its own site.
  */
 import list from './nigerianInstitutions.json';
+import rolePortals from './rolePortals.json';
 
 export type InstitutionCategory = 'University' | 'Polytechnic' | 'College of Education';
 export type InstitutionOwnership = 'Federal' | 'State' | 'Private';
@@ -39,11 +45,30 @@ export type Institution = {
   courseRegUrl?: string;
   resultsUrl?: string;
   newsUrl?: string;
+  /** Admission, Post-UTME screening and application portal for new students (applicant_portal_url). */
+  applicantPortalUrl?: string;
+  /** The School of Postgraduate Studies' application portal: PGD, Master's, M.Phil. and Ph.D. (postgrad_portal_url). */
+  postgradPortalUrl?: string;
+  /** The staff portal: leave, appraisal, result upload, staff email (staff_portal_url). */
+  staffPortalUrl?: string;
   /** Former names, so students who still use them find their school. */
   aliases?: string[];
 };
 
-export const INSTITUTIONS = list as Institution[];
+type RolePortalLinks = { applicant_portal_url?: string; postgrad_portal_url?: string; staff_portal_url?: string };
+
+const ROLE_PORTALS = (rolePortals as { schools: Record<string, RolePortalLinks> }).schools;
+
+export const INSTITUTIONS: Institution[] = (list as Institution[]).map((school) => {
+  const links = ROLE_PORTALS[school.id];
+  if (!links) return school;
+  return {
+    ...school,
+    ...(links.applicant_portal_url ? { applicantPortalUrl: links.applicant_portal_url } : null),
+    ...(links.postgrad_portal_url ? { postgradPortalUrl: links.postgrad_portal_url } : null),
+    ...(links.staff_portal_url ? { staffPortalUrl: links.staff_portal_url } : null),
+  };
+});
 
 const BY_ID = new Map(INSTITUTIONS.map((school) => [school.id, school]));
 

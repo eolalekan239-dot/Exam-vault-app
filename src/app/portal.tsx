@@ -14,6 +14,7 @@ import { Motion, Radius, Spacing } from '@/constants/theme';
 import { getInstitution, schoolForUrl, type Institution } from '@/data/institutions';
 import { allowedHostsFor, buildFillScript, describeAutofill, isAllowedUrl, parseAutofillMessage } from '@/services/autofill';
 import { buildSyncScript, describeSync, hasSyncData, mergeSnapshot, parseSyncMessage } from '@/services/portalSync';
+import { portalPagesFor, workspaceOf } from '@/services/roles';
 import { getLogin, type PortalLogin } from '@/services/vault';
 import { useStore } from '@/store/app-store';
 import { haptic } from '@/utils/haptics';
@@ -82,6 +83,9 @@ export default function PortalScreen() {
   const motion = useMotion();
   const params = useLocalSearchParams<{ url?: string; title?: string; school?: string; action?: string; sync?: string }>();
   const { data, dispatch } = useStore();
+  // The workspace's own pages come first; the school's other pages follow, so none is out of reach.
+  const firstPages = portalPagesFor(workspaceOf(data.profile));
+  const chipActions = [...firstPages, ...PORTAL_ACTIONS.filter((a) => !firstPages.includes(a))];
   const insets = useSafeAreaInsets();
   const view = useRef<PortalViewHandle>(null);
   const bar = useRef<ScrollViewInstance>(null);
@@ -386,7 +390,7 @@ export default function PortalScreen() {
                   {school.acronym}
                 </AppText>
               </View>
-              {PORTAL_ACTIONS.map((action) => {
+              {chipActions.map((action) => {
                 const selected = run.action === action;
                 return (
                   <View key={action} onLayout={(e) => revealChip(selected)(e.nativeEvent.layout.x)}>

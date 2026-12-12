@@ -19,6 +19,7 @@ import { block } from '@/services/social/moderation';
 import { fetchAuthors } from '@/services/social/profiles';
 import { deleteMessage, loadMessages, loadRooms, MESSAGE_PAGE, sendMessage, subscribeToRoom } from '@/services/social/rooms';
 import type { AuthorSummary, ChatMessage, ReportTarget } from '@/services/social/types';
+import { isSuggestionTag, SUGGESTION_TAGS, SUGGESTIONS_ROOM_ID, TAG_INFO, type SuggestionTag } from '@/services/social/suggestions';
 import { normalizeLink } from '@/services/social/validate';
 import { useSocial } from '@/store/social-store';
 import { useMotion } from '@/theme';
@@ -27,6 +28,7 @@ import { accents, alpha, color, moduleAccent, radius, size, space } from '@/them
 import { Avatar } from '@/ui/avatar';
 import { IconButton } from '@/ui/button';
 import { Composer } from '@/ui/chat';
+import { Chip, ChipBar } from '@/ui/chip';
 import { PressableScale } from '@/ui/pressable-scale';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
@@ -71,6 +73,12 @@ function RoomChat({ id, name }: { id: string; name: string }) {
   const [menu, setMenu] = useState<{ title: string; items: MenuItem[] } | null>(null);
   const [reporting, setReporting] = useState<{ kind: ReportTarget; id: string; label: string } | null>(null);
   const [attaching, setAttaching] = useState(false);
+  // The Suggestions room: a tag for the next message, a filter for the thread, and whether the
+  // server has the room yet (it comes with the roles database update).
+  const suggestions = id === SUGGESTIONS_ROOM_ID;
+  const [tag, setTag] = useState<SuggestionTag | null>(null);
+  const [filter, setFilter] = useState<SuggestionTag | 'all'>('all');
+  const [roomMissing, setRoomMissing] = useState(false);
   const authors = useRef(new Map<string, AuthorSummary>());
   const mine = id.startsWith('school-');
   const profile = social.profile!;
@@ -105,9 +113,11 @@ function RoomChat({ id, name }: { id: string; name: string }) {
       });
     // The room's topic, for the pinned card (the list of rooms is saved on the phone).
     loadRooms(null)
-      .then(({ rooms }) => {
+      .then(({ rooms, offline: saved }) => {
         const room = rooms.find((r) => r.id === id);
-        if (alive) setTopic(room?.description ?? (mine ? 'Only students of your school can read and write here.' : null));
+        if (!alive) return;
+        setTopic(room?.description ?? (mine ? 'Only students of your school can read and write here.' : null));
+        if (suggestions && !room && !saved) setRoomMissing(true);
       })
       .catch(() => {
         if (alive && mine) setTopic('Only students of your school can read and write here.');
@@ -134,7 +144,7 @@ function RoomChat({ id, name }: { id: string; name: string }) {
       stop();
       clearTimeout(hideToast);
     };
-  }, [id, mine]);
+  }, [id, mine, suggestions]);
 
   const loadOlder = () => {
     const first = messages.find((m) => !m.pending);
@@ -161,6 +171,7 @@ function RoomChat({ id, name }: { id: string; name: string }) {
       return;
     }
     const tempId = `pending-${Date.now()}`;
+    const sentTag = suggestions ? tag : null;
     const pending: ChatMessage = {
       id: tempId,
       room_id: id,
@@ -171,6 +182,7 @@ function RoomChat({ id, name }: { id: string; name: string }) {
       created_at: new Date().toISOString(),
       author: myAuthor,
       pending: true,
+      tag: sentTag,
     };
     setMessages((list) => [...list, pending]);
     setText('');
@@ -179,7 +191,8 @@ function RoomChat({ id, name }: { id: string; name: string }) {
     setError(null);
     setToast(false);
     setExpanded(false);
-    sendMessage(id, body, linkUrl ?? undefined)
+    setTag(null);
+    sendMessage(id, body, linkUrl ?? undefined, sentTag)
       .then((saved) => {
         haptic.tap();
         setMessages((list) => {
@@ -191,6 +204,7 @@ function RoomChat({ id, name }: { id: string; name: string }) {
         haptic.error();
         setMessages((list) => list.filter((m) => m.id !== tempId));
         setText(body);
+        setTag(sentTag);
         setError(toSocialError(e).message);
       });
   };
@@ -239,7 +253,7 @@ function RoomChat({ id, name }: { id: string; name: string }) {
 
   const thread: ThreadMessage[] = useMemo(
     () =>
-      messages.map((m) => ({
+      (filter === 'all' ? messages : messages.filter((m) => m.tag === filter)).map((m) => ({
         id: m.id,
         body: m.body,
         link_url: m.link_url,
@@ -250,9 +264,15 @@ function RoomChat({ id, name }: { id: string; name: string }) {
         authorAvatar: m.author?.avatar_url,
         pending: m.pending,
         share: shareOfRow(m),
+        tag: isSuggestionTag(m.tag) ? TAG_INFO[m.tag] : undefined,
       })),
-    [messages, me],
+    [messages, me, filter],
   );
+  const tagCounts = useMemo(() => {
+    const counts: Partial<Record<SuggestionTag, number>> = {};
+    for (const m of messages) if (isSuggestionTag(m.tag)) counts[m.tag] = (counts[m.tag] ?? 0) + 1;
+    return counts;
+  }, [messages]);
   const shown = withOutbox(thread, waiting);
 
   // Who's been talking, most recent first; those who wrote in the last few minutes get a ring.
@@ -335,9 +355,28 @@ function RoomChat({ id, name }: { id: string; name: string }) {
             </Animated.View>
           ) : null}
 
+          {suggestions ? (
+            <ChipBar
+              items={[
+                { value: 'all' as const, label: 'All' },
+                ...SUGGESTION_TAGS.map((t) => ({ value: t, label: TAG_INFO[t].label, icon: TAG_INFO[t].icon, count: tagCounts[t] })),
+              ]}
+              value={filter}
+              onChange={setFilter}
+              accent={moduleAccent.suggestions}
+              accessibilityLabel="Show suggestions by tag"
+              style={styles.filters}
+            />
+          ) : null}
+
           {offline ? (
             <View style={styles.banner}>
               <OfflineNote text="You're offline. New messages appear when you're back online." />
+            </View>
+          ) : null}
+          {roomMissing ? (
+            <View style={styles.banner}>
+              <ErrorNote message="The Suggestions room isn't on the server yet. It arrives with the latest database update (see docs/social-setup.md)." />
             </View>
           ) : null}
 
@@ -392,6 +431,26 @@ function RoomChat({ id, name }: { id: string; name: string }) {
                 ) : null}
               </View>
             ) : null}
+            {suggestions && !roomMissing ? (
+              <View style={styles.tagPicker} accessibilityRole="radiogroup" accessibilityLabel="Tag your message (optional)">
+                <AppText variant="caption" color={color.textMuted}>
+                  Tag
+                </AppText>
+                {SUGGESTION_TAGS.map((t) => (
+                  <Chip
+                    key={t}
+                    label={TAG_INFO[t].label}
+                    icon={TAG_INFO[t].icon}
+                    accent={TAG_INFO[t].accent}
+                    selected={tag === t}
+                    onPress={() => {
+                      haptic.select();
+                      setTag((current) => (current === t ? null : t));
+                    }}
+                  />
+                ))}
+              </View>
+            ) : null}
             <Composer
               value={text}
               onChangeText={setText}
@@ -399,8 +458,8 @@ function RoomChat({ id, name }: { id: string; name: string }) {
               onLink={() => setShowLink((v) => !v)}
               linkActive={showLink}
               onAttach={() => setAttaching(true)}
-              placeholder={`Message ${name}`}
-              disabled={!social.online}
+              placeholder={suggestions ? (tag ? `${TAG_INFO[tag].hint}…` : 'Share an idea, a bug or feedback') : `Message ${name}`}
+              disabled={!social.online || roomMissing}
               // Shares made offline wait in the outbox and send when the phone is back online.
               attachDisabled={false}
               maxLength={1000}
@@ -467,4 +526,6 @@ const styles = StyleSheet.create({
   },
   sayHi: { paddingHorizontal: space.md, minHeight: 32, justifyContent: 'center', borderRadius: radius.pill, backgroundColor: color.primary },
   linkRow: { gap: space.xs },
+  filters: { paddingBottom: space.xs },
+  tagPicker: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
 });

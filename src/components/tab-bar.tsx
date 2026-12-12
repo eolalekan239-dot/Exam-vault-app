@@ -7,6 +7,7 @@ import { openAssistant } from '@/components/ai';
 import type { IconName } from '@/components/icon';
 import { AppText } from '@/components/text';
 import { screenLabel } from '@/services/ai/context';
+import { WORKSPACE_INFO, workspaceOf } from '@/services/roles';
 import { makeId, useStore } from '@/store/app-store';
 import { useSocial } from '@/store/social-store';
 import { color, moduleAccent, size, type AccentName } from '@/theme/tokens';
@@ -45,7 +46,10 @@ const PLACEHOLDER: Record<CaptureKind, string> = {
  * becomes a note, a task on today's calendar, or a question for SchoolVault AI.
  */
 export function TabBar({ state, emitter, navigateToTab, insets }: BottomTabBarProps) {
-  const { dispatch } = useStore();
+  const { data, dispatch } = useStore();
+  // The second tab is the workspace's hub: Admission, Questions, Research or Faculty.
+  const workspace = workspaceOf(data.profile);
+  const hub = workspace && workspace !== 'undergraduate' ? WORKSPACE_INFO[workspace] : null;
   const { unread } = useSocial();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -53,13 +57,16 @@ export function TabBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
   const [kind, setKind] = useState<CaptureKind>('note');
   const [saved, setSaved] = useState<string | null>(null);
 
-  const tabs: FloatingTab[] = state.routes.map((route) => ({
-    key: route.key,
-    label: TABS[route.name]?.label ?? route.name,
-    icon: TABS[route.name]?.icon ?? 'home',
-    accent: TABS[route.name]?.accent,
-    badge: route.name === 'feed' && unread > 0 ? unread : undefined,
-  }));
+  const tabs: FloatingTab[] = state.routes.map((route) => {
+    const tab = route.name === 'questions' && hub ? { ...hub.tab, accent: hub.accent } : TABS[route.name];
+    return {
+      key: route.key,
+      label: tab?.label ?? route.name,
+      icon: tab?.icon ?? 'home',
+      accent: tab?.accent,
+      badge: route.name === 'feed' && unread > 0 ? unread : undefined,
+    };
+  });
 
   const create = () => {
     const value = text.trim();
