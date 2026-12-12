@@ -15,6 +15,7 @@ import { Avatar } from '@/components/post-card';
 import { AvatarCluster } from '@/ui/avatar';
 import { PressableScale } from '@/components/pressable-scale';
 import { RemoteImage } from '@/components/remote-image';
+import { ShareCard } from '@/components/share/share-card';
 import { Sheet } from '@/components/sheet';
 import { AppText } from '@/components/text';
 import { Badge, Card, GhostButton, IconBadge, PrimaryButton, TextField } from '@/components/ui';
@@ -24,14 +25,18 @@ import { report } from '@/services/social/moderation';
 import { REPORT_REASONS, topicLabel, type FeedPost, type ReportReason, type ReportTarget } from '@/services/social/types';
 import { formatBytes, isVideoLink, linkHost } from '@/services/social/validate';
 import { toSocialError } from '@/services/social/client';
+import { autoBody, shareOfRow } from '@/services/share/model';
 import { useStore } from '@/store/app-store';
 import { useSocial } from '@/store/social-store';
 import { createStyles, useColors } from '@/theme';
 import { haptic } from '@/utils/haptics';
 import { openPortal } from '@/utils/portal';
 import { timeAgo } from '@/utils/time';
-import { alpha, color, space } from '@/theme/tokens';
+import { accents, alpha, moduleAccent, space, tint, type AccentName } from '@/theme/tokens';
 import { PageSkeleton, Shimmer } from '@/ui/skeleton';
+
+/** Campus social (the feed, posts and profiles) is pink. */
+const FEED = accents[moduleAccent.feed];
 
 /** "5m", "2h", "3d" from a server timestamp. */
 export function when(iso: string) {
@@ -194,7 +199,18 @@ function GateCard({ icon, title, body, action, onAction }: { icon: IconName; tit
 }
 
 /** A tappable web link: videos and heavy resources are shared this way, never uploaded. */
-export function LinkCard({ url, title, note }: { url: string; title?: string | null; note?: string | null }) {
+export function LinkCard({
+  url,
+  title,
+  note,
+  accent = moduleAccent.feed,
+}: {
+  url: string;
+  title?: string | null;
+  note?: string | null;
+  /** The screen's accent for the link icon (videos keep the electric play icon). */
+  accent?: AccentName;
+}) {
   const styles = useStyles();
   const colors = useColors();
   const video = isVideoLink(url);
@@ -205,8 +221,8 @@ export function LinkCard({ url, title, note }: { url: string; title?: string | n
       onPress={() => openPortal(url, title || host)}
       accessibilityLabel={`Open ${video ? 'video' : 'link'}: ${title || host}`}
       style={styles.linkCard}>
-      <View style={[styles.linkIcon, video && styles.linkIconVideo]}>
-        <Icon name={video ? 'play' : 'link'} size={18} color={video ? colors.electric : colors.accent} />
+      <View style={[styles.linkIcon, { backgroundColor: video ? alpha(colors.electric, 0.14) : tint(accent) }]}>
+        <Icon name={video ? 'play' : 'link'} size={18} color={video ? colors.electric : accents[accent].fg} />
       </View>
       <View style={styles.flex}>
         <AppText variant="smallStrong" numberOfLines={2}>
@@ -254,7 +270,7 @@ export function SaveButton({ kind, url, name, mime, compact }: { kind: 'image' |
         accessibilityLabel={state.status === 'busy' ? 'Saving' : label}
         accessibilityState={{ busy: state.status === 'busy' }}
         style={[styles.saveButton, compact && styles.saveButtonCompact]}>
-        <Icon name={icon} size={15} color={state.status === 'busy' ? colors.textMuted : state.status === 'done' ? colors.success : colors.accent} />
+        <Icon name={icon} size={15} color={state.status === 'busy' ? colors.textMuted : state.status === 'done' ? colors.success : FEED.fg} />
         {state.status === 'busy' ? <Shimmer strength={0.14} /> : null}
         <AppText variant="smallStrong" color={state.status === 'done' ? colors.success : colors.text}>
           {state.status === 'busy' ? 'Saving…' : state.status === 'done' ? state.text : state.status === 'error' && state.settings ? 'Open settings' : label}
@@ -291,6 +307,10 @@ export function CampusPostCard({
   const ratio = post.media_width && post.media_height ? Math.min(1.9, Math.max(0.75, post.media_width / post.media_height)) : 4 / 3;
   const open = full ? undefined : () => openPost(post.id);
   const meta = [`@${post.author_username}`, post.author_school_name, when(post.created_at)].filter(Boolean).join(' · ');
+  const shared = shareOfRow(post);
+  const { userId } = useSocial();
+  // A share posted without a message travels with a stock line; the card already says it.
+  const body = shared && post.body === autoBody(shared) ? '' : post.body;
   return (
     <View style={styles.card}>
       <View style={styles.head}>
@@ -326,18 +346,20 @@ export function CampusPostCard({
             </PressableScale>
           ))}
         </View>
-        {post.body && open ? (
+        {body && open ? (
           <PressableScale onPress={open} accessibilityHint="Opens the post and its comments">
             <AppText variant="body" numberOfLines={8}>
-              {post.body}
+              {body}
             </AppText>
           </PressableScale>
-        ) : post.body ? (
+        ) : body ? (
           <AppText variant="body" selectable={full}>
-            {post.body}
+            {body}
           </AppText>
         ) : null}
       </View>
+
+      {shared ? <ShareCard preview={shared} mine={!!userId && post.author_id === userId} /> : null}
 
       {post.media_url ? (
         <View>
@@ -450,36 +472,7 @@ function RemoteImageFixed({ src, ratio, dataSaver, onOpen }: { src: string; rati
   );
 }
 
-export type MenuItem = { label: string; icon: IconName; onPress: () => void; tone?: 'danger' };
-
-/** A list of actions in a sheet (report, block, delete…). */
-export function MenuSheet({ visible, title, items, onClose }: { visible: boolean; title: string; items: MenuItem[]; onClose: () => void }) {
-  const styles = useStyles();
-  const colors = useColors();
-  return (
-    <Sheet visible={visible} onClose={onClose} title={title}>
-      <View style={styles.menu}>
-        {items.map((item) => (
-          <PressableScale
-            key={item.label}
-            highlight
-            onPress={() => {
-              haptic.tap();
-              onClose();
-              item.onPress();
-            }}
-            accessibilityLabel={item.label}
-            style={styles.menuRow}>
-            <Icon name={item.icon} size={18} color={item.tone === 'danger' ? colors.danger : colors.accent} />
-            <AppText variant="bodyStrong" color={item.tone === 'danger' ? colors.danger : colors.text}>
-              {item.label}
-            </AppText>
-          </PressableScale>
-        ))}
-      </View>
-    </Sheet>
-  );
-}
+export { MenuSheet, type MenuItem } from '@/components/menu-sheet';
 
 /** Asks why something is being reported, then sends the report to the moderators. */
 export function ReportSheet({ target, onClose }: { target: { kind: ReportTarget; id: string; label: string } | null; onClose: () => void }) {
@@ -606,8 +599,7 @@ const useStyles = createStyles((c) => ({
     borderWidth: 1,
     borderColor: c.border,
   },
-  linkIcon: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accentSoft },
-  linkIconVideo: { backgroundColor: alpha(color.accent, 0.14) },
+  linkIcon: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   fileRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -636,14 +628,6 @@ const useStyles = createStyles((c) => ({
   action: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.xs },
   faces: { marginLeft: 'auto', paddingVertical: space.xs },
   menu: { gap: Spacing.sm, paddingBottom: Spacing.sm },
-  menuRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-    padding: Spacing.md,
-    borderRadius: Radius.md,
-    backgroundColor: c.surfaceRaised,
-  },
   reasons: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   reason: {
     paddingHorizontal: Spacing.md,

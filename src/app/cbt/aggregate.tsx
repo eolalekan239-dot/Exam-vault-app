@@ -20,7 +20,7 @@ import {
   type OlevelScale,
   type Weights,
 } from '@/utils/utme';
-import { space } from '@/theme/tokens';
+import { moduleAccent, space } from '@/theme/tokens';
 
 const OLEVEL_ROWS = ['English Language', 'Mathematics', 'Subject 3', 'Subject 4', 'Subject 5'];
 
@@ -163,7 +163,7 @@ export default function AggregateScreen() {
       ) : null}
 
       <Reveal index={3}>
-        <Card gradient style={styles.card}>
+        <Card gradient accent={moduleAccent.cbt} style={styles.card}>
           <AppText variant="caption">Your aggregate</AppText>
           <AppText variant="display">
             {score.total.toFixed(2)} <AppText variant="small">/ 100</AppText>

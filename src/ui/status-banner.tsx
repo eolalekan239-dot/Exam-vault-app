@@ -6,28 +6,31 @@ import { Icon, type IconName } from '@/components/icon';
 import { AppText } from '@/components/text';
 import { useMotion } from '@/theme';
 import { fadeIn, fadeOut } from '@/theme/motion';
-import { alpha, color, radius, space } from '@/theme/tokens';
-import type { Tone } from '@/ui/badges';
+import { accents, alpha, color, radius, space, type AccentName } from '@/theme/tokens';
+import { TONE_HUE, type Tone } from '@/ui/badges';
 import { PressableScale } from '@/ui/pressable-scale';
 
-const TONES: Record<Tone, { bg: string; fg: string; border: string }> = {
-  neutral: { bg: color.cardHigh, fg: color.text, border: color.borderStrong },
-  primary: { bg: color.primary, fg: color.white, border: color.primary },
-  accent: { bg: alpha(color.accent, 0.16), fg: color.accentLight, border: alpha(color.accent, 0.4) },
-  success: { bg: alpha(color.success, 0.16), fg: color.success, border: alpha(color.success, 0.4) },
-  warning: { bg: color.warning, fg: color.bg, border: color.warning },
-  danger: { bg: color.danger, fg: color.white, border: color.danger },
-};
+function look(tone: Tone, accent?: AccentName) {
+  if (accent) {
+    const fg = accents[accent].fg;
+    return { bg: alpha(fg, 0.12), fg, border: alpha(fg, 0.4) };
+  }
+  if (tone === 'neutral') return { bg: color.cardHigh, fg: color.text, border: color.borderStrong };
+  const fg = tone === 'accent' ? color.accentLight : TONE_HUE[tone];
+  return { bg: alpha(fg, 0.12), fg, border: alpha(fg, 0.4) };
+}
 
 /**
  * A full-width rounded banner across the top of a session ("Paused", "Offline — answers are
- * saved on this phone", "2 minutes left"). Solid for states that need attention now, tinted
- * for information. Tapping it, when `onPress` is set, does the obvious thing (resume, retry).
+ * saved on this phone", "2 minutes left"): always a tint of its status colour with that colour's
+ * icon and text (warning amber, error coral, success green, info sky), never a solid bar.
+ * Tapping it, when `onPress` is set, does the obvious thing (resume, retry).
  */
 export function StatusBanner({
   label,
   detail,
   tone = 'warning',
+  accent,
   icon,
   onPress,
   trailing,
@@ -36,13 +39,15 @@ export function StatusBanner({
   label: string;
   detail?: string;
   tone?: Tone;
+  /** A section's colour instead of a status (the reading session in teal, say). */
+  accent?: AccentName;
   icon?: IconName;
   onPress?: () => void;
   trailing?: ReactNode;
   style?: StyleProp<ViewStyle>;
 }) {
   const level = useMotion();
-  const c = TONES[tone];
+  const c = look(tone, accent);
   const body = (
     <>
       {icon ? <Icon name={icon} size={18} color={c.fg} /> : null}

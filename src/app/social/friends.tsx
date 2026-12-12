@@ -13,7 +13,7 @@ import { friendName, loadConversations, loadFriends, removeFriend, requestFriend
 import { fetchBlocked } from '@/services/social/moderation';
 import type { AuthorSummary, Conversation, FriendEntry } from '@/services/social/types';
 import { useSocial } from '@/store/social-store';
-import { color, space } from '@/theme/tokens';
+import { color, moduleAccent, space } from '@/theme/tokens';
 import { Button, IconButton } from '@/ui/button';
 import { ChipBar, type ChipBarItem } from '@/ui/chip';
 import { SearchBar } from '@/ui/search-bar';
@@ -167,7 +167,7 @@ function FriendsHub({ first }: { first: Tab }) {
   return (
     <>
       <Reveal>
-        <ChipBar items={items} value={tab} onChange={setTab} inset={0} accessibilityLabel="Friends sections" />
+        <ChipBar accent={moduleAccent.chat} items={items} value={tab} onChange={setTab} inset={0} accessibilityLabel="Friends sections" />
       </Reveal>
       {offline ? <OfflineNote /> : null}
       {error ? <ErrorNote message={error} onRetry={() => setReload((n) => n + 1)} /> : null}
@@ -198,7 +198,7 @@ function FriendsHub({ first }: { first: Tab }) {
         />
       )}
 
-      <MenuSheet visible={!!menu} title={menu?.title ?? ''} items={menu?.items ?? []} onClose={() => setMenu(null)} />
+      <MenuSheet visible={!!menu} title={menu?.title ?? ''} items={menu?.items ?? []} onClose={() => setMenu(null)} accent={moduleAccent.chat} />
     </>
   );
 }

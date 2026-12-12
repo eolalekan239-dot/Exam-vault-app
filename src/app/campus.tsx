@@ -1,6 +1,6 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { BackHandler, Keyboard, Platform, ScrollView, Share, StyleSheet, View, useWindowDimensions, type TextInputInstance } from 'react-native';
+import { BackHandler, Keyboard, Platform, ScrollView, StyleSheet, View, useWindowDimensions, type TextInputInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CAN_PICK_ON_MAP, CampusMap, MAPS_READY } from '@/components/campus/campus-map';
@@ -11,6 +11,7 @@ import type { CampusMapHandle, MapPadding } from '@/components/campus/types';
 import { Icon, type IconName } from '@/components/icon';
 import { Backdrop, Screen, StackHeader } from '@/components/screen';
 import { Sheet } from '@/components/sheet';
+import { useShareSheet } from '@/components/share/share-sheet';
 import { AppText } from '@/components/text';
 import { EmptyState } from '@/components/ui';
 import { getInstitution, type Institution } from '@/data/institutions';
@@ -19,10 +20,11 @@ import { useKeyboardHeight } from '@/hooks/use-keyboard-height';
 import { useLiveLocation, type LocationAccess } from '@/hooks/use-live-location';
 import { campusArea, ensureCampusData, useCampusData } from '@/services/campusData';
 import { findCampus } from '@/services/campusLocate';
+import { placeDraft } from '@/services/share/drafts';
 import { pickTextFile, shareJsonFile } from '@/services/sharing';
 import { makeId, useStore } from '@/store/app-store';
 import type { CampusCategory, CampusPin } from '@/store/types';
-import { alpha, color, mapColor, radius, size, space } from '@/theme/tokens';
+import { accents, alpha, color, mapColor, moduleAccent, radius, size, space } from '@/theme/tokens';
 import { Button, IconButton } from '@/ui/button';
 import { Chip } from '@/ui/chip';
 import { PressableScale } from '@/ui/pressable-scale';
@@ -30,8 +32,11 @@ import { CAMPUS_CATEGORIES, COMMON_PLACES, MAX_NAME, MAX_NOTE, campusFile, categ
 import { allDestinations, bestDestination, searchDestinations, type Destination, type SearchResult } from '@/utils/campus-places';
 import { EMPTY_NETWORK, buildGraph, planWalk } from '@/utils/campus-route';
 import { confirmAction } from '@/utils/confirm';
-import { NIGERIA_REGION, distanceMeters, formatCoordinates, hasArrived, regionAround, regionFor, type GeoPoint } from '@/utils/geo';
+import { NIGERIA_REGION, distanceMeters, hasArrived, isValidPoint, regionAround, regionFor, type GeoPoint } from '@/utils/geo';
 import { haptic } from '@/utils/haptics';
+
+/** The campus map and places are green. */
+const MAP = accents[moduleAccent.map];
 
 /** About 10 cm: plenty for a campus, and it keeps the saved data small. */
 const round = (n: number) => Math.round(n * 1e6) / 1e6;
@@ -53,6 +58,20 @@ const REQUEST_WAIT = 4000;
 
 /** A place asked for from elsewhere: a name (`q`), or the place's id (`to`), and whether to walk there. */
 type PlaceRequest = { q: string; to?: string; walk: boolean };
+
+/**
+ * A place shared in a chat, opened on the map without saving it first. When the student already
+ * has it among their places (same name, within 25 m), that saved place stands in for it.
+ */
+function sharedDestination(asked: { lat?: string; lon?: string; name?: string; cat?: string; share?: string }, pins: CampusPin[]): Destination | null {
+  const point = { lat: Number(asked.lat), lon: Number(asked.lon) };
+  const name = asked.name?.replace(/\s+/g, ' ').trim().slice(0, MAX_NAME);
+  if (!name || !asked.lat || !asked.lon || !isValidPoint(point)) return null;
+  const own = pins.find((p) => (asked.share && p.sourceShareId === asked.share) || (p.name.toLowerCase() === name.toLowerCase() && distanceMeters(p, point) <= 25));
+  if (own) return { id: own.id, name: own.name, category: own.category, kind: categoryInfo(own.category).one, lat: own.lat, lon: own.lon, note: own.note, saved: true };
+  const category = CAMPUS_CATEGORIES.find((c) => c.value === asked.cat)?.value ?? 'other';
+  return { id: `shared-${asked.share ?? 'place'}`, name, category, kind: `${categoryInfo(category).one} · shared with you`, lat: point.lat, lon: point.lon, saved: false };
+}
 
 /** The place among them nearest to all the others: the campus's middle, not thrown off by a hostel in town. */
 function middleOf(points: GeoPoint[]): GeoPoint | null {
@@ -113,6 +132,7 @@ function CampusMapScreen({ school }: { school: Institution }) {
   const { height } = useWindowDimensions();
   const keyboard = useKeyboardHeight();
   const { data, dispatch } = useStore();
+  const shareSheet = useShareSheet();
   const pins = data.campusPins[school.id] ?? [];
   const centre = data.campusCenters[school.id];
   const short = school.acronym || school.name;
@@ -145,16 +165,18 @@ function CampusMapScreen({ school }: { school: Institution }) {
   const [panelHeight, setPanelHeight] = useState(0);
   const [sheetOpen, setSheetOpen] = useState(true);
 
-  // A place asked for from elsewhere, like SchoolVault AI's "Directions to the library". `go` is new
-  // each time, so a map that's already open takes the new place too.
-  const asked = useLocalSearchParams<{ q?: string; to?: string; walk?: string; go?: string }>();
+  // A place asked for from elsewhere, like SchoolVault AI's "Directions to the library", or a place
+  // shared in a chat (its point: lat, lon, name, cat, and the share's id). `go` is new each time,
+  // so a map that's already open takes the new place too.
+  const asked = useLocalSearchParams<{ q?: string; to?: string; walk?: string; go?: string; lat?: string; lon?: string; name?: string; cat?: string; share?: string }>();
+  const sharedPlace = sharedDestination(asked, pins);
   const [seenGo, setSeenGo] = useState<string>();
   const [request, setRequest] = useState<PlaceRequest | null>(null);
   const [gaveUp, setGaveUp] = useState<PlaceRequest | null>(null);
   const [askLocation, setAskLocation] = useState(false);
   if (asked.go !== seenGo) {
     setSeenGo(asked.go);
-    if (asked.go) setRequest({ q: asked.q?.trim() ?? '', to: asked.to, walk: asked.walk === '1' });
+    if (asked.go) setRequest({ q: asked.q?.trim() ?? '', to: sharedPlace?.id ?? asked.to, walk: asked.walk === '1' });
   }
 
   const map = useRef<CampusMapHandle>(null);
@@ -167,7 +189,7 @@ function CampusMapScreen({ school }: { school: Institution }) {
   const campus = useCampusData(school.id);
   const campusData = campus.status === 'idle' ? undefined : campus.data;
   const places = campusData?.places ?? [];
-  const destinations = allDestinations(pins, places);
+  const destinations = sharedPlace && !sharedPlace.saved ? [sharedPlace, ...allDestinations(pins, places)] : allDestinations(pins, places);
   const graph = buildGraph(campusData?.network ?? EMPTY_NETWORK);
 
   // Where the student is going, and the way there from where they are now.
@@ -497,7 +519,16 @@ function CampusMapScreen({ school }: { school: Institution }) {
 
   /** Keeps a place from the campus data as one of the student's own, in one tap. */
   const keep = (destination: Destination) => {
-    const pin: CampusPin = { id: makeId(), name: destination.name.slice(0, MAX_NAME), category: destination.category, lat: round(destination.lat), lon: round(destination.lon) };
+    const fromShare = destination.id === sharedPlace?.id && asked.share ? { sourceShareId: asked.share } : null;
+    const pin: CampusPin = {
+      id: makeId(),
+      name: destination.name.slice(0, MAX_NAME),
+      category: destination.category,
+      lat: round(destination.lat),
+      lon: round(destination.lon),
+      ...(destination.note ? { note: destination.note.slice(0, MAX_NOTE) } : null),
+      ...fromShare,
+    };
     dispatch({ type: 'saveCampusPin', schoolId: school.id, pin });
     haptic.success();
     // The saved place takes over from the map's: same way there, so the map stays as it is.
@@ -512,10 +543,9 @@ function CampusMapScreen({ school }: { school: Institution }) {
     select(undefined);
   };
 
+  /** The Share sheet: to friends and rooms, the feed, or other apps (with a map link). */
   const shareDestination = (destination: Destination) => {
-    Share.share({
-      message: `${destination.name}, ${short}\n${formatCoordinates(destination)}\nhttps://www.google.com/maps/search/?api=1&query=${destination.lat},${destination.lon}`,
-    }).catch(() => {});
+    shareSheet.open({ draft: placeDraft(destination, { id: school.id, name: school.name }) });
   };
 
   const shareMap = async () => {
@@ -683,9 +713,10 @@ function CampusMapScreen({ school }: { school: Institution }) {
               showsHorizontalScrollIndicator={false}
               style={styles.chipStrip}
               contentContainerStyle={[styles.chips, side]}>
-              <Chip label="All" icon="filter" selected={category === 'all'} onPress={() => pickCategory('all')} count={destinations.length} />
+              <Chip accent={moduleAccent.map} label="All" icon="filter" selected={category === 'all'} onPress={() => pickCategory('all')} count={destinations.length} />
               {CAMPUS_CATEGORIES.map((c) => (
                 <Chip
+                  accent={moduleAccent.map}
                   key={c.value}
                   label={c.label}
                   icon={c.icon}
@@ -814,7 +845,7 @@ function CampusMapScreen({ school }: { school: Institution }) {
                 </ScrollView>
               ) : (
                 <PressableScale onPress={() => setSheetOpen(true)} accessibilityLabel="Show the panel" style={[styles.peek, side]}>
-                  <Icon name={trip ? categoryInfo(trip.destination.category).icon : 'map'} size={18} color={color.accent} />
+                  <Icon name={trip ? categoryInfo(trip.destination.category).icon : 'map'} size={18} color={MAP.fg} />
                   <AppText variant="label" numberOfLines={1} style={styles.flex}>
                     {trip ? trip.destination.name : `${short} · ${destinations.length} ${destinations.length === 1 ? 'place' : 'places'}`}
                   </AppText>
@@ -877,7 +908,7 @@ function CampusMapScreen({ school }: { school: Institution }) {
 function ExitButton({ onPress }: { onPress: () => void }) {
   return (
     <PressableScale scaleTo={0.94} onPress={onPress} accessibilityLabel="Exit full screen" hitSlop={4} style={styles.exit}>
-      <Icon name="collapse" size={18} color={color.accent} />
+      <Icon name="collapse" size={18} color={MAP.fg} />
       <AppText variant="label">Exit</AppText>
     </PressableScale>
   );
@@ -886,7 +917,7 @@ function ExitButton({ onPress }: { onPress: () => void }) {
 function Notice({ text }: { text: string }) {
   return (
     <View style={styles.notice}>
-      <Icon name="info" size={16} color={color.accent} />
+      <Icon name="info" size={16} color={MAP.fg} />
       <AppText variant="caption" color={color.text} style={styles.flex}>
         {text}
       </AppText>
@@ -930,11 +961,11 @@ function LocationPrompt({
   }
   return (
     <View style={styles.prompt}>
-      <Icon name="myLocation" size={18} color={color.accent} />
+      <Icon name="myLocation" size={18} color={MAP.fg} />
       <AppText variant="caption" color={color.textMuted} style={styles.flex}>
         {text}
       </AppText>
-      {action ? <Chip label={action} onPress={onPress} /> : null}
+      {action ? <Chip accent={moduleAccent.map} label={action} onPress={onPress} /> : null}
     </View>
   );
 }
@@ -942,7 +973,7 @@ function LocationPrompt({
 function EmptyCampus({ short, onAdd, onImport }: { short: string; onAdd: (preset?: Partial<PlaceDraft>) => void; onImport: () => void }) {
   return (
     <View style={styles.card}>
-      <AppText variant="caption" color={color.accent}>
+      <AppText variant="caption" color={MAP.fg}>
         Your campus, your way
       </AppText>
       <AppText variant="title">Map {short}</AppText>
@@ -953,7 +984,7 @@ function EmptyCampus({ short, onAdd, onImport }: { short: string; onAdd: (preset
       <Button label="Add campus location" icon="plus" onPress={() => onAdd()} />
       <View style={styles.wrap}>
         {COMMON_PLACES.slice(0, 6).map((place) => (
-          <Chip key={place.name} label={place.name} icon={categoryInfo(place.category).icon} onPress={() => onAdd({ name: place.name, category: place.category })} />
+          <Chip accent={moduleAccent.map} key={place.name} label={place.name} icon={categoryInfo(place.category).icon} onPress={() => onAdd({ name: place.name, category: place.category })} />
         ))}
       </View>
       <Button label="Import a classmate's map" icon="download" variant="ghost" onPress={onImport} />
@@ -1020,7 +1051,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.input,
     backgroundColor: color.card,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: alpha(color.accent, 0.4),
+    borderColor: alpha(MAP.fg, 0.4),
   },
   noticeFloat: { position: 'absolute', right: 70, zIndex: 3 },
   prompt: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.input, backgroundColor: color.card },

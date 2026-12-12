@@ -8,6 +8,7 @@ import type { CampusCategory } from '@/store/types';
 import { createStyles, useColors } from '@/theme';
 import { CAMPUS_CATEGORIES, COMMON_PLACES, MAX_NAME, MAX_NOTE } from '@/utils/campus';
 import { formatCoordinates, parseCoordinates, type GeoPoint } from '@/utils/geo';
+import { moduleAccent } from '@/theme/tokens';
 
 /** Where a new place goes: where the phone is, a spot picked on the map, typed coordinates, or where it already is. */
 export type Where = 'here' | 'picked' | 'typed' | 'saved';
@@ -65,7 +66,7 @@ export function PlaceForm({
         {!draft.id ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
             {COMMON_PLACES.map((place) => (
-              <Chip key={place.name} label={place.name} selected={draft.name === place.name} onPress={() => set({ name: place.name, category: place.category })} />
+              <Chip accent={moduleAccent.map} key={place.name} label={place.name} selected={draft.name === place.name} onPress={() => set({ name: place.name, category: place.category })} />
             ))}
           </ScrollView>
         ) : null}
@@ -79,15 +80,15 @@ export function PlaceForm({
         <AppText variant="caption">Kind of place</AppText>
         <View style={styles.wrap}>
           {CAMPUS_CATEGORIES.map((c) => (
-            <Chip key={c.value} label={c.label} icon={c.icon} selected={draft.category === c.value} onPress={() => set({ category: c.value })} />
+            <Chip accent={moduleAccent.map} key={c.value} label={c.label} icon={c.icon} selected={draft.category === c.value} onPress={() => set({ category: c.value })} />
           ))}
         </View>
         <AppText variant="caption">Where is it?</AppText>
         <View style={styles.wrap}>
-          {draft.id ? <Chip label="Leave it where it is" selected={draft.where === 'saved'} onPress={() => set({ where: 'saved' })} /> : null}
-          {access !== 'unavailable' ? <Chip label="Where I am now" icon="myLocation" selected={draft.where === 'here'} onPress={() => set({ where: 'here' })} /> : null}
-          {draft.where === 'picked' ? <Chip label="The spot I picked" icon="pin" selected onPress={() => {}} /> : null}
-          <Chip label="Type coordinates" selected={draft.where === 'typed'} onPress={() => set({ where: 'typed' })} />
+          {draft.id ? <Chip accent={moduleAccent.map} label="Leave it where it is" selected={draft.where === 'saved'} onPress={() => set({ where: 'saved' })} /> : null}
+          {access !== 'unavailable' ? <Chip accent={moduleAccent.map} label="Where I am now" icon="myLocation" selected={draft.where === 'here'} onPress={() => set({ where: 'here' })} /> : null}
+          {draft.where === 'picked' ? <Chip accent={moduleAccent.map} label="The spot I picked" icon="pin" selected onPress={() => {}} /> : null}
+          <Chip accent={moduleAccent.map} label="Type coordinates" selected={draft.where === 'typed'} onPress={() => set({ where: 'typed' })} />
         </View>
         <AppText variant="small" color={point ? colors.text : colors.textMuted}>
           {whereText}

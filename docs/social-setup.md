@@ -61,6 +61,21 @@ with its policies, the Realtime publication and seven starter chat rooms.
 The file is safe to run again. When a later migration file is added to `supabase/migrations/`,
 run only the new file, the same way.
 
+**The later files, in this order** (each is safe to run again):
+
+1. [`20261210120000_friends_and_private_chat.sql`](../supabase/migrations/20261210120000_friends_and_private_chat.sql):
+   friend requests, the friends list and private chats between friends. Adds the `friendships`
+   and `direct_messages` tables, and both to the Realtime publication.
+2. [`20261211120000_sharing.sql`](../supabase/migrations/20261211120000_sharing.sql): sharing a
+   place, a timetable, a task list or a PDF into chats, rooms and the feed. Adds the `shares`
+   table, a `share_id` and `share_preview` column to `chat_messages`, `direct_messages` and
+   `posts`, and the `open_share` and `delete_share` functions. It needs the friends file first.
+3. [`20261212120000_live_location.sql`](../supabase/migrations/20261212120000_live_location.sql):
+   live location in a chat, for 15 minutes, 1 hour or 8 hours. Adds the `live_locations`
+   table (one point per share, readable only by the chat it was shared in) and the
+   `put_live_location` and `stop_live_location` functions, and adds the table to the Realtime
+   publication. It needs the sharing file first.
+
 **Tables from an older setup.** If the project already has a table with one of these names
 that came from another setup (in the SchoolVault project: `profiles`, `posts` and `chat_messages`,
 with columns such as `full_name`, `content` and `message`), the file renames it instead of

@@ -16,7 +16,10 @@ import { createStyles, useColors } from '@/theme';
 import { haptic } from '@/utils/haptics';
 import { ACTION_INFO, describeDestination, openSchoolAction, PORTAL_ACTIONS, savedLinkKey } from '@/utils/portalResolver';
 import { SUPPORT_EMAIL } from '@/utils/website';
-import { space } from '@/theme/tokens';
+import { accents, moduleAccent, space, tint } from '@/theme/tokens';
+
+/** The school directory, links and ProfReady research are indigo. */
+const DIRECTORY = accents[moduleAccent.directory];
 
 /**
  * A school's sheet, opened from the School Hub directory: where each of its buttons goes,
@@ -76,7 +79,7 @@ export default function SchoolSheet() {
               {school.name}
             </AppText>
             <AppText variant="small" numberOfLines={2}>
-              <AppText variant="smallStrong" color={colors.accent}>
+              <AppText variant="smallStrong" color={DIRECTORY.fg}>
                 {school.acronym}
               </AppText>
               {`  ·  ${placeOf(school)}`}
@@ -85,7 +88,7 @@ export default function SchoolSheet() {
           <IconButton
             icon="sparkles"
             label={`Ask SchoolVault AI about ${school.acronym || school.name}`}
-            color={colors.accent}
+            color={DIRECTORY.fg}
             size={34}
             onPress={() => {
               // The sheet closes first, so the assistant opens over School Hub, not over a sheet.
@@ -123,7 +126,7 @@ export default function SchoolSheet() {
 
         {mine ? (
           <View style={styles.mine} accessibilityLabel={`${school.acronym} is your school`}>
-            <Icon name="checkCircle" size={18} color={colors.accent} />
+            <Icon name="checkCircle" size={18} color={DIRECTORY.fg} />
             <AppText variant="bodyStrong">Your school{active ? '' : ` · now browsing ${getInstitution(activeSchoolIdOf(data))?.acronym ?? 'another school'}`}</AppText>
           </View>
         ) : (
@@ -131,7 +134,7 @@ export default function SchoolSheet() {
         )}
         {active && !mine ? (
           <View style={styles.mine} accessibilityLabel={`${school.acronym} is your active school`}>
-            <Icon name="layers" size={18} color={colors.accent} />
+            <Icon name="layers" size={18} color={DIRECTORY.fg} />
             <AppText variant="bodyStrong">Active school: news, map and courses follow {school.acronym}</AppText>
           </View>
         ) : !active ? (
@@ -142,8 +145,8 @@ export default function SchoolSheet() {
           />
         ) : null}
         <PressableScale onPress={report} accessibilityLabel="Report a wrong link" hitSlop={8} style={styles.report}>
-          <Icon name="mail" size={14} color={colors.accent} />
-          <AppText variant="smallStrong" color={colors.accent}>
+          <Icon name="mail" size={14} color={DIRECTORY.fg} />
+          <AppText variant="smallStrong" color={DIRECTORY.fg}>
             Report a wrong link
           </AppText>
         </PressableScale>
@@ -191,7 +194,7 @@ function ActionRow({
       accessibilityLabel={`${title}. ${detail}`}
       style={[styles.row, !first && styles.rowDivider]}>
       <View style={styles.rowIcon}>
-        <Icon name={icon} size={18} color={colors.accent} />
+        <Icon name={icon} size={18} color={DIRECTORY.fg} />
       </View>
       <View style={styles.rowText}>
         <AppText variant="bodyStrong" numberOfLines={1}>
@@ -201,7 +204,7 @@ function ActionRow({
           {detail}
         </AppText>
       </View>
-      {saved ? <Icon name="bookmarkFill" size={16} color={colors.accent} /> : null}
+      {saved ? <Icon name="bookmarkFill" size={16} color={DIRECTORY.fg} /> : null}
       <Icon name="chevronRight" size={14} color={colors.textMuted} />
     </PressableScale>
   );
@@ -234,7 +237,7 @@ const useStyles = createStyles((c) => ({
     borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: c.accentSoft,
+    backgroundColor: tint(moduleAccent.directory, 0.18),
   },
   rowText: { flex: 1, gap: space.xxs },
   note: { flexDirection: 'row', gap: Spacing.sm, alignItems: 'flex-start', paddingHorizontal: Spacing.xs },
@@ -246,7 +249,7 @@ const useStyles = createStyles((c) => ({
     justifyContent: 'center',
     gap: Spacing.sm,
     borderRadius: Radius.md,
-    backgroundColor: c.accentSoft,
+    backgroundColor: tint(moduleAccent.directory, 0.18),
   },
   report: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, paddingVertical: Spacing.xs },
 }));

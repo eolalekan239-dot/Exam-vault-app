@@ -180,9 +180,12 @@ export function Composer({
   onCamera,
   onLink,
   linkActive,
+  onAttach,
+  attachLabel = 'Share a place, timetable, tasks or a PDF',
   placeholder = 'Message',
   sending,
   disabled,
+  attachDisabled = disabled,
   maxLength = 1000,
   style,
 }: {
@@ -195,9 +198,14 @@ export function Composer({
   /** Shows a link button in the field; `linkActive` lights it while a link is being added. */
   onLink?: () => void;
   linkActive?: boolean;
+  /** Shows a "+" button before the field, for sharing things from the app into the chat. */
+  onAttach?: () => void;
+  attachLabel?: string;
   placeholder?: string;
   sending?: boolean;
   disabled?: boolean;
+  /** The "+" button's own switch; it follows `disabled` unless set (shares can queue offline). */
+  attachDisabled?: boolean;
   maxLength?: number;
   style?: StyleProp<ViewStyle>;
 }) {
@@ -208,6 +216,16 @@ export function Composer({
       {onMic ? (
         <PressableScale scaleTo={0.92} onPress={onMic} disabled={disabled} accessibilityLabel="Record a voice note" style={styles.round}>
           <Icon name="mic" size={20} color={color.white} />
+        </PressableScale>
+      ) : null}
+      {onAttach ? (
+        <PressableScale
+          scaleTo={0.92}
+          onPress={onAttach}
+          disabled={attachDisabled}
+          accessibilityLabel={attachLabel}
+          style={[styles.round, styles.attach, attachDisabled && styles.disabled]}>
+          <Icon name="plus" size={22} color={color.text} />
         </PressableScale>
       ) : null}
       <View style={[styles.field, focused && styles.fieldFocused, disabled && styles.disabled]}>
@@ -300,6 +318,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: color.primary,
   },
+  attach: { backgroundColor: color.card, borderWidth: 1, borderColor: color.border },
   field: {
     flex: 1,
     minHeight: size.touch,

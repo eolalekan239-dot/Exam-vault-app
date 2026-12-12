@@ -19,7 +19,7 @@ import {
 } from 'react-native-reanimated';
 
 import type { MotionLevel } from '@/theme';
-import { duration, glowRange, pressScale, spring } from '@/theme/tokens';
+import { duration, floatRange, glowRange, pressScale, spring } from '@/theme/tokens';
 
 export const springs = spring satisfies Record<string, WithSpringConfig>;
 
@@ -62,4 +62,20 @@ export function breathe(min: number = glowRange.min, max: number = glowRange.max
 export function loop(duration: number = timing.shimmer) {
   'worklet';
   return withRepeat(withTiming(1, { duration, easing: Easing.linear }), -1, false);
+}
+
+/**
+ * A hero emblem's slow drift: translateY between -`range` and +`range` over `duration.float`.
+ * Only one hero emblem per screen floats, and never when motion is reduced. Worklet-safe.
+ */
+export function drift(range: number = floatRange, period: number = timing.float) {
+  'worklet';
+  const half = { duration: period / 2, easing: Easing.inOut(Easing.sin) };
+  return withRepeat(withSequence(withTiming(-range, half), withTiming(range, half)), -1, true);
+}
+
+/** The live-location ring: 0 → 1 every `duration.pulse` (scale the ring up, fade it out). Worklet-safe. */
+export function pulse(period: number = timing.pulse) {
+  'worklet';
+  return withRepeat(withTiming(1, { duration: period, easing: Easing.out(Easing.quad) }), -1, false);
 }

@@ -16,10 +16,11 @@ import { useActiveRuns } from '@/services/notebook/runs';
 import { useStore } from '@/store/app-store';
 import type { Notebook, NotebookSource } from '@/store/types';
 import { createStyles } from '@/theme';
-import { color, radius, size, space } from '@/theme/tokens';
+import { accents, color, moduleAccent, radius, size, space, tint } from '@/theme/tokens';
 import { BottomSheet } from '@/ui/bottom-sheet';
 import { Button, Fab } from '@/ui/button';
 import { Card } from '@/ui/card';
+import { Emblem } from '@/ui/emblems';
 import { ThinkingIndicator } from '@/ui/glow-mark';
 import { PressableScale } from '@/ui/pressable-scale';
 import { SearchBar } from '@/ui/search-bar';
@@ -138,11 +139,13 @@ export default function NotebookScreen() {
             No notebook or source matches &quot;{query.trim()}&quot;.
           </AppText>
         ) : (
-          <Card variant="hero" style={styles.empty}>
-            <View style={styles.emptyIcon}>
-              <Icon name="notebook" size={24} color={color.white} />
+          <Card variant="hero" accent={moduleAccent.notebook} style={styles.empty}>
+            <View style={styles.emptyTop}>
+              <AppText variant="headline" style={styles.flex}>
+                Start your first notebook
+              </AppText>
+              <Emblem name="book" accent={moduleAccent.notebook} size={72} float />
             </View>
-            <AppText variant="headline">Start your first notebook</AppText>
             <AppText variant="small" color={color.textMuted}>
               Keep one for each course or topic: photos of the board, lecture videos, PDFs, slides, web pages and notes. Then tap Complete breakdown, Exam key points
               or Practice quiz. Everything stays on this phone to read offline.
@@ -200,7 +203,7 @@ function NotebookPreview({ notebook, sources, now, onPress }: { notebook: Notebo
             ))}
           </View>
         ) : (
-          <Icon name="notebook" size={28} color={color.accent} />
+          <Icon name="notebook" size={28} color={accents[moduleAccent.notebook].fg} />
         )}
       </View>
       <View style={styles.previewText}>
@@ -231,7 +234,7 @@ const useStyles = createStyles(() => ({
     height: 96,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: color.surface,
+    backgroundColor: tint(moduleAccent.notebook, 0.1),
     borderBottomWidth: 1,
     borderBottomColor: color.border,
   },
@@ -248,14 +251,7 @@ const useStyles = createStyles(() => ({
     backgroundColor: color.cardHigh,
   },
   empty: { gap: space.md },
-  emptyIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.button,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: color.primary,
-  },
+  emptyTop: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   form: { gap: space.md },
   fab: { position: 'absolute', right: space.gutter },
 }));

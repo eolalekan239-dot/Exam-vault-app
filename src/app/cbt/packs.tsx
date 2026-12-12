@@ -38,7 +38,10 @@ import { AUTOFILL_OFF } from '@/utils/autofill';
 import { haptic } from '@/utils/haptics';
 import { hostOf, openPortal } from '@/utils/portal';
 import { timeAgo } from '@/utils/time';
-import { space } from '@/theme/tokens';
+import { accents, moduleAccent, space } from '@/theme/tokens';
+
+/** CBT practice and exams are amber. */
+const CBT = accents[moduleAccent.cbt];
 
 const SOURCE_LABEL: Record<PackSource, string> = {
   bundled: 'Ships with SchoolVault',
@@ -233,14 +236,14 @@ export default function PacksScreen() {
                 accessibilityLabel={`Practise ${pack.title}`}
                 hitSlop={6}
                 style={styles.action}>
-                <Icon name="play" size={14} color={colors.accent} />
-                <AppText variant="smallStrong" color={colors.accent}>
+                <Icon name="play" size={14} color={CBT.fg} />
+                <AppText variant="smallStrong" color={CBT.fg}>
                   Practise
                 </AppText>
               </PressableScale>
               <PressableScale onPress={() => sharePack(pack)} accessibilityLabel={`Share ${pack.title} as a file`} hitSlop={6} style={styles.action}>
-                <Icon name="share" size={14} color={colors.accent} />
-                <AppText variant="smallStrong" color={colors.accent}>
+                <Icon name="share" size={14} color={CBT.fg} />
+                <AppText variant="smallStrong" color={CBT.fg}>
                   Share file
                 </AppText>
               </PressableScale>
@@ -250,8 +253,8 @@ export default function PacksScreen() {
                   accessibilityLabel={`Publish ${pack.title} to the course storefront`}
                   hitSlop={6}
                   style={styles.action}>
-                  <Icon name="store" size={14} color={colors.accent} />
-                  <AppText variant="smallStrong" color={colors.accent}>
+                  <Icon name="store" size={14} color={CBT.fg} />
+                  <AppText variant="smallStrong" color={CBT.fg}>
                     Publish
                   </AppText>
                 </PressableScale>
@@ -266,7 +269,7 @@ export default function PacksScreen() {
       <SectionHeader title="Add real past questions" />
       <Card style={styles.card}>
         <View style={styles.row}>
-          <Icon name="download" size={18} color={colors.accent} />
+          <Icon name="download" size={18} color={CBT.fg} />
           <AppText variant="heading" style={styles.flex}>
             From ALOC
           </AppText>
@@ -331,7 +334,7 @@ export default function PacksScreen() {
 
       <Card style={styles.card}>
         <View style={styles.row}>
-          <Icon name="link" size={18} color={colors.accent} />
+          <Icon name="link" size={18} color={CBT.fg} />
           <AppText variant="heading" style={styles.flex}>
             From a link
           </AppText>
@@ -352,7 +355,7 @@ export default function PacksScreen() {
 
       <Card style={styles.card}>
         <View style={styles.row}>
-          <Icon name="upload" size={18} color={colors.accent} />
+          <Icon name="upload" size={18} color={CBT.fg} />
           <AppText variant="heading" style={styles.flex}>
             From a file
           </AppText>

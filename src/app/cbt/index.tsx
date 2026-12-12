@@ -19,7 +19,10 @@ import { openPortal } from '@/utils/portal';
 import { timeAgo } from '@/utils/time';
 import { Website } from '@/utils/website';
 import { PageSkeleton } from '@/ui/skeleton';
-import { space } from '@/theme/tokens';
+import { accents, moduleAccent, space } from '@/theme/tokens';
+
+/** CBT practice and exams are amber. */
+const CBT = accents[moduleAccent.cbt];
 
 const COUNTS = [10, 20, 40, 0];
 
@@ -64,9 +67,9 @@ export default function CbtHubScreen() {
   return (
     <Screen header={<StackHeader title="CBT practice" subtitle="Works offline" />}>
       <Reveal>
-        <Card gradient style={styles.card}>
+        <Card gradient accent={moduleAccent.cbt} style={styles.card}>
           <View style={styles.row}>
-            <Icon name="timer" size={20} color={colors.accent} />
+            <Icon name="timer" size={20} color={CBT.fg} />
             <AppText variant="title" style={styles.flex}>
               UTME simulator
             </AppText>
@@ -109,7 +112,7 @@ export default function CbtHubScreen() {
       <Reveal index={1}>
         <Card style={styles.card}>
           <View style={styles.row}>
-            <Icon name="quiz" size={20} color={colors.accent} />
+            <Icon name="quiz" size={20} color={CBT.fg} />
             <AppText variant="heading" style={styles.flex}>
               Practise a subject
             </AppText>
@@ -175,14 +178,15 @@ export default function CbtHubScreen() {
       </Reveal>
 
       <Reveal index={2} style={styles.tiles}>
-        <Tile icon="search" label="Search" onPress={() => router.push('/cbt/search')} style={styles.tile} />
-        <Tile icon="calculator" label="Aggregate" onPress={() => router.push('/cbt/aggregate')} style={styles.tile} />
-        <Tile icon="checklist" label="Subjects" onPress={() => router.push('/cbt/combination')} style={styles.tile} />
-        <Tile icon="layers" label="Packs" onPress={() => router.push('/cbt/packs')} style={styles.tile} />
+        <Tile icon="search" accent={moduleAccent.cbt} label="Search" onPress={() => router.push('/cbt/search')} style={styles.tile} />
+        <Tile icon="calculator" accent={moduleAccent.cbt} label="Aggregate" onPress={() => router.push('/cbt/aggregate')} style={styles.tile} />
+        <Tile icon="checklist" accent={moduleAccent.cbt} label="Subjects" onPress={() => router.push('/cbt/combination')} style={styles.tile} />
+        <Tile icon="layers" accent={moduleAccent.cbt} label="Packs" onPress={() => router.push('/cbt/packs')} style={styles.tile} />
       </Reveal>
 
       <Reveal index={3} style={styles.list}>
         <ListRow
+          accent={moduleAccent.cbt}
           icon="bookmarkFill"
           title="Bookmarked questions"
           subtitle={bookmarks ? `${bookmarks} saved · practise them again` : 'Bookmark questions in a review or search to keep them here'}
@@ -191,6 +195,7 @@ export default function CbtHubScreen() {
           }
         />
         <ListRow
+          accent={moduleAccent.cbt}
           icon="layers"
           title={`${bank.items.length} questions on this phone`}
           subtitle={`${data.packs.length + 1} ${data.packs.length ? 'packs' : 'pack'} · add real past questions from ALOC, a link or a file`}

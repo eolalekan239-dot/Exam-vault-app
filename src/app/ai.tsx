@@ -21,7 +21,7 @@ import { useAppActions } from '@/hooks/use-app-actions';
 import { useAssistant } from '@/hooks/use-assistant';
 import { useNotebookAdder } from '@/hooks/use-notebook-adder';
 import { useVoiceRecorder, type VoiceClip } from '@/hooks/use-voice-recorder';
-import { chipFor, chipIcon, quickActions } from '@/services/ai/aiActionExecutor';
+import { chipAccent, chipFor, chipIcon, quickActions } from '@/services/ai/aiActionExecutor';
 import { attachmentBudget, attachmentMaterial, chatNotebookId, MAX_ATTACHMENTS, sameAttachment, sourceAttachment } from '@/services/ai/attachments';
 import { describeFocus, suggestionsFor, type FocusContent } from '@/services/ai/context';
 import { currentLaunch } from '@/services/ai/launch';
@@ -38,13 +38,18 @@ import { useStore } from '@/store/app-store';
 import type { AppData } from '@/store/types';
 import { createStyles, useColors, useMotion } from '@/theme';
 import { enterAnimation } from '@/theme/motion';
-import { color, size, space, type as t } from '@/theme/tokens';
+import { accents, alpha, color, moduleAccent, size, space, tint, type as t } from '@/theme/tokens';
 import { Button } from '@/ui/button';
 import { GlowMark, ThinkingIndicator } from '@/ui/glow-mark';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 import { notePreview, noteTitle } from '@/utils/notes';
 import { voiceClock } from '@/utils/time';
+
+/** The AI Study Hub's colour is violet; notebook things are teal and notes sky, wherever they appear. */
+const AI = accents[moduleAccent.ai];
+const NOTEBOOK = accents[moduleAccent.notebook];
+const NOTES = accents.sky;
 
 /** How long a reply stays on screen before the app opens what the student asked for. */
 const RUN_DELAY = 450;
@@ -430,7 +435,7 @@ function Assistant() {
             <View style={[styles.composer, { paddingBottom: Math.max(insets.bottom, Spacing.sm) }]}>
               {focus && launch.focus ? (
                 <View style={styles.contextChip}>
-                  <Icon name={focusSent ? 'checkCircle' : 'sparkles'} size={14} color={colors.accent} />
+                  <Icon name={focusSent ? 'checkCircle' : 'sparkles'} size={14} color={AI.fg} />
                   <AppText variant="small" numberOfLines={1} style={styles.flex}>
                     {focusSent ? 'Talking about ' : 'About '}
                     <AppText variant="smallStrong">{focus.label}</AppText>
@@ -520,7 +525,7 @@ function Assistant() {
                       setTray((t) => (t === 'none' ? 'menu' : 'none'));
                     }}
                     size={44}
-                    color={tray === 'none' ? colors.accent : colors.textMuted}
+                    color={tray === 'none' ? AI.fg : colors.textMuted}
                   />
                   <TextField
                     placeholder={attached.length ? 'Ask about what you attached…' : focus && !focusSent ? 'Ask about this…' : 'Ask, or tell me what to open…'}
@@ -534,7 +539,7 @@ function Assistant() {
                   {assistant.busy ? (
                     <IconButton icon="stop" label="Stop" onPress={assistant.stop} size={44} color={colors.danger} />
                   ) : !input.trim() && !attached.length && dictation.available ? (
-                    <IconButton icon="mic" label="Speak your question" onPress={dictation.start} size={44} color={colors.accent} />
+                    <IconButton icon="mic" label="Speak your question" onPress={dictation.start} size={44} color={AI.fg} />
                   ) : (
                     <IconButton
                       icon="arrowUp"
@@ -689,7 +694,6 @@ function Intro({
   answering: string | null;
 }) {
   const styles = useStyles();
-  const colors = useColors();
   return (
     <Reveal style={styles.intro}>
       <View style={styles.hello}>
@@ -704,7 +708,7 @@ function Intro({
         </AppText>
         {answering ? (
           <PressableScale onPress={() => router.push('/ai-settings')} accessibilityLabel={`Answering with ${answering}. Change in AI settings.`} style={styles.model}>
-            <Icon name="bolt" size={14} color={colors.accent} />
+            <Icon name="bolt" size={14} color={AI.fg} />
             <AppText variant="caption">Answering with {answering}. Tap to change.</AppText>
           </PressableScale>
         ) : null}
@@ -720,7 +724,7 @@ function Intro({
         <View style={styles.askGrid}>
           {suggestions.map((s) => (
             <PressableScale key={s} highlight onPress={() => onAsk(s)} accessibilityLabel={s} style={styles.askCard}>
-              <Icon name="sparkles" size={16} color={colors.accent} />
+              <Icon name="sparkles" size={16} color={AI.fg} />
               <AppText variant="label" numberOfLines={3}>
                 {s}
               </AppText>
@@ -751,8 +755,8 @@ function QuickGrid({ quick, onRun }: { quick: AppChip[]; onRun: (chip: AppChip) 
               accessibilityRole="button"
               accessibilityLabel={chip.label}
               style={styles.quickTile}>
-              <View style={styles.quickIcon}>
-                <Icon name={chipIcon(chip.action)} size={18} color={color.accent} />
+              <View style={[styles.quickIcon, { backgroundColor: tint(chipAccent(chip.action), 0.2) }]}>
+                <Icon name={chipIcon(chip.action)} size={18} color={accents[chipAccent(chip.action)].fg} />
               </View>
               <AppText variant="label" numberOfLines={3}>
                 {chip.label}
@@ -813,8 +817,8 @@ function UserBubble({
               accessibilityRole="button"
               accessibilityLabel="Open what you attached in Notebook Mode"
               style={styles.modeLink}>
-              <Icon name="book" size={12} color={colors.accent} />
-              <AppText variant="caption" color={colors.accent}>
+              <Icon name="book" size={12} color={NOTEBOOK.fg} />
+              <AppText variant="caption" color={NOTEBOOK.fg}>
                 Open in Notebook Mode
               </AppText>
             </PressableScale>
@@ -884,7 +888,7 @@ function AttachmentChip({ item, data, read, onPress, onRemove }: { item: Attachm
           <SourceThumb source={source} size={32} />
         ) : (
           <View style={styles.attachIcon}>
-            <Icon name={item.kind === 'notebook' ? 'book' : note?.audio ? 'mic' : 'note'} size={16} color={colors.accent} />
+            <Icon name={item.kind === 'notebook' ? 'book' : note?.audio ? 'mic' : 'note'} size={16} color={item.kind === 'notebook' ? NOTEBOOK.fg : NOTES.fg} />
           </View>
         )}
         <View style={styles.attachText}>
@@ -989,7 +993,7 @@ function SavedTray({
               accessibilityLabel={`${n.title}. ${contents}. ${on ? 'Attached' : 'Attach'}`}
               style={styles.savedRow}>
               <View style={styles.attachIcon}>
-                <Icon name="book" size={16} color={colors.accent} />
+                <Icon name="book" size={16} color={NOTEBOOK.fg} />
               </View>
               <View style={styles.flex}>
                 <AppText variant="smallStrong" numberOfLines={1}>
@@ -1020,7 +1024,7 @@ function SavedTray({
               accessibilityLabel={`${title}. ${on ? 'Attached' : 'Attach'}`}
               style={styles.savedRow}>
               <View style={styles.attachIcon}>
-                <Icon name={n.audio ? 'mic' : 'note'} size={16} color={colors.accent} />
+                <Icon name={n.audio ? 'mic' : 'note'} size={16} color={NOTES.fg} />
               </View>
               <View style={styles.flex}>
                 <AppText variant="smallStrong" numberOfLines={1}>
@@ -1121,8 +1125,8 @@ function ReplyBubble({
             hitSlop={8}
             accessibilityLabel={saved ? 'Saved in your Study Notebook. Open it.' : 'Save this answer to your Study Notebook'}
             style={styles.saveButton}>
-            <Icon name={saved ? 'bookmarkFill' : 'bookmark'} size={14} color={colors.accent} />
-            <AppText variant="smallStrong" color={colors.accent}>
+            <Icon name={saved ? 'bookmarkFill' : 'bookmark'} size={14} color={NOTEBOOK.fg} />
+            <AppText variant="smallStrong" color={NOTEBOOK.fg}>
               {saved ? 'Saved' : 'Save'}
             </AppText>
           </PressableScale>
@@ -1136,20 +1140,23 @@ function ReplyBubble({
 function ActionChip({ chip, ran, onPress }: { chip: AppChip; ran?: boolean; onPress: () => void }) {
   const styles = useStyles();
   const colors = useColors();
+  // The card takes the colour of where it goes: the map green, the timer teal, practice amber.
+  const accent = chipAccent(chip.action);
+  const hue = accents[accent];
   return (
     <PressableScale
       scaleTo={0.97}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={ran ? `${chip.label}. Done. Tap to open again.` : chip.label}
-      style={[styles.chip, ran && styles.chipRan]}>
-      <View style={[styles.chipIcon, ran && styles.chipIconRan]}>
-        <Icon name={chipIcon(chip.action)} size={16} color={ran ? colors.accent : colors.onAccent} />
+      style={[styles.chip, { borderColor: alpha(hue.fg, ran ? 0.2 : 0.45) }, ran && styles.chipRan]}>
+      <View style={[styles.chipIcon, { backgroundColor: ran ? tint(accent, 0.2) : hue.fg }]}>
+        <Icon name={chipIcon(chip.action)} size={16} color={ran ? hue.fg : color.bg} />
       </View>
       <AppText variant="smallStrong" numberOfLines={2} style={styles.flex}>
         {chip.label}
       </AppText>
-      <Icon name={ran ? 'checkCircle' : 'chevronRight'} size={16} color={ran ? colors.success : colors.accent} />
+      <Icon name={ran ? 'checkCircle' : 'chevronRight'} size={16} color={ran ? colors.success : hue.fg} />
     </PressableScale>
   );
 }
@@ -1277,7 +1284,6 @@ const useStyles = createStyles((c) => ({
   },
   chipRan: { backgroundColor: c.surfaceRaised, borderColor: c.border },
   chipIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accent },
-  chipIconRan: { backgroundColor: c.accentSoft },
   action: {
     gap: Spacing.sm,
     padding: Spacing.sm,

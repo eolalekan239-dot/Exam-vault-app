@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -20,6 +20,43 @@ import { useMotion } from '@/theme';
 import { springs, timing } from '@/theme/motion';
 import { alpha, color, radius, size, space } from '@/theme/tokens';
 import { IconButton } from '@/ui/button';
+
+/*
+ * iOS presents each sheet (a Modal) from the screen, and won't present one while another is still
+ * on screen: the new sheet would never appear. So a sheet asked to open while another slides away
+ * (a menu item that opens the next sheet, say) waits until that one has gone.
+ */
+let closingSheets = 0;
+const closingListeners = new Set<() => void>();
+
+function closingCount() {
+  return closingSheets;
+}
+
+function onClosingChange(listener: () => void) {
+  closingListeners.add(listener);
+  return () => {
+    closingListeners.delete(listener);
+  };
+}
+
+function markClosing() {
+  closingSheets += 1;
+  for (const listener of closingListeners) listener();
+  let done = false;
+  const release = () => {
+    if (done) return;
+    done = true;
+    closingSheets -= 1;
+    for (const listener of closingListeners) listener();
+  };
+  // A sheet that never finishes sliding away mustn't keep the others shut.
+  const timer = setTimeout(release, 1500);
+  return () => {
+    clearTimeout(timer);
+    release();
+  };
+}
 
 /** Fraction of the window (≤ 1) or points (> 1). */
 export type SnapPoint = number;
@@ -59,8 +96,18 @@ export function BottomSheet({
   headerRight?: ReactNode;
   showClose?: boolean;
 }) {
-  const [mounted, setMounted] = useState(visible);
-  if (visible && !mounted) setMounted(true);
+  const othersClosing = useSyncExternalStore(onClosingChange, closingCount, closingCount) > 0;
+  const [mounted, setMounted] = useState(false);
+  // Opens a frame later, once a sheet closing at the same moment has said so, and not while one is.
+  useEffect(() => {
+    if (!visible || mounted || othersClosing) return;
+    const frame = requestAnimationFrame(() => {
+      if (closingCount() === 0) setMounted(true);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [visible, mounted, othersClosing]);
+  const closing = mounted && !visible;
+  useEffect(() => (closing ? markClosing() : undefined), [closing]);
   if (!mounted) return null;
   return (
     <Modal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
@@ -121,14 +168,24 @@ function SheetBody({
   const rest = points.length ? sheetHeight - points[0]! : 0;
 
   useEffect(() => {
-    if (!ready) return;
-    if (visible) y.set(settle(rest, reduced));
-    else
-      y.set(
-        withTiming(sheetHeight + insets.bottom + 40, { duration: reduced ? timing.reduced : timing.base }, (finished) => {
-          if (finished) scheduleOnRN(onHidden);
-        }),
-      );
+    if (!ready) {
+      // Closed before it was laid out: nothing to slide away.
+      if (!visible) onHidden();
+      return;
+    }
+    if (visible) {
+      y.set(settle(rest, reduced));
+      return;
+    }
+    const duration = reduced ? timing.reduced : timing.base;
+    y.set(
+      withTiming(sheetHeight + insets.bottom + 40, { duration }, (finished) => {
+        if (finished) scheduleOnRN(onHidden);
+      }),
+    );
+    // A drag that interrupts the slide stops its callback: the sheet still goes.
+    const fallback = setTimeout(onHidden, duration + 600);
+    return () => clearTimeout(fallback);
   }, [visible, ready, rest, sheetHeight, reduced, y, insets.bottom, onHidden]);
 
   const offsets = points.map((p) => sheetHeight - p);

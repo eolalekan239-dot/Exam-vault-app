@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
 import { Reveal } from '@/components/motion';
+import { ShareCard } from '@/components/share/share-card';
 import { CampusPostCard, ErrorNote, MenuSheet, OfflineNote, ReportSheet, SocialGate, type MenuItem } from '@/components/social';
 import { AppText } from '@/components/text';
 import { EmptyState } from '@/components/ui';
@@ -11,15 +12,20 @@ import type { CampusFeedState } from '@/hooks/use-campus-feed';
 import { toSocialError } from '@/services/social/client';
 import { block } from '@/services/social/moderation';
 import { deletePost } from '@/services/social/posts';
+import { previewOf } from '@/services/share/model';
+import { onShareDelivered, pendingFor, removeShare, retryShare, useOutbox } from '@/services/share/outbox';
 import { TOPICS, type FeedPost, type ReportTarget, type Topic } from '@/services/social/types';
 import { useSocial } from '@/store/social-store';
-import { color, radius, space, type as t } from '@/theme/tokens';
+import { accents, type as t, color, moduleAccent, radius, space } from '@/theme/tokens';
 import { Button } from '@/ui/button';
 import { Chip, ChipBar, type ChipBarItem } from '@/ui/chip';
 import { PressableScale } from '@/ui/pressable-scale';
 import { SearchBar } from '@/ui/search-bar';
 import { SkeletonList } from '@/ui/skeleton';
 import { confirmAction } from '@/utils/confirm';
+
+/** Campus social (the feed, posts and profiles) is pink. */
+const FEED = accents[moduleAccent.feed];
 
 type TopicChoice = Topic | 'all';
 
@@ -42,6 +48,17 @@ function FeedBody({ feed }: { feed: CampusFeedState }) {
   const [menu, setMenu] = useState<{ title: string; items: MenuItem[] } | null>(null);
   const [reporting, setReporting] = useState<{ kind: ReportTarget; id: string; label: string } | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  // Shares on their way to the feed ("Posting…"); the feed reloads when one arrives.
+  const waiting = pendingFor(useOutbox(), social.userId, 'feed');
+  const reload = useEffectEvent(() => feed.refresh());
+  const me = social.userId;
+  useEffect(
+    () =>
+      onShareDelivered((item) => {
+        if (item.job.userId === me && item.delivery.target.kind === 'feed') reload();
+      }),
+    [me],
+  );
 
   const more = (post: FeedPost) => {
     const items: MenuItem[] =
@@ -119,6 +136,7 @@ function FeedBody({ feed }: { feed: CampusFeedState }) {
           }
         />
         <ChipBar
+          accent={moduleAccent.feed}
           items={TOPIC_ITEMS}
           value={feed.topic ?? 'all'}
           onChange={(value) => feed.setTopic(value === 'all' ? null : value)}
@@ -129,11 +147,11 @@ function FeedBody({ feed }: { feed: CampusFeedState }) {
           <AppText variant="label" color={color.textMuted} tabular>
             {countLabel}
           </AppText>
-          <Chip label={showingSchool ? 'My school' : 'All schools'} icon={showingSchool ? 'school' : 'globe'} caret onPress={scopeMenu} />
+          <Chip accent={moduleAccent.feed} label={showingSchool ? 'My school' : 'All schools'} icon={showingSchool ? 'school' : 'globe'} caret onPress={scopeMenu} />
         </View>
         {!feed.hasSchool ? (
           <PressableScale onPress={() => router.push('/social/profile-edit')} accessibilityLabel="Add your school to your profile">
-            <AppText variant="caption" color={color.accent}>
+            <AppText variant="caption" color={FEED.fg}>
               Add your school to your profile to see My school posts.
             </AppText>
           </PressableScale>
@@ -170,6 +188,22 @@ function FeedBody({ feed }: { feed: CampusFeedState }) {
         />
       ) : null}
 
+      {waiting.map(({ job }) => (
+        <View key={job.id} style={styles.waiting}>
+          <AppText variant="caption" color={job.error ? color.danger : color.textMuted}>
+            {job.error ? 'Not posted yet' : 'Posting to the feed…'}
+          </AppText>
+          <ShareCard
+            preview={previewOf(job.share)}
+            mine
+            sending={!job.error}
+            problem={job.error}
+            onRetry={() => retryShare(job.id)}
+            onRemove={() => removeShare(job.id)}
+          />
+        </View>
+      ))}
+
       {feed.posts.map((post, i) => (
         <Reveal key={post.id} index={4 + Math.min(i, 6)}>
           <CampusPostCard post={post} onLike={() => feed.toggleLike(post)} onTag={(tag) => feed.setSearch(`#${tag}`)} onMore={() => more(post)} />
@@ -184,7 +218,7 @@ function FeedBody({ feed }: { feed: CampusFeedState }) {
         </AppText>
       ) : null}
 
-      <MenuSheet visible={!!menu} title={menu?.title ?? ''} items={menu?.items ?? []} onClose={() => setMenu(null)} />
+      <MenuSheet visible={!!menu} title={menu?.title ?? ''} items={menu?.items ?? []} onClose={() => setMenu(null)} accent={moduleAccent.feed} />
       <ReportSheet target={reporting} onClose={() => setReporting(null)} />
     </View>
   );
@@ -195,7 +229,7 @@ function Door({ icon, label, count, onPress }: { icon: IconName; label: string; 
   return (
     <PressableScale scaleTo={0.95} onPress={onPress} accessibilityLabel={count ? `${label}, ${count} unread` : label} style={styles.door}>
       <View>
-        <Icon name={icon} size={20} color={color.accent} />
+        <Icon name={icon} size={20} color={FEED.fg} />
         {count ? (
           <View style={styles.doorBadge}>
             <AppText variant="caption" color={color.white} tabular style={styles.doorBadgeText} maxFontSizeMultiplier={1.2}>
@@ -213,6 +247,7 @@ function Door({ icon, label, count, onPress }: { icon: IconName; label: string; 
 
 const styles = StyleSheet.create({
   section: { gap: space.lg },
+  waiting: { gap: space.xs },
   doors: { flexDirection: 'row', gap: space.sm },
   door: {
     flex: 1,
@@ -235,7 +270,7 @@ const styles = StyleSheet.create({
     borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: color.danger,
+    backgroundColor: color.dangerSolid,
     borderWidth: 2,
     borderColor: color.card,
   },

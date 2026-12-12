@@ -7,7 +7,7 @@ import { StyleSheet, TextInput, View, type StyleProp, type TextInputInstance, ty
 
 import { Icon, type IconName } from '@/components/icon';
 import { AppText } from '@/components/text';
-import { alpha, color, noFocusRing, radius, size as sizes, space, type as t } from '@/theme/tokens';
+import { accents, alpha, color, noFocusRing, radius, size as sizes, space, tint, type AccentName, type as t } from '@/theme/tokens';
 import { StatusPill } from '@/ui/badges';
 import { Button, IconButton as KitIconButton } from '@/ui/button';
 import { Card as KitCard } from '@/ui/card';
@@ -15,31 +15,57 @@ import { Chip as KitChip } from '@/ui/chip';
 import { PressableScale } from '@/ui/pressable-scale';
 import { haptic } from '@/utils/haptics';
 
-/** The dark card. `gradient` gives it the deep-blue wash used for focal cards. */
-export function Card({ children, style, gradient }: { children: ReactNode; style?: StyleProp<ViewStyle>; gradient?: boolean }) {
+/** The dark card. `gradient` gives it the deep-blue wash used for focal cards (or `accent`'s wash). */
+export function Card({
+  children,
+  style,
+  gradient,
+  accent,
+}: {
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  gradient?: boolean;
+  accent?: AccentName;
+}) {
   return (
-    <KitCard variant={gradient ? 'hero' : 'default'} style={style}>
+    <KitCard variant={gradient ? 'hero' : 'default'} accent={accent} style={style}>
       {children}
     </KitCard>
   );
 }
 
-/** An icon on a soft tinted rounded square, as in list rows. */
-export function IconBadge({ name, size = 40, tone = 'accent' }: { name: IconName; size?: number; tone?: 'accent' | 'muted' }) {
+/**
+ * An icon on a soft tinted rounded square, as in list rows. With `accent` it takes that section's
+ * colour (tint behind, `fg` icon), so a row says at a glance which part of the app it opens.
+ */
+export function IconBadge({
+  name,
+  size = 40,
+  tone = 'accent',
+  accent,
+}: {
+  name: IconName;
+  size?: number;
+  tone?: 'accent' | 'muted';
+  accent?: AccentName;
+}) {
+  const hue = accent ? accents[accent] : null;
   return (
     <View
       style={[
         styles.iconBadge,
         { width: size, height: size, borderRadius: size * 0.3 },
         tone === 'muted' && { backgroundColor: color.cardHigh },
+        accent && hue ? { backgroundColor: tint(accent), borderWidth: StyleSheet.hairlineWidth, borderColor: alpha(hue.fg, 0.22) } : null,
       ]}>
-      <Icon name={name} size={size * 0.5} color={tone === 'accent' ? color.accent : color.textMuted} />
+      <Icon name={name} size={size * 0.5} color={hue ? hue.fg : tone === 'accent' ? color.accent : color.textMuted} />
     </View>
   );
 }
 
 export function ListRow({
   icon,
+  accent,
   title,
   subtitle,
   onPress,
@@ -47,6 +73,8 @@ export function ListRow({
   accessibilityLabel,
 }: {
   icon?: IconName;
+  /** The section the row opens: its icon tile takes that accent. */
+  accent?: AccentName;
   title: string;
   subtitle?: string;
   onPress?: () => void;
@@ -63,7 +91,7 @@ export function ListRow({
       accessibilityLabel={accessibilityLabel ?? title}
       highlight
       style={styles.row}>
-      {icon ? <IconBadge name={icon} /> : null}
+      {icon ? <IconBadge name={icon} accent={accent} /> : null}
       <View style={styles.rowText}>
         <AppText variant="bodyStrong" numberOfLines={1}>
           {title}
@@ -82,12 +110,15 @@ export function ListRow({
 /** A square tile with an icon and a label (Syllabus / Questions / Solutions). */
 export function Tile({
   icon,
+  accent,
   label,
   onPress,
   selected,
   style,
 }: {
   icon: IconName;
+  /** The section the tile opens: the icon sits on that accent's tile. */
+  accent?: AccentName;
   label: string;
   onPress: () => void;
   selected?: boolean;
@@ -102,7 +133,7 @@ export function Tile({
       accessibilityLabel={label}
       accessibilityState={{ selected }}
       style={[styles.tile, selected && styles.tileSelected, style]}>
-      <Icon name={icon} size={26} color={color.accent} />
+      {accent ? <IconBadge name={icon} accent={accent} size={44} /> : <Icon name={icon} size={26} color={color.accent} />}
       <AppText variant="smallStrong" style={styles.center} numberOfLines={1}>
         {label}
       </AppText>
@@ -219,6 +250,7 @@ export function Chip({
   onPress,
   icon,
   count,
+  accent,
 }: {
   label: string;
   selected?: boolean;
@@ -226,8 +258,10 @@ export function Chip({
   icon?: IconName;
   /** A number shown after the label, like how many results the filter has. */
   count?: number;
+  /** The accent of the section this chip filters. */
+  accent?: AccentName;
 }) {
-  return <KitChip label={label} selected={selected} onPress={onPress} icon={icon} count={count} />;
+  return <KitChip label={label} selected={selected} onPress={onPress} icon={icon} count={count} accent={accent} />;
 }
 
 /**

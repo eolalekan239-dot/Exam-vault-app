@@ -17,7 +17,7 @@ import type { AiFocus } from '@/services/ai/types';
 import { loadAllQuestions, subjectName } from '@/services/questionBank';
 import { useStore } from '@/store/app-store';
 import { createStyles, useColors, useMotion } from '@/theme';
-import { color, radius, size, space } from '@/theme/tokens';
+import { accents, color, moduleAccent, radius, size, space } from '@/theme/tokens';
 import { Button, IconButton as RoundButton } from '@/ui/button';
 import { Card as KitCard } from '@/ui/card';
 import { MetricGrid, Sparkline, type Metric } from '@/ui/metrics';
@@ -36,6 +36,9 @@ import {
 } from '@/utils/cbtSession';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
+
+/** CBT practice and exams are amber. */
+const CBT = accents[moduleAccent.cbt];
 
 type Params = {
   mode?: string;
@@ -225,7 +228,7 @@ export default function CbtSessionScreen() {
     return (
       <Screen header={<StackHeader title="UTME simulator" subtitle={session.subjects.map(subjectShort).join(' · ')} backIcon="close" />}>
         <Reveal>
-          <Card gradient style={styles.intro}>
+          <Card gradient accent={moduleAccent.cbt} style={styles.intro}>
             <AppText variant="caption">Before you start</AppText>
             <AppText variant="title">
               {total} questions · {duration(session.minutes ?? 0)}
@@ -294,7 +297,7 @@ export default function CbtSessionScreen() {
           </Reveal>
         ) : null}
         <Reveal>
-          <KitCard variant="hero" style={styles.resultCard}>
+          <KitCard variant="hero" accent={moduleAccent.cbt} style={styles.resultCard}>
             <View style={styles.resultTop}>
               <ScoreRing value={exam ? result.score / Math.max(1, result.maxScore) : ratio} size={112}>
                 <AppText variant="title" tabular>
@@ -305,7 +308,7 @@ export default function CbtSessionScreen() {
                 </AppText>
               </ScoreRing>
               <View style={styles.flex}>
-                <AppText variant="eyebrow" color={color.accent}>
+                <AppText variant="eyebrow" color={CBT.fg}>
                   {exam ? 'UTME simulator' : 'Practice'}
                 </AppText>
                 <AppText variant="title">{verdict}</AppText>
@@ -597,10 +600,9 @@ function CheckItem({ text, icon = 'checkCircle', tone = 'success' }: { text: str
 
 function Rule({ icon, text }: { icon: IconName; text: string }) {
   const styles = useStyles();
-  const colors = useColors();
   return (
     <View style={styles.rule}>
-      <Icon name={icon} size={16} color={colors.accent} />
+      <Icon name={icon} size={16} color={CBT.fg} />
       <AppText variant="small" style={styles.flex}>
         {text}
       </AppText>
@@ -667,7 +669,7 @@ function ReviewCard({
           icon={bookmarked ? 'bookmarkFill' : 'bookmark'}
           label={bookmarked ? 'Remove bookmark' : 'Bookmark this question'}
           onPress={onBookmark}
-          color={bookmarked ? colors.accent : undefined}
+          color={bookmarked ? CBT.fg : undefined}
           size={34}
         />
       </View>

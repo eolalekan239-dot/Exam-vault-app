@@ -13,7 +13,10 @@ import { SUBJECTS } from '@/services/questionBank';
 import { createStyles, useColors } from '@/theme';
 import { haptic } from '@/utils/haptics';
 import { checkCombination, COURSES, coursesFor, describeRule, UTME_SUBJECTS } from '@/utils/utme';
-import { space } from '@/theme/tokens';
+import { accents, moduleAccent, space } from '@/theme/tokens';
+
+/** CBT practice and exams are amber. */
+const CBT = accents[moduleAccent.cbt];
 
 /** Whether three UTME subjects fit a course, and which courses they fit. */
 export default function CombinationScreen() {
@@ -61,13 +64,13 @@ export default function CombinationScreen() {
 
       {course ? (
         <Reveal index={1}>
-          <Card gradient style={styles.card}>
+          <Card gradient accent={moduleAccent.cbt} style={styles.card}>
             <View style={styles.row}>
               <AppText variant="heading" style={styles.flex}>
                 {course.name}
               </AppText>
               <PressableScale onPress={() => setCourseId(undefined)} hitSlop={8} accessibilityLabel="Choose another course">
-                <AppText variant="smallStrong" color={colors.accent}>
+                <AppText variant="smallStrong" color={CBT.fg}>
                   Change
                 </AppText>
               </PressableScale>

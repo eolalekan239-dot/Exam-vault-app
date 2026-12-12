@@ -4,8 +4,9 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
 import { AppText } from '@/components/text';
-import { alpha, color, radius, space } from '@/theme/tokens';
+import { accents, alpha, color, radius, space, tint, type AccentName } from '@/theme/tokens';
 import { IconButton } from '@/ui/button';
+import { Emblem, type EmblemName } from '@/ui/emblems';
 import { PressableScale } from '@/ui/pressable-scale';
 import { haptic } from '@/utils/haptics';
 
@@ -14,11 +15,12 @@ export type CardVariant = 'default' | 'raised' | 'outline' | 'hero';
 /**
  * The dark card: one step above the canvas with a 1 px hairline, 20 pt corners, no shadow.
  * `raised` sits a step higher, `outline` has no fill, `hero` gets the deep-blue wash used for
- * focal cards. With `onPress` the whole card is tappable.
+ * focal cards (or, with `accent`, that section's wash). With `onPress` the whole card is tappable.
  */
 export function Card({
   children,
   variant = 'default',
+  accent,
   onPress,
   style,
   padded = true,
@@ -26,16 +28,19 @@ export function Card({
 }: {
   children: ReactNode;
   variant?: CardVariant;
+  /** The hero wash in a section's colour (teal for the Study Notebook, say) instead of brand blue. */
+  accent?: AccentName;
   onPress?: () => void;
   style?: StyleProp<ViewStyle>;
   padded?: boolean;
   accessibilityLabel?: string;
 }) {
+  const wash = accent ? accents[accent].solid : color.primary;
   const body = (
     <>
       {variant === 'hero' ? (
         <LinearGradient
-          colors={[alpha(color.primary, 0.42), alpha(color.primary, 0.1), color.card]}
+          colors={[alpha(wash, accent ? 0.3 : 0.42), alpha(wash, accent ? 0.08 : 0.1), color.card]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={StyleSheet.absoluteFill}
@@ -44,7 +49,7 @@ export function Card({
       {children}
     </>
   );
-  const look = [styles.card, LOOK[variant], padded && styles.padded, style];
+  const look = [styles.card, LOOK[variant], variant === 'hero' && accent ? { borderColor: alpha(accents[accent].fg, 0.22) } : null, padded && styles.padded, style];
   if (onPress) {
     return (
       <PressableScale
@@ -64,17 +69,20 @@ export function Card({
 
 export type PromoTone = 'primary' | 'accent' | 'success' | 'warning' | 'danger';
 
-const TONE: Record<PromoTone, string> = {
-  primary: color.primary,
-  accent: color.accent,
-  success: color.success,
-  warning: color.warning,
-  danger: color.danger,
+/** The older tone names, as accents. */
+const TONE_ACCENT: Record<PromoTone, AccentName> = {
+  primary: 'blue',
+  accent: 'sky',
+  success: 'green',
+  warning: 'amber',
+  danger: 'coral',
 };
 
 /**
- * A "For you" callout: title and body on the left, a small action pill under them and art on
- * the right (an icon on a glowing tile, or your own node). Optional dismiss and "more" buttons.
+ * A "For you" callout in one accent: a gradient from the accent's tint (28%) down to the card,
+ * white title and body on the left, a light accent pill under them, and an emblem (or an icon
+ * on a tinted tile) on the right. Optional dismiss button. Use a different accent per card on
+ * the same shelf.
  */
 export function PromoCard({
   title,
@@ -83,8 +91,11 @@ export function PromoCard({
   onAction,
   onPress,
   icon,
+  emblem,
+  floatEmblem = false,
   art,
   tone = 'primary',
+  accent: accentProp,
   onDismiss,
   eyebrow,
   style,
@@ -95,24 +106,26 @@ export function PromoCard({
   onAction?: () => void;
   onPress?: () => void;
   icon?: IconName;
+  /** Art on the right; takes the place of `icon`. */
+  emblem?: EmblemName;
+  /** Only the screen's hero card floats its emblem. */
+  floatEmblem?: boolean;
   art?: ReactNode;
+  /** @deprecated Use `accent`. */
   tone?: PromoTone;
+  accent?: AccentName;
   onDismiss?: () => void;
   eyebrow?: string;
   style?: StyleProp<ViewStyle>;
 }) {
-  const hue = TONE[tone];
+  const accent = accentProp ?? TONE_ACCENT[tone];
+  const hue = accents[accent];
   const content = (
     <>
-      <LinearGradient
-        colors={[alpha(hue, 0.26), alpha(hue, 0.08)]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={StyleSheet.absoluteFill}
-      />
+      <LinearGradient colors={[tint(accent, 0.28), color.card]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
       <View style={styles.promoText}>
         {eyebrow ? (
-          <AppText variant="eyebrow" color={tone === 'primary' ? color.accent : hue}>
+          <AppText variant="eyebrow" color={hue.fg}>
             {eyebrow}
           </AppText>
         ) : null}
@@ -133,7 +146,7 @@ export function PromoCard({
             }}
             hitSlop={6}
             accessibilityLabel={action}
-            style={styles.promoAction}>
+            style={[styles.promoAction, { backgroundColor: hue.fg }]}>
             <AppText variant="label" color={color.bg}>
               {action}
             </AppText>
@@ -141,9 +154,11 @@ export function PromoCard({
         ) : null}
       </View>
       {art ??
-        (icon ? (
-          <View style={[styles.art, { backgroundColor: alpha(hue, 0.22), borderColor: alpha(hue, 0.4) }]}>
-            <Icon name={icon} size={34} color={tone === 'primary' ? color.accent : hue} />
+        (emblem ? (
+          <Emblem name={emblem} accent={accent} size={72} float={floatEmblem} />
+        ) : icon ? (
+          <View style={[styles.art, { backgroundColor: tint(accent, 0.22), borderColor: alpha(hue.fg, 0.4) }]}>
+            <Icon name={icon} size={34} color={hue.fg} />
           </View>
         ) : null)}
       {onDismiss ? (
@@ -155,12 +170,12 @@ export function PromoCard({
   );
   if (onPress) {
     return (
-      <PressableScale onPress={onPress} accessibilityLabel={title} style={[styles.card, styles.promo, style]}>
+      <PressableScale onPress={onPress} accessibilityLabel={title} style={[styles.card, styles.promo, { borderColor: alpha(hue.fg, 0.2) }, style]}>
         {content}
       </PressableScale>
     );
   }
-  return <View style={[styles.card, styles.promo, style]}>{content}</View>;
+  return <View style={[styles.card, styles.promo, { borderColor: alpha(hue.fg, 0.2) }, style]}>{content}</View>;
 }
 
 const LOOK: Record<CardVariant, ViewStyle> = {
@@ -195,7 +210,6 @@ const styles = StyleSheet.create({
     height: 32,
     justifyContent: 'center',
     borderRadius: radius.pill,
-    backgroundColor: color.white,
   },
   art: {
     width: 76,

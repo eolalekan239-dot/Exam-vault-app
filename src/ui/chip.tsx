@@ -6,15 +6,16 @@ import { Icon, type IconName } from '@/components/icon';
 import { AppText } from '@/components/text';
 import { useMotion } from '@/theme';
 import { springTo } from '@/theme/motion';
-import { color, radius, size, space } from '@/theme/tokens';
+import { accents, alpha, color, radius, size, space, tint, type AccentName } from '@/theme/tokens';
 import { PressableScale } from '@/ui/pressable-scale';
 import { haptic } from '@/utils/haptics';
 
 const VERTICAL_SLOP = (size.touch - size.chip) / 2;
 
 /**
- * A pill filter or choice. Selected chips are filled blue with white text; the rest are dark
- * outlines. `caret` adds ⌄ for chips that open a menu ("Sort by ⌄").
+ * A pill filter or choice. Idle chips are neutral (card fill, hairline); a selected chip takes
+ * the accent of the section it filters: its tint, an `fg` outline and `fg` text. `caret` adds ⌄
+ * for chips that open a menu ("Sort by ⌄").
  */
 export function Chip({
   label,
@@ -23,18 +24,21 @@ export function Chip({
   icon,
   count,
   caret,
+  accent = 'blue',
   style,
 }: {
   label: string;
   selected?: boolean;
   onPress: () => void;
+  /** The accent of the section this chip filters. */
+  accent?: AccentName;
   icon?: IconName;
   /** A number after the label, like how many results the filter has. */
   count?: number;
   caret?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
-  const fg = selected ? color.white : color.text;
+  const fg = selected ? accents[accent].fg : color.text;
   return (
     <PressableScale
       scaleTo={0.95}
@@ -45,8 +49,8 @@ export function Chip({
       hitSlop={{ top: VERTICAL_SLOP, bottom: VERTICAL_SLOP, left: 2, right: 2 }}
       accessibilityLabel={count === undefined ? label : `${label}, ${count}`}
       accessibilityState={{ selected: !!selected }}
-      style={[styles.chip, selected ? styles.chipSelected : styles.chipIdle, style]}>
-      <ChipContent label={label} icon={icon} count={count} caret={caret} fg={fg} muted={selected ? color.white : color.textMuted} />
+      style={[styles.chip, selected ? selectedLook(accent) : styles.chipIdle, style]}>
+      <ChipContent label={label} icon={icon} count={count} caret={caret} fg={fg} muted={selected ? fg : color.textMuted} />
     </PressableScale>
   );
 }
@@ -82,11 +86,16 @@ function ChipContent({
   );
 }
 
+/** A selected chip: the accent's tint with an `fg` outline. */
+function selectedLook(accent: AccentName): ViewStyle {
+  return { backgroundColor: tint(accent, 0.2), borderColor: alpha(accents[accent].fg, 0.55) };
+}
+
 export type ChipBarItem<T extends string> = { value: T; label: string; icon?: IconName; count?: number };
 
 /**
- * A scrollable row of chips with one selected. A blue pill slides under the selected chip (the
- * `indicator` spring) and the row scrolls to keep it in view.
+ * A scrollable row of chips with one selected. A pill in the section's accent slides under the
+ * selected chip (the `indicator` spring) and the row scrolls to keep it in view.
  */
 export function ChipBar<T extends string>({
   items,
@@ -94,6 +103,7 @@ export function ChipBar<T extends string>({
   onChange,
   style,
   inset = space.gutter,
+  accent = 'blue',
   accessibilityLabel,
 }: {
   items: ChipBarItem<T>[];
@@ -102,6 +112,8 @@ export function ChipBar<T extends string>({
   style?: StyleProp<ViewStyle>;
   /** Side padding inside the scroll, so the first chip lines up with the screen gutter. */
   inset?: number;
+  /** The accent of the section the bar filters. */
+  accent?: AccentName;
   accessibilityLabel?: string;
 }) {
   const reduced = useMotion() === 'reduced';
@@ -143,7 +155,7 @@ export function ChipBar<T extends string>({
       accessibilityRole="tablist"
       accessibilityLabel={accessibilityLabel}
       contentContainerStyle={[styles.bar, { paddingHorizontal: inset }]}>
-      <Animated.View pointerEvents="none" style={[styles.indicator, pill]} />
+      <Animated.View pointerEvents="none" style={[styles.indicator, selectedLook(accent), pill]} />
       {items.map((item) => {
         const selected = item.value === value;
         return (
@@ -168,8 +180,8 @@ export function ChipBar<T extends string>({
               label={item.label}
               icon={item.icon}
               count={item.count}
-              fg={selected ? color.white : color.text}
-              muted={selected ? color.white : color.textMuted}
+              fg={selected ? accents[accent].fg : color.text}
+              muted={selected ? accents[accent].fg : color.textMuted}
             />
           </PressableScale>
         );
@@ -195,7 +207,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   chipIdle: { backgroundColor: color.card, borderColor: color.borderStrong },
-  chipSelected: { backgroundColor: color.primary, borderColor: color.primary },
   chipOnIndicator: { backgroundColor: 'transparent', borderColor: 'transparent' },
   indicator: {
     position: 'absolute',
@@ -203,7 +214,7 @@ const styles = StyleSheet.create({
     top: VERTICAL_SLOP,
     height: size.chip,
     borderRadius: radius.chip,
-    backgroundColor: color.primary,
+    borderWidth: 1,
   },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
 });

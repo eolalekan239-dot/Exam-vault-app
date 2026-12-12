@@ -6,14 +6,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/icon';
 import { expandLayout, Reveal, revealEntering } from '@/components/motion';
 import { Screen, StackHeader } from '@/components/screen';
+import { useShareSheet } from '@/components/share/share-sheet';
 import { AppText } from '@/components/text';
 import { EmptyState, TextField } from '@/components/ui';
 import { useNow } from '@/hooks/use-now';
+import { classDraft, timetableDraft } from '@/services/share/drafts';
 import { makeId, useStore } from '@/store/app-store';
 import type { ClassEntry, ClassKind } from '@/store/types';
 import { createStyles, useMotion } from '@/theme';
 import { fadeIn } from '@/theme/motion';
-import { alpha, categoryColor, color, radius, size, space } from '@/theme/tokens';
+import { accents, alpha, color, radius, size, space, tint, type AccentName } from '@/theme/tokens';
 import { StatusPill } from '@/ui/badges';
 import { BottomSheet } from '@/ui/bottom-sheet';
 import { Button, Fab, IconButton } from '@/ui/button';
@@ -37,12 +39,12 @@ const START_HOURS = [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-/** Colour of each kind of class: lectures blue, practicals amber, tutorials green, study time sky blue. */
-const KIND_COLOR: Record<ClassKind, string> = {
-  lecture: categoryColor.lecture,
-  lab: categoryColor.task,
-  tutorial: categoryColor.personal,
-  study: categoryColor.study,
+/** Colour of each kind of class: lectures blue, practicals violet, tutorials green, study time teal. */
+const KIND_ACCENT: Record<ClassKind, AccentName> = {
+  lecture: 'blue',
+  lab: 'violet',
+  tutorial: 'green',
+  study: 'teal',
 };
 
 export default function TimetableScreen() {
@@ -54,6 +56,7 @@ export default function TimetableScreen() {
   const today = todayIndex(now);
   const [day, setDay] = useState(today > 5 ? 0 : today);
   const [adding, setAdding] = useState(false);
+  const shareSheet = useShareSheet();
 
   const classes = sortClasses(data.timetable.filter((c) => c.day === day));
   const minute = now.getHours() * 60 + now.getMinutes();
@@ -67,7 +70,19 @@ export default function TimetableScreen() {
 
   return (
     <>
-      <Screen header={<StackHeader title="Timetable" subtitle={`${data.timetable.length} ${data.timetable.length === 1 ? 'class' : 'classes'} a week`} />} contentStyle={{ paddingBottom: insets.bottom + size.fab + space.xxl * 2 }}>
+      <Screen
+        header={
+          <StackHeader
+            title="Timetable"
+            subtitle={`${data.timetable.length} ${data.timetable.length === 1 ? 'class' : 'classes'} a week`}
+            right={
+              data.timetable.length ? (
+                <IconButton icon="share" label="Share your timetable" variant="surface" size={36} onPress={() => shareSheet.open({ draft: timetableDraft(data.timetable) })} />
+              ) : null
+            }
+          />
+        }
+        contentStyle={{ paddingBottom: insets.bottom + size.fab + space.xxl * 2 }}>
         <Reveal>
           <DayStrip days={days} value={String(day)} onChange={(key) => setDay(Number(key))} />
         </Reveal>
@@ -88,6 +103,7 @@ export default function TimetableScreen() {
               <ClassCard
                 entry={entry}
                 state={entry === current ? 'now' : entry === next ? 'next' : 'none'}
+                onShare={() => shareSheet.open({ draft: classDraft(entry) })}
                 onDelete={() =>
                   confirmAction(`Remove ${entry.code}?`, `It will be taken off ${DAY_NAMES[entry.day]}.`, 'Remove').then((ok) => {
                     if (ok) dispatch({ type: 'removeClass', id: entry.id });
@@ -127,16 +143,22 @@ export default function TimetableScreen() {
 }
 
 /**
- * One class, with a bar in its kind's colour. The class happening now is filled blue; the next
- * one has a blue outline.
+ * One class as a calendar block: its kind's tint with a solid 3 px edge in the same colour. The
+ * class happening now is filled brand blue; the next one has an outline in its colour.
  */
-function ClassCard({ entry, state, onDelete }: { entry: ClassEntry; state: 'now' | 'next' | 'none'; onDelete: () => void }) {
+function ClassCard({ entry, state, onShare, onDelete }: { entry: ClassEntry; state: 'now' | 'next' | 'none'; onShare: () => void; onDelete: () => void }) {
   const styles = useStyles();
   const now = state === 'now';
   const soft = now ? alpha(color.white, 0.78) : color.textMuted;
   return (
-    <View style={[styles.classCard, now && styles.classNow, state === 'next' && styles.classNext]}>
-      <View style={[styles.bar, { backgroundColor: now ? color.white : KIND_COLOR[entry.kind] }]} />
+    <View
+      style={[
+        styles.classCard,
+        !now && { backgroundColor: tint(KIND_ACCENT[entry.kind], 0.12), borderColor: alpha(accents[KIND_ACCENT[entry.kind]].fg, 0.22) },
+        now && styles.classNow,
+        state === 'next' && { borderColor: accents[KIND_ACCENT[entry.kind]].fg },
+      ]}>
+      <View style={[styles.bar, { backgroundColor: now ? color.white : accents[KIND_ACCENT[entry.kind]].solid }]} />
       <View style={styles.times}>
         <AppText variant="label" tabular color={now ? color.white : color.text}>
           {formatTime(entry.start)}
@@ -160,7 +182,7 @@ function ClassCard({ entry, state, onDelete }: { entry: ClassEntry; state: 'now'
               </AppText>
             </View>
           ) : state === 'next' ? (
-            <StatusPill label="Next" tone="accent" />
+            <StatusPill label="Next" accent={KIND_ACCENT[entry.kind]} />
           ) : null}
         </View>
         {entry.venue ? (
@@ -183,7 +205,10 @@ function ClassCard({ entry, state, onDelete }: { entry: ClassEntry; state: 'now'
           <AppText variant="caption" color={soft}>
             {KIND_LABEL[entry.kind]}
           </AppText>
-          <IconButton icon="trash" label={`Remove ${entry.code}`} variant="ghost" size={36} color={soft} onPress={onDelete} />
+          <View style={styles.footActions}>
+            <IconButton icon="share" label={`Share ${entry.code}`} variant="ghost" size={36} color={soft} onPress={onShare} />
+            <IconButton icon="trash" label={`Remove ${entry.code}`} variant="ghost" size={36} color={soft} onPress={onDelete} />
+          </View>
         </View>
       </View>
     </View>
@@ -293,8 +318,7 @@ const useStyles = createStyles((c) => ({
     borderColor: color.border,
   },
   classNow: { backgroundColor: color.primary, borderColor: color.primary },
-  classNext: { borderColor: color.accent },
-  bar: { width: 4, borderTopRightRadius: 2, borderBottomRightRadius: 2 },
+  bar: { width: 3 },
   times: { width: 64, gap: space.xxs, paddingTop: space.xxs },
   classBody: { flex: 1, gap: space.xs },
   classHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 24 },
@@ -311,6 +335,7 @@ const useStyles = createStyles((c) => ({
   nowText: { fontWeight: '700' },
   meta: { flexDirection: 'row', alignItems: 'center', gap: space.xs + space.xxs },
   classFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  footActions: { flexDirection: 'row', alignItems: 'center' },
   form: { flexGrow: 0 },
   formContent: { gap: space.md, paddingBottom: space.sm },
   formRow: { flexDirection: 'row', gap: space.sm },

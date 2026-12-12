@@ -73,6 +73,9 @@ export type FeedPost = {
   recent_commenters?: { id: string; name: string; avatar_url: string | null }[];
   /** How many different students commented. */
   commenter_count?: number;
+  /** A shared item (a place, timetable, task list or PDF): its id and the snapshot its card draws from. */
+  share_id?: string | null;
+  share_preview?: unknown;
 };
 
 /** The author fields shown on a comment or a message. */
@@ -102,6 +105,9 @@ export type ChatMessage = {
   author: AuthorSummary | null;
   /** Sent from this phone and not confirmed by the server yet. */
   pending?: boolean;
+  /** A shared item (a place, timetable, task list or PDF): its id and the snapshot its card draws from. */
+  share_id?: string | null;
+  share_preview?: unknown;
 };
 
 export const LINK_CATEGORIES = [
@@ -200,6 +206,9 @@ export type DirectMessage = {
   created_at: string;
   /** Sent from this phone and not confirmed by the server yet. */
   pending?: boolean;
+  /** A shared item (a place, timetable, task list or PDF): its id and the snapshot its card draws from. */
+  share_id?: string | null;
+  share_preview?: unknown;
 };
 
 /** One private chat in the student's list: the friend and the latest message. */

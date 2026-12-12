@@ -6,6 +6,9 @@
  * Dark navy only. Depth comes from the bg → surface → card steps and a 1 px `border` hairline,
  * never from drop shadows. `primary` is for filled surfaces (always with white text); `accent`
  * is for text links, focus rings, glow and active icons, because blue text on `bg` fails AA.
+ *
+ * Colour carries meaning: navy surfaces make up about 60% of a screen, white and grey text about
+ * 30%, and blue plus the module accents (`accents` below) at most 10%. One accent per card.
  */
 import { Platform, type TextStyle } from 'react-native';
 
@@ -26,7 +29,8 @@ export const color = {
   borderStrong: '#2B3B5E',
   text: '#F1F5F9',
   textMuted: '#94A3B8',
-  textFaint: '#64748B',
+  /** Metadata. Lighter than slate-500 so small text passes WCAG AA (4.5:1) on bg, card and cardHigh. */
+  textFaint: '#8190A6',
   /** Filled CTAs and active chips, always with white text. */
   primary: '#2563EB',
   primaryPressed: '#1D4ED8',
@@ -34,9 +38,15 @@ export const color = {
   accent: '#38BDF8',
   /** The lighter end of the glow, and the white core of the edge light. */
   accentLight: '#BAE6FD',
-  success: '#22C55E',
-  warning: '#F59E0B',
-  danger: '#EF4444',
+  /** Status text and icons (the `fg` of green, amber, coral and sky below; all pass AA on cards). */
+  success: '#4ADE80',
+  warning: '#FBBF24',
+  danger: '#FB7185',
+  info: '#38BDF8',
+  /** Status fills that carry white text or a white icon (count badges, a ticked box). */
+  successSolid: '#16A34A',
+  warningSolid: '#D97706',
+  dangerSolid: '#E11D48',
   white: '#FFFFFF',
   black: '#000000',
   /** The phone's own UI behind the app (Android navigation bar, splash, update screen). */
@@ -53,14 +63,105 @@ export function alpha(hex: string, opacity: number): string {
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${opacity})`;
 }
 
-/** Colour per kind of planner entry, so a month grid reads at a glance. */
-export const categoryColor = {
-  lecture: color.primary,
-  study: color.accent,
-  exam: color.danger,
-  task: color.warning,
-  personal: color.success,
+/**
+ * The accent palette: restrained colours around the brand blue on the colour wheel. Violet,
+ * indigo, sky and teal sit next to it; amber is its complement; pink, coral and green are the
+ * warm and fresh contrasts. Each `fg` (text, icons, selected chips) is at least 5.6:1 on `card`
+ * and 6.6:1 on `bg`; `solid` is for thin bars, dots and fills behind white icons; the tint (the
+ * solid at 14%, see `tint`) is the soft fill behind an icon tile or chip.
+ */
+export const accents = {
+  blue: { fg: '#60A5FA', solid: '#2563EB' },
+  violet: { fg: '#A78BFA', solid: '#7C3AED' },
+  teal: { fg: '#2DD4BF', solid: '#0D9488' },
+  amber: { fg: '#FBBF24', solid: '#D97706' },
+  green: { fg: '#4ADE80', solid: '#16A34A' },
+  pink: { fg: '#F472B6', solid: '#DB2777' },
+  sky: { fg: '#38BDF8', solid: '#0284C7' },
+  indigo: { fg: '#818CF8', solid: '#4F46E5' },
+  coral: { fg: '#FB7185', solid: '#E11D48' },
 } as const;
+
+export type AccentName = keyof typeof accents;
+
+/** An accent's soft fill: its solid colour at 14% (promo gradients start at 28%). */
+export function tint(name: AccentName, opacity = 0.14): string {
+  return alpha(accents[name].solid, opacity);
+}
+
+/** The accents people's initials can wear. Coral is left out so a face never reads as an error. */
+const PERSON_ACCENTS: readonly AccentName[] = ['violet', 'teal', 'amber', 'green', 'pink', 'sky', 'indigo', 'blue'];
+
+/** A stable accent for a person, from their name, so their initials wear the same colour everywhere. */
+export function personAccent(name: string): AccentName {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) | 0;
+  return PERSON_ACCENTS[Math.abs(hash) % PERSON_ACCENTS.length] ?? 'blue';
+}
+
+/** The accent each part of the app wears, so "violet" always means AI and "amber" exams. */
+export const moduleAccent = {
+  home: 'blue',
+  lectures: 'blue',
+  timetable: 'blue',
+  ai: 'violet',
+  notebook: 'teal',
+  books: 'teal',
+  study: 'teal',
+  cbt: 'amber',
+  exams: 'amber',
+  streak: 'amber',
+  map: 'green',
+  location: 'green',
+  feed: 'pink',
+  events: 'pink',
+  promos: 'pink',
+  chat: 'sky',
+  rooms: 'sky',
+  info: 'sky',
+  directory: 'indigo',
+  research: 'indigo',
+  portal: 'indigo',
+  deadlines: 'coral',
+} as const satisfies Record<string, AccentName>;
+
+export type Module = keyof typeof moduleAccent;
+
+/** Status colours: success green, warning or paused amber, error coral, info sky. */
+export const statusAccent = {
+  success: 'green',
+  warning: 'amber',
+  danger: 'coral',
+  info: 'sky',
+} as const satisfies Record<string, AccentName>;
+
+/**
+ * Planner categories (calendar and timetable blocks): Lecture blue, Study teal, Exam amber,
+ * Task violet, Deadline coral, Event pink. Blocks are a tint fill, a 3 px solid left edge and
+ * `fg` text.
+ */
+export const categoryAccent = {
+  lecture: 'blue',
+  study: 'teal',
+  exam: 'amber',
+  task: 'violet',
+  deadline: 'coral',
+  event: 'pink',
+  personal: 'green',
+} as const satisfies Record<string, AccentName>;
+
+export type Category = keyof typeof categoryAccent;
+
+/** A category's colour for dots, marks and text (its accent's `fg`). */
+export const categoryColor = {
+  lecture: accents.blue.fg,
+  study: accents.teal.fg,
+  exam: accents.amber.fg,
+  task: accents.violet.fg,
+  deadline: accents.coral.fg,
+  event: accents.pink.fg,
+  personal: accents.green.fg,
+} as const satisfies Record<Category, string>;
 
 /** Map overlays: the walking route, pins and the "you are here" dot. */
 export const mapColor = {
@@ -83,14 +184,18 @@ export const mapColor = {
   green: '#0F2A22',
 } as const;
 
-/** Colour per kind of campus place, for map pins, place tiles and list icons. */
+/**
+ * Colour per kind of campus place, for map pins, place tiles and list icons: accent solids, so a
+ * white icon on the pin stays visible (3:1 or more), in the palette's meanings (exam halls amber,
+ * libraries teal).
+ */
 export const placeColor = {
-  faculty: '#2F6FED',
-  department: '#7C4DDB',
-  exam: '#E0413A',
-  library: '#1E9E6A',
-  hostel: '#E8792B',
-  admin: '#D2409A',
+  faculty: accents.blue.solid,
+  department: accents.violet.solid,
+  exam: accents.amber.solid,
+  library: accents.teal.solid,
+  hostel: accents.pink.solid,
+  admin: accents.indigo.solid,
   other: '#5B6B82',
 } as const;
 
@@ -185,6 +290,10 @@ export const duration = {
   shimmer: 1200,
   /** One breath of the accent glow, there and back. */
   glow: 2400,
+  /** One drift of a hero emblem, up and back down. */
+  float: 4000,
+  /** One ring of the live-location pulse. */
+  pulse: 1600,
 } as const;
 
 // Mass is set on purpose: Reanimated 4 defaults it to 4, which would make these springs
@@ -201,3 +310,6 @@ export const spring = {
 export const pressScale = 0.97;
 
 export const glowRange = { min: 0.55, max: 0.9 } as const;
+
+/** How far a floating hero emblem drifts, up and down, in points. */
+export const floatRange = 2;

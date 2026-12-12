@@ -19,7 +19,10 @@ import { createStyles, useColors } from '@/theme';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 import { PageSkeleton } from '@/ui/skeleton';
-import { space } from '@/theme/tokens';
+import { accents, moduleAccent, space } from '@/theme/tokens';
+
+/** Campus social (the feed, posts and profiles) is pink. */
+const FEED = accents[moduleAccent.feed];
 
 /** One post with its comments and replies: like, comment, reply, report, block, save and delete. */
 export default function PostScreen() {
@@ -229,7 +232,7 @@ function PostView({ id }: { id: string }) {
             style={styles.flex}
             editable={!offline}
           />
-          <IconButton icon="send" label={replyTo ? 'Send reply' : 'Send comment'} onPress={send} disabled={!text.trim() || sending || !social.online} color={colors.accent} size={44} />
+          <IconButton icon="send" label={replyTo ? 'Send reply' : 'Send comment'} onPress={send} disabled={!text.trim() || sending || !social.online} color={FEED.fg} size={44} />
         </View>
         {error ? <ErrorNote message={error} /> : null}
       </Reveal>
@@ -264,7 +267,7 @@ function PostView({ id }: { id: string }) {
         }}
       />
 
-      <MenuSheet visible={!!menu} title={menu?.title ?? ''} items={menu?.items ?? []} onClose={() => setMenu(null)} />
+      <MenuSheet visible={!!menu} title={menu?.title ?? ''} items={menu?.items ?? []} onClose={() => setMenu(null)} accent={moduleAccent.feed} />
       <ReportSheet target={reporting} onClose={() => setReporting(null)} />
     </>
   );
@@ -306,7 +309,7 @@ function CommentRow({
         <View style={styles.commentActions}>
           <AppText variant="small">{when(comment.created_at)}</AppText>
           <PressableScale onPress={onReply} accessibilityLabel={`Reply to ${name}`} hitSlop={8}>
-            <AppText variant="smallStrong" color={colors.accent}>
+            <AppText variant="smallStrong" color={FEED.fg}>
               Reply
             </AppText>
           </PressableScale>
@@ -323,10 +326,9 @@ function CommentRow({
 
 /** Loads the post and its comments again. */
 function RefreshControlLink({ refreshing, onRefresh }: { refreshing: boolean; onRefresh: () => void }) {
-  const colors = useColors();
   return (
     <PressableScale onPress={onRefresh} disabled={refreshing} accessibilityLabel="Refresh comments" style={{ alignSelf: 'center', padding: Spacing.md }}>
-      <AppText variant="smallStrong" color={colors.accent}>
+      <AppText variant="smallStrong" color={FEED.fg}>
         {refreshing ? 'Refreshing…' : 'Refresh comments'}
       </AppText>
     </PressableScale>

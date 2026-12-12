@@ -14,11 +14,14 @@ import { toSocialError } from '@/services/social/client';
 import { loadRoomActivity, loadRooms, type RoomActivity } from '@/services/social/rooms';
 import type { ChatRoom } from '@/services/social/types';
 import { useSocial } from '@/store/social-store';
-import { color, radius, space } from '@/theme/tokens';
+import { accents, color, moduleAccent, radius, space } from '@/theme/tokens';
 import { AvatarCluster } from '@/ui/avatar';
 import { StatusPill } from '@/ui/badges';
 import { PressableScale } from '@/ui/pressable-scale';
 import { SkeletonList } from '@/ui/skeleton';
+
+/** Chat, study rooms and friends are sky. */
+const CHAT = accents[moduleAccent.chat];
 
 /** Topic chat rooms for every school, with the student's own school room first. */
 export default function RoomsScreen() {
@@ -107,8 +110,8 @@ function RoomCard({ room, activity, now }: { room: ChatRoom; activity?: RoomActi
       style={[styles.card, room.mine && styles.cardMine]}>
       <View style={styles.text}>
         <View style={styles.kicker}>
-          <Icon name={room.mine ? 'school' : 'hash'} size={14} color={room.mine ? color.accent : color.textMuted} />
-          <AppText variant="caption" color={room.mine ? color.accent : color.textMuted} numberOfLines={1}>
+          <Icon name={room.mine ? 'school' : 'hash'} size={14} color={room.mine ? CHAT.fg : color.textMuted} />
+          <AppText variant="caption" color={room.mine ? CHAT.fg : color.textMuted} numberOfLines={1}>
             {room.mine ? 'Your school' : 'Every school'}
           </AppText>
           {recent ? <StatusPill label="Active" tone="success" style={styles.live} /> : null}

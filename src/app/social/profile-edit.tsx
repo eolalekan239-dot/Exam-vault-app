@@ -23,7 +23,10 @@ import { createStyles, useColors } from '@/theme';
 import { haptic } from '@/utils/haptics';
 import { levelOptions, levelText } from '@/utils/profile';
 import { PageSkeleton } from '@/ui/skeleton';
-import { space } from '@/theme/tokens';
+import { accents, moduleAccent, space } from '@/theme/tokens';
+
+/** Campus social (the feed, posts and profiles) is pink. */
+const FEED = accents[moduleAccent.feed];
 
 /** The campus profile form: name, @username, About you, school, faculty, department, level and photo. */
 export default function ProfileEditScreen() {
@@ -173,7 +176,7 @@ function ProfileForm({ existing }: { existing: SocialProfile | null }) {
           <UserAvatar url={draft.avatar_url} name={draft.display_name || 'You'} size={96} onPress={() => setMenu(true)} />
         )}
         <PressableScale onPress={() => setMenu(true)} disabled={photo.status === 'uploading'} accessibilityLabel="Change photo" style={styles.photoButton}>
-          <Icon name="camera" size={16} color={photo.status === 'uploading' ? colors.textMuted : colors.accent} />
+          <Icon name="camera" size={16} color={photo.status === 'uploading' ? colors.textMuted : FEED.fg} />
           <AppText variant="smallStrong">{photo.status === 'uploading' ? 'Uploading photo…' : draft.avatar_url ? 'Change photo' : 'Add a photo'}</AppText>
         </PressableScale>
         {photo.status === 'done' ? (
@@ -237,7 +240,7 @@ function ProfileForm({ existing }: { existing: SocialProfile | null }) {
         </AppText>
         <View style={styles.chips}>
           {(['student', 'lecturer'] as SocialRole[]).map((role) => (
-            <Chip key={role} label={role === 'student' ? 'Student' : 'Lecturer'} selected={draft.role === role} onPress={() => patch({ role })} />
+            <Chip accent={moduleAccent.feed} key={role} label={role === 'student' ? 'Student' : 'Lecturer'} selected={draft.role === role} onPress={() => patch({ role })} />
           ))}
         </View>
       </Reveal>
@@ -245,7 +248,7 @@ function ProfileForm({ existing }: { existing: SocialProfile | null }) {
       <Reveal index={3} style={styles.group}>
         <SectionHeader title="School" />
         <View style={styles.schoolRow}>
-          <Icon name="school" size={18} color={colors.accent} />
+          <Icon name="school" size={18} color={FEED.fg} />
           <View style={styles.flex}>
             <AppText variant="bodyStrong" numberOfLines={2}>
               {draft.school_name || 'No school'}
@@ -255,17 +258,17 @@ function ProfileForm({ existing }: { existing: SocialProfile | null }) {
         </View>
         <View style={styles.chips}>
           {localSchool && localSchool.id !== draft.school_id ? (
-            <Chip label={`Use ${localSchool.acronym}`} icon="school" onPress={() => patch({ school_id: localSchool.id, school_name: localSchool.name })} />
+            <Chip accent={moduleAccent.feed} label={`Use ${localSchool.acronym}`} icon="school" onPress={() => patch({ school_id: localSchool.id, school_name: localSchool.name })} />
           ) : null}
-          {draft.school_id ? <Chip label="No school" onPress={() => patch({ school_id: null, school_name: null })} /> : null}
-          <Chip label="Change school in Settings" icon="settings" onPress={() => router.push('/settings')} />
+          {draft.school_id ? <Chip accent={moduleAccent.feed} label="No school" onPress={() => patch({ school_id: null, school_name: null })} /> : null}
+          <Chip accent={moduleAccent.feed} label="Change school in Settings" icon="settings" onPress={() => router.push('/settings')} />
         </View>
         <TextField icon="building" value={draft.faculty ?? ''} onChangeText={(v) => patch({ faculty: v })} placeholder="Faculty or school (e.g. Faculty of Science)" maxLength={100} />
         <TextField icon="graduation" value={draft.department ?? ''} onChangeText={(v) => patch({ department: v })} placeholder="Department (e.g. Computer Science)" maxLength={100} />
         {levels.length ? (
           <View style={styles.chips}>
             {levels.map((l) => (
-              <Chip key={l} label={levelText(l)} selected={draft.level === l} onPress={() => patch({ level: draft.level === l ? '' : l })} />
+              <Chip accent={moduleAccent.feed} key={l} label={levelText(l)} selected={draft.level === l} onPress={() => patch({ level: draft.level === l ? '' : l })} />
             ))}
           </View>
         ) : (
@@ -279,7 +282,7 @@ function ProfileForm({ existing }: { existing: SocialProfile | null }) {
         <GhostButton label="Cancel" onPress={() => router.back()} />
       </Reveal>
 
-      <MenuSheet visible={menu} title="Profile photo" items={photoItems} onClose={() => setMenu(false)} />
+      <MenuSheet visible={menu} title="Profile photo" items={photoItems} onClose={() => setMenu(false)} accent={moduleAccent.feed} />
     </>
   );
 }

@@ -28,6 +28,8 @@ export type CampusMapProps = {
   places?: Destination[];
   /** Where the student is going, when it isn't one of their pins: it gets its own marker. */
   destination?: Destination | null;
+  /** The destination marker's colour, when it isn't a kind of place (a friend's live location). */
+  destinationColor?: string;
   selectedId?: string;
   user: LiveFix | null;
   /** The way to walk, from the student to the destination. */

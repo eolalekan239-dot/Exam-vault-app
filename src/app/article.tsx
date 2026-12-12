@@ -70,7 +70,8 @@ export default function ArticleScreen() {
           right={item ? <IconButton icon="share" label="Share this story" onPress={share} size={38} /> : null}
         />
       }>
-      {!mine ? (
+      {/* A link without a school or story would otherwise load forever. */}
+      {!mine && params.school && params.id ? (
         <PageSkeleton shape="article" label="Opening story…" />
       ) : !item ? (
         <EmptyState icon="news" title="This story isn't saved anymore" body="Go back and pull down on School news to load the latest stories." />

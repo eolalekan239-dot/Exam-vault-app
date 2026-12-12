@@ -16,7 +16,10 @@ import { useStore } from '@/store/app-store';
 import { createStyles, useColors } from '@/theme';
 import type { BankItem } from '@/utils/cbtSession';
 import { PageSkeleton } from '@/ui/skeleton';
-import { space } from '@/theme/tokens';
+import { accents, moduleAccent, space } from '@/theme/tokens';
+
+/** CBT practice and exams are amber. */
+const CBT = accents[moduleAccent.cbt];
 
 const PAGE = 25;
 /** How many search results "Practise these" takes along. */
@@ -154,7 +157,6 @@ function Result({
   dataSaver: boolean;
 }) {
   const styles = useStyles();
-  const colors = useColors();
   const q = item.question;
   return (
     <View style={styles.result}>
@@ -168,7 +170,7 @@ function Result({
           icon={bookmarked ? 'bookmarkFill' : 'bookmark'}
           label={bookmarked ? 'Remove bookmark' : 'Bookmark this question'}
           onPress={onBookmark}
-          color={bookmarked ? colors.accent : undefined}
+          color={bookmarked ? CBT.fg : undefined}
           size={34}
         />
       </View>
@@ -183,10 +185,10 @@ function Result({
         </AppText>
       )}
       <PressableScale onPress={onToggle} hitSlop={8} accessibilityLabel={open ? 'Hide the answer' : 'Show the answer'} style={styles.toggle}>
-        <AppText variant="smallStrong" color={colors.accent}>
+        <AppText variant="smallStrong" color={CBT.fg}>
           {open ? 'Hide answer' : 'Show answer and solution'}
         </AppText>
-        <Icon name={open ? 'arrowUp' : 'chevronDown'} size={14} color={colors.accent} />
+        <Icon name={open ? 'arrowUp' : 'chevronDown'} size={14} color={CBT.fg} />
       </PressableScale>
     </View>
   );

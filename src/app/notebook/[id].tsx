@@ -21,12 +21,15 @@ import { clearRead, startRead, startRun, stopRead, useActiveRuns, useReads } fro
 import { useStore } from '@/store/app-store';
 import type { Notebook, NotebookSource } from '@/store/types';
 import { createStyles, useColors } from '@/theme';
-import { color, space } from '@/theme/tokens';
+import { accents, color, moduleAccent, space, tint } from '@/theme/tokens';
 import { ThinkingIndicator } from '@/ui/glow-mark';
 import { Shimmer } from '@/ui/skeleton';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 import { timeAgo } from '@/utils/time';
+
+const NOTEBOOK = accents[moduleAccent.notebook];
+const AI = accents[moduleAccent.ai];
 
 const ADD_OPTIONS: AttachOption[] = ['photos', 'camera', 'video', 'record', 'file', 'link', 'text'];
 const PICKERS: PickFrom[] = ['photos', 'camera', 'video', 'record', 'file'];
@@ -216,7 +219,7 @@ function NotebookMode({ notebook }: { notebook: Notebook }) {
   const addCard = (
     <Card style={styles.card}>
       <View style={styles.row}>
-        <Icon name="plus" size={16} color={colors.accent} />
+        <Icon name="plus" size={16} color={NOTEBOOK.fg} />
         <AppText variant="bodyStrong" style={styles.flex}>
           {sources.length ? 'Add more' : 'Add to this notebook'}
         </AppText>
@@ -336,9 +339,9 @@ function NotebookMode({ notebook }: { notebook: Notebook }) {
       {!sources.length ? <Reveal>{addCard}</Reveal> : null}
 
       <Reveal index={1}>
-        <Card gradient style={styles.card}>
+        <Card gradient accent={moduleAccent.notebook} style={styles.card}>
           <View style={styles.row}>
-            <Icon name="sparkles" size={16} color={colors.accent} />
+            <Icon name="sparkles" size={16} color={AI.fg} />
             <AppText variant="bodyStrong" style={styles.flex}>
               Study this notebook with AI
             </AppText>
@@ -368,8 +371,8 @@ function NotebookMode({ notebook }: { notebook: Notebook }) {
                 accessibilityLabel={`${ACTION_INFO[action].label}. ${ACTION_INFO[action].blurb}`}
                 accessibilityState={{ disabled: toolsOff }}
                 style={[styles.tool, toolsOff && styles.toolOff]}>
-                <View style={[styles.toolIcon, toolsOff && styles.toolIconOff]}>
-                  <Icon name={ACTION_INFO[action].icon} size={18} color={toolsOff ? colors.textMuted : colors.accent} />
+                <View style={[styles.toolIcon, !toolsOff && { backgroundColor: tint(moduleAccent.notebook, 0.2) }, toolsOff && styles.toolIconOff]}>
+                  <Icon name={ACTION_INFO[action].icon} size={18} color={toolsOff ? colors.textMuted : NOTEBOOK.fg} />
                 </View>
                 <AppText variant="smallStrong" numberOfLines={2}>
                   {ACTION_INFO[action].label}
@@ -393,7 +396,7 @@ function NotebookMode({ notebook }: { notebook: Notebook }) {
             right={
               question.trim() ? (
                 <PressableScale onPress={() => run('ask')} accessibilityLabel="Ask" hitSlop={8}>
-                  <Icon name="send" size={20} color={colors.accent} />
+                  <Icon name="send" size={20} color={NOTEBOOK.fg} />
                 </PressableScale>
               ) : null
             }

@@ -14,7 +14,7 @@ import { deleteLink, loadLinks } from '@/services/social/directory';
 import { LINK_CATEGORIES, type DirectoryLink, type LinkCategory, type ReportTarget, type Scope } from '@/services/social/types';
 import { isVideoLink, linkHost } from '@/services/social/validate';
 import { useSocial } from '@/store/social-store';
-import { alpha, color, radius, space } from '@/theme/tokens';
+import { accents, alpha, color, moduleAccent, radius, space } from '@/theme/tokens';
 import { StatusPill, TrustBadge } from '@/ui/badges';
 import { IconButton } from '@/ui/button';
 import { Chip, ChipBar, type ChipBarItem } from '@/ui/chip';
@@ -23,6 +23,9 @@ import { SearchBar } from '@/ui/search-bar';
 import { SkeletonList } from '@/ui/skeleton';
 import { confirmAction } from '@/utils/confirm';
 import { openPortal } from '@/utils/portal';
+
+/** The school directory, links and ProfReady research are indigo. */
+const DIRECTORY = accents[moduleAccent.directory];
 
 type CategoryChoice = LinkCategory | 'all';
 
@@ -145,6 +148,7 @@ function Directory() {
           }
         />
         <ChipBar
+          accent={moduleAccent.directory}
           items={CATEGORY_ITEMS}
           value={category ?? 'all'}
           onChange={(value) => setCategory(value === 'all' ? null : value)}
@@ -156,6 +160,7 @@ function Directory() {
             {countLabel}
           </AppText>
           <Chip
+            accent={moduleAccent.directory}
             label={effectiveScope === 'school' ? 'My school' : 'All schools'}
             icon={effectiveScope === 'school' ? 'school' : 'globe'}
             caret
@@ -164,7 +169,7 @@ function Directory() {
         </View>
         {!schoolId ? (
           <PressableScale onPress={() => router.push('/social/profile-edit')} accessibilityLabel="Add your school to your profile">
-            <AppText variant="caption" color={color.accent}>
+            <AppText variant="caption" color={DIRECTORY.fg}>
               Add your school to your profile to see your school&apos;s links first.
             </AppText>
           </PressableScale>
@@ -202,7 +207,7 @@ function Directory() {
         ))}
       </View>
 
-      <MenuSheet visible={!!menu} title={menu?.title ?? ''} items={menu?.items ?? []} onClose={() => setMenu(null)} />
+      <MenuSheet visible={!!menu} title={menu?.title ?? ''} items={menu?.items ?? []} onClose={() => setMenu(null)} accent={moduleAccent.directory} />
       <ReportSheet target={reporting} onClose={() => setReporting(null)} />
     </>
   );
@@ -215,7 +220,7 @@ function Directory() {
 function LinkEntry({ item, onMore, onCourse }: { item: DirectoryLink; onMore: () => void; onCourse: (code: string) => void }) {
   const cat = LINK_CATEGORIES.find((c) => c.value === item.category);
   const video = item.category === 'video' || isVideoLink(item.url);
-  const hue = video ? color.accentLight : color.accent;
+  const hue = video ? color.accentLight : DIRECTORY.fg;
   const host = linkHost(item.url);
   const school = item.school_id ? (getInstitution(item.school_id)?.acronym ?? 'One school') : null;
   return (

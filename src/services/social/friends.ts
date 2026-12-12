@@ -51,7 +51,8 @@ function checkId(id: string) {
 
 const FRIENDSHIP_COLUMNS = `id, requester_id, addressee_id, status, created_at, accepted_at, requester:profiles!friendships_requester_id_fkey(${AUTHOR_COLUMNS}), addressee:profiles!friendships_addressee_id_fkey(${AUTHOR_COLUMNS})`;
 
-const DIRECT_COLUMNS = 'id, sender_id, recipient_id, body, link_url, read_at, created_at';
+// Every column, so a shared item's id and snapshot come with the message once the sharing update is on the server.
+const DIRECT_COLUMNS = '*';
 
 /** Turns friendship rows into the student's own view: the other student and where they stand. */
 export function toFriendEntries(rows: Friendship[], me: string): FriendEntry[] {

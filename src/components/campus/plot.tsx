@@ -21,7 +21,7 @@ const NEARBY = 3000;
  * A plan of the student's places, to scale and north up, drawn without map tiles: it works
  * offline, on the web, and in Android builds that have no Google Maps key.
  */
-export function CampusPlot({ ref, pins, places, destination, selectedId, user, route, routeKind, padding, onSelect }: CampusMapProps) {
+export function CampusPlot({ ref, pins, places, destination, destinationColor, selectedId, user, route, routeKind, padding, onSelect }: CampusMapProps) {
   const [size, setSize] = useState({ width: 0, height: 0 });
 
   useImperativeHandle(ref, () => ({ focus() {}, fit() {}, follow() {}, centre: () => null, span: () => null }), []);
@@ -29,7 +29,7 @@ export function CampusPlot({ ref, pins, places, destination, selectedId, user, r
   const spots: PlotSpot[] = [
     ...pins.map((pin) => ({ id: pin.id, name: pin.name, category: pin.category, lat: pin.lat, lon: pin.lon, faint: false })),
     ...(places ?? []).filter((p) => p.id !== destination?.id).map((p) => ({ ...p, faint: true })),
-    ...(destination && !destination.saved ? [{ ...destination, faint: false }] : []),
+    ...(destination && !destination.saved ? [{ ...destination, faint: false, tint: destinationColor }] : []),
   ];
   const here = user && (!spots.length || spots.some((p) => distanceMeters(user, p) <= NEARBY)) ? user : null;
   const way = here && route && route.length > 1 ? route : [];
@@ -99,7 +99,7 @@ export function CampusPlot({ ref, pins, places, destination, selectedId, user, r
   );
 }
 
-type PlotSpot = { id: string; name: string; category: CampusCategory; lat: number; lon: number; faint: boolean };
+type PlotSpot = { id: string; name: string; category: CampusCategory; lat: number; lon: number; faint: boolean; tint?: string };
 
 function PlotPin({ spot, at, width, selected, dim, onPress }: { spot: PlotSpot; at: Spot; width: number; selected: boolean; dim: boolean; onPress: () => void }) {
   const info = categoryInfo(spot.category);
@@ -118,7 +118,7 @@ function PlotPin({ spot, at, width, selected, dim, onPress }: { spot: PlotSpot; 
         flip ? { right: width - at.x - dot / 2, flexDirection: 'row-reverse' } : { left: at.x - dot / 2 },
         { top: at.y - dot / 2, opacity: dim ? 0.5 : 1, zIndex: selected ? 2 : 1 },
       ]}>
-      <View style={[styles.dot, { width: dot, height: dot, borderRadius: dot / 2, backgroundColor: info.color }, selected && styles.dotSelected]}>
+      <View style={[styles.dot, { width: dot, height: dot, borderRadius: dot / 2, backgroundColor: spot.tint ?? info.color }, selected && styles.dotSelected]}>
         <Icon name={info.icon} size={selected ? 16 : 13} color={color.white} />
       </View>
       <View style={[styles.label, selected && styles.labelSelected]}>

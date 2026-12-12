@@ -4,9 +4,11 @@ import { KeyboardAvoidingView, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ChatThread, type ThreadMessage } from '@/components/chat-thread';
+import { ChatThread, shareOfRow, withOutbox, type ThreadMessage } from '@/components/chat-thread';
 import { Icon } from '@/components/icon';
 import { Backdrop, Screen, StackHeader } from '@/components/screen';
+import { AttachSheet } from '@/components/share/attach-sheet';
+import { useChatShares } from '@/components/share/use-chat-shares';
 import { useNow } from '@/hooks/use-now';
 import { ErrorNote, MenuSheet, OfflineNote, openProfile, ReportSheet, SocialGate, type MenuItem } from '@/components/social';
 import { AppText } from '@/components/text';
@@ -21,13 +23,16 @@ import { normalizeLink } from '@/services/social/validate';
 import { useSocial } from '@/store/social-store';
 import { useMotion } from '@/theme';
 import { fadeIn, fadeOut } from '@/theme/motion';
-import { alpha, color, radius, size, space } from '@/theme/tokens';
+import { accents, alpha, color, moduleAccent, radius, size, space } from '@/theme/tokens';
 import { Avatar } from '@/ui/avatar';
 import { IconButton } from '@/ui/button';
 import { Composer } from '@/ui/chat';
 import { PressableScale } from '@/ui/pressable-scale';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
+
+/** Chat, study rooms and friends are sky. */
+const CHAT = accents[moduleAccent.chat];
 
 /** A live chat room. New messages arrive over Supabase Realtime; older ones load on scroll. */
 export default function RoomScreen() {
@@ -65,8 +70,17 @@ function RoomChat({ id, name }: { id: string; name: string }) {
   const [toast, setToast] = useState(true);
   const [menu, setMenu] = useState<{ title: string; items: MenuItem[] } | null>(null);
   const [reporting, setReporting] = useState<{ kind: ReportTarget; id: string; label: string } | null>(null);
+  const [attaching, setAttaching] = useState(false);
   const authors = useRef(new Map<string, AuthorSummary>());
   const mine = id.startsWith('school-');
+  const profile = social.profile!;
+  const myAuthor: AuthorSummary = { id: me, username: profile.username, display_name: profile.display_name, avatar_url: profile.avatar_url, school_name: profile.school_name };
+  const target = useMemo(() => ({ kind: 'room' as const, id, name }), [id, name]);
+
+  // Shares sent to this room: waiting ones show as "Sending…"; a delivered one joins the chat at once.
+  const waiting = useChatShares(target, { id: me, name: friendName(profile), avatar: profile.avatar_url }, (row) =>
+    setMessages((list) => (list.some((m) => m.id === row.id) ? list : [...list, { ...row, room_id: id, author_id: me, link_url: null, hidden: false, author: myAuthor }])),
+  );
 
   const remember = (list: ChatMessage[]) => {
     for (const m of list) if (m.author) authors.current.set(m.author.id, m.author);
@@ -78,7 +92,8 @@ function RoomChat({ id, name }: { id: string; name: string }) {
       .then((result) => {
         if (!alive) return;
         remember(result.messages);
-        setMessages(result.messages);
+        // Anything that arrived while loading (live, or a share just delivered) stays.
+        setMessages((list) => [...result.messages, ...list.filter((m) => !result.messages.some((r) => r.id === m.id))]);
         setOffline(result.offline);
         setHasOlder(!result.offline && result.messages.length === MESSAGE_PAGE);
       })
@@ -146,7 +161,6 @@ function RoomChat({ id, name }: { id: string; name: string }) {
       return;
     }
     const tempId = `pending-${Date.now()}`;
-    const profile = social.profile!;
     const pending: ChatMessage = {
       id: tempId,
       room_id: id,
@@ -155,7 +169,7 @@ function RoomChat({ id, name }: { id: string; name: string }) {
       link_url: linkUrl,
       hidden: false,
       created_at: new Date().toISOString(),
-      author: { id: me, username: profile.username, display_name: profile.display_name, avatar_url: profile.avatar_url, school_name: profile.school_name },
+      author: myAuthor,
       pending: true,
     };
     setMessages((list) => [...list, pending]);
@@ -235,9 +249,11 @@ function RoomChat({ id, name }: { id: string; name: string }) {
         authorName: m.author ? friendName(m.author) : 'Student',
         authorAvatar: m.author?.avatar_url,
         pending: m.pending,
+        share: shareOfRow(m),
       })),
     [messages, me],
   );
+  const shown = withOutbox(thread, waiting);
 
   // Who's been talking, most recent first; those who wrote in the last few minutes get a ring.
   const people = useMemo(() => {
@@ -289,7 +305,7 @@ function RoomChat({ id, name }: { id: string; name: string }) {
             <Animated.View entering={fadeIn(motion)} exiting={fadeOut(motion)} style={styles.details}>
               {topic ? (
                 <View style={styles.pinned}>
-                  <Icon name="megaphone" size={18} color={color.accent} />
+                  <Icon name="megaphone" size={18} color={CHAT.fg} />
                   <AppText variant="caption" color={color.text} style={styles.flex} numberOfLines={3}>
                     {topic}
                   </AppText>
@@ -308,7 +324,7 @@ function RoomChat({ id, name }: { id: string; name: string }) {
                         accessibilityLabel={`${who}${active ? ', active now' : ''}`}
                         style={styles.person}>
                         <Avatar name={who} url={author.avatar_url} size={44} ring={active} />
-                        <AppText variant="caption" numberOfLines={1} color={author.id === me ? color.accent : color.textMuted} style={styles.personName}>
+                        <AppText variant="caption" numberOfLines={1} color={author.id === me ? CHAT.fg : color.textMuted} style={styles.personName}>
                           {author.id === me ? 'You' : who.replace(/^@/, '').split(/\s+/)[0]}
                         </AppText>
                       </PressableScale>
@@ -326,7 +342,7 @@ function RoomChat({ id, name }: { id: string; name: string }) {
           ) : null}
 
           <ChatThread
-            messages={thread}
+            messages={shown}
             loading={status === 'loading'}
             loadingOlder={status === 'older'}
             hasOlder={hasOlder}
@@ -382,15 +398,19 @@ function RoomChat({ id, name }: { id: string; name: string }) {
               onSend={send}
               onLink={() => setShowLink((v) => !v)}
               linkActive={showLink}
+              onAttach={() => setAttaching(true)}
               placeholder={`Message ${name}`}
               disabled={!social.online}
+              // Shares made offline wait in the outbox and send when the phone is back online.
+              attachDisabled={false}
               maxLength={1000}
             />
           </View>
         </View>
       </KeyboardAvoidingView>
-      <MenuSheet visible={!!menu} title={menu?.title ?? ''} items={menu?.items ?? []} onClose={() => setMenu(null)} />
+      <MenuSheet visible={!!menu} title={menu?.title ?? ''} items={menu?.items ?? []} onClose={() => setMenu(null)} accent={moduleAccent.chat} />
       <ReportSheet target={reporting} onClose={() => setReporting(null)} />
+      <AttachSheet visible={attaching} onClose={() => setAttaching(false)} to={target} />
     </Backdrop>
   );
 }

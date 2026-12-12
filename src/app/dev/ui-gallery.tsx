@@ -8,7 +8,7 @@ import { StyleSheet, View } from 'react-native';
 import { Screen, StackHeader } from '@/components/screen';
 import { AppText } from '@/components/text';
 import { TextField } from '@/components/ui';
-import { color, space } from '@/theme/tokens';
+import { accents, alpha, color, moduleAccent, radius, space, tint, type AccentName } from '@/theme/tokens';
 import {
   Avatar,
   AvatarCluster,
@@ -24,12 +24,17 @@ import {
   Composer,
   DayStrip,
   dateKey,
+  Emblem,
+  EMBLEM_NAMES,
   Fab,
   FloatingComposer,
   GlowMark,
   IconButton,
+  IconTile,
+  MediaCard,
   MetaRow,
   MetricGrid,
+  Monogram,
   OtpInput,
   PageSkeleton,
   type PageSkeletonShape,
@@ -54,6 +59,16 @@ const SAMPLE_PEOPLE = [
   { id: '4', name: 'Musa Yusuf' },
   { id: '5', name: 'Kemi Ade' },
 ];
+
+const ACCENT_NAMES = Object.keys(accents) as AccentName[];
+
+/** What each accent stands for, read from `moduleAccent` so the gallery can't drift from it. */
+function meaning(accent: AccentName) {
+  return Object.entries(moduleAccent)
+    .filter(([, a]) => a === accent)
+    .map(([module]) => module)
+    .join(', ');
+}
 
 const PACE = [42, 55, 38, 61, 70, 48, 52, 90, 84, 46, 40, 58, 64, 49, 37, 45, 66, 72, 50, 44];
 
@@ -113,6 +128,66 @@ export default function UiGallery() {
         </AppText>
       </Section>
 
+      <Section title="Colour">
+        <AppText variant="small" color={color.textMuted}>
+          Navy carries the screen; each section adds one accent, on one element per card.
+        </AppText>
+        {ACCENT_NAMES.map((name) => (
+          <View key={name} style={styles.swatchRow}>
+            <View style={[styles.swatch, { backgroundColor: accents[name].solid }]} />
+            <View style={[styles.swatchTint, { backgroundColor: tint(name), borderColor: alpha(accents[name].fg, 0.3) }]}>
+              <AppText variant="label" color={accents[name].fg}>
+                {name}
+              </AppText>
+            </View>
+            <AppText variant="small" color={color.textMuted} style={styles.swatchMeaning} numberOfLines={2}>
+              {meaning(name) || 'Warnings and deadlines'}
+            </AppText>
+          </View>
+        ))}
+      </Section>
+
+      <Section title="Emblems">
+        <View style={styles.row}>
+          {EMBLEM_NAMES.map((name, i) => (
+            <Emblem key={name} name={name} accent={ACCENT_NAMES[i % ACCENT_NAMES.length]} size={72} float={i === 0} />
+          ))}
+        </View>
+        <View style={styles.row}>
+          <Monogram text="UNILAG" accent="blue" size={44} />
+          <Monogram text="OAU" accent="violet" size={44} />
+          <Monogram text="FUTA" accent="teal" size={44} />
+          <Monogram text="UNN" accent="green" size={44} />
+          <Monogram text="ABU" accent="amber" size={44} />
+        </View>
+      </Section>
+
+      <Section title="Icon tiles">
+        <View style={styles.row}>
+          <IconTile icon="home" accent="blue" />
+          <IconTile icon="sparkles" accent="violet" />
+          <IconTile icon="book" accent="teal" />
+          <IconTile icon="target" accent="amber" />
+          <IconTile icon="map" accent="green" />
+          <IconTile icon="feed" accent="pink" />
+          <IconTile icon="chat" accent="sky" />
+          <IconTile icon="school" accent="indigo" />
+          <IconTile icon="clock" accent="coral" />
+        </View>
+        <View style={styles.row}>
+          <IconTile emblem="book" accent="teal" size={56} />
+          <IconTile emblem="spark" accent="violet" size={56} />
+          <IconTile emblem="pinPath" accent="green" size={56} />
+          <IconTile emblem="calendar" accent="blue" size={56} />
+        </View>
+      </Section>
+
+      <Section title="Media cards">
+        <MediaCard accent="teal" emblem="book" floatEmblem eyebrow="Study Notebook" title="Pick up where you stopped" subtitle="3 sources · last opened today" onPress={() => {}} />
+        <MediaCard accent="green" emblem="pinPath" eyebrow="Campus map" title="Faculty of Science" subtitle="6 min walk · 450 m" onPress={() => {}} />
+        <MediaCard accent="violet" emblem="spark" eyebrow="SchoolVault AI" title="Explain this topic simply" subtitle="Ask about any course or your notes" onPress={() => {}} />
+      </Section>
+
       <Section title="Buttons">
         <Button label="Get started" iconRight="arrowRight" pill onPress={() => {}} />
         <Button label="Primary" onPress={() => {}} />
@@ -144,6 +219,9 @@ export default function UiGallery() {
         <View style={styles.row}>
           <Chip label="Sort by" caret onPress={() => {}} />
           <Chip label="Selected" selected onPress={() => {}} />
+          <Chip label="CBT" accent="amber" selected onPress={() => {}} />
+          <Chip label="Map" accent="green" selected onPress={() => {}} />
+          <Chip label="Feed" accent="pink" selected onPress={() => {}} />
         </View>
         <SegmentedPills
           value={view}
@@ -178,7 +256,13 @@ export default function UiGallery() {
           <AppText variant="headline">Hero card</AppText>
           <AppText variant="small">For the one focal thing on a screen.</AppText>
         </Card>
-        <PromoCard eyebrow="For you" title="Practise for your exam" body="20 timed questions from past papers." action="Start" onAction={() => {}} icon="target" onDismiss={() => {}} />
+        <PromoCard eyebrow="For you" title="Practise for your exam" body="20 timed questions from past papers." action="Start" onAction={() => {}} accent="amber" emblem="papers" floatEmblem onDismiss={() => {}} />
+        <PromoCard eyebrow="Study Notebook" title="Turn your notes into a quiz" body="Upload a PDF or photo and get practice questions." action="Open" onAction={() => {}} accent="teal" emblem="docSearch" />
+        <PromoCard eyebrow="Campus" title="Find your exam hall" body="Walking directions from where you are." action="Map" onAction={() => {}} accent="green" emblem="pinPath" />
+        <StatusBanner tone="success" icon="checkCircle" label="Saved for offline" detail="Opens without data" />
+        <StatusBanner tone="warning" icon="clock" label="Exam in 3 days" detail="CSC 201 · Main hall" />
+        <StatusBanner tone="danger" icon="wrong" label="Couldn't upload" detail="Check your connection and try again" />
+        <StatusBanner tone="info" icon="info" label="New in School Vault" detail="Share your timetable with friends" />
         <Card>
           <MetaRow icon="clock" title="Mon 9:00 – 11:00" subtitle="Repeats weekly" />
           <MetaRow icon="pin" title="Main lecture theatre" onPress={() => {}} />
@@ -295,4 +379,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
   center: { alignItems: 'center', gap: space.lg },
   skeletonFrame: { height: 420, overflow: 'hidden' },
+  swatchRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  swatch: { width: 28, height: 28, borderRadius: radius.sm },
+  swatchTint: { minWidth: 76, paddingHorizontal: space.sm, paddingVertical: space.xs, borderRadius: radius.pill, borderWidth: 1, alignItems: 'center' },
+  swatchMeaning: { flex: 1 },
 });

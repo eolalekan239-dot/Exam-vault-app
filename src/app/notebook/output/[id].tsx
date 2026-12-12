@@ -23,7 +23,7 @@ import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 import { timeAgo } from '@/utils/time';
 import { PageSkeleton } from '@/ui/skeleton';
-import { space } from '@/theme/tokens';
+import { accents, moduleAccent, space } from '@/theme/tokens';
 
 /** A saved write-up or AI answer, to read offline. */
 export default function NotebookOutputScreen() {
@@ -106,7 +106,7 @@ function OutputReader({ output }: { output: NotebookOutput }) {
                 onPress={() => router.push({ pathname: '/notebook/source/[id]', params: { id: sourceId } })}
                 accessibilityLabel={`${title}. Open source`}
                 style={styles.sourceLink}>
-                <Icon name="book" size={14} color={colors.accent} />
+                <Icon name="book" size={14} color={accents[moduleAccent.notebook].fg} />
                 <AppText variant="small" color={colors.text} style={styles.flex} numberOfLines={1}>
                   {title}
                 </AppText>

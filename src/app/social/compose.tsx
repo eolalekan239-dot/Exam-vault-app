@@ -20,7 +20,7 @@ import { extractTags, formatBytes, normalizeLink, normalizeTag } from '@/service
 import { useSocial } from '@/store/social-store';
 import { createStyles, useColors } from '@/theme';
 import { haptic } from '@/utils/haptics';
-import { alpha, color, space } from '@/theme/tokens';
+import { alpha, color, moduleAccent, space } from '@/theme/tokens';
 
 /** Share a post with your school or every school: text, tags, a link, one photo and one small file. */
 export default function ComposeScreen() {
@@ -137,7 +137,7 @@ function Composer() {
         <SectionHeader title="Topic" />
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
           {TOPICS.map((t) => (
-            <Chip key={t.value} label={t.label} selected={topic === t.value} onPress={() => setTopic(t.value)} />
+            <Chip accent={moduleAccent.feed} key={t.value} label={t.label} selected={topic === t.value} onPress={() => setTopic(t.value)} />
           ))}
         </ScrollView>
       </Reveal>

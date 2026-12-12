@@ -23,15 +23,16 @@ import { readNewsCache, type NewsItem } from '@/services/newsSync';
 import { useStore } from '@/store/app-store';
 import { createStyles, useMotion } from '@/theme';
 import { enterAnimation, fadeIn } from '@/theme/motion';
-import { alpha, color, radius, size, space } from '@/theme/tokens';
+import { accents, categoryAccent, color, moduleAccent, radius, size, space, type AccentName } from '@/theme/tokens';
 import { Button } from '@/ui/button';
 import { Card, PromoCard } from '@/ui/card';
 import { Chip } from '@/ui/chip';
+import { Emblem, Monogram } from '@/ui/emblems';
 import { GlowMark } from '@/ui/glow-mark';
 import { PressableScale } from '@/ui/pressable-scale';
 import { SegmentedPills } from '@/ui/segmented-pills';
 import { StatusBanner } from '@/ui/status-banner';
-import { KIND_LABEL, relativeDay, streak, upcoming as upcomingEvents, ymd } from '@/utils/calendar';
+import { KIND_CATEGORY, KIND_LABEL, relativeDay, streak, upcoming as upcomingEvents, ymd } from '@/utils/calendar';
 import { clock } from '@/utils/cbtSession';
 import { openPortal } from '@/utils/portal';
 import type { SavedLinks } from '@/utils/portalResolver';
@@ -119,22 +120,22 @@ function Overview() {
           onPress={() => router.navigate('/questions')}
           accessibilityLabel={`Past questions: ${STATS.courses} courses`}
           style={styles.hero}>
-          <View style={styles.heroIcon}>
-            <Icon name="paper" size={26} color={color.white} />
-          </View>
-          <View style={styles.heroText}>
-            <AppText variant="eyebrow" color={color.accent}>
-              Past questions
-            </AppText>
-            <AppText variant="title">
-              <AppText variant="title" tabular>
-                {STATS.courses}
-              </AppText>{' '}
-              courses, universities to WAEC
-            </AppText>
-            <AppText variant="small" color={color.textMuted}>
-              Marking schemes included
-            </AppText>
+          <View style={styles.heroTop}>
+            <View style={styles.heroText}>
+              <AppText variant="eyebrow" color={accents[moduleAccent.exams].fg}>
+                Past questions
+              </AppText>
+              <AppText variant="title">
+                <AppText variant="title" tabular>
+                  {STATS.courses}
+                </AppText>{' '}
+                courses, universities to WAEC
+              </AppText>
+              <AppText variant="small" color={color.textMuted}>
+                Marking schemes included
+              </AppText>
+            </View>
+            <Emblem name="papers" accent={moduleAccent.exams} size={76} float />
           </View>
           <View style={styles.heroCta}>
             <AppText variant="label" color={color.bg}>
@@ -174,7 +175,7 @@ function Overview() {
               <AppText variant="caption" color={color.textMuted}>
                 {upcoming.when === 'Now' ? 'In class now' : `Next class · ${upcoming.when}`}
               </AppText>
-              <Icon name="clock" size={16} color={color.accent} />
+              <Icon name="clock" size={16} color={accents[moduleAccent.lectures].fg} />
             </View>
             <AppText variant="headline">
               {upcoming.entry.code} {upcoming.entry.title}
@@ -187,6 +188,7 @@ function Overview() {
         ) : (
           <ListRow
             icon="calendar"
+            accent={moduleAccent.timetable}
             title="Add your timetable"
             subtitle="See your next lecture here and never miss a venue change."
             onPress={() => router.push('/timetable')}
@@ -197,6 +199,7 @@ function Overview() {
       <Reveal index={8} style={styles.list}>
         <ListRow
           icon="free"
+          accent="green"
           title="Free courses"
           subtitle={`${STATS.free} courses are free in full, so you can judge the quality first.`}
           onPress={() => router.navigate({ pathname: '/questions', params: { free: '1' } })}
@@ -204,6 +207,7 @@ function Overview() {
         {!school ? (
           <ListRow
             icon="school"
+            accent={moduleAccent.portal}
             title="My school portal"
             subtitle="Find your school, then open its login, course registration, results and news in one tap."
             onPress={() => router.navigate('/school-hub')}
@@ -238,7 +242,7 @@ function AskBox() {
           </View>
         </View>
         <PressableScale highlight onPress={() => openAssistant({ screen: 'Home' })} accessibilityLabel="Ask SchoolVault AI" style={styles.askField}>
-          <Icon name="sparkles" size={18} color={color.accent} />
+          <Icon name="sparkles" size={18} color={accents[moduleAccent.ai].fg} />
           <AppText variant="body" color={color.textFaint} numberOfLines={1} style={styles.flex}>
             Ask about a topic, a paper or your week…
           </AppText>
@@ -248,7 +252,7 @@ function AskBox() {
         </PressableScale>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.askChips}>
           {ASK_SHORTCUTS.map((item) => (
-            <Chip key={item.label} label={item.label} icon={item.icon} onPress={() => openAssistant({ screen: 'Home', prompt: item.prompt })} />
+            <Chip key={item.label} label={item.label} icon={item.icon} accent={moduleAccent.ai} onPress={() => openAssistant({ screen: 'Home', prompt: item.prompt })} />
           ))}
         </ScrollView>
       </Card>
@@ -261,15 +265,17 @@ function ReadingBanner() {
   const { active, status } = useReadingTimer({ primary: false });
   if (!active || !status) return null;
   const running = !!active.runningSince;
+  // Teal while the clock runs (study), amber when paused.
+  const hue: AccentName = running ? moduleAccent.study : 'amber';
   return (
     <StatusBanner
-      tone="accent"
+      accent={hue}
       icon="timer"
       label={`${status.kind === 'break' ? 'Break' : readingTitle(active) || 'Reading'}${status.rounds > 1 ? ` · Round ${status.round} of ${status.rounds}` : ''}`}
       detail={running ? 'On the clock' : 'Paused'}
       onPress={() => router.push('/reading')}
       trailing={
-        <AppText variant="headline" color={color.accent} tabular>
+        <AppText variant="headline" color={accents[hue].fg} tabular>
           {clock(Math.ceil(status.remaining))}
         </AppText>
       }
@@ -301,8 +307,8 @@ function ForYou({ school }: { school: Institution | undefined }) {
       style={styles.bleed}>
       <PromoCard
         eyebrow="Reading"
-        tone="warning"
-        icon="flame"
+        accent={moduleAccent.study}
+        emblem="book"
         title={days > 0 ? `${days}-day reading streak` : 'Start a reading streak'}
         body={
           days === 0
@@ -318,8 +324,8 @@ function ForYou({ school }: { school: Institution | undefined }) {
       {school && story ? (
         <PromoCard
           eyebrow={`${school.acronym || 'Campus'} news`}
-          tone="accent"
-          icon="news"
+          accent={moduleAccent.promos}
+          emblem="board"
           title={story.title}
           body={story.date ? relativeDay(ymd(new Date(story.date)), today) : undefined}
           action="Read"
@@ -329,8 +335,8 @@ function ForYou({ school }: { school: Institution | undefined }) {
       ) : null}
       <PromoCard
         eyebrow="Exam pack"
-        tone="primary"
-        icon="lockOpen"
+        accent={moduleAccent.exams}
+        emblem="key"
         title="Unlock a paper pack"
         body={`₦${CODE_PRICE_NAIRA} opens ${CODE_USES} papers, marking schemes included.`}
         action="See plans"
@@ -361,7 +367,7 @@ function useUnreadStory(school: Institution | undefined) {
   return school && found?.schoolId === school.id ? found.item : null;
 }
 
-type Tool = { icon: IconName; label: string; go: () => void };
+type Tool = { icon: IconName; label: string; accent: AccentName; go: () => void };
 
 /** The study tools as a three-column grid: six to start, the rest behind "Show more". */
 function ToolGrid({ school }: { school: Institution | undefined }) {
@@ -369,19 +375,19 @@ function ToolGrid({ school }: { school: Institution | undefined }) {
   const level = useMotion();
   const [more, setMore] = useState(false);
   const tools: Tool[] = [
-    { icon: 'grid', label: 'CBT', go: () => router.push('/cbt') },
-    { icon: 'clock', label: 'Timetable', go: () => router.push('/timetable') },
-    { icon: 'chart', label: 'CGPA', go: () => router.push('/cgpa') },
-    { icon: 'calendar', label: 'Calendar', go: () => router.push('/calendar') },
-    { icon: 'timer', label: 'Reading', go: () => router.push('/reading') },
-    { icon: 'note', label: 'Notes', go: () => router.push('/notes') },
+    { icon: 'grid', label: 'CBT', accent: moduleAccent.cbt, go: () => router.push('/cbt') },
+    { icon: 'clock', label: 'Timetable', accent: moduleAccent.timetable, go: () => router.push('/timetable') },
+    { icon: 'chart', label: 'CGPA', accent: 'indigo', go: () => router.push('/cgpa') },
+    { icon: 'calendar', label: 'Calendar', accent: moduleAccent.deadlines, go: () => router.push('/calendar') },
+    { icon: 'timer', label: 'Reading', accent: moduleAccent.study, go: () => router.push('/reading') },
+    { icon: 'note', label: 'Notes', accent: 'sky', go: () => router.push('/notes') },
   ];
   const extra: Tool[] = [
-    { icon: 'notebook', label: 'Notebook', go: () => router.push('/notebook') },
-    { icon: 'graduation', label: 'PG & research', go: () => router.push('/pg') },
+    { icon: 'notebook', label: 'Notebook', accent: moduleAccent.notebook, go: () => router.push('/notebook') },
+    { icon: 'graduation', label: 'PG & research', accent: moduleAccent.research, go: () => router.push('/pg') },
     school
-      ? { icon: 'map', label: 'Campus map', go: () => router.push('/campus') }
-      : { icon: 'school', label: 'School Hub', go: () => router.navigate('/school-hub') },
+      ? { icon: 'map', label: 'Campus map', accent: moduleAccent.map, go: () => router.push('/campus') }
+      : { icon: 'school', label: 'School Hub', accent: moduleAccent.directory, go: () => router.navigate('/school-hub') },
   ];
   const rows = (list: Tool[]) =>
     Array.from({ length: Math.ceil(list.length / 3) }, (_, r) => list.slice(r * 3, r * 3 + 3));
@@ -391,7 +397,7 @@ function ToolGrid({ school }: { school: Institution | undefined }) {
       {rows(tools).map((row, r) => (
         <View key={r} style={styles.tiles}>
           {row.map((tool) => (
-            <Tile key={tool.label} icon={tool.icon} label={tool.label} onPress={tool.go} style={styles.tile} />
+            <Tile key={tool.label} icon={tool.icon} accent={tool.accent} label={tool.label} onPress={tool.go} style={styles.tile} />
           ))}
         </View>
       ))}
@@ -399,7 +405,7 @@ function ToolGrid({ school }: { school: Institution | undefined }) {
         ? rows(extra).map((row, r) => (
             <Animated.View key={`more-${r}`} entering={enterAnimation(level, r)} style={styles.tiles}>
               {row.map((tool) => (
-                <Tile key={tool.label} icon={tool.icon} label={tool.label} onPress={tool.go} style={styles.tile} />
+                <Tile key={tool.label} icon={tool.icon} accent={tool.accent} label={tool.label} onPress={tool.go} style={styles.tile} />
               ))}
             </Animated.View>
           ))
@@ -441,7 +447,7 @@ function ComingUp() {
           onPress={() => router.push({ pathname: '/calendar', params: { date: event.date } })}
           accessibilityLabel={`${event.title}, ${relativeDay(event.date, today)}`}
           style={styles.event}>
-          <View style={styles.eventDot} />
+          <View style={[styles.eventDot, { backgroundColor: accents[categoryAccent[KIND_CATEGORY[event.kind]]].fg }]} />
           <View style={styles.flex}>
             <AppText variant="bodyStrong" numberOfLines={1}>
               {event.title}
@@ -463,17 +469,23 @@ function SchoolShortcuts({ school, saved }: { school: Institution; saved: SavedL
   const styles = useStyles();
   return (
     <Card style={styles.block}>
-      <View style={styles.blockHead}>
-        <AppText variant="caption" color={color.textMuted}>
-          {school.acronym} portal
-        </AppText>
+      <View style={styles.schoolBar}>
+        <Monogram text={school.acronym || school.name} size={40} />
+        <View style={styles.flex}>
+          <AppText variant="eyebrow" color={accents[moduleAccent.portal].fg}>
+            Your school
+          </AppText>
+          <AppText variant="bodyStrong" numberOfLines={1}>
+            {school.name}
+          </AppText>
+        </View>
         <PressableScale onPress={() => router.navigate('/school-hub')} hitSlop={12} accessibilityLabel="Open School Hub">
           <AppText variant="label" color={color.accent}>
             School Hub
           </AppText>
         </PressableScale>
       </View>
-      <SchoolQuickActions school={school} saved={saved} />
+      <SchoolQuickActions school={school} saved={saved} accent={moduleAccent.portal} />
     </Card>
   );
 }
@@ -533,17 +545,8 @@ const useStyles = createStyles(() => ({
   promo: { minHeight: 156 },
 
   hero: { gap: space.lg, minHeight: 188 },
-  heroIcon: {
-    width: 52,
-    height: 52,
-    borderRadius: radius.button,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: alpha(color.primary, 0.55),
-    borderWidth: 1,
-    borderColor: alpha(color.accent, 0.4),
-  },
-  heroText: { gap: space.xs },
+  heroTop: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
+  heroText: { flex: 1, gap: space.xs },
   heroCta: {
     alignSelf: 'flex-start',
     flexDirection: 'row',
@@ -561,7 +564,8 @@ const useStyles = createStyles(() => ({
 
   block: { gap: space.md },
   blockHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  schoolBar: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   event: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: size.touch },
-  eventDot: { width: 8, height: 8, borderRadius: radius.pill, backgroundColor: color.accent },
+  eventDot: { width: 8, height: 8, borderRadius: radius.pill },
   list: { gap: space.md },
 }));

@@ -9,7 +9,7 @@ import { AppText } from '@/components/text';
 import { screenLabel } from '@/services/ai/context';
 import { makeId, useStore } from '@/store/app-store';
 import { useSocial } from '@/store/social-store';
-import { color, size } from '@/theme/tokens';
+import { color, moduleAccent, size, type AccentName } from '@/theme/tokens';
 import { Icon } from '@/components/icon';
 import { dateKey } from '@/ui/calendar';
 import { FloatingComposer, type ComposerKind } from '@/ui/floating-composer';
@@ -17,12 +17,13 @@ import { FloatingTabBar, type FloatingTab } from '@/ui/floating-tab-bar';
 import { PressableScale } from '@/ui/pressable-scale';
 import { haptic } from '@/utils/haptics';
 
-const TABS: Record<string, { label: string; icon: IconName }> = {
-  index: { label: 'Home', icon: 'home' },
-  questions: { label: 'Questions', icon: 'questions' },
-  vault: { label: 'Vault', icon: 'vault' },
-  'school-hub': { label: 'Schools', icon: 'school' },
-  feed: { label: 'Feed', icon: 'feed' },
+/** Each tab lights up in its section's accent (see `moduleAccent` in the tokens). */
+const TABS: Record<string, { label: string; icon: IconName; accent: AccentName }> = {
+  index: { label: 'Home', icon: 'home', accent: moduleAccent.home },
+  questions: { label: 'Questions', icon: 'questions', accent: moduleAccent.exams },
+  vault: { label: 'Vault', icon: 'vault', accent: moduleAccent.study },
+  'school-hub': { label: 'Schools', icon: 'school', accent: moduleAccent.directory },
+  feed: { label: 'Feed', icon: 'feed', accent: moduleAccent.feed },
 };
 
 type CaptureKind = 'note' | 'task' | 'ask';
@@ -56,6 +57,7 @@ export function TabBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
     key: route.key,
     label: TABS[route.name]?.label ?? route.name,
     icon: TABS[route.name]?.icon ?? 'home',
+    accent: TABS[route.name]?.accent,
     badge: route.name === 'feed' && unread > 0 ? unread : undefined,
   }));
 
