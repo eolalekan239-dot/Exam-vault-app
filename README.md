@@ -24,6 +24,7 @@ Scan the QR code with Expo Go, or press `w` for the web.
 ```bash
 npm run lint
 npm run typecheck
+npm run check:design   # colours come from src/theme/, loading uses skeletons
 ```
 
 Screens live in `src/app/` (each file is a route). Shared components are in `src/components`, app data in `src/data`, and on-device storage in `src/store`.
