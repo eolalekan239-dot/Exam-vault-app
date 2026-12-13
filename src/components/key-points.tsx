@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
 
 import { Icon } from '@/components/icon';
@@ -9,7 +9,7 @@ import { Motion, Radius, Spacing } from '@/constants/theme';
 import type { KeyTopic } from '@/data/catalog';
 import { createStyles, useColors, useMotion } from '@/theme';
 import { haptic } from '@/utils/haptics';
-import { space, type as t } from '@/theme/tokens';
+import { type as t, softShadow, space } from '@/theme/tokens';
 
 /**
  * Course key points: one expandable topic per syllabus heading. Opening a topic pushes the
@@ -96,14 +96,13 @@ function Topic({ topic, index, open, onToggle }: { topic: KeyTopic; index: numbe
 
 const BULLET = 5;
 
-const useStyles = createStyles((c) => ({
+const useStyles = createStyles((c, scheme) => ({
   list: { gap: Spacing.sm },
   topic: {
     backgroundColor: c.surface,
     borderRadius: Radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: c.border,
     overflow: 'hidden',
+    ...softShadow(scheme),
   },
   topicOpen: { borderColor: c.borderStrong },
   head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, padding: Spacing.md },
@@ -126,8 +125,6 @@ const useStyles = createStyles((c) => ({
     paddingVertical: space.sm,
     borderRadius: 8,
     backgroundColor: c.surfaceRaised,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: c.borderStrong,
   },
   note: { fontStyle: 'italic' },
 }));

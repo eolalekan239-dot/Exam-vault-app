@@ -5,7 +5,6 @@ import Animated from 'react-native-reanimated';
 
 import { CourseCarousel, CourseRow } from '@/components/course-card';
 import { Icon, type IconName } from '@/components/icon';
-import { AskCard } from '@/components/home/ask-card';
 import { WelcomeCard } from '@/components/home/welcome-card';
 import { openArticle } from '@/components/news';
 import { Reveal } from '@/components/motion';
@@ -130,10 +129,6 @@ function Overview() {
 
   return (
     <>
-      <Reveal index={1}>
-        <AskCard workspace={workspace} />
-      </Reveal>
-
       <ReadingBanner />
 
       <Reveal index={2}>

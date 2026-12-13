@@ -10,6 +10,8 @@ import {
   FadeIn,
   FadeInDown,
   FadeOut,
+  SlideInDown,
+  SlideOutDown,
   withRepeat,
   withSequence,
   withSpring,
@@ -52,6 +54,20 @@ export function fadeOut(level: MotionLevel) {
 }
 
 /** The glow's breathing loop between `glowRange.min` and `glowRange.max`. Worklet-safe. */
+/**
+ * A panel floating over a full-screen view (the map's place window) rises from the bottom edge on
+ * a gentle spring, and drops back down when it closes. With reduced motion it only fades.
+ */
+export function panelIn(level: MotionLevel) {
+  if (level === 'reduced') return FadeIn.duration(timing.reduced);
+  return SlideInDown.springify().damping(springs.sheet.damping).stiffness(springs.sheet.stiffness).mass(springs.sheet.mass);
+}
+
+export function panelOut(level: MotionLevel) {
+  if (level === 'reduced') return FadeOut.duration(timing.reduced);
+  return SlideOutDown.duration(timing.base);
+}
+
 export function breathe(min: number = glowRange.min, max: number = glowRange.max, period: number = timing.glow) {
   'worklet';
   const half = { duration: period / 2, easing: Easing.inOut(Easing.sin) };

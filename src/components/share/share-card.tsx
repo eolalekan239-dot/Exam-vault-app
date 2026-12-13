@@ -7,7 +7,7 @@
  */
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { Icon } from '@/components/icon';
@@ -20,9 +20,10 @@ import { ago, clock, stopLive, timeLeft, useLastKnownPosition, useLivePoint, use
 import { kindLabel, metaLine, type SharePreview } from '@/services/share/model';
 import { createStyles, useMotion, useTokens } from '@/theme';
 import { pulse } from '@/theme/motion';
-import { alpha, categoryAccent, radius, space, tint, type Category } from '@/theme/tokens';
+import { categoryAccent, quietSurface, radius, space, tint, type Category } from '@/theme/tokens';
 import { IconButton } from '@/ui/button';
 import { IconTile } from '@/ui/icon-tile';
+import { useOnCard } from '@/ui/on-card';
 import { PressableScale } from '@/ui/pressable-scale';
 import { KIND_CATEGORY } from '@/utils/calendar';
 import { distanceMeters, formatDistance, walkMinutes } from '@/utils/geo';
@@ -74,7 +75,8 @@ export function ShareCard({
   still?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
-  const { accents, color } = useTokens();
+  const { accents, color, scheme } = useTokens();
+  const onCard = useOnCard();
   const styles = useStyles();
   const [menu, setMenu] = useState(false);
   const look = SHARE_LOOK[preview.type];
@@ -183,7 +185,7 @@ export function ShareCard({
           }}
           accessibilityRole="button"
           accessibilityLabel={`${primary.label}: ${preview.title}`}
-          style={[styles.primary, { backgroundColor: tint(look.accent, 0.16), borderColor: alpha(hue.fg, 0.3) }]}>
+          style={[styles.primary, { backgroundColor: tint(look.accent, 0.18) }]}>
           <Icon name={primary.icon} size={16} color={hue.fg} />
           <AppText variant="label" color={hue.fg} numberOfLines={1}>
             {primary.label}
@@ -195,7 +197,7 @@ export function ShareCard({
 
   return (
     <>
-      <View style={[styles.card, { borderColor: alpha(hue.fg, 0.22) }, waiting && styles.waiting, style]}>
+      <View style={[styles.card, quietSurface(color, scheme, onCard), waiting && styles.waiting, style]}>
         {interactive ? (
           <PressableScale
             onPress={open}
@@ -349,8 +351,6 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
     width: '100%',
     maxWidth: 360,
     borderRadius: radius.card,
-    borderWidth: StyleSheet.hairlineWidth,
-    backgroundColor: color.card,
     overflow: 'hidden',
     gap: space.sm,
     paddingBottom: space.md,
@@ -372,7 +372,6 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
     marginHorizontal: space.md,
     minHeight: 40,
     borderRadius: radius.button,
-    borderWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

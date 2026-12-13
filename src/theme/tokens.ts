@@ -8,14 +8,17 @@
  * them with `useTokens()` (or `createStyles`) from `@/theme`, so the whole app follows the
  * Appearance setting (System, Light or Dark).
  *
- * Depth comes from the bg → surface → card steps and a 1 px `border` hairline, never from drop
- * shadows. `primary` is for filled surfaces (always with white text); `accent` is for text links,
- * focus rings, glow and active icons.
+ * Depth comes from the bg → card step, never from outlines: cards, bars, fields and chips have no
+ * border. On the light canvas a card also casts a very soft shadow (`softShadow`); on dark the
+ * colour step alone carries it. A border marks only a state (selected, focused, flagged) or a
+ * ring around a dot. Chips, filled fields and quiet buttons use `fill`. `primary` is for filled
+ * surfaces (always with white text); `accent` is for text links, focus rings, glow and active
+ * icons.
  *
  * Colour carries meaning: the canvas and cards make up about 60% of a screen, text about 30%,
  * and blue plus the module accents (`accents` below) at most 10%. One accent per card.
  */
-import { Platform, type TextStyle } from 'react-native';
+import { Platform, type TextStyle, type ViewStyle } from 'react-native';
 
 export type Scheme = 'light' | 'dark';
 
@@ -30,7 +33,9 @@ const darkColor = {
   cardHigh: '#16264A',
   /** Two steps above a card: the pressed state of a raised element. */
   cardHigher: '#1C3060',
-  /** 1 px hairlines. */
+  /** Chips, filled fields and quiet buttons: a soft fill instead of an outline. */
+  fill: '#16233F',
+  /** Dividers inside a card, and the rare hairline that still has a job. */
   border: '#1E2A44',
   /** A hairline that must stand out on a card (focus-free outlines, dividers on cardHigh). */
   borderStrong: '#2B3B5E',
@@ -69,11 +74,12 @@ export type ColorToken = keyof ColorTokens;
  * at least 4.5:1 on `bg`, `card` and `cardHigh`; `primary` keeps white text at 5.2:1.
  */
 const lightColor: ColorTokens = {
-  bg: '#F3F6FB',
+  bg: '#F4F6FA',
   surface: '#FFFFFF',
   card: '#FFFFFF',
   cardHigh: '#EEF2F8',
   cardHigher: '#E3E9F3',
+  fill: '#EEF2F7',
   border: '#E2E8F0',
   borderStrong: '#CBD5E1',
   text: '#0B1324',
@@ -93,7 +99,7 @@ const lightColor: ColorTokens = {
   dangerSolid: '#E11D48',
   white: '#FFFFFF',
   black: '#000000',
-  system: '#F3F6FB',
+  system: '#F4F6FA',
 };
 
 /** `alpha('#2563EB', 0.2)` → `rgba(37,99,235,0.2)`. Only for the hex tokens above. */
@@ -102,6 +108,69 @@ export function alpha(hex: string, opacity: number): string {
   const full = value.length === 3 ? value.split('').map((ch) => ch + ch).join('') : value;
   const n = parseInt(full.slice(0, 6), 16);
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${opacity})`;
+}
+
+/**
+ * The soft depth under a card on the light canvas: navy at 6%, 4 pt down, blurred like an iOS
+ * shadow of radius 12 (CSS blur 24), and elevation 2 on Android. iOS and the web draw it as a
+ * `boxShadow`, which React Native keeps outside a card that clips its content (the older
+ * `shadow*` props are cut off by `overflow: 'hidden'`). Dark cards cast none: the step from the
+ * canvas to the card colour is enough.
+ */
+const SOFT_SHADOW: ViewStyle =
+  Platform.select<ViewStyle>({
+    android: { shadowColor: lightColor.text, elevation: 2 },
+    default: { boxShadow: `0px 4px 24px ${alpha(lightColor.text, 0.06)}` },
+  }) ?? {};
+const NO_SHADOW: ViewStyle = {};
+
+/**
+ * The small solid white pills that sit on a photo ("Your school", the photo credit) cast a firmer
+ * shadow, in both schemes, so they stay clear on a bright sky without darkening the photo.
+ */
+export const PHOTO_PILL_SHADOW: ViewStyle =
+  Platform.select<ViewStyle>({
+    android: { shadowColor: lightColor.text, elevation: 3 },
+    default: { boxShadow: `0px 2px 10px ${alpha(lightColor.text, 0.2)}` },
+  }) ?? {};
+
+/**
+ * Words and controls on a school photo, the same in light and dark mode. The photo itself stays
+ * bright and untouched: the words are white with a soft black shadow (40%, blur 6), over a light
+ * black shade (35% at the card's edge, clear a third of the way in) that covers at most a third
+ * of the photo. Pills and buttons on it are solid white with navy words.
+ */
+const SHADE_STEPS = [0, 0.07, 0.16, 0.26, 0.35] as const;
+export const ON_PHOTO = {
+  text: lightColor.white,
+  /** The shade from clear (a third of the way in) to 35% black at the edge, eased in so no line shows. */
+  shade: SHADE_STEPS.map((a) => alpha(lightColor.black, a)) as unknown as readonly [string, string, ...string[]],
+  shadeAt: SHADE_STEPS.map((_, i) => i / (SHADE_STEPS.length - 1)) as unknown as readonly [number, number, ...number[]],
+  pill: lightColor.white,
+  ink: lightColor.text,
+  /** The colour of the soft shadow under white words and icons. */
+  shadow: lightColor.black,
+} as const;
+
+/** The soft shadow under white words on a photo: black at 40%, blur 6, 1 pt down. */
+export const ON_PHOTO_TEXT: TextStyle = {
+  textShadowColor: alpha(lightColor.black, 0.4),
+  textShadowOffset: { width: 0, height: 1 },
+  textShadowRadius: 6,
+};
+
+/** Spread into a card, bar or floating field's style: `...softShadow(scheme)`. */
+export function softShadow(scheme: Scheme): ViewStyle {
+  return scheme === 'light' ? SOFT_SHADOW : NO_SHADOW;
+}
+
+/**
+ * A quiet control's background (secondary button, icon button, field, search bar). On the page
+ * it is a small card of its own; on a card or sheet (`useOnCard()` from `@/ui/on-card`) it takes
+ * the soft `fill`.
+ */
+export function quietSurface(color: ColorTokens, scheme: Scheme, onCard: boolean): ViewStyle {
+  return onCard ? { backgroundColor: color.fill } : { backgroundColor: color.card, ...softShadow(scheme) };
 }
 
 /**
@@ -299,27 +368,45 @@ export const TOKENS: { readonly [S in Scheme]: Tokens } = {
   light: { scheme: 'light', color: lightColor, accents: lightAccents, mapColor: mapColorFor(lightColor, 'light'), categoryColor: categoryColorFor(lightAccents) },
 };
 
-/** Typography: system sans. Timers, codes, scores, GPAs, distances and times use tabular figures. */
+/**
+ * Typography: DM Sans (Google Fonts, SIL Open Font License), loaded at startup in the root
+ * layout as one family with four faces, so `fontWeight` 400, 500, 600 and 700 pick the matching
+ * face. Until it loads (or if it can't), text falls back to the phone's own sans. Timers, codes,
+ * scores, GPAs, distances and times use tabular figures. The SchoolVault wordmark keeps the
+ * phone's font, as it always has.
+ */
+export const FONT_FAMILY = 'DMSans';
+const sans = { fontFamily: FONT_FAMILY } as const;
+
 export const type = {
-  display: { fontSize: 32, lineHeight: 38, fontWeight: '700', letterSpacing: -0.4 },
-  title: { fontSize: 24, lineHeight: 30, fontWeight: '700', letterSpacing: -0.2 },
-  headline: { fontSize: 18, lineHeight: 24, fontWeight: '600' },
-  body: { fontSize: 15, lineHeight: 22, fontWeight: '400' },
-  label: { fontSize: 13, lineHeight: 18, fontWeight: '600' },
-  caption: { fontSize: 12, lineHeight: 16, fontWeight: '400' },
+  /** Screen titles ("School Hub", "My Vault"). */
+  display: { ...sans, fontSize: 22, lineHeight: 28, fontWeight: '600', letterSpacing: -0.2 },
+  /** Big names and numbers inside a page: a profile's name, a code, a metric. */
+  title: { ...sans, fontSize: 20, lineHeight: 26, fontWeight: '600', letterSpacing: -0.1 },
+  /** Section titles ("For you"). */
+  section: { ...sans, fontSize: 18, lineHeight: 24, fontWeight: '600' },
+  /** Card and sheet titles. */
+  headline: { ...sans, fontSize: 16, lineHeight: 22, fontWeight: '600' },
+  body: { ...sans, fontSize: 14, lineHeight: 20, fontWeight: '400' },
+  /** Buttons, chips and links. */
+  label: { ...sans, fontSize: 13, lineHeight: 18, fontWeight: '600' },
+  /** Meta and muted lines. */
+  caption: { ...sans, fontSize: 12, lineHeight: 16, fontWeight: '400' },
+  /** Small capital labels ("READING"). */
+  eyebrow: { ...sans, fontSize: 11, lineHeight: 14, fontWeight: '600', letterSpacing: 0.6 },
   /** Tab bar labels, stamps and tiny tags. */
-  micro: { fontSize: 11, lineHeight: 14, fontWeight: '600' },
+  micro: { ...sans, fontSize: 11, lineHeight: 14, fontWeight: '600' },
   /** Numbers in count bubbles and on thumbnails. */
-  badge: { fontSize: 10, lineHeight: 12, fontWeight: '700' },
+  badge: { ...sans, fontSize: 10, lineHeight: 12, fontWeight: '700' },
   /** Formulas and code, set in the monospace font. */
-  code: { fontSize: 13, lineHeight: 19, fontWeight: '400' },
-  /** Long text a student reads or writes: notes, articles. 16 pt also stops iOS zooming into a field. */
-  reading: { fontSize: 16, lineHeight: 24, fontWeight: '400' },
-  /** A CBT or quiz question: headline size with roomier lines, since questions run long. */
-  question: { fontSize: 18, lineHeight: 26, fontWeight: '600' },
+  code: { fontSize: 12, lineHeight: 18, fontWeight: '400' },
+  /** Long text a student reads or writes: notes, articles. */
+  reading: { ...sans, fontSize: 15, lineHeight: 22, fontWeight: '400' },
+  /** A CBT or quiz question: card-title size with roomier lines, since questions run long. */
+  question: { ...sans, fontSize: 16, lineHeight: 24, fontWeight: '600' },
   /** The big running clock on the reading timer. */
-  timer: { fontSize: 46, lineHeight: 54, fontWeight: '700' },
-  /** The "SchoolVault" name in the header, and its size on the narrowest phones. */
+  timer: { ...sans, fontSize: 40, lineHeight: 48, fontWeight: '600' },
+  /** The "SchoolVault" name in the header, and its size on the narrowest phones (the phone's own font). */
   wordmark: { fontSize: 20, lineHeight: 26, fontWeight: '600', letterSpacing: 0.2 },
   wordmarkCompact: { fontSize: 17, lineHeight: 22, fontWeight: '600', letterSpacing: 0.2 },
 } as const satisfies Record<string, TextStyle>;
@@ -351,7 +438,7 @@ export const radius = {
   sm: 10,
   button: 14,
   input: 14,
-  card: 20,
+  card: 18,
   sheet: 28,
   chip: 999,
   pill: 999,

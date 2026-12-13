@@ -5,7 +5,8 @@ import { Platform, StyleSheet, TextInput, View, type StyleProp, type TextInputIn
 import { Icon } from '@/components/icon';
 import { AppText } from '@/components/text';
 import { createStyles, useScheme, useTokens } from '@/theme';
-import { alpha, noFocusRing, radius, space, type as t } from '@/theme/tokens';
+import { alpha, noFocusRing, quietSurface, radius, softShadow, space, type as t } from '@/theme/tokens';
+import { useOnCard } from '@/ui/on-card';
 import { PressableScale } from '@/ui/pressable-scale';
 
 /**
@@ -49,9 +50,10 @@ export function SearchBar({
   const scheme = useScheme();
   const { color } = useTokens();
   const styles = useStyles();
+  const onCard = useOnCard();
   const [focused, setFocused] = useState(false);
   const floating = variant === 'floating';
-  const shell = [styles.shell, floating ? styles.floating : styles.filled, focused && styles.focused, style];
+  const shell = [styles.shell, floating ? styles.floating : [styles.filled, quietSurface(color, scheme, onCard)], focused && styles.focused, style];
 
   const inner = (
     <>
@@ -113,28 +115,30 @@ export function SearchBar({
   return <View style={shell}>{inner}</View>;
 }
 
-const useStyles = createStyles((_c, _scheme, { color }) => ({
+const useStyles = createStyles((_c, scheme, { color }) => ({
   flex: { flex: 1 },
   shell: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,
     paddingHorizontal: space.lg,
-    borderWidth: 1,
+    // No outline: see-through until the field takes focus, then the accent.
+    borderWidth: 1.5,
+    borderColor: 'transparent',
     overflow: 'hidden',
   },
+  // The fill comes from `quietSurface`: its own soft card on the page, the soft fill on a card.
   filled: {
     height: 48,
     borderRadius: radius.pill,
-    backgroundColor: color.card,
-    borderColor: color.border,
   },
+  // Over a map or photo: near-solid, with the soft shadow in light.
   floating: {
     height: 52,
     borderRadius: radius.button + 2,
-    backgroundColor: Platform.OS === 'ios' ? alpha(color.surface, 0.55) : alpha(color.surface, 0.96),
-    borderColor: color.borderStrong,
+    backgroundColor: Platform.OS === 'ios' ? alpha(color.surface, 0.72) : alpha(color.surface, 0.97),
     paddingHorizontal: space.md,
+    ...softShadow(scheme),
   },
   focused: { borderColor: color.accent },
   input: {

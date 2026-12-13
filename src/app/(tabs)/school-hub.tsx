@@ -1,7 +1,6 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type Ref } from 'react';
-import { FlatList, Keyboard, Linking, ScrollView, StyleSheet, Switch, View, type TextInputInstance } from 'react-native';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ComponentProps, type Ref } from 'react';
+import { FlatList, Keyboard, Linking, ScrollView, Switch, View, type TextInputInstance } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -9,7 +8,7 @@ import { Icon } from '@/components/icon';
 import { AmbientRipples, Reveal } from '@/components/motion';
 import { PressableScale } from '@/components/pressable-scale';
 import { SchoolQuickActions, SchoolRow } from '@/components/school';
-import { PHOTO_NAVY, PhotoCreditButton, SchoolBadge, SchoolPhotoImage, useCardPhoto } from '@/components/school-photo';
+import { PhotoCreditButton, PhotoIcon, PhotoPill, PhotoShade, PhotoText, SchoolBadge, SchoolPhotoImage, useCardPhoto } from '@/components/school-photo';
 import { useWorkspace } from '@/hooks/use-workspace';
 import { portalPagesFor } from '@/services/roles';
 import { AppHeader, Backdrop } from '@/components/screen';
@@ -36,8 +35,7 @@ import type { SavedLinks } from '@/utils/portalResolver';
 import { searchSchools } from '@/utils/schoolSearch';
 import { SUPPORT_EMAIL, Website } from '@/utils/website';
 import { createStyles, SchemeProvider, useColors, useTokens } from '@/theme';
-import { alpha, moduleAccent, radius, space, TOKENS } from '@/theme/tokens';
-import type { SchoolPhoto } from '@/services/schoolPhotos';
+import { moduleAccent, softShadow, space } from '@/theme/tokens';
 
 /** What the directory list shows, top to bottom. The search box is the first item and sticks to the top. */
 type Item =
@@ -390,9 +388,14 @@ function SearchBar({
   );
 }
 
-/** Brand card: navy in light and dark mode. */
+/**
+ * The school's card: its photo on top, bright and untouched (no wash or gradient), then its name,
+ * place, "Change" and the portal buttons below it. With no approved photo, Data saver on, or a
+ * photo under 1200 px wide, the school's badge sits beside its name instead: never an empty box.
+ */
 function MySchoolCard(props: { school: Institution; saved: SavedLinks; onChange: () => void }) {
   return (
+    // The navy card keeps white words in light mode too; on a photo they are white with a shadow.
     <SchemeProvider scheme="dark">
       <MySchoolCardBody {...props} />
     </SchemeProvider>
@@ -407,75 +410,66 @@ function MySchoolCardBody({ school, saved, onChange }: { school: Institution; sa
   const colors = useColors();
   const styles = useStyles();
   const { photo, stored, onFail } = useCardPhoto(school.id);
+  const onPhoto = !!photo;
   const suggest = () => router.push({ pathname: '/school-photo/suggest', params: { school: school.id } });
   return (
     <Card gradient accent={moduleAccent.directory} style={[styles.schoolCard, photo ? styles.schoolCardPhoto : null]}>
-      {photo ? <HubPhoto photo={photo} onFail={onFail} /> : <AmbientRipples size={220} />}
+      {/* The photo stays bright: only a light shade down its left third, behind the words. */}
+      {photo ? (
+        <>
+          <SchoolPhotoImage photo={photo} onFail={onFail} />
+          <PhotoShade side="left" />
+        </>
+      ) : (
+        <AmbientRipples size={220} />
+      )}
       <View style={styles.schoolHead}>
         {/* The location sits in the text column, so the badge beside it leaves no gap. */}
         <View style={styles.headText}>
           <PressableScale
             onPress={() => router.push({ pathname: '/school/[id]', params: { id: school.id } })}
             accessibilityLabel={`${school.name}: where each button goes`}>
-            <AppText variant="caption">{kindOf(school)}</AppText>
-            <AppText variant="title" numberOfLines={1} adjustsFontSizeToFit>
+            <CardText onPhoto={onPhoto} variant="caption">
+              {kindOf(school)}
+            </CardText>
+            <CardText onPhoto={onPhoto} variant="title" numberOfLines={1} adjustsFontSizeToFit>
               {school.acronym}
-            </AppText>
-            <AppText variant="small" numberOfLines={2}>
+            </CardText>
+            <CardText onPhoto={onPhoto} variant="small" numberOfLines={2}>
               {school.name}
-            </AppText>
+            </CardText>
           </PressableScale>
           <View style={styles.schoolMeta}>
-            <Icon name="location" size={14} color={colors.textSecondary} />
-            <AppText variant="small" numberOfLines={1} style={styles.shrink}>
+            {photo ? <PhotoIcon name="location" size={14} /> : <Icon name="location" size={14} color={colors.textSecondary} />}
+            <CardText onPhoto={onPhoto} variant="small" numberOfLines={1} style={styles.shrink}>
               {placeOf(school)}
               {school.baseDomain ? ` · ${school.baseDomain}` : ''}
-            </AppText>
+            </CardText>
           </View>
         </View>
         <View style={styles.headSide}>
-          <PressableScale onPress={onChange} accessibilityLabel="Change school" hitSlop={10} style={[styles.change, photo ? styles.changeOnPhoto : null]}>
-            <AppText variant="smallStrong" color={DIRECTORY.fg}>
-              Change
-            </AppText>
-          </PressableScale>
+          {photo ? (
+            <PhotoPill label="Change" onPress={onChange} accessibilityLabel="Change school" />
+          ) : (
+            <PressableScale onPress={onChange} accessibilityLabel="Change school" hitSlop={10} style={styles.change}>
+              <AppText variant="smallStrong" color={DIRECTORY.fg}>
+                Change
+              </AppText>
+            </PressableScale>
+          )}
           {/* No approved photo yet (or Data saver is on): the school's badge, never an empty box. */}
           {photo ? null : <SchoolBadge school={school} size={64} onPress={stored ? undefined : suggest} />}
         </View>
       </View>
-      <SchoolQuickActions school={school} saved={saved} actions={portalPages} solid={!!photo} />
+      <SchoolQuickActions school={school} saved={saved} actions={portalPages} onPhoto={onPhoto} />
       {photo ? <PhotoCreditButton photo={photo} school={school} style={styles.hubCredit} /> : null}
     </Card>
   );
 }
 
-/**
- * The school's photo behind its card, under two navy washes: about 92% behind the text on the
- * left and top, down to 45% on the right where the gate or building shows, and back to about 92%
- * at the bottom behind the buttons.
- */
-function HubPhoto({ photo, onFail }: { photo: SchoolPhoto; onFail: (url: string) => void }) {
-  return (
-    <>
-      <SchoolPhotoImage photo={photo} onFail={onFail} />
-      <LinearGradient
-        colors={[alpha(PHOTO_NAVY, 0.92), alpha(PHOTO_NAVY, 0.8), alpha(PHOTO_NAVY, 0.45)]}
-        locations={[0, 0.4, 1]}
-        start={{ x: 0, y: 0.5 }}
-        end={{ x: 1, y: 0.5 }}
-        style={StyleSheet.absoluteFill}
-        pointerEvents="none"
-      />
-      <LinearGradient
-        colors={[alpha(PHOTO_NAVY, 0.3), alpha(PHOTO_NAVY, 0), alpha(PHOTO_NAVY, 0), alpha(PHOTO_NAVY, 0.86)]}
-        locations={[0, 0.35, 0.5, 0.8]}
-        start={{ x: 0.5, y: 0 }}
-        end={{ x: 0.5, y: 1 }}
-        style={StyleSheet.absoluteFill}
-        pointerEvents="none"
-      />
-    </>
-  );
+/** The card's words: white with a soft shadow on the photo; the navy card's own colours without one. */
+function CardText({ onPhoto, ...rest }: ComponentProps<typeof AppText> & { onPhoto: boolean }) {
+  return onPhoto ? <PhotoText {...rest} /> : <AppText {...rest} />;
 }
 
 function PickSchoolCard({ onFind }: { onFind: () => void }) {
@@ -517,7 +511,7 @@ function DataSaverRow({ value, onChange }: { value: boolean; onChange: (value: b
   );
 }
 
-const useStyles = createStyles((c) => ({
+const useStyles = createStyles((c, scheme) => ({
   flex: { flex: 1 },
   shrink: { flexShrink: 1 },
   content: { width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
@@ -530,17 +524,9 @@ const useStyles = createStyles((c) => ({
   headText: { flex: 1, gap: Spacing.md },
   change: { paddingVertical: space.xxs },
   headSide: { alignItems: 'flex-end', gap: space.sm },
-  // On a photo "Change" sits on a navy pill, so it reads over a bright sky.
-  changeOnPhoto: {
-    paddingHorizontal: space.sm + space.xxs,
-    paddingVertical: space.xxs + 1,
-    borderRadius: radius.pill,
-    backgroundColor: alpha(PHOTO_NAVY, 0.78),
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: alpha(TOKENS.dark.color.text, 0.18),
-  },
   // Room under the buttons for the (i), so it never sits on them.
-  schoolCardPhoto: { paddingBottom: space.xl + space.xs },
+  // Room under the buttons for the photo credit, so it never sits on a button.
+  schoolCardPhoto: { paddingBottom: space.xxxl },
   hubCredit: { position: 'absolute', right: space.sm, bottom: space.sm },
   schoolMeta: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: -Spacing.xs },
   pick: { gap: Spacing.sm, alignItems: 'flex-start' },
@@ -551,8 +537,7 @@ const useStyles = createStyles((c) => ({
     padding: Spacing.md,
     backgroundColor: c.surface,
     borderRadius: Radius.lg,
-    borderWidth: 1,
-    borderColor: c.border,
+    ...softShadow(scheme),
   },
   searchBar: {
     gap: Spacing.sm,

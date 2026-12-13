@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { Linking, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { Screen, StackHeader } from '@/components/screen';
@@ -179,8 +179,6 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
     width: '100%',
     borderRadius: radius.card,
     backgroundColor: color.cardHigh,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: color.border,
   },
   row: { flexDirection: 'row', justifyContent: 'flex-end' },
   agree: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, paddingVertical: space.xs },

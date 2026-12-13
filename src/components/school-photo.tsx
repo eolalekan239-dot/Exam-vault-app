@@ -1,55 +1,45 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useState, type ComponentProps } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Path, Rect } from 'react-native-svg';
 
-import { Icon } from '@/components/icon';
+import { Icon, type IconName } from '@/components/icon';
 import { AppText } from '@/components/text';
 import type { Institution } from '@/data/institutions';
 import { photoSource, SOURCE_LABEL, useSchoolPhoto, type SchoolPhoto } from '@/services/schoolPhotos';
 import { createStyles, useMotion, useTokens } from '@/theme';
 import { timing } from '@/theme/motion';
-import { alpha, moduleAccent, radius, space, TOKENS } from '@/theme/tokens';
+import { moduleAccent, ON_PHOTO, ON_PHOTO_TEXT, PHOTO_PILL_SHADOW, radius, space } from '@/theme/tokens';
 import { BottomSheet } from '@/ui/bottom-sheet';
 import { Button } from '@/ui/button';
 import { PressableScale } from '@/ui/pressable-scale';
-import { ymd } from '@/utils/calendar';
 import { openPortal } from '@/utils/portal';
 
-/** The navy every photo overlay is made of, in light and dark mode alike, so white text reads. */
-export const PHOTO_NAVY = TOKENS.dark.color.surface;
+/** The photo shape on Home and School Hub: 16:10, like a landscape print. */
+export const PHOTO_ASPECT = 16 / 10;
+/**
+ * The narrowest photo a card shows. A smaller one would be stretched across the card and look
+ * soft, so the card shows the school's badge instead.
+ */
+export const MIN_PHOTO_WIDTH = 1200;
 
 const FIRST_FADE = 300;
 const CHANGE_FADE = 400;
-const ZOOM_KEY = 'schoolvault:home-photo-zoom:v1';
 
 /**
- * A school photo filling its card: its blurhash shows at once, the photo fades in over it (300 ms)
- * and, when the school changes, the new photo cross-fades over the old one (400 ms). With `zoom`
- * it drifts from 1 to 1.04 once, over 8 s, after it shows. Nothing loops.
+ * A school photo filling its frame, bright and untouched: no wash, gradient or blur on it. Its
+ * blurhash shows at once, the photo fades in over it (300 ms) and, when the school changes, the
+ * new photo cross-fades over the old one (400 ms). Nothing moves after that.
  */
-export function SchoolPhotoImage({ photo, zoom = false, onFail }: { photo: SchoolPhoto; zoom?: boolean; onFail?: (url: string) => void }) {
+export function SchoolPhotoImage({ photo, onFail }: { photo: SchoolPhoto; onFail?: (url: string) => void }) {
   const reduced = useMotion() === 'reduced';
   const [shown, setShown] = useState<string | null>(null);
-  const scale = useSharedValue(1);
-  const zoomed = useRef(false);
-  const loaded = shown !== null;
-
-  useEffect(() => {
-    if (!zoom || !loaded || zoomed.current) return;
-    zoomed.current = true;
-    scale.set(withTiming(1.04, { duration: 8000, easing: Easing.out(Easing.quad) }));
-    return () => cancelAnimation(scale);
-  }, [zoom, loaded, scale]);
-
-  const drift = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
   const fade = reduced ? timing.reduced : shown ? CHANGE_FADE : FIRST_FADE;
 
   return (
-    <Animated.View style={[StyleSheet.absoluteFill, drift]} pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+    <View style={StyleSheet.absoluteFill} pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
       <Image
         source={photoSource(photo.url)}
         placeholder={photo.blurhash ? { blurhash: photo.blurhash } : undefined}
@@ -62,44 +52,120 @@ export function SchoolPhotoImage({ photo, zoom = false, onFail }: { photo: Schoo
         style={StyleSheet.absoluteFill}
         accessible={false}
       />
-    </Animated.View>
+    </View>
   );
 }
 
+/** Whether a photo is wide enough to fill a card without being stretched. */
+export function sharpEnough(photo: SchoolPhoto) {
+  return (photo.width ?? 0) >= MIN_PHOTO_WIDTH;
+}
+
 /**
- * The photo a school card shows: `photo` is null with no approved photo, with Data saver on, or
- * once it failed to load (offline and not saved yet), and the card shows the badge instead.
- * `stored` is the approved photo either way.
+ * The photo a school card shows: `photo` is null with no approved photo, one under 1200 px wide,
+ * Data saver on, or once it failed to load (offline and not saved yet), and the card shows the
+ * badge instead. `stored` is the approved photo either way.
  */
 export function useCardPhoto(schoolId: string | null | undefined) {
   const { photo, show, dataSaver } = useSchoolPhoto(schoolId);
   const [failed, setFailed] = useState<string | null>(null);
-  return { photo: show && photo && failed !== photo.url ? photo : null, stored: photo, dataSaver, onFail: setFailed };
+  const usable = show && photo && sharpEnough(photo) && failed !== photo.url ? photo : null;
+  return { photo: usable, stored: photo, dataSaver, onFail: setFailed };
 }
 
 /**
- * Whether Home's photo should take its slow zoom: the first time Home opens each day, on full
- * motion only.
+ * The light shade behind the words on a school photo: 35% black at the card's edge, fading to
+ * clear a third of the way in. `side` is the edge the words sit on; the other two thirds of the
+ * photo stay untouched.
  */
-export function useDailyPhotoZoom() {
-  const level = useMotion();
-  const [zoom, setZoom] = useState(false);
-  useEffect(() => {
-    if (level !== 'full') return;
-    let alive = true;
-    const today = ymd(new Date());
-    AsyncStorage.getItem(ZOOM_KEY)
-      .then((day) => {
-        if (!alive || day === today) return;
-        setZoom(true);
-        return AsyncStorage.setItem(ZOOM_KEY, today);
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [level]);
-  return zoom;
+export function PhotoShade({ side }: { side: 'bottom' | 'left' }) {
+  const styles = useStyles();
+  const bottom = side === 'bottom';
+  return (
+    <LinearGradient
+      colors={ON_PHOTO.shade}
+      locations={ON_PHOTO.shadeAt}
+      start={bottom ? { x: 0.5, y: 0 } : { x: 1, y: 0.5 }}
+      end={bottom ? { x: 0.5, y: 1 } : { x: 0, y: 0.5 }}
+      style={bottom ? styles.shadeBottom : styles.shadeLeft}
+      pointerEvents="none"
+    />
+  );
+}
+
+/**
+ * White words on a school photo, with a soft shadow so they read on a bright sky as well as on a
+ * dark building. Takes the same props as `AppText`. Small lines are a step heavier (500), which
+ * keeps thin 12 pt letters clear on a busy picture.
+ */
+export function PhotoText({ style, variant, ...rest }: ComponentProps<typeof AppText>) {
+  const small = variant === 'small' || variant === 'caption';
+  return <AppText {...rest} variant={variant} color={ON_PHOTO.text} style={[ON_PHOTO_TEXT, small ? MEDIUM : null, style]} />;
+}
+
+const MEDIUM = { fontWeight: '500' } as const;
+
+/**
+ * A white line icon on a school photo, with a soft dark copy 1 pt under it standing in for a text
+ * shadow, so it reads on a bright sky too.
+ */
+export function PhotoIcon({ name, size }: { name: IconName; size: number }) {
+  const styles = useStyles();
+  return (
+    <View style={{ width: size, height: size }}>
+      <View style={styles.iconShadow}>
+        <Icon name={name} size={size} color={ON_PHOTO.shadow} />
+      </View>
+      <Icon name={name} size={size} color={ON_PHOTO.text} />
+    </View>
+  );
+}
+
+/**
+ * A small solid white pill on a photo: "ADUN · University", "Change", or the (i) for the photo's
+ * credit. White with navy words in both schemes, with a soft shadow, so it reads on any picture
+ * without darkening it. With `onPress` it is a button.
+ */
+export function PhotoPill({
+  label,
+  icon,
+  trailingIcon,
+  onPress,
+  accessibilityLabel,
+  style,
+}: {
+  label?: string;
+  icon?: IconName;
+  trailingIcon?: IconName;
+  onPress?: () => void;
+  accessibilityLabel?: string;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const styles = useStyles();
+  const body = (
+    <>
+      {icon ? <Icon name={icon} size={label ? 12 : 14} color={ON_PHOTO.ink} /> : null}
+      {label ? (
+        <AppText variant="smallStrong" color={ON_PHOTO.ink} numberOfLines={1} maxFontSizeMultiplier={1.3} style={styles.shrink}>
+          {label}
+        </AppText>
+      ) : null}
+      {trailingIcon ? <Icon name={trailingIcon} size={12} color={ON_PHOTO.ink} /> : null}
+    </>
+  );
+  const look = [styles.pill, !label ? styles.pillRound : null, style];
+  if (!onPress) {
+    return (
+      <View style={look} pointerEvents="none">
+        {body}
+      </View>
+    );
+  }
+  return (
+    <PressableScale scaleTo={0.95} hitSlop={8} onPress={onPress} accessibilityLabel={accessibilityLabel ?? label} style={look}>
+      {body}
+    </PressableScale>
+  );
 }
 
 /** The letters on a school's badge: its short name, or the first letters of its name. */
@@ -157,7 +223,7 @@ export function SchoolBadge({
 }
 
 /** A campus gate in single lines: two capped pillars, an arch, bars and the ground. */
-function GateDrawing({ width, color }: { width: number; color: string }) {
+export function GateDrawing({ width, color }: { width: number; color: string }) {
   const height = width * (44 / 64);
   const bars = [22, 27, 32, 37, 42];
   // The arch is a curve from (17, 20) over (32, 4) to (47, 20); each bar starts just under it.
@@ -186,12 +252,11 @@ function GateDrawing({ width, color }: { width: number; color: string }) {
  * comes from, with "Suggest a photo of your campus".
  */
 export function PhotoCreditButton({ photo, school, style }: { photo: SchoolPhoto; school: Institution; style?: StyleProp<ViewStyle> }) {
-  const styles = useStyles();
   const [open, setOpen] = useState(false);
   return (
     <>
-      <PressableScale scaleTo={0.9} hitSlop={10} onPress={() => setOpen(true)} accessibilityLabel={`About this photo of ${school.acronym || school.name}`} style={[styles.credit, style]}>
-        <Icon name="info" size={14} color={TOKENS.dark.color.text} />
+      <PressableScale scaleTo={0.9} hitSlop={10} onPress={() => setOpen(true)} accessibilityLabel={`About this photo of ${school.acronym || school.name}`} style={style}>
+        <PhotoPill icon="info" />
       </PressableScale>
       <PhotoCreditSheet visible={open} onClose={() => setOpen(false)} photo={photo} school={school} />
     </>
@@ -271,20 +336,25 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
     gap: space.xxs,
     padding: space.sm,
     backgroundColor: color.cardHigh,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: color.borderStrong,
   },
   initials: { letterSpacing: 0.8, fontWeight: '700' },
-  credit: {
-    width: 26,
-    height: 26,
-    borderRadius: radius.pill,
+  shrink: { flexShrink: 1 },
+  iconShadow: { position: 'absolute', top: 1, left: 0, opacity: 0.4 },
+  shadeBottom: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '33.3%' },
+  shadeLeft: { position: 'absolute', left: 0, top: 0, bottom: 0, width: '33.3%' },
+  pill: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: alpha(PHOTO_NAVY, 0.7),
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: alpha(TOKENS.dark.color.text, 0.3),
+    alignSelf: 'flex-start',
+    gap: space.xxs + 1,
+    maxWidth: '100%',
+    minHeight: 26,
+    paddingHorizontal: space.sm + space.xxs,
+    borderRadius: radius.pill,
+    backgroundColor: ON_PHOTO.pill,
+    ...PHOTO_PILL_SHADOW,
   },
+  pillRound: { width: 28, height: 28, paddingHorizontal: 0, justifyContent: 'center' },
   rows: { gap: space.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 44 },
   rowLabel: { width: 84 },

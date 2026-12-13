@@ -22,7 +22,7 @@ import { openPortal } from '@/utils/portal';
 import { readingDays } from '@/utils/reading';
 import { timeAgo } from '@/utils/time';
 import { Website } from '@/utils/website';
-import { space } from '@/theme/tokens';
+import { softShadow, space } from '@/theme/tokens';
 
 export default function VaultScreen() {
   const styles = useStyles();
@@ -232,7 +232,7 @@ function Stat({ icon, value, label }: { icon: 'quiz' | 'trophy' | 'bookmarkFill'
   );
 }
 
-const useStyles = createStyles((c) => ({
+const useStyles = createStyles((c, scheme) => ({
   flex: { flex: 1 },
   title: { gap: space.xs, marginTop: Spacing.sm },
   stats: { flexDirection: 'row', gap: Spacing.md },
@@ -242,8 +242,7 @@ const useStyles = createStyles((c) => ({
     padding: Spacing.md,
     borderRadius: Radius.md,
     backgroundColor: c.surface,
-    borderWidth: 1,
-    borderColor: c.border,
+    ...softShadow(scheme),
   },
   tileGrid: { gap: Spacing.md },
   tiles: { flexDirection: 'row', gap: Spacing.md },
@@ -255,16 +254,14 @@ const useStyles = createStyles((c) => ({
     padding: Spacing.lg,
     borderRadius: Radius.lg,
     backgroundColor: c.surface,
-    borderWidth: 1,
-    borderColor: c.border,
+    ...softShadow(scheme),
   },
   historyRow: {
     gap: Spacing.sm,
     padding: Spacing.md,
     borderRadius: Radius.lg,
     backgroundColor: c.surface,
-    borderWidth: 1,
-    borderColor: c.border,
+    ...softShadow(scheme),
   },
   historyHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   list: { gap: Spacing.md },

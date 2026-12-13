@@ -23,7 +23,7 @@ import {
 import { itemId, savedStore, useSaved } from '@/services/workspaceStore';
 import { useStore } from '@/store/app-store';
 import { createStyles, useMotion, useTokens } from '@/theme';
-import { alpha, moduleAccent, radius, space } from '@/theme/tokens';
+import { alpha, moduleAccent, radius, softShadow, space } from '@/theme/tokens';
 import { StatusPill } from '@/ui/badges';
 import { Button, IconButton } from '@/ui/button';
 import { Card } from '@/ui/card';
@@ -374,7 +374,7 @@ export default function PromotionScreen() {
   );
 }
 
-const useStyles = createStyles((_c, _scheme, { color }) => ({
+const useStyles = createStyles((_c, scheme, { color }) => ({
   flex: { flex: 1 },
   card: { gap: space.md },
   list: { gap: space.sm },
@@ -392,8 +392,7 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
     gap: space.md,
     padding: space.md,
     borderRadius: radius.button,
-    backgroundColor: color.surface,
-    borderWidth: 1,
-    borderColor: color.border,
+    backgroundColor: color.card,
+    ...softShadow(scheme),
   },
 }));

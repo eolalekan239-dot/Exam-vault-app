@@ -5,7 +5,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { AppText } from '@/components/text';
 import { createStyles, useTokens } from '@/theme';
-import { alpha, radius, space, tint, type AccentName } from '@/theme/tokens';
+import { type AccentName, alpha, radius, softShadow, space, tint } from '@/theme/tokens';
 import { Emblem, type EmblemName } from '@/ui/emblems';
 import { PressableScale } from '@/ui/pressable-scale';
 import { haptic } from '@/utils/haptics';
@@ -101,7 +101,7 @@ export function MediaCard({
       {trailing}
     </>
   );
-  const look = [styles.card, { minHeight, borderColor: source ? color.border : alpha(hue.fg, 0.18) }, style];
+  const look = [styles.card, { minHeight }, style];
   if (onPress) {
     return (
       <PressableScale
@@ -123,16 +123,16 @@ export function MediaCard({
   );
 }
 
-const useStyles = createStyles((_c, _scheme, { color }) => ({
+const useStyles = createStyles((_c, scheme, { color }) => ({
   card: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md,
     padding: space.lg,
     borderRadius: radius.card,
-    borderWidth: StyleSheet.hairlineWidth,
     backgroundColor: color.card,
     overflow: 'hidden',
+    ...softShadow(scheme),
   },
   text: { flex: 1, gap: space.xs },
 }));

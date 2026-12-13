@@ -21,7 +21,7 @@ import { clearRead, startRead, startRun, stopRead, useActiveRuns, useReads } fro
 import { useStore } from '@/store/app-store';
 import type { Notebook, NotebookSource } from '@/store/types';
 import { createStyles, useColors, useTokens } from '@/theme';
-import { moduleAccent, space, tint } from '@/theme/tokens';
+import { moduleAccent, softShadow, space, tint } from '@/theme/tokens';
 import { ThinkingIndicator } from '@/ui/glow-mark';
 import { Shimmer } from '@/ui/skeleton';
 import { confirmAction } from '@/utils/confirm';
@@ -497,7 +497,7 @@ function NotebookMode({ notebook }: { notebook: Notebook }) {
   );
 }
 
-const useStyles = createStyles((c) => ({
+const useStyles = createStyles((c, scheme) => ({
   flex: { flex: 1 },
   card: { gap: Spacing.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
@@ -513,11 +513,10 @@ const useStyles = createStyles((c) => ({
     gap: Spacing.xs,
     padding: Spacing.md,
     borderRadius: Radius.lg,
-    borderWidth: 1,
-    borderColor: c.borderStrong,
     backgroundColor: c.surface,
+    ...softShadow(scheme),
   },
-  toolOff: { borderColor: c.border, opacity: 0.6 },
+  toolOff: { opacity: 0.6 },
   toolIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accentSoft },
   toolIconOff: { backgroundColor: c.surfaceRaised },
   docHead: { gap: Spacing.xs },
@@ -529,8 +528,6 @@ const useStyles = createStyles((c) => ({
     gap: Spacing.md,
     padding: Spacing.md,
     borderRadius: Radius.lg,
-    borderWidth: 1,
-    borderColor: c.borderStrong,
     backgroundColor: c.surfaceRaised,
   },
   group: { gap: Spacing.sm },

@@ -20,7 +20,7 @@ import { haptic } from '@/utils/haptics';
 import { myCourseCodes } from '@/utils/my-courses';
 import { parseQuestionText, questionsToText } from '@/utils/question-text';
 import { MAX_AUTHOR, MAX_BODY, MAX_DESCRIPTION, MAX_TITLE, normalizeCourseCode, STORE_KINDS } from '@/utils/storefront';
-import { space } from '@/theme/tokens';
+import { softShadow, space } from '@/theme/tokens';
 
 type PackMode = 'mine' | 'write';
 
@@ -358,7 +358,7 @@ function Editor({ existing, presetKind, presetPack }: { existing?: StoreItem; pr
   );
 }
 
-const useStyles = createStyles((c) => ({
+const useStyles = createStyles((c, scheme) => ({
   flex: { flex: 1 },
   group: { gap: Spacing.sm },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
@@ -375,8 +375,9 @@ const useStyles = createStyles((c) => ({
     padding: Spacing.md,
     borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: c.border,
+    borderColor: 'transparent',
     backgroundColor: c.surface,
+    ...softShadow(scheme),
   },
   packSelected: { borderColor: c.accentFill, backgroundColor: c.surfaceRaised },
 }));

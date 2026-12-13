@@ -15,7 +15,7 @@ import { makeId, useStore } from '@/store/app-store';
 import type { ClassEntry, ClassKind } from '@/store/types';
 import { createStyles, useMotion, useTokens } from '@/theme';
 import { fadeIn } from '@/theme/motion';
-import { alpha, radius, size, space, tint, type AccentName } from '@/theme/tokens';
+import { type AccentName, alpha, radius, size, softShadow, space, tint } from '@/theme/tokens';
 import { StatusPill } from '@/ui/badges';
 import { BottomSheet } from '@/ui/bottom-sheet';
 import { Button, Fab, IconButton } from '@/ui/button';
@@ -305,7 +305,7 @@ function AddClassForm({ day, existing, onAdd }: { day: number; existing: ClassEn
   );
 }
 
-const useStyles = createStyles((c, _scheme, { color }) => ({
+const useStyles = createStyles((c, scheme, { color }) => ({
   flex: { flex: 1 },
   fab: { position: 'absolute', right: space.gutter },
   classCard: {
@@ -317,8 +317,7 @@ const useStyles = createStyles((c, _scheme, { color }) => ({
     borderRadius: radius.card,
     overflow: 'hidden',
     backgroundColor: color.card,
-    borderWidth: 1,
-    borderColor: color.border,
+    ...softShadow(scheme),
   },
   classNow: { backgroundColor: color.primary, borderColor: color.primary },
   bar: { width: 3 },

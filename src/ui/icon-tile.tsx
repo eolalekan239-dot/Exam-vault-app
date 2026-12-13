@@ -2,7 +2,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
 import { useTokens } from '@/theme';
-import { alpha, tint, type AccentName } from '@/theme/tokens';
+import { tint, type AccentName } from '@/theme/tokens';
 import { Emblem, type EmblemName } from '@/ui/emblems';
 
 /**
@@ -29,7 +29,7 @@ export function IconTile({
     <View
       style={[
         styles.tile,
-        { width: size, height: size, borderRadius: Math.round(size * 0.3), backgroundColor: tint(accent), borderColor: alpha(hue.fg, 0.22) },
+        { width: size, height: size, borderRadius: Math.round(size * 0.3), backgroundColor: tint(accent) },
         style,
       ]}>
       {emblem ? (
@@ -42,5 +42,5 @@ export function IconTile({
 }
 
 const styles = StyleSheet.create({
-  tile: { alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
+  tile: { alignItems: 'center', justifyContent: 'center' },
 });

@@ -19,7 +19,7 @@ import { WORKSPACE_INFO } from '@/services/roles';
 import { StatusPill } from '@/ui/badges';
 import { useSheetFrame } from '@/utils/sheets';
 import { SUPPORT_EMAIL } from '@/utils/website';
-import { moduleAccent, space, tint } from '@/theme/tokens';
+import { moduleAccent, softShadow, space, tint } from '@/theme/tokens';
 
 /**
  * A school's sheet, opened from the School Hub directory: where each of its buttons goes,
@@ -248,7 +248,7 @@ function ActionRow({
   );
 }
 
-const useStyles = createStyles((c) => ({
+const useStyles = createStyles((c, scheme) => ({
   scroll: { backgroundColor: c.background },
   sheet: {
     gap: Spacing.md,
@@ -262,9 +262,8 @@ const useStyles = createStyles((c) => ({
   group: {
     borderRadius: Radius.lg,
     backgroundColor: c.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: c.border,
     overflow: 'hidden',
+    ...softShadow(scheme),
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingHorizontal: Spacing.md, minHeight: 58, paddingVertical: space.sm },
   rowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border },

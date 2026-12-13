@@ -191,8 +191,6 @@ const useStyles = createStyles((c) => ({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: c.accentSoft,
-    borderWidth: 1,
-    borderColor: c.border,
   },
   codeChar: { ...t.title, color: c.accent },
   codeActions: { flexDirection: 'row', gap: Spacing.md },

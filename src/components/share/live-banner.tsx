@@ -17,7 +17,7 @@ import { pauseLive, restoreLive, resumeLive, stopLive, timeLeft, useLiveSession 
 import { useSocial } from '@/store/social-store';
 import { createStyles, useMotion, useTokens } from '@/theme';
 import { pulse } from '@/theme/motion';
-import { alpha, radius, space, tint } from '@/theme/tokens';
+import { alpha, radius, softShadow, space, tint } from '@/theme/tokens';
 import { PressableScale } from '@/ui/pressable-scale';
 import { haptic } from '@/utils/haptics';
 
@@ -91,7 +91,7 @@ function BarButton({ label, icon, danger, onPress }: { label: string; icon: Icon
       hitSlop={4}
       accessibilityRole="button"
       accessibilityLabel={label === 'Stop' ? 'Stop sharing live location' : `${label} live location`}
-      style={[styles.button, { borderColor: alpha(fg, 0.4), backgroundColor: alpha(fg, 0.12) }]}>
+      style={[styles.button, { backgroundColor: alpha(fg, 0.14) }]}>
       <Icon name={icon} size={12} color={fg} />
       <AppText variant="caption" color={fg}>
         {label}
@@ -147,12 +147,12 @@ export function LiveLocationRunner() {
   return null;
 }
 
-const useStyles = createStyles((_c, _scheme, { accents, color }) => ({
-  bar: { backgroundColor: color.bg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: alpha(accents.green.fg, 0.35), overflow: 'hidden' },
+const useStyles = createStyles((_c, scheme, { color }) => ({
+  bar: { backgroundColor: color.card, ...softShadow(scheme), overflow: 'hidden' },
   row: { height: LIVE_BANNER_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md },
   what: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: LIVE_BANNER_HEIGHT },
   flex: { flex: 1, minWidth: 0 },
-  button: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 30, paddingHorizontal: space.sm, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth },
+  button: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 30, paddingHorizontal: space.sm, borderRadius: radius.pill },
   dotWrap: { width: 18, height: 18, alignItems: 'center', justifyContent: 'center' },
   ring: { position: 'absolute', width: 10, height: 10, borderRadius: 5 },
   dot: { width: 10, height: 10, borderRadius: 5 },

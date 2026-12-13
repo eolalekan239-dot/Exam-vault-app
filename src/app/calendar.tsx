@@ -17,7 +17,7 @@ import { eventDraft, tasksDraft } from '@/services/share/drafts';
 import { makeId, useStore } from '@/store/app-store';
 import type { CalendarEvent, CalendarKind, ClassEntry, Rsvp } from '@/store/types';
 import { createStyles, useTokens } from '@/theme';
-import { alpha, categoryAccent, radius, size, space, tint, type AccentName, type Accents, type Category, type as t } from '@/theme/tokens';
+import { type AccentName, type Accents, alpha, type as t, type Category, categoryAccent, radius, size, softShadow, space, tint } from '@/theme/tokens';
 import { StatusPill } from '@/ui/badges';
 import { BottomSheet } from '@/ui/bottom-sheet';
 import { Button, Fab, IconButton } from '@/ui/button';
@@ -473,7 +473,7 @@ function EventForm({ draft, today, onChange, onDelete }: { draft: Draft; today: 
 
 const SWATCH = 18;
 
-const useStyles = createStyles((_c, _scheme, { color }) => ({
+const useStyles = createStyles((_c, scheme, { color }) => ({
   flex: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   card: { gap: space.md },
@@ -488,8 +488,7 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
     borderRadius: radius.card,
     overflow: 'hidden',
     backgroundColor: color.card,
-    borderWidth: 1,
-    borderColor: color.border,
+    ...softShadow(scheme),
   },
   eventMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md },
   eventText: { flex: 1, gap: space.xxs },

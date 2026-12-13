@@ -32,7 +32,7 @@ import { createStyles, useColors, useTokens } from '@/theme';
 import { haptic } from '@/utils/haptics';
 import { openPortal } from '@/utils/portal';
 import { timeAgo } from '@/utils/time';
-import { alpha, moduleAccent, space, tint, type AccentName } from '@/theme/tokens';
+import { type AccentName, alpha, moduleAccent, softShadow, space, tint } from '@/theme/tokens';
 import { PageSkeleton, Shimmer } from '@/ui/skeleton';
 
 /** "5m", "2h", "3d" from a server timestamp. */
@@ -543,7 +543,7 @@ export function ReportSheet({ target, onClose }: { target: { kind: ReportTarget;
   );
 }
 
-const useStyles = createStyles((c) => ({
+const useStyles = createStyles((c, scheme) => ({
   flex: { flex: 1 },
   shrink: { flexShrink: 1 },
   center: { textAlign: 'center' },
@@ -571,8 +571,7 @@ const useStyles = createStyles((c) => ({
     padding: Spacing.lg,
     borderRadius: Radius.lg,
     backgroundColor: c.surface,
-    borderWidth: 1,
-    borderColor: c.border,
+    ...softShadow(scheme),
   },
   head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
@@ -596,8 +595,6 @@ const useStyles = createStyles((c) => ({
     padding: Spacing.md,
     borderRadius: Radius.md,
     backgroundColor: c.surfaceRaised,
-    borderWidth: 1,
-    borderColor: c.border,
   },
   linkIcon: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   fileRow: {
@@ -617,9 +614,7 @@ const useStyles = createStyles((c) => ({
     paddingHorizontal: Spacing.md,
     paddingVertical: space.sm,
     borderRadius: Radius.pill,
-    backgroundColor: c.surface,
-    borderWidth: 1,
-    borderColor: c.border,
+    backgroundColor: c.fill,
     overflow: 'hidden',
   },
   saveButtonCompact: { paddingHorizontal: space.md, paddingVertical: space.sm },
@@ -633,9 +628,7 @@ const useStyles = createStyles((c) => ({
     paddingHorizontal: Spacing.md,
     paddingVertical: space.sm,
     borderRadius: Radius.pill,
-    backgroundColor: c.surfaceRaised,
-    borderWidth: 1,
-    borderColor: c.border,
+    backgroundColor: c.fill,
   },
   reasonSelected: { backgroundColor: c.accentFill, borderColor: c.accentFill },
   reportDone: { alignItems: 'center', gap: Spacing.md, paddingVertical: Spacing.lg },

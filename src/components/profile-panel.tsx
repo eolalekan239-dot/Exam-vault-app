@@ -27,7 +27,7 @@ import { useStore } from '@/store/app-store';
 import { useSocial } from '@/store/social-store';
 import type { Workspace } from '@/store/types';
 import { createStyles, useTokens } from '@/theme';
-import { alpha, moduleAccent, radius, space, tint, type AccentName } from '@/theme/tokens';
+import { moduleAccent, radius, space, tint, type AccentName } from '@/theme/tokens';
 import { Avatar } from '@/ui/avatar';
 import { IconButton } from '@/ui/button';
 import { Monogram } from '@/ui/emblems';
@@ -167,7 +167,7 @@ function ProfilePanel() {
                 accessibilityRole="radio"
                 accessibilityState={{ selected }}
                 accessibilityLabel={`${item.label}: ${item.who}`}
-                style={[styles.role, selected && { borderColor: hue.fg, backgroundColor: tint(item.accent, 0.16) }]}>
+                style={[styles.role, selected && { backgroundColor: tint(item.accent, 0.2) }]}>
                 <View style={styles.roleTop}>
                   <IconTile icon={item.icon} accent={item.accent} size={34} />
                   {selected ? <Icon name="checkCircle" size={18} color={hue.fg} /> : null}
@@ -195,7 +195,7 @@ function ProfilePanel() {
             scaleTo={0.98}
             onPress={() => openHref(info.href)}
             accessibilityLabel={`Open ${info.hub}. ${info.blurb}`}
-            style={[styles.hub, { backgroundColor: tint(info.accent, 0.2), borderColor: alpha(accents[info.accent].fg, 0.4) }]}>
+            style={[styles.hub, { backgroundColor: tint(info.accent, 0.2) }]}>
             <View style={styles.flex}>
               <AppText variant="eyebrow" color={accents[info.accent].fg}>
                 Your workspace
@@ -329,13 +329,11 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
     gap: space.xxs,
     padding: space.md,
     borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: color.border,
-    backgroundColor: color.card,
+    backgroundColor: color.fill,
   },
   roleTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.xs },
-  hub: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, borderRadius: radius.card, borderWidth: 1 },
-  group: { borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, borderColor: color.border, backgroundColor: color.card, overflow: 'hidden' },
+  hub: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, borderRadius: radius.card },
+  group: { borderRadius: radius.card, backgroundColor: color.fill, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.md, paddingVertical: space.sm, minHeight: 56 },
   rowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.border },
   school: {
@@ -344,9 +342,7 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
     gap: space.md,
     padding: space.md,
     borderRadius: radius.card,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: color.border,
-    backgroundColor: color.card,
+    backgroundColor: color.fill,
   },
   link: { flexDirection: 'row', alignItems: 'center', gap: space.xs, alignSelf: 'flex-start', paddingVertical: space.xs },
   footer: { flexDirection: 'row', gap: space.sm },
@@ -358,8 +354,6 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
     gap: space.sm,
     minHeight: 48,
     borderRadius: radius.button,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: color.borderStrong,
-    backgroundColor: color.card,
+    backgroundColor: color.fill,
   },
 }));

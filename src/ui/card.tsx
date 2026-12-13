@@ -5,18 +5,20 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Icon, type IconName } from '@/components/icon';
 import { AppText } from '@/components/text';
 import { createStyles, createThemed, useTokens } from '@/theme';
-import { alpha, radius, space, tint, type AccentName } from '@/theme/tokens';
+import { alpha, radius, softShadow, space, tint, type AccentName } from '@/theme/tokens';
 import { IconButton } from '@/ui/button';
 import { Emblem, type EmblemName } from '@/ui/emblems';
+import { OnCard } from '@/ui/on-card';
 import { PressableScale } from '@/ui/pressable-scale';
 import { haptic } from '@/utils/haptics';
 
 export type CardVariant = 'default' | 'raised' | 'outline' | 'hero';
 
 /**
- * The dark card: one step above the canvas with a 1 px hairline, 20 pt corners, no shadow.
- * `raised` sits a step higher, `outline` has no fill, `hero` gets the deep-blue wash used for
- * focal cards (or, with `accent`, that section's wash). With `onPress` the whole card is tappable.
+ * A card: one step above the canvas, 18 pt corners, no outline. On the light canvas it also
+ * casts a very soft shadow; on dark the colour step carries it. `raised` sits a step higher,
+ * `outline` has no fill (and still no line), `hero` gets the deep-blue wash used for focal cards
+ * (or, with `accent`, that section's wash). With `onPress` the whole card is tappable.
  */
 export function Card({
   children,
@@ -52,10 +54,10 @@ export function Card({
           style={StyleSheet.absoluteFill}
         />
       ) : null}
-      {children}
+      <OnCard on={variant !== 'outline'}>{children}</OnCard>
     </>
   );
-  const look = [styles.card, looks[variant], variant === 'hero' && accent ? { borderColor: alpha(accents[accent].fg, 0.22) } : null, padded && styles.padded, style];
+  const look = [styles.card, looks[variant], padded && styles.padded, style];
   if (onPress) {
     return (
       <PressableScale
@@ -165,7 +167,7 @@ export function PromoCard({
         (emblem ? (
           <Emblem name={emblem} accent={accent} size={72} float={floatEmblem} />
         ) : icon ? (
-          <View style={[styles.art, { backgroundColor: tint(accent, 0.22), borderColor: alpha(hue.fg, 0.4) }]}>
+          <View style={[styles.art, { backgroundColor: tint(accent, 0.22) }]}>
             <Icon name={icon} size={34} color={hue.fg} />
           </View>
         ) : null)}
@@ -178,28 +180,26 @@ export function PromoCard({
   );
   if (onPress) {
     return (
-      <PressableScale onPress={onPress} accessibilityLabel={title} style={[styles.card, styles.promo, { borderColor: alpha(hue.fg, 0.2) }, style]}>
+      <PressableScale onPress={onPress} accessibilityLabel={title} style={[styles.card, styles.promo, style]}>
         {content}
       </PressableScale>
     );
   }
-  return <View style={[styles.card, styles.promo, { borderColor: alpha(hue.fg, 0.2) }, style]}>{content}</View>;
+  return <View style={[styles.card, styles.promo, style]}>{content}</View>;
 }
 
 const useLooks = createThemed(
-  ({ color }): Record<CardVariant, ViewStyle> => ({
-    default: { backgroundColor: color.card },
+  ({ color }, scheme): Record<CardVariant, ViewStyle> => ({
+    default: { backgroundColor: color.card, ...softShadow(scheme) },
     raised: { backgroundColor: color.cardHigh },
     outline: { backgroundColor: 'transparent' },
-    hero: { backgroundColor: color.card, borderColor: alpha(color.accent, 0.22) },
+    hero: { backgroundColor: color.card, ...softShadow(scheme) },
   }),
 );
 
-const useStyles = createStyles((_c, _scheme, { color }) => ({
+const useStyles = createStyles((_c, scheme, { color }) => ({
   card: {
     borderRadius: radius.card,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: color.border,
     overflow: 'hidden',
     gap: space.sm,
   },
@@ -211,6 +211,7 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
     padding: space.lg,
     backgroundColor: color.card,
     minHeight: 120,
+    ...softShadow(scheme),
   },
   promoText: { flex: 1, gap: space.xs },
   promoAction: {
@@ -225,7 +226,6 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
     width: 76,
     height: 76,
     borderRadius: 22,
-    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },

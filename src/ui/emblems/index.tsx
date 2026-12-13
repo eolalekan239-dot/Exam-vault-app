@@ -99,13 +99,13 @@ export function Monogram({
   const fontSize = Math.round(size * scale);
   return (
     <View
-      style={[styles.monogram, { width: size, height: size, borderRadius: Math.round(size * 0.28), borderColor: alpha(hue.fg, 0.45) }, style]}
+      style={[styles.monogram, { width: size, height: size, borderRadius: Math.round(size * 0.28) }, style]}
       aria-hidden
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants">
       <LinearGradient colors={[hue.solid, tint(accent, 0.55)]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
       {lines.map((line, i) => (
-        <AppText key={i} variant="label" color={color.white} style={{ fontSize, lineHeight: Math.round(fontSize * 1.15), fontWeight: '800' }} numberOfLines={1}>
+        <AppText key={i} variant="label" color={color.white} style={{ fontSize, lineHeight: Math.round(fontSize * 1.15), fontWeight: '700' }} numberOfLines={1}>
           {line}
         </AppText>
       ))}
@@ -123,5 +123,5 @@ export function monogramLines(text: string): string[] {
 }
 
 const styles = StyleSheet.create({
-  monogram: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth },
+  monogram: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
 });

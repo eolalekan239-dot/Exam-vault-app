@@ -10,7 +10,7 @@ import type { StoreItem } from '@/store/types';
 import { createStyles, useColors } from '@/theme';
 import { bodyBlocks, kindInfo } from '@/utils/storefront';
 import { timeAgo } from '@/utils/time';
-import { space } from '@/theme/tokens';
+import { softShadow, space } from '@/theme/tokens';
 
 export type Status = { tone: 'success' | 'danger'; text: string } | null;
 
@@ -112,7 +112,7 @@ export function StoreBody({ body }: { body: string }) {
   );
 }
 
-const useStyles = createStyles((c) => ({
+const useStyles = createStyles((c, scheme) => ({
   flex: { flex: 1 },
   status: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, padding: Spacing.md, borderRadius: Radius.md },
   card: {
@@ -122,8 +122,7 @@ const useStyles = createStyles((c) => ({
     padding: Spacing.md,
     backgroundColor: c.surface,
     borderRadius: Radius.lg,
-    borderWidth: 1,
-    borderColor: c.border,
+    ...softShadow(scheme),
   },
   cardText: { flex: 1, gap: space.xxs },
   cardMeta: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.xxs },

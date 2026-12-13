@@ -52,7 +52,7 @@ export function SegmentedPills<T extends string>({
             accessibilityRole="radio"
             accessibilityLabel={option.label}
             accessibilityState={{ selected, checked: selected }}
-            style={[styles.pill, selected ? styles.selected : styles.idle, selected && hue ? { backgroundColor: hue, borderColor: hue } : null, stretch && styles.stretch]}>
+            style={[styles.pill, selected ? styles.selected : styles.idle, selected && hue ? { backgroundColor: hue } : null, stretch && styles.stretch]}>
             {option.icon ? <Icon name={option.icon} size={15} color={fg} /> : null}
             <AppText variant="label" color={fg} numberOfLines={1}>
               {option.label}
@@ -74,10 +74,10 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
     gap: space.sm,
     paddingHorizontal: space.lg,
     borderRadius: radius.pill,
-    borderWidth: 1,
   },
-  idle: { borderColor: color.borderStrong, backgroundColor: 'transparent' },
-  selected: { borderColor: color.primary, backgroundColor: color.primary },
+  // A soft fill, no outline; the chosen pill is solid.
+  idle: { backgroundColor: color.fill },
+  selected: { backgroundColor: color.primary },
   // Pills that share the row are as wide as it allows, so they need less room either side.
   stretch: { flex: 1, paddingHorizontal: space.sm },
 }));

@@ -167,7 +167,7 @@ const useStyles = createStyles((_c, _scheme, { color, mapColor }) => ({
   dot: { alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: color.white },
   dotSelected: { borderColor: color.accentLight, boxShadow: `0 0 0 4px ${mapColor.youHalo}` },
   label: { flexShrink: 1, paddingHorizontal: space.sm, paddingVertical: space.xxs, borderRadius: radius.pill, backgroundColor: alpha(color.surface, 0.82) },
-  labelSelected: { backgroundColor: color.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: color.borderStrong },
+  labelSelected: { backgroundColor: color.card, boxShadow: `0px 2px 8px ${alpha(color.black, 0.18)}` },
   me: {
     position: 'absolute',
     width: 16,

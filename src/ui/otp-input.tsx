@@ -124,11 +124,11 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
     justifyContent: 'center',
     borderRadius: radius.input,
     borderWidth: 1.5,
-    borderColor: color.border,
-    backgroundColor: color.card,
+    borderColor: 'transparent',
+    backgroundColor: color.fill,
   },
   boxCompact: { height: 52, borderRadius: radius.sm },
-  filled: { borderColor: color.borderStrong, backgroundColor: color.cardHigh },
+  filled: { backgroundColor: color.cardHigh },
   active: { borderColor: color.accent, backgroundColor: alpha(color.accent, 0.08) },
   error: { borderColor: color.danger },
   locked: { opacity: 0.6 },
@@ -144,7 +144,7 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
     opacity: 0.011,
     color: 'transparent',
     // 16 pt or more, or iOS Safari zooms the page when the field takes focus.
-    fontSize: t.reading.fontSize,
+    fontSize: 16,
     ...noFocusRing,
   },
 }));

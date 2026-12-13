@@ -17,6 +17,7 @@ import { Palettes, Radius, type Scheme } from '@/constants/theme';
 import { AppStoreProvider, useStore } from '@/store/app-store';
 import { SocialProvider } from '@/store/social-store';
 import { MotionProvider, resolveMotion, SchemeProvider, useColors, useMotion } from '@/theme';
+import { useAppFonts } from '@/theme/fonts';
 import { SHEET_AS_PAGE } from '@/utils/sheets';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -60,6 +61,7 @@ export default function RootLayout() {
  */
 function ThemedApp() {
   const { data, ready } = useStore();
+  const fontsReady = useAppFonts();
   const systemReducedMotion = useReducedMotion();
   const choice = data.appearance;
   const phone = useColorScheme();
@@ -97,7 +99,7 @@ function ThemedApp() {
           <ShareOutboxRunner />
           <LiveLocationRunner />
           <SchemeFade scheme={scheme} />
-          <SplashOverlay ready={ready} />
+          <SplashOverlay ready={ready && fontsReady} />
         </ThemeProvider>
       </MotionProvider>
     </SchemeProvider>

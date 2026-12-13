@@ -1,12 +1,13 @@
 import { useState, type ReactNode } from 'react';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { Icon, type IconName } from '@/components/icon';
 import { AppText } from '@/components/text';
 import { createStyles, createThemed, useMotion, useTokens } from '@/theme';
 import { timing } from '@/theme/motion';
-import { alpha, radius, size, space, type as t } from '@/theme/tokens';
+import { alpha, quietSurface, radius, size, softShadow, space, type as t } from '@/theme/tokens';
+import { useOnCard } from '@/ui/on-card';
 import { PressableScale } from '@/ui/pressable-scale';
 import { Shimmer } from '@/ui/skeleton';
 import { haptic } from '@/utils/haptics';
@@ -49,13 +50,14 @@ export function Button({
 }) {
   const styles = useStyles();
   const looks = useLooks();
+  const quiet = useQuietSurface();
   const level = useMotion();
   const inactive = !!disabled && !loading;
   // A button that waited in its disabled state fades its colour in when it becomes ready.
   const [waited, setWaited] = useState(inactive);
   if (inactive && !waited) setWaited(true);
 
-  const look = inactive ? looks.inactive : looks[variant];
+  const look = inactive ? looks.inactive : variant === 'secondary' ? { box: quiet, fg: looks.secondary.fg } : looks[variant];
   const content = (
     <View
       style={[
@@ -117,7 +119,9 @@ export function IconButton({
 }) {
   const { color } = useTokens();
   const styles = useStyles();
-  const look = useIconLooks()[variant];
+  const quiet = useQuietSurface();
+  const iconLooks = useIconLooks();
+  const look = variant === 'surface' ? { box: quiet, fg: iconLooks.surface.fg } : iconLooks[variant];
   const slop = Math.max(0, (size.touch - diameter) / 2);
   return (
     <PressableScale
@@ -189,9 +193,10 @@ type Look = { box: ViewStyle; fg: string };
 const useLooks = createThemed(
   ({ color }, scheme): Record<ButtonVariant | 'inactive', Look> => ({
     primary: { box: { backgroundColor: color.primary }, fg: color.white },
-    secondary: { box: { borderWidth: 1, borderColor: color.borderStrong, backgroundColor: color.card }, fg: color.text },
+    // The box comes from `useQuietSurface()`: its own soft card on the page, the soft fill on a card.
+    secondary: { box: {}, fg: color.text },
     ghost: { box: {}, fg: color.accent },
-    danger: { box: { borderWidth: 1, borderColor: alpha(color.danger, 0.5), backgroundColor: alpha(color.danger, 0.08) }, fg: color.danger },
+    danger: { box: { backgroundColor: alpha(color.danger, 0.1) }, fg: color.danger },
     // A white pill with dark ink in both schemes (it sits on coloured promo cards).
     light: { box: { backgroundColor: color.white }, fg: scheme === 'dark' ? color.bg : color.text },
     inactive: { box: { backgroundColor: color.cardHigh }, fg: color.textFaint },
@@ -199,13 +204,21 @@ const useLooks = createThemed(
 );
 
 const useIconLooks = createThemed(
-  ({ color }): Record<'surface' | 'ghost' | 'primary' | 'glass', Look> => ({
-    surface: { box: { backgroundColor: color.card, borderWidth: StyleSheet.hairlineWidth, borderColor: color.borderStrong }, fg: color.text },
+  ({ color }, scheme): Record<'surface' | 'ghost' | 'primary' | 'glass', Look> => ({
+    // As `secondary`: the box comes from `useQuietSurface()`.
+    surface: { box: {}, fg: color.text },
     ghost: { box: {}, fg: color.text },
     primary: { box: { backgroundColor: color.primary }, fg: color.white },
-    glass: { box: { backgroundColor: alpha(color.surface, 0.86), borderWidth: StyleSheet.hairlineWidth, borderColor: color.borderStrong }, fg: color.text },
+    // Over a map or photo: a near-solid disc with the soft shadow in light.
+    glass: { box: { backgroundColor: alpha(color.surface, 0.92), ...softShadow(scheme) }, fg: color.text },
   }),
 );
+
+/** A quiet control's box: its own soft card on the page, the soft fill on a card or sheet. */
+function useQuietSurface(): ViewStyle {
+  const { color, scheme } = useTokens();
+  return quietSurface(color, scheme, useOnCard());
+}
 
 const useStyles = createStyles((_c, _scheme, { color }) => ({
   base: {

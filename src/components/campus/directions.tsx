@@ -1,10 +1,10 @@
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, View } from 'react-native';
 
-import { Icon, type IconName } from '@/components/icon';
+import { Icon } from '@/components/icon';
 import { AppText } from '@/components/text';
 import type { LiveFix, LocationAccess } from '@/hooks/use-live-location';
 import { createStyles, useTokens } from '@/theme';
-import { alpha, moduleAccent, radius, space } from '@/theme/tokens';
+import { alpha, moduleAccent, radius, softShadow, space } from '@/theme/tokens';
 import { StatusPill } from '@/ui/badges';
 import { Button, IconButton } from '@/ui/button';
 import { Chip } from '@/ui/chip';
@@ -23,8 +23,9 @@ export type Trip = {
 };
 
 /**
- * The place card in the map's bottom sheet: the place, the live walking time, distance and
- * heading in one row, a full-width Navigate button, and what else can be done with it.
+ * The place window over the map, as the map was first built: the place's own colour, its name and
+ * kind with a close button, which way to walk and how far, then "Walk here" with save or edit,
+ * share, full screen and delete beside it. It updates with every GPS fix.
  */
 export function DirectionsCard({
   trip,
@@ -63,18 +64,18 @@ export function DirectionsCard({
   return (
     <View style={styles.card}>
       <View style={styles.row}>
-        <View style={[styles.placeIcon, { backgroundColor: alpha(info.color, 0.18) }]}>
-          <Icon name={info.icon} size={22} color={info.color} />
+        <View style={[styles.placeIcon, { backgroundColor: info.color }]}>
+          <Icon name={info.icon} size={20} color={color.white} />
         </View>
         <View style={styles.flex}>
-          <AppText variant="caption" color={color.textMuted} numberOfLines={1}>
-            {destination.saved ? `Your place · ${info.one}` : `${destination.kind} · OpenStreetMap`}
-          </AppText>
           <AppText variant="headline" numberOfLines={2}>
             {destination.name}
           </AppText>
+          <AppText variant="caption" color={color.textMuted} numberOfLines={1}>
+            {destination.saved ? `Your place · ${info.one}` : `${destination.kind} · OpenStreetMap`}
+          </AppText>
         </View>
-        <IconButton icon="close" label="Close directions" size={36} onPress={onClose} />
+        <IconButton icon="close" label="Close place" size={34} onPress={onClose} />
       </View>
       {destination.note ? (
         <AppText variant="caption" color={color.textMuted}>
@@ -90,29 +91,21 @@ export function DirectionsCard({
       ) : null}
       <View style={styles.row}>
         <Button
-          label={walking ? (trip.arrived ? 'Done' : 'Stop') : 'Navigate'}
-          icon={walking ? (trip.arrived ? 'check' : 'stop') : 'navigate'}
+          label={walking ? (trip.arrived ? 'Done' : 'Stop') : 'Walk here'}
+          icon={walking ? (trip.arrived ? 'check' : 'stop') : 'walk'}
           variant={walking ? 'secondary' : 'primary'}
           accessibilityHint={walking ? undefined : 'Follows you on a full-screen map as you walk there'}
           onPress={onWalk}
           style={styles.flex}
         />
-        <IconButton icon="expand" label="Full-screen map" size={52} onPress={onFullScreen} />
-        <IconButton icon="share" label="Share place" size={52} onPress={onShare} />
+        {onSave ? <IconButton icon="bookmark" label="Save to my places" onPress={onSave} /> : null}
+        {onEdit ? <IconButton icon="edit" label="Edit place" onPress={onEdit} /> : null}
+        <IconButton icon="share" label="Share place" onPress={onShare} />
+        <IconButton icon="expand" label="Full-screen map" onPress={onFullScreen} />
+        {onDelete ? <IconButton icon="trash" label="Delete place" color={color.danger} onPress={onDelete} /> : null}
       </View>
-      {onSave || onEdit || onDelete ? (
-        <View style={styles.more}>
-          {onSave ? <Action icon="bookmark" label="Save to my places" onPress={onSave} /> : null}
-          {onEdit ? <Action icon="edit" label="Edit" onPress={onEdit} /> : null}
-          {onDelete ? <Action icon="trash" label="Delete" onPress={onDelete} danger /> : null}
-        </View>
-      ) : null}
     </View>
   );
-}
-
-function Action({ icon, label, onPress, danger }: { icon: IconName; label: string; onPress(): void; danger?: boolean }) {
-  return <Button label={label} icon={icon} variant={danger ? 'danger' : 'ghost'} compact onPress={onPress} />;
 }
 
 /**
@@ -195,8 +188,8 @@ export function DirectionsBar({
 }
 
 /**
- * The trip's telemetry: walking time, distance and which way to head (an arrow that turns with
- * the phone), or what's needed to work them out.
+ * Which way to walk and how far: a round arrow that turns with the phone (north up without a
+ * compass), the distance and walking time, and the heading in words. Or what is needed first.
  */
 function Guidance({ trip, fix, heading, access, onAllow }: { trip: Trip; fix: LiveFix | null; heading: number | null; access: LocationAccess; onAllow(): void }) {
   const { accents, color } = useTokens();
@@ -221,8 +214,10 @@ function Guidance({ trip, fix, heading, access, onAllow }: { trip: Trip; fix: Li
   }
   if (trip.arrived) {
     return (
-      <View style={[styles.stats, styles.arrived]}>
-        <Icon name="checkCircle" size={22} color={color.success} />
+      <View style={styles.guide}>
+        <View style={[styles.arrow, styles.arrowHere]}>
+          <Icon name="checkCircle" size={24} color={color.success} />
+        </View>
         <AppText variant="headline" color={color.success} style={styles.flex}>
           You’re here
         </AppText>
@@ -234,88 +229,47 @@ function Guidance({ trip, fix, heading, access, onAllow }: { trip: Trip; fix: Li
   const bearing = bearingDegrees(fix, aim);
   // With the compass the arrow turns with the phone; without it, it points as on the map (north up).
   const angle = heading === null ? bearing : relativeAngle(bearing, heading);
-  const minutes = walkMinutes(route.meters);
   const way = compassWord(bearing);
   return (
     <View style={styles.guide}>
-      <View style={styles.stats}>
-        <Stat icon="clock" value={`${minutes} min`} label="walk" />
-        <View style={styles.statDivider} />
-        <Stat icon="walk" value={formatDistance(route.meters)} label={route.kind === 'paths' ? 'by path' : 'away'} />
-        <View style={styles.statDivider} />
-        <View style={styles.stat} accessible accessibilityLabel={`Head ${way}`}>
-          <View style={[styles.arrow, { transform: [{ rotate: `${Math.round(angle)}deg` }] }]}>
-            <Icon name="arrowUp" size={14} color={color.white} />
-          </View>
-          <AppText variant="caption" color={color.textMuted} numberOfLines={1}>
-            {way}
-          </AppText>
-        </View>
+      <View style={[styles.arrow, { transform: [{ rotate: `${Math.round(angle)}deg` }] }]} accessibilityLabel={`Head ${way}`}>
+        <Icon name="arrowUp" size={24} color={color.white} />
       </View>
-      {heading !== null ? (
+      <View style={styles.flex}>
+        <AppText variant="headline" tabular>
+          {formatDistance(route.meters)}
+          <AppText variant="caption" color={color.textMuted}>{`  ·  about ${walkMinutes(route.meters)} min walk`}</AppText>
+        </AppText>
         <AppText variant="caption" color={color.textMuted}>
-          Head {compassWord(bearing)}: it’s {turnHint(bearing, heading)}
+          Head {way}
+          {heading !== null ? `: it’s ${turnHint(bearing, heading)}` : ''}
+          {route.kind === 'paths' ? ' · along paths' : ''}
         </AppText>
-      ) : null}
-      {fix.accuracy && fix.accuracy > 40 ? (
-        <AppText variant="caption" color={color.warning}>
-          GPS is rough here (within {Math.round(fix.accuracy)} m)
-        </AppText>
-      ) : null}
-    </View>
-  );
-}
-
-function Stat({ icon, value, label }: { icon: IconName; value: string; label: string }) {
-  const { accents, color } = useTokens();
-  const MAP = accents[moduleAccent.map];
-  const styles = useStyles();
-  return (
-    <View style={styles.stat} accessible accessibilityLabel={`${value} ${label}`}>
-      <View style={styles.statTop}>
-        <Icon name={icon} size={15} color={MAP.fg} />
-        <AppText variant="headline" tabular numberOfLines={1}>
-          {value}
-        </AppText>
+        {fix.accuracy && fix.accuracy > 40 ? (
+          <AppText variant="caption" color={color.warning}>
+            GPS is rough here (within {Math.round(fix.accuracy)} m)
+          </AppText>
+        ) : null}
       </View>
-      <AppText variant="caption" color={color.textMuted} numberOfLines={1}>
-        {label}
-      </AppText>
     </View>
   );
 }
 
-const useStyles = createStyles((_c, _scheme, { color }) => ({
+const useStyles = createStyles((_c, scheme, { color }) => ({
   flex: { flex: 1 },
   card: { gap: space.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  more: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  placeIcon: { width: 48, height: 48, borderRadius: radius.input, alignItems: 'center', justifyContent: 'center' },
-  prompt: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.input, backgroundColor: color.card },
-  guide: { gap: space.xs },
-  stats: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-    paddingVertical: space.md,
-    paddingHorizontal: space.sm,
-    borderRadius: radius.input,
-    backgroundColor: color.card,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: color.border,
-  },
-  arrived: { backgroundColor: alpha(color.success, 0.12), borderColor: alpha(color.success, 0.3) },
-  stat: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.xxs, minWidth: 0 },
-  statTop: { flexDirection: 'row', alignItems: 'center', gap: space.xs, minHeight: 26 },
-  statDivider: { width: StyleSheet.hairlineWidth, alignSelf: 'stretch', backgroundColor: color.borderStrong },
-  arrow: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: color.primary },
+  placeIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  prompt: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.input, backgroundColor: color.fill },
+  guide: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  arrow: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: color.primary },
+  arrowHere: { backgroundColor: alpha(color.success, 0.14) },
   bar: {
     gap: space.md,
     padding: space.md,
     borderRadius: radius.card,
-    backgroundColor: color.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: color.borderStrong,
+    backgroundColor: color.card,
+    ...softShadow(scheme),
   },
   tile: { width: 56, height: 56, borderRadius: radius.input, alignItems: 'center', justifyContent: 'center' },
   tileArrow: { backgroundColor: color.primary },

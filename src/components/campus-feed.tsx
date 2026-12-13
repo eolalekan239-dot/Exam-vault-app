@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useEffectEvent, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
 import { Reveal } from '@/components/motion';
@@ -17,7 +17,7 @@ import { onShareDelivered, pendingFor, removeShare, retryShare, useOutbox } from
 import { TOPICS, type FeedPost, type ReportTarget, type Topic } from '@/services/social/types';
 import { useSocial } from '@/store/social-store';
 import { createStyles, useTokens } from '@/theme';
-import { type as t, moduleAccent, radius, space } from '@/theme/tokens';
+import { type as t, moduleAccent, radius, softShadow, space } from '@/theme/tokens';
 import { Button } from '@/ui/button';
 import { Chip, ChipBar, type ChipBarItem } from '@/ui/chip';
 import { PressableScale } from '@/ui/pressable-scale';
@@ -249,7 +249,7 @@ function Door({ icon, label, count, onPress }: { icon: IconName; label: string; 
   );
 }
 
-const useStyles = createStyles((_c, _scheme, { color }) => ({
+const useStyles = createStyles((_c, scheme, { color }) => ({
   section: { gap: space.lg },
   waiting: { gap: space.xs },
   doors: { flexDirection: 'row', gap: space.sm },
@@ -261,8 +261,7 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
     paddingVertical: space.md,
     borderRadius: radius.card,
     backgroundColor: color.card,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: color.border,
+    ...softShadow(scheme),
   },
   doorBadge: {
     position: 'absolute',

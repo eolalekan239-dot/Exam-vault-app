@@ -10,7 +10,7 @@ import { useActiveSchool } from '@/hooks/use-active-school';
 import { useStore } from '@/store/app-store';
 import { createStyles, useColors } from '@/theme';
 import { syncPortal, whenSynced } from '@/utils/portalData';
-import { space } from '@/theme/tokens';
+import { softShadow, space } from '@/theme/tokens';
 
 /**
  * The student's registered courses from their school portal, or an invitation to sync them.
@@ -61,15 +61,14 @@ export function PortalCoursesCard() {
   );
 }
 
-const useStyles = createStyles((c) => ({
+const useStyles = createStyles((c, scheme) => ({
   flex: { flex: 1 },
   card: {
     gap: Spacing.md,
     padding: Spacing.lg,
     borderRadius: Radius.lg,
     backgroundColor: c.surface,
-    borderWidth: 1,
-    borderColor: c.border,
+    ...softShadow(scheme),
   },
   head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   codes: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.xs, alignItems: 'center' },

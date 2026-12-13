@@ -20,7 +20,7 @@ import { getTrack, levelLabel, type Course } from '@/data/catalog';
 import { useStore } from '@/store/app-store';
 import { haptic } from '@/utils/haptics';
 import { createStyles, useColors, useGradients } from '@/theme';
-import { space, type as t } from '@/theme/tokens';
+import { type as t, softShadow, space } from '@/theme/tokens';
 
 const CARD_W = 232;
 const GAP = 12;
@@ -142,7 +142,7 @@ export function CourseRow({ course }: { course: Course }) {
   );
 }
 
-const useStyles = createStyles((c) => ({
+const useStyles = createStyles((c, scheme) => ({
   carouselOuter: { marginHorizontal: -Spacing.lg },
   carousel: { paddingHorizontal: Spacing.lg, gap: GAP },
   card: {
@@ -152,8 +152,6 @@ const useStyles = createStyles((c) => ({
     padding: Spacing.lg,
     justifyContent: 'space-between',
     overflow: 'hidden',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: c.borderStrong,
   },
   cardTop: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.sm },
   cardTitle: { flex: 1, letterSpacing: 0.4 },
@@ -176,15 +174,13 @@ const useStyles = createStyles((c) => ({
     padding: Spacing.md,
     backgroundColor: c.surface,
     borderRadius: Radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: c.border,
+    ...softShadow(scheme),
   },
   stamp: {
     width: 64,
     minHeight: 48,
     borderRadius: Radius.sm,
-    borderWidth: 1,
-    borderColor: c.accentFill,
+    backgroundColor: c.accentSoft,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: space.xs,

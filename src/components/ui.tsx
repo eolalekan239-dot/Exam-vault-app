@@ -8,11 +8,12 @@ import { StyleSheet, TextInput, View, type StyleProp, type TextInputInstance, ty
 import { Icon, type IconName } from '@/components/icon';
 import { AppText } from '@/components/text';
 import { createStyles, useScheme, useTokens } from '@/theme';
-import { alpha, noFocusRing, radius, size as sizes, space, tint, type AccentName, type as t } from '@/theme/tokens';
+import { type AccentName, alpha, type as t, noFocusRing, quietSurface, radius, size as sizes, softShadow, space, tint } from '@/theme/tokens';
 import { StatusPill } from '@/ui/badges';
 import { Button, IconButton as KitIconButton } from '@/ui/button';
 import { Card as KitCard } from '@/ui/card';
 import { Chip as KitChip } from '@/ui/chip';
+import { useOnCard } from '@/ui/on-card';
 import { PressableScale } from '@/ui/pressable-scale';
 import { haptic } from '@/utils/haptics';
 
@@ -22,14 +23,17 @@ export function Card({
   style,
   gradient,
   accent,
+  padded,
 }: {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
   gradient?: boolean;
   accent?: AccentName;
+  /** False for a card whose photo runs to its edges. */
+  padded?: boolean;
 }) {
   return (
-    <KitCard variant={gradient ? 'hero' : 'default'} accent={accent} style={style}>
+    <KitCard variant={gradient ? 'hero' : 'default'} accent={accent} padded={padded} style={style}>
       {children}
     </KitCard>
   );
@@ -59,7 +63,7 @@ export function IconBadge({
         styles.iconBadge,
         { width: size, height: size, borderRadius: size * 0.3 },
         tone === 'muted' && { backgroundColor: color.cardHigh },
-        accent && hue ? { backgroundColor: tint(accent), borderWidth: StyleSheet.hairlineWidth, borderColor: alpha(hue.fg, 0.22) } : null,
+        accent && hue ? { backgroundColor: tint(accent) } : null,
       ]}>
       <Icon name={name} size={size * 0.5} color={hue ? hue.fg : tone === 'accent' ? color.accent : color.textMuted} />
     </View>
@@ -213,7 +217,9 @@ export function SectionHeader({ title, action, onAction }: { title: string; acti
   const styles = useStyles();
   return (
     <View style={styles.sectionHeader}>
-      <AppText variant="headline">{title}</AppText>
+      <AppText variant="section" accessibilityRole="header">
+        {title}
+      </AppText>
       {action && onAction ? (
         <PressableScale onPress={onAction} hitSlop={12} accessibilityLabel={action}>
           <AppText variant="label" color={color.accent}>
@@ -300,11 +306,12 @@ export function TextField({
   const scheme = useScheme();
   const { color } = useTokens();
   const styles = useStyles();
+  const onCard = useOnCard();
   const [focused, setFocused] = useState(false);
   const [shown, setShown] = useState(false);
   const eye = secureTextEntry && right === undefined;
   return (
-    <View style={[styles.field, focused && styles.fieldFocused, style]}>
+    <View style={[styles.field, quietSurface(color, scheme, onCard), focused && styles.fieldFocused, style]}>
       {icon ? <Icon name={icon} size={18} color={focused ? color.accent : color.textMuted} /> : null}
       <TextInput
         ref={ref}
@@ -350,7 +357,7 @@ export function Divider() {
   return <View style={styles.divider} />;
 }
 
-const useStyles = createStyles((_c, _scheme, { color }) => ({
+const useStyles = createStyles((_c, scheme, { color }) => ({
   iconBadge: { backgroundColor: alpha(color.accent, 0.12), alignItems: 'center', justifyContent: 'center' },
   row: {
     flexDirection: 'row',
@@ -360,8 +367,7 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
     padding: space.md,
     backgroundColor: color.card,
     borderRadius: radius.card,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: color.border,
+    ...softShadow(scheme),
   },
   rowText: { flex: 1, gap: space.xxs },
   tile: {
@@ -374,7 +380,8 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
     backgroundColor: color.card,
     borderRadius: radius.card,
     borderWidth: 1,
-    borderColor: color.border,
+    borderColor: 'transparent',
+    ...softShadow(scheme),
   },
   tileSelected: { borderColor: color.primary, backgroundColor: color.cardHigh },
   center: { textAlign: 'center' },
@@ -389,13 +396,13 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
     paddingHorizontal: space.md + space.xxs,
     minHeight: sizes.input,
     borderRadius: radius.input,
-    borderWidth: 1,
-    borderColor: color.border,
-    backgroundColor: color.card,
+    // No outline: the border is see-through until the field takes focus, then takes the accent.
+    borderWidth: 1.5,
+    borderColor: 'transparent',
   },
   fieldFocused: { borderColor: color.accent },
-  // No focus outline: the field's own border takes the accent instead (the web draws one otherwise).
-  input: { flex: 1, minWidth: 0, ...t.body, color: color.text, paddingVertical: (sizes.input - 2 - t.body.lineHeight) / 2, ...noFocusRing },
+  // No browser focus outline: the field's own border takes the accent instead (the web draws one otherwise).
+  input: { flex: 1, minWidth: 0, ...t.body, color: color.text, paddingVertical: (sizes.input - 3 - t.body.lineHeight) / 2, ...noFocusRing },
   eye: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: color.border },
 }));

@@ -40,7 +40,7 @@ import { AUTOFILL_OFF } from '@/utils/autofill';
 import { haptic } from '@/utils/haptics';
 import { hostOf, openPortal } from '@/utils/portal';
 import { timeAgo } from '@/utils/time';
-import { moduleAccent, space } from '@/theme/tokens';
+import { moduleAccent, softShadow, space } from '@/theme/tokens';
 
 const SOURCE_LABEL: Record<PackSource, string> = {
   bundled: 'Ships with SchoolVault',
@@ -416,7 +416,7 @@ function FormatHelp() {
   );
 }
 
-const useStyles = createStyles((c) => ({
+const useStyles = createStyles((c, scheme) => ({
   flex: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   inline: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
@@ -428,8 +428,7 @@ const useStyles = createStyles((c) => ({
     padding: Spacing.md,
     borderRadius: Radius.lg,
     backgroundColor: c.surface,
-    borderWidth: 1,
-    borderColor: c.border,
+    ...softShadow(scheme),
   },
   action: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingVertical: space.sm, paddingRight: Spacing.md },
   status: { flexDirection: 'row', gap: Spacing.sm, alignItems: 'flex-start', padding: Spacing.md, borderRadius: Radius.md },

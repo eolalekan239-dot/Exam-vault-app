@@ -9,6 +9,7 @@ import { createStyles, useMotion } from '@/theme';
 import { springs, timing } from '@/theme/motion';
 import { alpha, radius } from '@/theme/tokens';
 import { useModalMount } from '@/ui/bottom-sheet';
+import { OnCard } from '@/ui/on-card';
 
 /** The panel's widest, in points: on a tablet it stays a panel, not a second screen. */
 const MAX_WIDTH = 380;
@@ -111,7 +112,7 @@ function PanelBody({
           accessibilityViewIsModal
           accessibilityLabel={label}
           style={[styles.panel, { width: width + 24, paddingTop: insets.top, paddingBottom: insets.bottom }, panel]}>
-          {children}
+          <OnCard>{children}</OnCard>
         </Animated.View>
       </GestureDetector>
     </>

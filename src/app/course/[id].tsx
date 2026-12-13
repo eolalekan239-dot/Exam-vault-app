@@ -237,8 +237,6 @@ const useStyles = createStyles((c) => ({
     // The gradient is partly see-through: the navy page colour under it keeps the card navy
     // on a light page too (it is always drawn with the dark styles).
     backgroundColor: c.background,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: c.borderStrong,
   },
   badges: { flexDirection: 'row', gap: Spacing.sm, marginBottom: space.xs },
   tiles: { flexDirection: 'row', gap: Spacing.md },

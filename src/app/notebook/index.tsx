@@ -16,7 +16,7 @@ import { useActiveRuns } from '@/services/notebook/runs';
 import { useStore } from '@/store/app-store';
 import type { Notebook, NotebookSource } from '@/store/types';
 import { createStyles, useTokens } from '@/theme';
-import { moduleAccent, radius, size, space, tint } from '@/theme/tokens';
+import { moduleAccent, radius, size, softShadow, space, tint } from '@/theme/tokens';
 import { BottomSheet } from '@/ui/bottom-sheet';
 import { Button, Fab } from '@/ui/button';
 import { Card } from '@/ui/card';
@@ -220,7 +220,7 @@ function NotebookPreview({ notebook, sources, now, onPress }: { notebook: Notebo
   );
 }
 
-const useStyles = createStyles((_c, _scheme, { color }) => ({
+const useStyles = createStyles((_c, scheme, { color }) => ({
   flex: { flex: 1 },
   bleed: { marginHorizontal: -space.gutter },
   shelf: { paddingHorizontal: space.gutter, gap: space.md },
@@ -228,9 +228,8 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
     width: 152,
     borderRadius: radius.card,
     backgroundColor: color.card,
-    borderWidth: 1,
-    borderColor: color.border,
     overflow: 'hidden',
+    ...softShadow(scheme),
   },
   page: {
     height: 96,
@@ -248,8 +247,6 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
     gap: space.md,
     padding: space.md,
     borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: color.borderStrong,
     backgroundColor: color.cardHigh,
   },
   empty: { gap: space.md },

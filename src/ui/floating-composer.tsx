@@ -7,7 +7,7 @@ import { Icon, type IconName } from '@/components/icon';
 import { AppText } from '@/components/text';
 import { createStyles, useMotion, useScheme, useTokens } from '@/theme';
 import { enterAnimation, fadeIn } from '@/theme/motion';
-import { alpha, noFocusRing, radius, size, space, type as t } from '@/theme/tokens';
+import { alpha, type as t, noFocusRing, radius, size, softShadow, space } from '@/theme/tokens';
 import { PressableScale } from '@/ui/pressable-scale';
 import { haptic } from '@/utils/haptics';
 
@@ -129,7 +129,7 @@ export function FloatingComposer<T extends string>({
   );
 }
 
-const useStyles = createStyles((_c, _scheme, { color }) => ({
+const useStyles = createStyles((_c, scheme, { color }) => ({
   flex: { flex: 1 },
   root: { flex: 1, justifyContent: 'flex-end' },
   scrim: { backgroundColor: alpha(color.bg, 0.78) },
@@ -139,8 +139,7 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
     padding: space.lg,
     borderRadius: radius.card,
     backgroundColor: color.card,
-    borderWidth: 1,
-    borderColor: color.borderStrong,
+    ...softShadow(scheme),
   },
   input: { ...t.body, color: color.text, minHeight: 64, maxHeight: 180, textAlignVertical: 'top', padding: 0, ...noFocusRing },
   footer: { flexDirection: 'row', alignItems: 'center', gap: space.md },
@@ -160,9 +159,7 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
     gap: space.xxs,
     padding: space.xs,
     borderRadius: radius.pill,
-    backgroundColor: color.card,
-    borderWidth: 1,
-    borderColor: color.borderStrong,
+    backgroundColor: color.fill,
   },
   kind: {
     minWidth: size.touch,

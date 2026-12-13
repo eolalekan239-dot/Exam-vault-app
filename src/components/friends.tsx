@@ -12,7 +12,7 @@ import type { useFriendship } from '@/hooks/use-friendship';
 import { friendName } from '@/services/social/friends';
 import type { AuthorSummary } from '@/services/social/types';
 import { createStyles, useTokens } from '@/theme';
-import { moduleAccent, radius, space, type as t } from '@/theme/tokens';
+import { type as t, moduleAccent, radius, softShadow, space } from '@/theme/tokens';
 import { Avatar } from '@/ui/avatar';
 import { Button } from '@/ui/button';
 import { PressableScale } from '@/ui/pressable-scale';
@@ -178,10 +178,10 @@ export function FriendActions({ person, friendship }: { person: AuthorSummary; f
 /** The avatar on a person's row; the dividers start after it. */
 const ROW_AVATAR = 48;
 
-const useStyles = createStyles((_c, _scheme, { color }) => ({
+const useStyles = createStyles((_c, scheme, { color }) => ({
   flex: { flex: 1 },
   center: { textAlign: 'center' },
-  group: { borderRadius: radius.card, backgroundColor: color.card, borderWidth: StyleSheet.hairlineWidth, borderColor: color.border, overflow: 'hidden' },
+  group: { borderRadius: radius.card, backgroundColor: color.card, overflow: 'hidden', ...softShadow(scheme) },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: color.border, marginLeft: space.lg + ROW_AVATAR + space.md },
   row: { flexDirection: 'row', alignItems: 'center', paddingRight: space.md },
   main: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md, paddingLeft: space.lg, minHeight: 72 },
