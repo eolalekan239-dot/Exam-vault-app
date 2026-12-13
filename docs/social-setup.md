@@ -84,6 +84,17 @@ run only the new file, the same way.
    profile). It needs the live location file first. Questions lecturers send wait as
    `pending`; approve one in the SQL Editor with
    `update public.question_bank set status = 'approved' where id = '<question id>';`.
+5. [`20261214120000_school_photos.sql`](../supabase/migrations/20261214120000_school_photos.sql):
+   school photos behind the School Hub card and the Home welcome card. It adds:
+   - `school_photos`: one approved photo per school, with its credit;
+   - `school_photo_candidates`: photos waiting for review;
+   - `app_admins`: who may review them;
+   - a starter set of 14 freely licensed gate and building photos.
+
+   Make yourself an admin once, then **Review school photos** shows in Settings:
+   `insert into public.app_admins (user_id, note) select id, 'owner' from auth.users where email = 'you@example.com';`.
+   Finding more photos: [`scripts/school-images/README.md`](../scripts/school-images/README.md).
+   It needs the roles file first.
 
 **Tables from an older setup.** If the project already has a table with one of these names
 that came from another setup (in the SchoolVault project: `profiles`, `posts` and `chat_messages`,

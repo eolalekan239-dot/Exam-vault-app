@@ -62,8 +62,8 @@ const ASK_LINE: Record<Workspace, string> = {
   lecturer: 'SchoolVault AI knows your faculty tools, timetable, notes and Study Notebook.',
 };
 
-/** The box's own line first, then examples of what to ask, one every few seconds. */
-const FIRST_PROMPT = 'Ask about a topic, a paper or your week…';
+/** Examples of what to ask, one every few seconds. Short enough for one line on a small phone. */
+const FIRST_PROMPT = 'Ask about a topic…';
 const PROMPTS: Record<Workspace, string[]> = {
   applicant: [FIRST_PROMPT, 'Quiz me on Use of English…', 'Plan my UTME prep…'],
   undergraduate: [FIRST_PROMPT, 'Quiz me on Physics…', 'Plan my week…'],

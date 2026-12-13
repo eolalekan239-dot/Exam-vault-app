@@ -6,6 +6,7 @@ import Animated from 'react-native-reanimated';
 import { CourseCarousel, CourseRow } from '@/components/course-card';
 import { Icon, type IconName } from '@/components/icon';
 import { AskCard } from '@/components/home/ask-card';
+import { WelcomeCard } from '@/components/home/welcome-card';
 import { openArticle } from '@/components/news';
 import { Reveal } from '@/components/motion';
 import { QuestionOfTheDay } from '@/components/question-of-day';
@@ -39,11 +40,10 @@ import { openPortal } from '@/utils/portal';
 import type { SavedLinks } from '@/utils/portalResolver';
 import { levelText } from '@/utils/profile';
 import { minutesOn, readingDays, readingTitle } from '@/utils/reading';
-import { DAY_NAMES, formatTime, greeting, nextClass } from '@/utils/time';
+import { DAY_NAMES, formatTime, nextClass } from '@/utils/time';
 import { CODE_PRICE_NAIRA, CODE_USES, Website } from '@/utils/website';
 
 export default function HomeScreen() {
-  const { color } = useTokens();
   const styles = useStyles();
   const level = useMotion();
   const { data } = useStore();
@@ -54,6 +54,8 @@ export default function HomeScreen() {
   const segment = questions ? picked : 'home';
   const firstName = data.profile.name.trim().split(/\s+/)[0];
   const school = getInstitution(data.profile.schoolId);
+  // The school School Hub shows: Home's photo is always the same as its card's.
+  const activeSchool = useActiveSchool();
   const track = getTrack(data.profile.track);
   const incomplete = !data.profile.schoolId || !data.profile.track;
 
@@ -63,15 +65,7 @@ export default function HomeScreen() {
   return (
     <Screen tab header={<AppHeader unread={incomplete} />}>
       <Reveal>
-        <View style={styles.welcome}>
-          <AppText variant="eyebrow" color={color.accent}>
-            {greeting()}
-          </AppText>
-          <AppText variant="display">{firstName ? `Welcome, ${firstName}` : 'Welcome'}</AppText>
-          <AppText variant="small" color={color.textMuted}>
-            {subtitle}
-          </AppText>
-        </View>
+        <WelcomeCard title={firstName ? `Welcome, ${firstName}` : 'Welcome'} subtitle={subtitle} hasSchool={!!school} school={activeSchool} />
       </Reveal>
       {questions ? (
         <SegmentedPills
@@ -572,7 +566,6 @@ function QuestionsTab({ track }: { track?: string }) {
 }
 
 const useStyles = createStyles((_c, _scheme, { color }) => ({
-  welcome: { gap: space.xs, marginTop: space.sm },
   section: { gap: space.lg },
   flex: { flex: 1 },
 

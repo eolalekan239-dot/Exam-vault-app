@@ -89,6 +89,8 @@ Each line has `id`, `name`, `acronym`, `category`, `ownership`, `state` and `bas
 - **Take direct links from the school's own homepage** and open each one first. Leave a link out when it is the homepage again, a news story, a page for applicants or staff, or a page of placeholder text or spam.
 - **Never change a shipped `id`**: it is saved in students' profiles. If a school is renamed, keep the id and add the old name to `aliases`. If an id has to go (for example when two lines turn out to be one school), add it to `MOVED_IDS` in `src/data/institutions.ts`. The app then moves the student's school and saved pages to the new id when it starts.
 
+**School photos.** One approved photo of each school (its main gate, main building or a landmark) shows behind the School Hub card and the Home welcome card. Each photo has its credit behind the (i) button. Without one, or with Data saver on, the cards show the school's badge: its initials and a gate drawing. 14 checked, freely licensed photos come with the app (`src/data/school-photos.json`). Admins approve more in Settings → Review school photos, and `scripts/school-images/` collects candidates from Wikimedia, Openverse, Flickr, Mapillary, schools' own websites (only with the school's permission) and students' suggestions. See [its README](scripts/school-images/README.md).
+
 `src/utils/portalResolver.ts` decides where each button opens. The browser tries these in order and moves on when a page doesn't exist:
 1. a page the student saved for that button (the bookmark in the browser's toolbar),
 2. the school's direct link (course registration and results also try the student portal),

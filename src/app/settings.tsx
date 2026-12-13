@@ -13,6 +13,7 @@ import { Spacing } from '@/constants/theme';
 import { getTrack, TRACKS } from '@/data/catalog';
 import { getInstitution, placeOf } from '@/data/institutions';
 import { activeSchoolIdOf } from '@/hooks/use-active-school';
+import { useIsAppAdmin } from '@/hooks/use-app-admin';
 import { deleteLogin, VAULT_AVAILABLE } from '@/services/vault';
 import { deleteAllRecordings } from '@/services/voice';
 import { useStore } from '@/store/app-store';
@@ -52,6 +53,7 @@ export default function SettingsScreen() {
   const active = getInstitution(activeSchoolIdOf(data));
   const snapshot = active ? data.portal[active.id] : undefined;
   const hasLogin = !!active && data.savedLogins.includes(active.id);
+  const admin = useIsAppAdmin();
 
   return (
     <Screen header={<StackHeader title="Profile and settings" />}>
@@ -194,6 +196,9 @@ export default function SettingsScreen() {
       <ListRow icon="bell" title="Notifications" subtitle="Study reminders and school news alerts" onPress={() => router.push('/notifications')} />
       <ListRow icon="sparkles" title="AI settings" subtitle="Gemini or Pollinations, your key and model" onPress={() => router.push('/ai-settings')} />
       <ListRow icon="book" title="Study Notebook" subtitle="Your files, links and saved AI answers" onPress={() => router.push('/notebook')} />
+      {admin ? (
+        <ListRow icon="photos" title="Review school photos" subtitle="Approve campus photos for School Hub and Home" onPress={() => router.push('/admin/school-photos')} />
+      ) : null}
 
 
       <Reveal index={3} style={styles.group}>
