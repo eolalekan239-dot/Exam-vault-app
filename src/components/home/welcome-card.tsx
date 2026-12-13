@@ -30,7 +30,7 @@ type Props = {
 export function WelcomeCard({ title, subtitle, hasSchool, school }: Props) {
   const { color } = useTokens();
   const styles = useStyles();
-  const { photo, stored, onFail } = useCardPhoto(school?.id);
+  const { photo, stored, onFail } = useCardPhoto(school);
 
   if (photo && school) {
     return <PhotoWelcome title={title} subtitle={subtitle} hasSchool={hasSchool} school={school} photo={photo} onFail={onFail} />;
@@ -79,7 +79,8 @@ function PhotoWelcome({
         </PhotoText>
         <SchoolLine subtitle={subtitle} pill={hasSchool} onPhoto />
       </View>
-      <PhotoCreditButton photo={photo} school={school} style={styles.credit} />
+      {/* A Google Maps credit is wider, so it sits top right, clear of the school pill. */}
+      <PhotoCreditButton photo={photo} school={school} style={photo.live ? styles.creditTop : styles.credit} />
     </View>
   );
 }
@@ -144,4 +145,5 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
     backgroundColor: color.fill,
   },
   credit: { position: 'absolute', right: space.md, bottom: space.md },
+  creditTop: { position: 'absolute', right: space.md, top: space.md },
 }));

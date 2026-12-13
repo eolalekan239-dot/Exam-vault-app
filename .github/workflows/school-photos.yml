@@ -73,6 +73,11 @@ jobs:
         uses: actions/setup-node@v6
         with:
           node-version: 22
+          cache: npm
+
+      # For the photo checks (brightness and sharpness): jimp-compact comes with the app's tools.
+      - name: Install the image tools
+        run: npm ci --ignore-scripts --no-audit --no-fund
 
       # The inputs reach the script as environment variables, never pasted into the command.
       - name: Collect candidates
@@ -110,6 +115,10 @@ jobs:
             exit 1
           fi
           node scripts/school-images/publish.mjs
+
+      - name: Coverage report
+        if: always()
+        run: node scripts/school-images/coverage.mjs
 
       - name: Keep the results for 7 days
         uses: actions/upload-artifact@v6

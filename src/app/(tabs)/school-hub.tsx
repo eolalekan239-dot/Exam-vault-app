@@ -409,7 +409,7 @@ function MySchoolCardBody({ school, saved, onChange }: { school: Institution; sa
   const portalPages = portalPagesFor(workspace);
   const colors = useColors();
   const styles = useStyles();
-  const { photo, stored, onFail } = useCardPhoto(school.id);
+  const { photo, stored, onFail } = useCardPhoto(school);
   const onPhoto = !!photo;
   const suggest = () => router.push({ pathname: '/school-photo/suggest', params: { school: school.id } });
   return (

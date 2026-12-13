@@ -8,6 +8,7 @@ import Svg, { Path, Rect } from 'react-native-svg';
 import { Icon, type IconName } from '@/components/icon';
 import { AppText } from '@/components/text';
 import type { Institution } from '@/data/institutions';
+import { usePlacesPhoto, type LivePlacesPhoto } from '@/services/placesPhoto';
 import { photoSource, SOURCE_LABEL, useSchoolPhoto, type SchoolPhoto } from '@/services/schoolPhotos';
 import { createStyles, useMotion, useTokens } from '@/theme';
 import { timing } from '@/theme/motion';
@@ -46,7 +47,8 @@ export function SchoolPhotoImage({ photo, onFail }: { photo: SchoolPhoto; onFail
         placeholderContentFit="cover"
         contentFit="cover"
         transition={{ duration: fade, effect: 'cross-dissolve' }}
-        cachePolicy="disk"
+        // A Google Maps photo may not be stored, so it's kept in memory only.
+        cachePolicy={photo.live ? 'memory' : 'disk'}
         onLoad={() => setShown(photo.url)}
         onError={() => onFail?.(photo.url)}
         style={StyleSheet.absoluteFill}
@@ -66,11 +68,28 @@ export function sharpEnough(photo: SchoolPhoto) {
  * Data saver on, or once it failed to load (offline and not saved yet), and the card shows the
  * badge instead. `stored` is the approved photo either way.
  */
-export function useCardPhoto(schoolId: string | null | undefined) {
-  const { photo, show, dataSaver } = useSchoolPhoto(schoolId);
+export function useCardPhoto(school: Institution | null | undefined) {
+  const { photo, show, dataSaver } = useSchoolPhoto(school?.id);
   const [failed, setFailed] = useState<string | null>(null);
   const usable = show && photo && sharpEnough(photo) && failed !== photo.url ? photo : null;
-  return { photo: usable, stored: photo, dataSaver, onFail: setFailed };
+  // Only while the school has no approved photo at all, and never with Data saver on.
+  const live = usePlacesPhoto(school, !photo && !dataSaver);
+  const fromGoogle = live && school && failed !== live.uri ? livePhoto(school.id, live) : null;
+  return { photo: usable ?? fromGoogle, stored: photo, dataSaver, onFail: setFailed };
+}
+
+function livePhoto(schoolId: string, live: LivePlacesPhoto): SchoolPhoto {
+  return {
+    schoolId,
+    url: live.uri,
+    width: live.width,
+    height: live.height,
+    author: live.authors.map((a) => a.name).join(', ') || 'A Google Maps user',
+    licence: 'Shown from Google Maps',
+    source: 'google',
+    sourceLink: live.googleMapsUri ?? undefined,
+    live: { authors: live.authors, googleMapsUri: live.googleMapsUri, flagContentUri: live.flagContentUri },
+  };
 }
 
 /**
@@ -252,11 +271,18 @@ export function GateDrawing({ width, color }: { width: number; color: string }) 
  * comes from, with "Suggest a photo of your campus".
  */
 export function PhotoCreditButton({ photo, school, style }: { photo: SchoolPhoto; school: Institution; style?: StyleProp<ViewStyle> }) {
+  const styles = useStyles();
   const [open, setOpen] = useState(false);
   return (
     <>
-      <PressableScale scaleTo={0.9} hitSlop={10} onPress={() => setOpen(true)} accessibilityLabel={`About this photo of ${school.acronym || school.name}`} style={style}>
-        <PhotoPill icon="info" />
+      <PressableScale
+        scaleTo={0.9}
+        hitSlop={10}
+        onPress={() => setOpen(true)}
+        accessibilityLabel={photo.live ? `Photo by ${photo.author} on Google Maps. About this photo` : `About this photo of ${school.acronym || school.name}`}
+        style={[style, photo.live ? styles.liveCredit : null]}>
+        {/* Google asks for "Google Maps" and the photographer's name wherever its photo shows. */}
+        {photo.live ? <PhotoPill label={`Google Maps · ${photo.author}`} /> : <PhotoPill icon="info" />}
       </PressableScale>
       <PhotoCreditSheet visible={open} onClose={() => setOpen(false)} photo={photo} school={school} />
     </>
@@ -292,17 +318,41 @@ function PhotoCreditSheet({ visible, onClose, photo, school }: { visible: boolea
           }}
         />
       }>
+      {photo.live ? <LiveCredits live={photo.live} school={school} open={open} /> : (
+        <>
+          <View style={styles.rows}>
+            {photo.subject || photo.title ? <CreditRow label="Shows" value={capitalise(photo.subject || photo.title || '')} /> : null}
+            <CreditRow label="Photo" value={photo.author} />
+            <CreditRow label="Licence" value={photo.licence} onPress={photo.licenceUrl ? () => open(photo.licenceUrl, photo.licence) : undefined} />
+            <CreditRow label="From" value={SOURCE_LABEL[photo.source]} onPress={photo.sourceLink ? () => open(photo.sourceLink, 'Photo source') : undefined} />
+            {photo.permission ? <CreditRow label="Permission" value={`Used with permission from ${photo.permission.grantedBy}, ${photo.permission.date}`} /> : null}
+          </View>
+          <AppText variant="small" color={color.textMuted}>
+            School Vault only shows photos that are free to use, or that the school has allowed. If this photo is wrong, suggest a better one.
+          </AppText>
+        </>
+      )}
+    </BottomSheet>
+  );
+}
+
+/** A live Google Maps photo's credits: the photographer, the photo on Google Maps, and Google's report page. */
+function LiveCredits({ live, school, open }: { live: NonNullable<SchoolPhoto['live']>; school: Institution; open: (url: string | undefined, title: string) => void }) {
+  const { color } = useTokens();
+  const styles = useStyles();
+  return (
+    <>
       <View style={styles.rows}>
-        {photo.subject || photo.title ? <CreditRow label="Shows" value={capitalise(photo.subject || photo.title || '')} /> : null}
-        <CreditRow label="Photo" value={photo.author} />
-        <CreditRow label="Licence" value={photo.licence} onPress={photo.licenceUrl ? () => open(photo.licenceUrl, photo.licence) : undefined} />
-        <CreditRow label="From" value={SOURCE_LABEL[photo.source]} onPress={photo.sourceLink ? () => open(photo.sourceLink, 'Photo source') : undefined} />
-        {photo.permission ? <CreditRow label="Permission" value={`Used with permission from ${photo.permission.grantedBy}, ${photo.permission.date}`} /> : null}
+        {live.authors.map((a) => (
+          <CreditRow key={a.name} label="Photo" value={a.name} onPress={a.uri ? () => open(a.uri ?? undefined, a.name) : undefined} />
+        ))}
+        <CreditRow label="From" value="Google Maps" onPress={live.googleMapsUri ? () => open(live.googleMapsUri ?? undefined, 'Google Maps') : undefined} />
+        {live.flagContentUri ? <CreditRow label="Wrong photo?" value="Report it to Google" onPress={() => open(live.flagContentUri ?? undefined, 'Report a photo')} /> : null}
       </View>
       <AppText variant="small" color={color.textMuted}>
-        School Vault only shows photos that are free to use, or that the school has allowed. If this photo is wrong, suggest a better one.
+        {school.acronym || school.name} has no approved photo in School Vault yet, so this one shows live from Google Maps. It isn&apos;t saved on your phone.
       </AppText>
-    </BottomSheet>
+    </>
   );
 }
 
@@ -340,6 +390,7 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
   initials: { letterSpacing: 0.8, fontWeight: '700' },
   shrink: { flexShrink: 1 },
   iconShadow: { position: 'absolute', top: 1, left: 0, opacity: 0.4 },
+  liveCredit: { maxWidth: '72%' },
   shadeBottom: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '33.3%' },
   shadeLeft: { position: 'absolute', left: 0, top: 0, bottom: 0, width: '33.3%' },
   pill: {

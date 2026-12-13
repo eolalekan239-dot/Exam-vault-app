@@ -66,18 +66,21 @@ function AdminOnly() {
   return <Review />;
 }
 
-type Filter = 'waiting' | 'approved' | 'all';
+type Filter = 'shortlist' | 'waiting' | 'approved' | 'all';
 
 const WAITING = new Set(['candidate', 'needs_permission', 'pending']);
 const APPROVED = new Set(['approved', 'approved_with_permission']);
 const GROUP_ORDER: LicenceGroup[] = ['free', 'user', 'permission'];
 const GROUP_TONE: Record<LicenceGroup, Tone> = { free: 'success', permission: 'warning', user: 'info' };
+/** The photo checks' notes: good ones green, poor ones amber. */
+const CHECK_TONE: Record<string, Tone> = { bright: 'success', sharp: 'success', 'too dark': 'warning', 'washed out': 'warning', blurry: 'warning', 'flat, low contrast': 'warning' };
+const capitalise = (text: string) => (text ? text[0].toUpperCase() + text.slice(1) : text);
 
 function Review() {
   const { color } = useTokens();
   const styles = useStyles();
   const [items, setItems] = useState<Candidate[] | null>(null);
-  const [filter, setFilter] = useState<Filter>('waiting');
+  const [filter, setFilter] = useState<Filter>('shortlist');
   const [query, setQuery] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -114,6 +117,8 @@ function Review() {
 
   const needle = query.trim().toLowerCase();
   const shown = (items ?? []).filter((c) => {
+    // Each school's top 3 (school_media), plus every student suggestion that waits.
+    if (filter === 'shortlist' && !c.rank && !(c.source === 'user' && c.status === 'pending')) return false;
     if (filter === 'waiting' && !WAITING.has(c.status)) return false;
     if (filter === 'approved' && !APPROVED.has(c.status)) return false;
     if (!needle) return true;
@@ -128,6 +133,7 @@ function Review() {
     <View style={styles.page}>
       <SegmentedPills
         options={[
+          { value: 'shortlist', label: 'Top 3' },
           { value: 'waiting', label: 'To review' },
           { value: 'approved', label: 'Approved' },
           { value: 'all', label: 'All' },
@@ -154,7 +160,9 @@ function Review() {
               </AppText>
             </View>
             {GROUP_ORDER.map((group) => {
-              const inGroup = list.filter((c) => licenceGroup(c.source) === group);
+              const inGroup = list
+                .filter((c) => licenceGroup(c.source) === group)
+                .sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99) || b.score - a.score);
               if (!inGroup.length) return null;
               return (
                 <View key={group} style={styles.group}>
@@ -200,7 +208,11 @@ function CandidateCard({ candidate: c, busy, onApprove, onReject }: { candidate:
       <Image source={photoSource(c.thumb_url || c.url)} contentFit="cover" style={styles.thumb} accessibilityLabel={c.title || c.subject || 'Candidate photo'} />
       <View style={styles.cardBody}>
         <View style={styles.pills}>
+          {c.rank ? <StatusPill label={`Top 3 · #${c.rank}`} tone="info" dot={false} /> : null}
           {c.subject ? <StatusPill label={c.subject} tone="neutral" dot={false} /> : null}
+          {(c.checks?.notes ?? []).map((note) => (
+            <StatusPill key={note} label={capitalise(note)} tone={CHECK_TONE[note] ?? 'neutral'} dot={false} />
+          ))}
           {approved ? <StatusPill label={c.status === 'approved_with_permission' ? 'Approved with permission' : 'Approved'} tone="success" icon="check" /> : null}
           {!wide ? <StatusPill label="Portrait" tone="warning" dot={false} /> : null}
           {c.width && c.width < 1200 ? <StatusPill label="Under 1200 px" tone="warning" dot={false} /> : null}

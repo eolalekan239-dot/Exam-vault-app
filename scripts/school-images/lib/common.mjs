@@ -134,20 +134,29 @@ export function freeToUse(licence) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Ranking: main gate, entrance arch, senate or main building, library or clock tower first;
-// landscape; at least 1200 px wide; no people-focused, blurry or watermarked shots.
+// Ranking: any recognisable part of the school counts. Main gate, entrance arch or signboard first,
+// then the senate or main building, convocation arena, library or clock tower, chapel or mosque,
+// faculty buildings and aerial views; the crest or logo is the last fallback. Landscape, at least
+// 1200 px wide; people-focused, blurry or watermarked shots marked down. Photo checks (brightness,
+// sharpness) are added in quality.mjs.
 
 const SUBJECTS = [
   ['main gate', /\b(main\s+|front\s+|entrance\s+)?gate(way)?s?\b/i, 10],
+  ['entrance signboard', /\b(sign\s*board|signpost|sign\s+post|entrance\s+sign|welcome\s+sign|name\s*plate|monument\s+sign)\b/i, 9],
   ['entrance arch', /\b(entrance|arch(way)?|portal|main entrance)\b/i, 9],
   ['senate building', /\bsenate\b/i, 8],
-  ['main building', /\b(main|administrative|admin|central)\s+(building|block|complex)\b|\bvice[- ]chancellor'?s? office\b/i, 7],
+  ['main building', /\b(main|administrative|admin|central)\s+(building|block|complex)\b|\bvice[- ]chancellor'?s? office\b|\brector'?s? office\b|\bprovost'?s? office\b/i, 7],
+  ['convocation arena', /\b(convocation|ceremonial|graduation)\s+(arena|hall|square|ground|centre|center|complex)\b|\b(great|main)\s+hall\b|\bauditorium\b/i, 7],
   ['library', /\blibrary\b/i, 6],
   ['clock tower', /\bclock\s*tower\b|\btower\b/i, 6],
-  ['campus view', /\b(campus|building|hall|faculty|aerial|view)\b/i, 2],
+  ['chapel or mosque', /\b(chapel|mosque|masjid|cathedral|church)\b/i, 5],
+  ['faculty building', /\b(faculty|department|school|college|institute|centre|center)\s+(of|for)\s+[a-z]|\blecture\s+(theat(re|er)|hall|block)\b|\bfaculty\s+(building|complex|block)\b/i, 4],
+  ['campus aerial view', /\b(aerial|drone|bird'?s[- ]eye|skyline|panoram\w*|overview)\b/i, 4],
+  ['campus view', /\b(campus|building|hall|faculty|view)\b/i, 2],
 ];
-const PEOPLE = /\b(students?|people|crowd|portrait|selfie|matriculation|convocation|graduat\w*|ceremon\w*|protest\w*|festival|team|group photo|speaker|speech|lecture|classroom|award\w*|meeting|workshop|wikimedians?|editathon|members?|march|rally|party)\b/i;
-const NOISE = /\b(watermark\w*|blurr?y|screenshot|poster|flyer|banner ad|logo|crest|map|diagram|plan)\b/i;
+// "Convocation arena" and "lecture theatre" are buildings; a convocation or a lecture is people.
+const PEOPLE = /\b(students?|people|crowd|portrait|selfie|matriculation|graduat\w*|ceremon\w*|protest\w*|festival|team|group photo|speaker|speech|classroom|award\w*|meeting|workshop|wikimedians?|editathon|members?|march|rally|party|face|faces)\b|\bconvocation\b(?!\s+(arena|hall|square|ground|centre|center|complex))|\blecture\b(?!\s+(theat(re|er)|hall|block|room))/i;
+const NOISE = /\b(watermark\w*|blurr?y|screenshot|poster|flyer|banner ad|logo|crest|map|diagram|plan|stock photo|shutterstock|alamy|dreamstime)\b/i;
 
 export function rank(candidate) {
   const text = [candidate.title, candidate.subject, candidate.description, ...(candidate.tags || [])].filter(Boolean).join(' ');
@@ -236,7 +245,7 @@ export function supabaseAdmin() {
 }
 
 /** The columns of school_photo_candidates that the collector fills in. */
-export const CANDIDATE_COLUMNS = ['school_id', 'source', 'kind', 'url', 'thumb_url', 'width', 'height', 'subject', 'title', 'author', 'licence', 'licence_url', 'source_link', 'status', 'score'];
+export const CANDIDATE_COLUMNS = ['school_id', 'source', 'kind', 'url', 'thumb_url', 'width', 'height', 'subject', 'title', 'author', 'licence', 'licence_url', 'source_link', 'status', 'score', 'checks'];
 
 export function toRow(candidate) {
   return Object.fromEntries(CANDIDATE_COLUMNS.map((column) => [column, candidate[column] ?? null]));
