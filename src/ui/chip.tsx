@@ -25,6 +25,7 @@ export function Chip({
   count,
   caret,
   accent = 'blue',
+  scaleTo = 0.95,
   style,
 }: {
   label: string;
@@ -36,6 +37,8 @@ export function Chip({
   /** A number after the label, like how many results the filter has. */
   count?: number;
   caret?: boolean;
+  /** How far the chip shrinks while pressed. */
+  scaleTo?: number;
   style?: StyleProp<ViewStyle>;
 }) {
   const { accents, color } = useTokens();
@@ -43,7 +46,7 @@ export function Chip({
   const fg = selected ? accents[accent].fg : color.text;
   return (
     <PressableScale
-      scaleTo={0.95}
+      scaleTo={scaleTo}
       onPress={() => {
         haptic.select();
         onPress();
