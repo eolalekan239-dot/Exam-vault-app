@@ -18,7 +18,7 @@ import starter from '@/data/school-photos.json';
 import { getSupabase } from '@/services/social/client';
 import { useStore } from '@/store/app-store';
 
-export type PhotoSource = 'wikimedia' | 'openverse' | 'flickr' | 'mapillary' | 'official' | 'user';
+export type PhotoSource = 'wikimedia' | 'openverse' | 'flickr' | 'mapillary' | 'official' | 'user' | 'google';
 
 export type SchoolPhoto = {
   schoolId: string;
@@ -38,6 +38,11 @@ export type SchoolPhoto = {
   sourceLink?: string;
   /** For a photo from the school's website: who gave permission and when. */
   permission?: { grantedBy: string; date: string };
+  /**
+   * A live Google Maps photo, shown only while the school has no approved photo. Never saved:
+   * its credits show on the card, with links to the photographer, the photo and Google's report page.
+   */
+  live?: { authors: { name: string; uri: string | null }[]; googleMapsUri: string | null; flagContentUri: string | null };
 };
 
 type Row = {
@@ -88,6 +93,7 @@ export const SOURCE_LABEL: Record<PhotoSource, string> = {
   mapillary: 'Mapillary',
   official: "The school's website",
   user: 'A School Vault student',
+  google: 'Google Maps',
 };
 
 function fromRow(row: Row): SchoolPhoto {

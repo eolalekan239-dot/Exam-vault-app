@@ -36,7 +36,13 @@ export type Candidate = {
   permission_granted_by: string | null;
   permission_date: string | null;
   created_at: string;
+  /** How the photo looks, measured by the collector (null before it measured, or before the school media SQL). */
+  checks?: PhotoChecks | null;
+  /** 1 to 3 when the photo is on its school's shortlist (school_media), else null. */
+  rank?: number | null;
 };
+
+export type PhotoChecks = { brightness: number; contrast: number; sharpness: number; notes: string[] };
 
 const COLUMNS =
   'id, school_id, source, kind, url, thumb_url, width, height, subject, title, author, licence, licence_url, source_link, status, score, permission_granted_by, permission_date, created_at';
@@ -91,17 +97,26 @@ export async function isAppAdmin(): Promise<boolean> {
 /** Candidates to review, best first within each school. */
 export async function listCandidates(): Promise<Candidate[]> {
   const sb = requireSupabase();
-  return run<Candidate[]>(
+  const query = (columns: string) =>
     sb
       .from('school_photo_candidates')
-      .select(COLUMNS)
+      .select(columns)
       .neq('status', 'rejected')
       .eq('kind', 'photo')
       .order('school_id')
       .order('score', { ascending: false })
-      .limit(1000),
-    "The photos to review couldn't be loaded. Try again.",
-  );
+      .limit(1000);
+  const failed = "The photos to review couldn't be loaded. Try again.";
+  // The photo checks and the shortlist come with the school media SQL; before it runs, without them.
+  let list: Candidate[];
+  try {
+    list = await run<Candidate[]>(query(`${COLUMNS}, checks`), failed);
+  } catch {
+    list = await run<Candidate[]>(query(COLUMNS), failed);
+  }
+  const { data: shortlist } = await sb.from('school_media').select('id, rank').eq('kind', 'photo').limit(3000);
+  const ranks = new Map((shortlist as { id: string; rank: number }[] | null)?.map((m) => [m.id, m.rank]) ?? []);
+  return list.map((c) => ({ ...c, rank: ranks.get(c.id) ?? null }));
 }
 
 /** A tiny blurred stand-in for the photo, worked out on the phone (not on the web). */

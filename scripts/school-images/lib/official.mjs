@@ -1,6 +1,7 @@
-// e) The school's own website: the homepage banner, its About / Campus / Gallery pages, the
-// og:image, and the crest or logo for the badge. These are usually copyrighted, so every one is
-// stored as "needs_permission" and only shows in the app once the school says yes.
+// e) The school's own website: the homepage banner or slider, its Gallery, Campus life, About,
+// Faculty and News pages, the og:image, and the crest or logo for the badge. These are usually
+// copyrighted, so every one is stored as "needs_permission" and only shows in the app once the
+// school says yes.
 import { blockedHost, http } from './common.mjs';
 
 const AGENT = 'schoolvaultimagecollector';
@@ -115,10 +116,16 @@ export async function official(school, ctx) {
   if (!allowed(rules, home.url)) return { skipped: `${domain}/robots.txt asks tools not to read its pages` };
 
   const pages = [{ url: home.url, ...readPage(home.html, home.url) }];
+  // The pages most likely to show the campus, best first: gallery, campus life and tour, about and
+  // history, faculties, news, then contact (for the permission email).
+  const WANTED = [/gallery|photos?\b|media/i, /campus|tour|student[- ]life/i, /about|history/i, /facult|department|college|school-of/i, /news|events?/i, /contact/i];
   const more = pages[0].links
-    .filter((l) => new URL(l.href).origin === origin && /about|campus|gallery|tour|history|contact/i.test(`${l.text} ${l.href}`))
-    .map((l) => l.href.replace(/#.*$/, ''));
-  for (const url of [...new Set(more)].slice(0, 4)) {
+    .filter((l) => new URL(l.href).origin === origin)
+    .map((l) => ({ url: l.href.replace(/#.*$/, ''), order: WANTED.findIndex((re) => re.test(`${l.text} ${l.href}`)) }))
+    .filter((l) => l.order >= 0)
+    .sort((a, b) => a.order - b.order)
+    .map((l) => l.url);
+  for (const url of [...new Set(more)].slice(0, 6)) {
     if (!allowed(rules, url)) continue;
     try {
       const html = await http(url, { as: 'text', timeout: 20_000, retries: 0 });

@@ -7,6 +7,9 @@
 //   node scripts/school-images/collect.mjs --category university --limit 25 --upload
 //
 // Sources, in order of preference: wikimedia, openverse, flickr, mapillary, official, user.
+// Each candidate is scored on what it shows, its size and shape, and (when jimp-compact is
+// installed) how bright and sharp it is. The top 3 photos and the best crest or logo of each school
+// are its shortlist: `--upload` sends only those, unless `--keep all`.
 // See README.md for the keys each one needs and what it never does.
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -14,17 +17,20 @@ import path from 'node:path';
 import { loadSchools, OUT_DIR, parseArgs, pickSchools, rank, sleep, supabaseAdmin, toRow } from './lib/common.mjs';
 import { flickr, mapillary, openverse } from './lib/creative-commons.mjs';
 import { official, user } from './lib/official.mjs';
+import { applyChecks, measure, photoChecksAvailable } from './lib/quality.mjs';
 import { wikimedia } from './lib/wikimedia.mjs';
 
 const SOURCES = { wikimedia, openverse, flickr, mapillary, official, user };
 const ORDER = Object.keys(SOURCES);
 /** At most this many candidates of each source per school, best first. */
 const PER_SOURCE = 8;
+/** The photo checks run on this many of each school's best candidates. */
+const TO_CHECK = 8;
 
 const opts = parseArgs();
 if (opts.help || (!opts.schools && !opts.category && !opts.limit && !opts.all)) {
   console.log(`Usage: node scripts/school-images/collect.mjs [--schools ui,unilag | --category university | --all] [--limit N] [--offset N]
-       [--sources ${ORDER.join(',')}] [--upload] [--out file.json]
+       [--sources ${ORDER.join(',')}] [--keep 3 | --keep all] [--upload] [--out file.json]
 Keys (environment): COLLECTOR_CONTACT, FLICKR_API_KEY, MAPILLARY_TOKEN, OPENVERSE_TOKEN,
 SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (for --upload and student suggestions).`);
   process.exit(opts.help ? 0 : 1);
@@ -36,9 +42,12 @@ if (opts.upload && !supabase) {
   console.error('--upload needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in the environment (never in the app).');
   process.exit(1);
 }
-if (!process.env.COLLECTOR_CONTACT) {
+if (!process.env.COLLECTOR_CONTACT && !process.env.COLLECTOR_USER_AGENT) {
   console.warn('Tip: set COLLECTOR_CONTACT to your email or website. Wikimedia slows down tools that give no contact.\n');
 }
+const keep = opts.keep === 'all' ? Infinity : Math.max(1, Number(opts.keep) || 3);
+const checking = await photoChecksAvailable();
+if (!checking) console.warn('Photo checks are off: run `npm ci` first to install jimp-compact. Candidates are ranked on title, size and shape only.\n');
 
 const schools = pickSchools(await loadSchools(), opts);
 const results = [];
@@ -71,16 +80,38 @@ for (const [i, school] of schools.entries()) {
   }
   // One entry per image, best first.
   const unique = [...new Map(found.map((c) => [c.url, c])).values()].sort((a, b) => b.score - a.score);
+  // How the best few look: bright and sharp photos move up, dark or blurry ones down.
+  if (checking) {
+    for (const candidate of unique.filter((c) => c.kind === 'photo').slice(0, TO_CHECK)) {
+      try {
+        applyChecks(candidate, await measure(candidate));
+      } catch (error) {
+        candidate.reasons = [...(candidate.reasons || []), `couldn't check the photo (${error.message.slice(0, 60)})`];
+      }
+    }
+    unique.sort((a, b) => b.score - a.score);
+  }
+  // The shortlist: the top photos (one of each near-copy: same source, title and author), then the
+  // best crest or logo as the last fallback.
+  const sameShot = (c) => `${c.source}|${(c.title || '').trim().toLowerCase()}|${(c.author || '').trim().toLowerCase()}`;
+  const photos = [...new Map(unique.filter((c) => c.kind === 'photo').reverse().map((c) => [sameShot(c), c])).values()]
+    .sort((a, b) => b.score - a.score)
+    .slice(0, keep);
+  const logo = unique.find((c) => c.kind === 'logo');
+  photos.forEach((c, n) => (c.rank = n + 1));
+  if (logo) logo.rank = 1;
+  const shortlist = [...photos, ...(logo ? [logo] : [])];
   results.push({
     school: { id: school.id, name: school.name, acronym: school.acronym, website: ctx.website || (school.baseDomain ? `https://${school.baseDomain}` : null) },
     contacts: ctx.contacts || [],
+    shortlist: shortlist.map((c) => c.url),
     candidates: unique,
     notes,
   });
-  const best = unique.find((c) => c.kind === 'photo');
+  const best = photos[0];
   console.log(
     `${String(i + 1).padStart(3)}/${schools.length} ${(school.acronym || school.id).padEnd(12)} ${String(unique.filter((c) => c.kind === 'photo').length).padStart(2)} photos` +
-      (best ? `, best: ${best.source} "${(best.title || '').slice(0, 50)}" (${best.score})` : '') +
+      (best ? `, best: ${best.source} "${(best.title || '').slice(0, 50)}" (${best.score}${best.checks ? `, ${best.checks.notes.join(', ')}` : ''})` : logo ? ', crest or logo only' : '') +
       (notes.length ? `  [${notes.join('; ')}]` : ''),
   );
 }
@@ -92,16 +123,31 @@ console.log(`\nSaved ${results.reduce((n, r) => n + r.candidates.length, 0)} can
 for (const [why, count] of skipped) console.log(`Skipped ${why} (${count} school${count === 1 ? '' : 's'})`);
 
 if (opts.upload) {
-  // Students' own suggestions are in Supabase already; everything else goes in as a candidate.
-  const rows = results.flatMap((r) => r.candidates.filter((c) => !c.stored).map(toRow));
+  // Each school's shortlist (or every candidate with --keep all). Students' own suggestions are in
+  // Supabase already.
+  const rows = results.flatMap((r) =>
+    r.candidates.filter((c) => !c.stored && (keep === Infinity || r.shortlist.includes(c.url))).map(toRow),
+  );
+  // Before the school media SQL has run, the table has no `checks` column: send without it.
+  let withChecks = true;
   let sent = 0;
   for (let i = 0; i < rows.length; i += 200) {
     const chunk = rows.slice(i, i + 200);
-    await supabase.rest('school_photo_candidates?on_conflict=school_id,url', {
-      method: 'POST',
-      body: JSON.stringify(chunk),
-      headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
-    });
+    const send = (list) =>
+      supabase.rest('school_photo_candidates?on_conflict=school_id,url', {
+        method: 'POST',
+        body: JSON.stringify(list),
+        headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
+      });
+    try {
+      await send(withChecks ? chunk : chunk.map(({ checks, ...rest }) => rest));
+    } catch (error) {
+      // PostgREST answers 400 for a column it doesn't know.
+      if (!withChecks || error.status !== 400) throw error;
+      withChecks = false;
+      console.warn('The candidates table has no photo checks column yet: run supabase/migrations/20261215120000_school_media.sql. Sending without it.');
+      await send(chunk.map(({ checks, ...rest }) => rest));
+    }
     sent += chunk.length;
   }
   console.log(`Sent ${sent} candidates to Supabase (ones already there were left as they are). Review them in the app: Settings → Review school photos.`);
