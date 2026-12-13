@@ -691,11 +691,18 @@ function CampusMapScreen({ school }: { school: Institution }) {
   const mapIsLight = MAPS_READY ? !satellite : scheme === 'light';
   // Room taken by what floats over the map, so a place or route it shows stays in view. None while
   // picking a spot: the cross is in the middle of the whole map.
+  // Out of full screen the map is a floating box, as it was first built: under the search and the
+  // chips, above the window, with the page around it. It keeps at least MIN_MAP_BOX of height: on a
+  // short screen the window overlaps its bottom instead.
+  const boxTop = topBottom + space.xs;
+  const wantBottom = insets.bottom + space.md + (panelHeight ? panelHeight + space.sm : 0);
+  const boxBottom = Math.max(insets.bottom + space.md, bodyHeight ? Math.min(wantBottom, bodyHeight - boxTop - MIN_MAP_BOX) : wantBottom);
+  const boxRect = { top: boxTop, left: insets.left + space.md, right: insets.right + space.md, bottom: boxBottom };
   const padding: MapPadding = picking
     ? NO_PADDING
     : fullScreen
       ? { top: topBottom + space.xs, right: 0, bottom: insets.bottom + space.sm + (hasTrip ? barHeight + space.md : 0), left: 0 }
-      : { top: topBottom + space.xs, right: 0, bottom: panelHeight ? panelHeight + insets.bottom + space.md + space.sm : 0, left: 0 };
+      : { top: space.xs, right: 0, bottom: Math.max(0, wantBottom - boxBottom), left: 0 };
   const resultsTop = searchBottom + space.xs;
   const resultsMax = Math.max(140, bodyHeight - resultsTop - keyboard - space.sm);
   const markerCount = shownPins.length + categoryPlaces.length;
@@ -707,8 +714,10 @@ function CampusMapScreen({ school }: { school: Institution }) {
       {/* No swipe back while the map fills the screen: the swipe is for moving the map. */}
       <Stack.Screen options={{ gestureEnabled: !fullScreen }} />
       <View style={styles.flex} onLayout={(e) => setBodyHeight(e.nativeEvent.layout.height)}>
-        {/* The map fills the screen; search, controls and the sheet float over it. */}
-        <View style={styles.mapFull}>
+        {/* Full screen, the map fills the screen and search and controls float over it. Otherwise
+            it sits in its own rounded box, with a soft shadow on light. */}
+        {fullScreen ? null : <View style={[styles.mapBoxShadow, boxRect]} pointerEvents="none" />}
+        <View style={fullScreen ? styles.mapFull : [styles.mapFull, styles.mapBox, boxRect]}>
           <CampusMap
             ref={map}
             pins={shownPins}
@@ -739,8 +748,9 @@ function CampusMapScreen({ school }: { school: Institution }) {
           ) : null}
         </View>
 
-        {/* No strip under the status bar: its icons turn dark over the bright map, light over satellite. */}
-        <StatusBar style={mapIsLight ? 'dark' : 'light'} />
+        {/* Full screen, the status bar sits on the map: its icons turn dark over the bright map, light
+            over satellite. Otherwise it sits on the page. */}
+        <StatusBar style={fullScreen ? (mapIsLight ? 'dark' : 'light') : scheme === 'dark' ? 'light' : 'dark'} />
 
         <View style={[styles.top, { paddingTop: insets.top + space.sm }]} pointerEvents="box-none" onLayout={(e) => setTopBottom(e.nativeEvent.layout.height)}>
           <View style={[styles.searchRow, side]} onLayout={(e) => setSearchBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
@@ -797,7 +807,11 @@ function CampusMapScreen({ school }: { school: Institution }) {
         </View>
 
         {picking ? null : (
-          <View style={[styles.mapButtons, { top: topBottom + space.sm, right: insets.right + space.md }]}>
+          <View
+            style={[
+              styles.mapButtons,
+              fullScreen ? { top: topBottom + space.sm, right: insets.right + space.md } : { top: boxTop + space.sm, right: insets.right + space.md + space.sm },
+            ]}>
             {isWalking && !following ? (
               <MapButton icon="navigate" label="Follow me again" selected onPress={recentre} />
             ) : (
@@ -1108,6 +1122,8 @@ function EmptyCampus({ short, onAdd, onImport }: { short: string; onAdd: (preset
 }
 
 const CROSS = 48;
+/** The boxed map is never shorter than this: on a short screen the window overlaps its bottom. */
+const MIN_MAP_BOX = 200;
 
 const useStyles = createStyles((_c, scheme, { accents, color, mapColor }) => {
   const MAP = accents[moduleAccent.map];
@@ -1117,6 +1133,10 @@ const useStyles = createStyles((_c, scheme, { accents, color, mapColor }) => {
     row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
     wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
     mapFull: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: mapColor.ground },
+    // The floating box: 18 pt corners, no outline. Its shadow sits on a view of its own behind it,
+    // as the corners clip what's inside.
+    mapBox: { borderRadius: radius.card, overflow: 'hidden' },
+    mapBoxShadow: { position: 'absolute', borderRadius: radius.card, backgroundColor: mapColor.ground, ...softShadow(scheme) },
     top: { position: 'absolute', top: 0, left: 0, right: 0, gap: space.sm, zIndex: 3 },
     searchRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, width: '100%', maxWidth: size.maxContent, alignSelf: 'center' },
     back: { width: 32, height: 32, marginLeft: -space.xs, alignItems: 'center', justifyContent: 'center' },

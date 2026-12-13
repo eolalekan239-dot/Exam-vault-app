@@ -2,8 +2,9 @@
  * School pieces shared by the School Hub, the school sheet and Home: a directory row,
  * and the row of one-tap actions (the workspace's portals, or Login, Course reg, Results, News, Website).
  */
-import { memo } from 'react';
-import { View } from 'react-native';
+import { BlurView } from 'expo-blur';
+import { memo, type ComponentRef, type RefObject } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
 import { PressableScale } from '@/components/pressable-scale';
@@ -14,7 +15,7 @@ import { placeOf, type Institution, type InstitutionCategory } from '@/data/inst
 import { createStyles, useColors, useTokens } from '@/theme';
 import { haptic } from '@/utils/haptics';
 import { ACTION_INFO, openSchoolAction, savedLinkKey, STUDENT_PAGES, type PortalAction, type SavedLinks } from '@/utils/portalResolver';
-import { type AccentName, ON_PHOTO, PHOTO_PILL_SHADOW, radius, type as t, softShadow, space, tint } from '@/theme/tokens';
+import { type AccentName, ON_PHOTO, radius, type as t, softShadow, space, tint } from '@/theme/tokens';
 
 export const CATEGORY_ICON: Record<InstitutionCategory, IconName> = {
   University: 'school',
@@ -80,13 +81,16 @@ export function SchoolQuickActions({
   accent,
   actions = STUDENT_PAGES,
   onPhoto,
+  blurTarget,
 }: {
   school: Institution;
   saved: SavedLinks;
   accent?: AccentName;
   actions?: PortalAction[];
-  /** Over a school photo: solid white buttons with dark icons and labels, readable on any photo. */
+  /** Over a school photo: frosted-glass buttons with dark icons and labels, readable on any photo. */
   onPhoto?: boolean;
+  /** The photo behind them, wrapped in a BlurTargetView: Android blurs only what it's given. */
+  blurTarget?: RefObject<ComponentRef<typeof View> | null>;
 }) {
   const { accents } = useTokens();
   const colors = useColors();
@@ -106,6 +110,7 @@ export function SchoolQuickActions({
             }}
             accessibilityLabel={`${school.acronym} ${info.label}${hasSaved ? ', saved page' : ''}`}
             style={[styles.quick, onPhoto ? styles.quickOnPhoto : null]}>
+            {onPhoto ? <FrostedGlass target={blurTarget} /> : null}
             <View style={onPhoto ? styles.quickIconOnPhoto : [styles.quickIcon, accent ? { backgroundColor: tint(accent) } : null]}>
               <Icon name={info.icon} size={20} color={onPhoto ? ON_PHOTO.ink : accent ? accents[accent].fg : colors.accent} />
               {hasSaved ? <View style={[styles.savedDot, onPhoto ? styles.savedDotOnPhoto : null]} /> : null}
@@ -121,6 +126,27 @@ export function SchoolQuickActions({
           </PressableScale>
         );
       })}
+    </View>
+  );
+}
+
+/**
+ * A frosted-glass tile's background: the photo behind it blurred, under a translucent white layer.
+ * Android blurs from Android 12 on (older phones get the translucent layer alone); iOS and the web
+ * always blur.
+ */
+function FrostedGlass({ target }: { target?: RefObject<ComponentRef<typeof View> | null> }) {
+  const styles = useStyles();
+  return (
+    <View style={styles.glass} pointerEvents="none">
+      <BlurView
+        intensity={40}
+        tint="light"
+        blurTarget={target}
+        blurMethod={target ? 'dimezisBlurViewSdk31Plus' : 'none'}
+        style={StyleSheet.absoluteFill}
+      />
+      <View style={styles.glassTint} />
     </View>
   );
 }
@@ -149,18 +175,21 @@ const useStyles = createStyles((c, scheme) => ({
     justifyContent: 'center',
     backgroundColor: c.accentSoft,
   },
-  // On a photo, each button is one solid white tile, icon and label together.
+  // On a photo, each button is one frosted-glass tile, icon and label together.
   quickOnPhoto: {
     gap: space.xxs,
     paddingTop: space.sm,
     paddingBottom: space.sm - space.xxs,
     paddingHorizontal: space.xxs,
     borderRadius: radius.button,
-    backgroundColor: ON_PHOTO.pill,
-    ...PHOTO_PILL_SHADOW,
+    overflow: 'hidden',
+    borderWidth: StyleSheet.hairlineWidth * 2,
+    borderColor: ON_PHOTO.glassEdge,
   },
+  glass: { ...StyleSheet.absoluteFill, borderRadius: radius.button, overflow: 'hidden' },
+  glassTint: { ...StyleSheet.absoluteFill, backgroundColor: ON_PHOTO.glass },
   quickIconOnPhoto: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
-  savedDotOnPhoto: { top: -2, right: -4, borderColor: ON_PHOTO.pill },
+  savedDotOnPhoto: { top: -2, right: -4, borderColor: ON_PHOTO.glassEdge },
   savedDot: {
     position: 'absolute',
     top: 2,

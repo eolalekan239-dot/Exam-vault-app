@@ -1,6 +1,7 @@
+import { BlurTargetView } from 'expo-blur';
 import { router } from 'expo-router';
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ComponentProps, type Ref } from 'react';
-import { FlatList, Keyboard, Linking, ScrollView, Switch, View, type TextInputInstance } from 'react-native';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentRef, type Ref } from 'react';
+import { FlatList, Keyboard, Linking, ScrollView, StyleSheet, Switch, View, type TextInputInstance } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -411,15 +412,17 @@ function MySchoolCardBody({ school, saved, onChange }: { school: Institution; sa
   const styles = useStyles();
   const { photo, stored, onFail } = useCardPhoto(school);
   const onPhoto = !!photo;
+  const photoLayer = useRef<ComponentRef<typeof View> | null>(null);
   const suggest = () => router.push({ pathname: '/school-photo/suggest', params: { school: school.id } });
   return (
     <Card gradient accent={moduleAccent.directory} style={[styles.schoolCard, photo ? styles.schoolCardPhoto : null]}>
       {/* The photo stays bright: only a light shade down its left third, behind the words. */}
       {photo ? (
-        <>
+        // Wrapped so the frosted buttons can blur it on Android too.
+        <BlurTargetView ref={photoLayer} style={StyleSheet.absoluteFill}>
           <SchoolPhotoImage photo={photo} onFail={onFail} />
           <PhotoShade side="left" />
-        </>
+        </BlurTargetView>
       ) : (
         <AmbientRipples size={220} />
       )}
@@ -461,7 +464,7 @@ function MySchoolCardBody({ school, saved, onChange }: { school: Institution; sa
           {photo ? null : <SchoolBadge school={school} size={64} onPress={stored ? undefined : suggest} />}
         </View>
       </View>
-      <SchoolQuickActions school={school} saved={saved} actions={portalPages} onPhoto={onPhoto} />
+      <SchoolQuickActions school={school} saved={saved} actions={portalPages} onPhoto={onPhoto} blurTarget={photo ? photoLayer : undefined} />
       {photo ? <PhotoCreditButton photo={photo} school={school} style={styles.hubCredit} /> : null}
     </Card>
   );
