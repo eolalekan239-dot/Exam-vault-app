@@ -6,7 +6,7 @@ import { Icon, type IconName } from '@/components/icon';
 import { AppText } from '@/components/text';
 import { createStyles, useMotion, useTokens } from '@/theme';
 import { springTo } from '@/theme/motion';
-import { alpha, radius, size, space, tint, type AccentName, type Accents } from '@/theme/tokens';
+import { radius, size, space, tint, type AccentName, type Accents } from '@/theme/tokens';
 import { PressableScale } from '@/ui/pressable-scale';
 import { haptic } from '@/utils/haptics';
 
@@ -91,9 +91,9 @@ function ChipContent({
   );
 }
 
-/** A selected chip: the accent's tint with an `fg` outline. */
-function selectedLook(accents: Accents, accent: AccentName): ViewStyle {
-  return { backgroundColor: tint(accent, 0.2), borderColor: alpha(accents[accent].fg, 0.55) };
+/** A selected chip: a stronger tint of the accent, with no outline. */
+function selectedLook(_accents: Accents, accent: AccentName): ViewStyle {
+  return { backgroundColor: tint(accent, 0.24) };
 }
 
 export type ChipBarItem<T extends string> = { value: T; label: string; icon?: IconName; count?: number };
@@ -212,17 +212,16 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
     gap: space.sm,
     paddingHorizontal: space.md,
     borderRadius: radius.chip,
-    borderWidth: 1,
   },
-  chipIdle: { backgroundColor: color.card, borderColor: color.borderStrong },
-  chipOnIndicator: { backgroundColor: 'transparent', borderColor: 'transparent' },
+  // A soft fill, no outline.
+  chipIdle: { backgroundColor: color.fill },
+  chipOnIndicator: { backgroundColor: 'transparent' },
   indicator: {
     position: 'absolute',
     left: 0,
     top: VERTICAL_SLOP,
     height: size.chip,
     borderRadius: radius.chip,
-    borderWidth: 1,
   },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
 }));

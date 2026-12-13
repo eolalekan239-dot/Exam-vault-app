@@ -5,7 +5,7 @@ import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue } from 'rea
 
 import { createStyles, useMotion, useTokens } from '@/theme';
 import { loop, timing } from '@/theme/motion';
-import { alpha, radius, size, space } from '@/theme/tokens';
+import { alpha, radius, size, softShadow, space } from '@/theme/tokens';
 
 /**
  * A soft light band that sweeps across its parent every 1.2 s (the `shimmer` preset). Place it
@@ -192,7 +192,7 @@ export function PageSkeleton({ shape = 'rows', label = 'Loading' }: { shape?: Pa
   );
 }
 
-const useStyles = createStyles((_c, _scheme, { color }) => ({
+const useStyles = createStyles((_c, scheme, { color }) => ({
   clip: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, overflow: 'hidden' },
   band: { position: 'absolute', top: 0, bottom: 0, left: 0 },
   block: { backgroundColor: alpha(color.text, 0.06), overflow: 'hidden' },
@@ -205,8 +205,7 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
     padding: space.lg,
     borderRadius: radius.card,
     backgroundColor: color.card,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: color.border,
+    ...softShadow(scheme),
   },
   list: { gap: space.md },
   page: { width: '100%', gap: space.lg, paddingVertical: space.sm },

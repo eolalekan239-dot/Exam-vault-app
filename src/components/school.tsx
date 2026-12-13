@@ -3,7 +3,7 @@
  * and the row of one-tap actions (the workspace's portals, or Login, Course reg, Results, News, Website).
  */
 import { memo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
 import { PressableScale } from '@/components/pressable-scale';
@@ -14,7 +14,7 @@ import { placeOf, type Institution, type InstitutionCategory } from '@/data/inst
 import { createStyles, useColors, useTokens } from '@/theme';
 import { haptic } from '@/utils/haptics';
 import { ACTION_INFO, openSchoolAction, savedLinkKey, STUDENT_PAGES, type PortalAction, type SavedLinks } from '@/utils/portalResolver';
-import { alpha, space, tint, TOKENS, type AccentName, type as t } from '@/theme/tokens';
+import { type AccentName, ON_PHOTO, PHOTO_PILL_SHADOW, radius, type as t, softShadow, space, tint } from '@/theme/tokens';
 
 export const CATEGORY_ICON: Record<InstitutionCategory, IconName> = {
   University: 'school',
@@ -79,14 +79,14 @@ export function SchoolQuickActions({
   saved,
   accent,
   actions = STUDENT_PAGES,
-  solid,
+  onPhoto,
 }: {
   school: Institution;
   saved: SavedLinks;
   accent?: AccentName;
   actions?: PortalAction[];
-  /** Over a photo: a near-solid navy fill, so the buttons stay clear on any picture. */
-  solid?: boolean;
+  /** Over a school photo: solid white buttons with dark icons and labels, readable on any photo. */
+  onPhoto?: boolean;
 }) {
   const { accents } = useTokens();
   const colors = useColors();
@@ -105,17 +105,17 @@ export function SchoolQuickActions({
               openSchoolAction(school, action);
             }}
             accessibilityLabel={`${school.acronym} ${info.label}${hasSaved ? ', saved page' : ''}`}
-            style={styles.quick}>
-            <View
-              style={[
-                styles.quickIcon,
-                accent ? { backgroundColor: tint(accent), borderColor: alpha(accents[accent].fg, 0.25) } : null,
-                solid ? styles.quickSolid : null,
-              ]}>
-              <Icon name={info.icon} size={20} color={accent ? accents[accent].fg : colors.accent} />
-              {hasSaved ? <View style={styles.savedDot} /> : null}
+            style={[styles.quick, onPhoto ? styles.quickOnPhoto : null]}>
+            <View style={onPhoto ? styles.quickIconOnPhoto : [styles.quickIcon, accent ? { backgroundColor: tint(accent) } : null]}>
+              <Icon name={info.icon} size={20} color={onPhoto ? ON_PHOTO.ink : accent ? accents[accent].fg : colors.accent} />
+              {hasSaved ? <View style={[styles.savedDot, onPhoto ? styles.savedDotOnPhoto : null]} /> : null}
             </View>
-            <AppText variant="small" color={colors.text} numberOfLines={2} maxFontSizeMultiplier={1.3} style={styles.quickLabel}>
+            <AppText
+              variant="small"
+              color={onPhoto ? ON_PHOTO.ink : colors.text}
+              numberOfLines={2}
+              maxFontSizeMultiplier={1.3}
+              style={styles.quickLabel}>
               {info.short}
             </AppText>
           </PressableScale>
@@ -125,7 +125,7 @@ export function SchoolQuickActions({
   );
 }
 
-const useStyles = createStyles((c) => ({
+const useStyles = createStyles((c, scheme) => ({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -135,8 +135,7 @@ const useStyles = createStyles((c) => ({
     minHeight: 64,
     backgroundColor: c.surface,
     borderRadius: Radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: c.border,
+    ...softShadow(scheme),
   },
   rowMine: { borderColor: c.accentFill, borderWidth: 1 },
   rowText: { flex: 1, gap: space.xxs },
@@ -149,10 +148,19 @@ const useStyles = createStyles((c) => ({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: c.accentSoft,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: c.borderStrong,
   },
-  quickSolid: { backgroundColor: alpha(TOKENS.dark.color.surface, 0.85), borderColor: alpha(TOKENS.dark.color.text, 0.18) },
+  // On a photo, each button is one solid white tile, icon and label together.
+  quickOnPhoto: {
+    gap: space.xxs,
+    paddingTop: space.sm,
+    paddingBottom: space.sm - space.xxs,
+    paddingHorizontal: space.xxs,
+    borderRadius: radius.button,
+    backgroundColor: ON_PHOTO.pill,
+    ...PHOTO_PILL_SHADOW,
+  },
+  quickIconOnPhoto: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
+  savedDotOnPhoto: { top: -2, right: -4, borderColor: ON_PHOTO.pill },
   savedDot: {
     position: 'absolute',
     top: 2,

@@ -11,7 +11,7 @@ import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Platform, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { Platform, ScrollView, Share, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { ShareCard } from '@/components/share/share-card';
@@ -28,7 +28,7 @@ import { draftPreview, newShareId, shareLink, shareText, toShare, type ShareDraf
 import { enqueueShare } from '@/services/share/outbox';
 import { useSocial } from '@/store/social-store';
 import { createStyles, useTokens } from '@/theme';
-import { alpha, moduleAccent, radius, space } from '@/theme/tokens';
+import { moduleAccent, radius, space } from '@/theme/tokens';
 import { Avatar } from '@/ui/avatar';
 import { BottomSheet } from '@/ui/bottom-sheet';
 import { Button } from '@/ui/button';
@@ -391,7 +391,7 @@ function ShareSheet({ input, onClose }: { input: ShareInput; onClose: () => void
               <Icon name="forward" size={18} color={color.textMuted} />
             </PressableScale>
             {copyText ? (
-              <View style={[styles.copy, { borderColor: alpha(hue.fg, 0.3) }]}>
+              <View style={styles.copy}>
                 <AppText variant="small" selectable>
                   {copyText}
                 </AppText>
@@ -455,5 +455,5 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
   gate: { gap: space.sm, alignItems: 'flex-start' },
   option: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm, paddingHorizontal: space.xs, borderRadius: radius.button },
   tick: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  copy: { gap: space.sm, padding: space.md, borderRadius: radius.input, borderWidth: StyleSheet.hairlineWidth, backgroundColor: color.card, alignItems: 'flex-start' },
+  copy: { gap: space.sm, padding: space.md, borderRadius: radius.input, backgroundColor: color.fill, alignItems: 'flex-start' },
 }));

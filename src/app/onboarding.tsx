@@ -17,7 +17,7 @@ import { categoryForTrack, getInstitution, placeAfterName, placeOf } from '@/dat
 import { useStore } from '@/store/app-store';
 import type { Profile } from '@/store/types';
 import { createStyles, useColors, useMotion, useTokens } from '@/theme';
-import { alpha, moduleAccent, space } from '@/theme/tokens';
+import { alpha, moduleAccent, softShadow, space } from '@/theme/tokens';
 import { StatusPill } from '@/ui/badges';
 import { Button } from '@/ui/button';
 import { GlowMark } from '@/ui/glow-mark';
@@ -336,7 +336,7 @@ function SchoolStep({ draft, onChange, onNext }: { draft: Profile; onChange: (p:
   );
 }
 
-const useStyles = createStyles((c) => ({
+const useStyles = createStyles((c, scheme) => ({
   flex: { flex: 1 },
   fill: { alignSelf: 'stretch' },
   center: { textAlign: 'center' },
@@ -395,7 +395,8 @@ const useStyles = createStyles((c) => ({
     borderRadius: Radius.lg,
     backgroundColor: c.surface,
     borderWidth: 1.5,
-    borderColor: c.border,
+    borderColor: 'transparent',
+    ...softShadow(scheme),
   },
   optionSelected: { borderColor: c.accentFill },
   radio: {

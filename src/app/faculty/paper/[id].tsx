@@ -37,7 +37,7 @@ import { useSaved } from '@/services/workspaceStore';
 import { useStore } from '@/store/app-store';
 import { useSocial } from '@/store/social-store';
 import { createStyles, useTokens } from '@/theme';
-import { alpha, moduleAccent, radius, space } from '@/theme/tokens';
+import { moduleAccent, radius, space } from '@/theme/tokens';
 import { StatusPill } from '@/ui/badges';
 import { Button, IconButton } from '@/ui/button';
 import { Card } from '@/ui/card';
@@ -414,9 +414,7 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1.5,
-    borderColor: color.border,
-    backgroundColor: alpha(color.text, 0.04),
+    backgroundColor: color.fill,
   },
   letterRight: { backgroundColor: color.success, borderColor: color.success },
 }));

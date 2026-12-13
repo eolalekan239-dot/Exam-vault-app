@@ -24,7 +24,7 @@ import { normalizeLink } from '@/services/social/validate';
 import { useSocial } from '@/store/social-store';
 import { createStyles, useMotion, useTokens } from '@/theme';
 import { fadeIn, fadeOut } from '@/theme/motion';
-import { alpha, moduleAccent, radius, size, space } from '@/theme/tokens';
+import { alpha, moduleAccent, radius, size, softShadow, space } from '@/theme/tokens';
 import { Avatar } from '@/ui/avatar';
 import { IconButton } from '@/ui/button';
 import { Composer } from '@/ui/chat';
@@ -474,7 +474,7 @@ function RoomChat({ id, name }: { id: string; name: string }) {
   );
 }
 
-const useStyles = createStyles((_c, _scheme, { color }) => ({
+const useStyles = createStyles((_c, scheme, { color }) => ({
   flex: { flex: 1 },
   top: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.sm, paddingTop: space.xs },
   leave: {
@@ -497,8 +497,7 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
     padding: space.md,
     borderRadius: radius.card,
     backgroundColor: color.card,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: color.border,
+    ...softShadow(scheme),
   },
   people: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
   person: { width: 56, alignItems: 'center', gap: space.xs },
@@ -521,8 +520,7 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
     paddingRight: space.xs,
     borderRadius: radius.pill,
     backgroundColor: color.card,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: color.border,
+    ...softShadow(scheme),
   },
   sayHi: { paddingHorizontal: space.md, minHeight: 32, justifyContent: 'center', borderRadius: radius.pill, backgroundColor: color.primary },
   linkRow: { gap: space.xs },

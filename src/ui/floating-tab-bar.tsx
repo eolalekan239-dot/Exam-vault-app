@@ -7,7 +7,7 @@ import { Icon, type IconName } from '@/components/icon';
 import { AppText } from '@/components/text';
 import { createStyles, useMotion, useScheme, useTokens } from '@/theme';
 import { springTo } from '@/theme/motion';
-import { alpha, radius, size, space, tint as accentTint, type AccentName, type as t } from '@/theme/tokens';
+import { type AccentName, alpha, type as t, radius, size, softShadow, space, tint as accentTint } from '@/theme/tokens';
 import { haptic } from '@/utils/haptics';
 
 export type FloatingTab = {
@@ -114,7 +114,7 @@ export function FloatingTabBar({
 
 const BAR_PAD = 6;
 
-const useStyles = createStyles((_c, _scheme, { color }) => ({
+const useStyles = createStyles((_c, scheme, { color }) => ({
   wrap: {
     position: 'absolute',
     left: space.gutter - 4,
@@ -131,9 +131,8 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
     paddingHorizontal: BAR_PAD,
     borderRadius: radius.pill,
     overflow: 'hidden',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: color.borderStrong,
     backgroundColor: Platform.OS === 'ios' ? alpha(color.surface, 0.6) : alpha(color.surface, 0.97),
+    ...softShadow(scheme),
   },
   indicator: {
     position: 'absolute',

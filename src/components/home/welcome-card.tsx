@@ -1,20 +1,16 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { Icon } from '@/components/icon';
-import { PHOTO_NAVY, PhotoCreditButton, SchoolBadge, SchoolPhotoImage, useCardPhoto, useDailyPhotoZoom } from '@/components/school-photo';
+import { PhotoCreditButton, PhotoPill, PhotoShade, PhotoText, SchoolBadge, SchoolPhotoImage, useCardPhoto } from '@/components/school-photo';
 import { AppText } from '@/components/text';
 import type { Institution } from '@/data/institutions';
 import type { SchoolPhoto } from '@/services/schoolPhotos';
-import { createStyles, SchemeProvider, useTokens } from '@/theme';
-import { alpha, radius, space, TOKENS } from '@/theme/tokens';
+import { createStyles, useTokens } from '@/theme';
+import { radius, space, TOKENS } from '@/theme/tokens';
 import { PressableScale } from '@/ui/pressable-scale';
 import { haptic } from '@/utils/haptics';
 import { greeting } from '@/utils/time';
-
-/** How far the photo's bottom edge fades into the page, so it runs into the AI card below. */
-const FADE = 28;
 
 type Props = {
   /** "Welcome, Ada", or "Welcome". */
@@ -35,15 +31,9 @@ export function WelcomeCard({ title, subtitle, hasSchool, school }: Props) {
   const { color } = useTokens();
   const styles = useStyles();
   const { photo, stored, onFail } = useCardPhoto(school?.id);
-  const zoom = useDailyPhotoZoom();
 
   if (photo && school) {
-    return (
-      // White text on the photo in light mode too; only the bottom fade takes the page's colour.
-      <SchemeProvider scheme="dark">
-        <PhotoWelcome title={title} subtitle={subtitle} hasSchool={hasSchool} school={school} photo={photo} zoom={zoom} onFail={onFail} pageBg={color.bg} />
-      </SchemeProvider>
-    );
+    return <PhotoWelcome title={title} subtitle={subtitle} hasSchool={hasSchool} school={school} photo={photo} onFail={onFail} />;
   }
   return (
     <View style={styles.plain}>
@@ -65,38 +55,28 @@ export function WelcomeCard({ title, subtitle, hasSchool, school }: Props) {
   );
 }
 
+/**
+ * The welcome on the school's photo. The photo stays bright and true to colour: the only shade is
+ * a light one down the left third, behind the words, which are white with a soft shadow.
+ */
 function PhotoWelcome({
   title,
   subtitle,
   hasSchool,
   school,
   photo,
-  zoom,
   onFail,
-  pageBg,
-}: Omit<Props, 'school'> & { school: Institution; photo: SchoolPhoto; zoom: boolean; onFail: (url: string) => void; pageBg: string }) {
-  const { color } = useTokens();
+}: Omit<Props, 'school'> & { school: Institution; photo: SchoolPhoto; onFail: (url: string) => void }) {
   const styles = useStyles();
   return (
     <View style={styles.card}>
-      <SchoolPhotoImage photo={photo} zoom={zoom} onFail={onFail} />
-      {/* About 92% navy behind the text on the left, down to 40% on the right where the gate shows. */}
-      <LinearGradient
-        colors={[alpha(PHOTO_NAVY, 0.92), alpha(PHOTO_NAVY, 0.84), alpha(PHOTO_NAVY, 0.4)]}
-        locations={[0, 0.45, 1]}
-        start={{ x: 0, y: 0.5 }}
-        end={{ x: 1, y: 0.5 }}
-        style={StyleSheet.absoluteFill}
-        pointerEvents="none"
-      />
-      <LinearGradient colors={[alpha(pageBg, 0), pageBg]} style={styles.fade} pointerEvents="none" />
+      <SchoolPhotoImage photo={photo} onFail={onFail} />
+      <PhotoShade side="left" />
       <View style={styles.text}>
-        <AppText variant="eyebrow" color={color.accent}>
-          {greeting()}
-        </AppText>
-        <AppText variant="display" numberOfLines={2}>
+        <PhotoText variant="eyebrow">{greeting()}</PhotoText>
+        <PhotoText variant="display" numberOfLines={2}>
           {title}
-        </AppText>
+        </PhotoText>
         <SchoolLine subtitle={subtitle} pill={hasSchool} onPhoto />
       </View>
       <PhotoCreditButton photo={photo} school={school} style={styles.credit} />
@@ -104,31 +84,35 @@ function PhotoWelcome({
   );
 }
 
-/** "ADUN · University": a small pill that opens School Hub. Without a school, the plain line. */
+/**
+ * "ADUN · University": a small pill that opens School Hub (solid white with navy words on a
+ * photo). Without a school, the plain line.
+ */
 function SchoolLine({ subtitle, pill, onPhoto }: { subtitle: string; pill: boolean; onPhoto?: boolean }) {
   const { color } = useTokens();
   const styles = useStyles();
+  const open = () => {
+    haptic.tap();
+    router.navigate('/school-hub');
+  };
   if (!pill) {
-    return (
+    return onPhoto ? (
+      <PhotoText variant="small">{subtitle}</PhotoText>
+    ) : (
       <AppText variant="small" color={color.textMuted}>
         {subtitle}
       </AppText>
     );
   }
+  if (onPhoto) {
+    return <PhotoPill label={subtitle} trailingIcon="chevronRight" onPress={open} accessibilityLabel={`${subtitle}. Open School Hub`} />;
+  }
   return (
-    <PressableScale
-      scaleTo={0.96}
-      hitSlop={6}
-      onPress={() => {
-        haptic.tap();
-        router.navigate('/school-hub');
-      }}
-      accessibilityLabel={`${subtitle}. Open School Hub`}
-      style={[styles.pill, onPhoto ? styles.pillOnPhoto : null]}>
-      <AppText variant="small" color={onPhoto ? color.text : color.textMuted} numberOfLines={1} style={styles.shrink}>
+    <PressableScale scaleTo={0.96} hitSlop={6} onPress={open} accessibilityLabel={`${subtitle}. Open School Hub`} style={styles.pill}>
+      <AppText variant="small" color={color.textMuted} numberOfLines={1} style={styles.shrink}>
         {subtitle}
       </AppText>
-      <Icon name="chevronRight" size={12} color={onPhoto ? color.text : color.textMuted} />
+      <Icon name="chevronRight" size={12} color={color.textMuted} />
     </PressableScale>
   );
 }
@@ -137,17 +121,16 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
   flex: { flex: 1, gap: space.xs },
   shrink: { flexShrink: 1 },
   plain: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginTop: space.sm },
+  // A dark tile shows for a moment before the photo's blurhash, so the white words always read.
   card: {
     minHeight: 160,
     borderRadius: radius.card,
     overflow: 'hidden',
     justifyContent: 'flex-end',
     padding: space.lg,
-    paddingBottom: space.xl,
     marginTop: space.sm,
-    backgroundColor: PHOTO_NAVY,
+    backgroundColor: TOKENS.dark.color.card,
   },
-  fade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: FADE },
   text: { gap: space.xs, paddingRight: space.xxxl },
   pill: {
     flexDirection: 'row',
@@ -158,10 +141,7 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
     paddingHorizontal: space.sm + space.xxs,
     paddingVertical: space.xxs + 1,
     borderRadius: radius.pill,
-    backgroundColor: color.cardHigh,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: color.borderStrong,
+    backgroundColor: color.fill,
   },
-  pillOnPhoto: { backgroundColor: alpha(PHOTO_NAVY, 0.7), borderColor: alpha(TOKENS.dark.color.text, 0.22) },
-  credit: { position: 'absolute', right: space.md, bottom: space.lg },
+  credit: { position: 'absolute', right: space.md, bottom: space.md },
 }));

@@ -1,4 +1,4 @@
-import { Share, StyleSheet, View } from 'react-native';
+import { Share, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { BrandTile } from '@/components/brand';
@@ -16,7 +16,7 @@ import { haptic } from '@/utils/haptics';
 import { POST_KIND_LABEL as KIND_LABEL } from '@/utils/pages';
 import { hostOf, openPortal } from '@/utils/portal';
 import { timeAgo } from '@/utils/time';
-import { moduleAccent, personAccent, space, tint } from '@/theme/tokens';
+import { moduleAccent, personAccent, softShadow, space, tint } from '@/theme/tokens';
 
 const SKIP_WORDS = new Set(['with', 'and', 'the', 'of', 'for', 'dr', 'prof', 'mr', 'mrs', 'ms', 'engr']);
 
@@ -147,15 +147,14 @@ export function PostCard({
   );
 }
 
-const useStyles = createStyles((c) => ({
+const useStyles = createStyles((c, scheme) => ({
   flex: { flex: 1 },
   card: {
     gap: Spacing.md,
     padding: Spacing.lg,
     borderRadius: Radius.lg,
     backgroundColor: c.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: c.border,
+    ...softShadow(scheme),
   },
   head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   author: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
@@ -166,8 +165,6 @@ const useStyles = createStyles((c) => ({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: c.surfaceRaised,
-    borderWidth: 1,
-    borderColor: c.borderStrong,
   },
   avatarVerified: { borderColor: c.accentFill },
   attachment: {
@@ -177,8 +174,6 @@ const useStyles = createStyles((c) => ({
     padding: Spacing.md,
     borderRadius: Radius.md,
     backgroundColor: c.background,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: c.borderStrong,
   },
   actions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.lg },
   action: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.xs },

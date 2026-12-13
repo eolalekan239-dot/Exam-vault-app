@@ -14,7 +14,7 @@ import { createStyles, useColors } from '@/theme';
 import { openSchoolAction } from '@/utils/portalResolver';
 import { timeAgo } from '@/utils/time';
 import { PageSkeleton } from '@/ui/skeleton';
-import { space } from '@/theme/tokens';
+import { softShadow, space } from '@/theme/tokens';
 
 export function openArticle(schoolId: string, id: string) {
   router.push({ pathname: '/article', params: { school: schoolId, id } });
@@ -158,7 +158,7 @@ export function SchoolNews({
   );
 }
 
-const useStyles = createStyles((c) => ({
+const useStyles = createStyles((c, scheme) => ({
   flex: { flex: 1 },
   section: { gap: Spacing.md },
   headRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
@@ -168,8 +168,7 @@ const useStyles = createStyles((c) => ({
     padding: Spacing.md,
     borderRadius: Radius.lg,
     backgroundColor: c.surface,
-    borderWidth: 1,
-    borderColor: c.border,
+    ...softShadow(scheme),
   },
   text: { flex: 1, gap: space.xs },
   meta: { flexDirection: 'row', alignItems: 'center', gap: space.sm },

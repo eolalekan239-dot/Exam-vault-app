@@ -1,6 +1,8 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { BackHandler, Keyboard, Platform, ScrollView, StyleSheet, View, useWindowDimensions, type TextInputInstance } from 'react-native';
+import { BackHandler, Keyboard, Platform, ScrollView, View, useWindowDimensions, type LayoutChangeEvent, type TextInputInstance } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CAN_PICK_ON_MAP, CampusMap, MAPS_READY } from '@/components/campus/campus-map';
@@ -26,11 +28,12 @@ import { placeDraft } from '@/services/share/drafts';
 import { pickTextFile, shareJsonFile } from '@/services/sharing';
 import { makeId, useStore } from '@/store/app-store';
 import type { CampusCategory, CampusPin } from '@/store/types';
-import { createStyles, useTokens } from '@/theme';
-import { alpha, moduleAccent, radius, size, space } from '@/theme/tokens';
+import { createStyles, useMotion, useTokens } from '@/theme';
+import { panelIn, panelOut, timing } from '@/theme/motion';
+import { alpha, moduleAccent, radius, size, softShadow, space } from '@/theme/tokens';
 import { Button, IconButton } from '@/ui/button';
 import { Chip } from '@/ui/chip';
-import { CornerTint } from '@/ui/corner-tint';
+import { OnCard } from '@/ui/on-card';
 import { PressableScale } from '@/ui/pressable-scale';
 import { CAMPUS_CATEGORIES, COMMON_PLACES, MAX_NAME, MAX_NOTE, campusFile, categoryInfo, newPlaces, parseCampusFile } from '@/utils/campus';
 import { allDestinations, bestDestination, type Destination, type SearchResult } from '@/utils/campus-places';
@@ -133,6 +136,7 @@ function CampusMapScreen({ school }: { school: Institution }) {
   const { accents, color, scheme } = useTokens();
   const MAP = accents[moduleAccent.map];
   const styles = useStyles();
+  const motion = useMotion();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const keyboard = useKeyboardHeight();
@@ -166,7 +170,7 @@ function CampusMapScreen({ school }: { school: Institution }) {
   /** Where the floating search (and the kinds of place under it) end: the map keeps its focus below. */
   const [topBottom, setTopBottom] = useState(0);
   const [barHeight, setBarHeight] = useState(0);
-  /** The bottom sheet's height (changes under 24 pt are ignored, so the map doesn't twitch as its text updates). */
+  /** The floating window's height, so the map keeps the place and the way there above it. */
   const [panelHeight, setPanelHeight] = useState(0);
   const [sheetOpen, setSheetOpen] = useState(true);
 
@@ -204,6 +208,27 @@ function CampusMapScreen({ school }: { school: Institution }) {
   const arrived = !!selected && !!fix && hasArrived(distanceMeters(fix, selected), fix.accuracy);
   const trip: Trip | null = selected ? { destination: selected, route, arrived } : null;
   const isWalking = walking && !!trip;
+
+  // The list waits for the place window to finish dropping away before it shows again.
+  const placeOpen = !!selected;
+  const [listReady, setListReady] = useState(true);
+  const [hadPlace, setHadPlace] = useState(placeOpen);
+  if (hadPlace !== placeOpen) {
+    setHadPlace(placeOpen);
+    if (placeOpen) setListReady(false);
+  }
+  useEffect(() => {
+    if (placeOpen || listReady) return;
+    const timer = setTimeout(() => setListReady(true), motion === 'reduced' ? timing.reduced : timing.base);
+    return () => clearTimeout(timer);
+  }, [placeOpen, listReady, motion]);
+  const showList = !placeOpen && listReady;
+
+  /** The floating window's height (changes under 24 pt are ignored, so the map doesn't twitch as its text updates). */
+  const measureWindow = (e: LayoutChangeEvent) => {
+    const next = Math.round(e.nativeEvent.layout.height);
+    setPanelHeight((old) => (Math.abs(old - next) > 24 ? next : old));
+  };
 
   // What the map shows: the student's places (of the chosen kind) and, for a chosen kind, the campus's.
   const near = fix ?? campusData?.centre ?? centre ?? null;
@@ -342,7 +367,9 @@ function CampusMapScreen({ school }: { school: Institution }) {
   }, [fix]);
 
   // A new destination: show the whole way there (once the phone knows where it is), or the place.
-  const framed = useRef<{ id: string; withFix: boolean } | null>(null);
+  // The place window's height counts too: once it has risen, the map frames the place (or the way
+  // there) again in the space above it, so the window never covers the place or the student.
+  const framed = useRef<{ id: string; withFix: boolean; panel: number } | null>(null);
   useEffect(() => {
     if (!selected) {
       framed.current = null;
@@ -350,11 +377,11 @@ function CampusMapScreen({ school }: { school: Institution }) {
     }
     if (isWalking) return;
     const done = framed.current;
-    if (done && done.id === selected.id && (done.withFix || !fix)) return;
-    framed.current = { id: selected.id, withFix: !!fix };
+    if (done && done.id === selected.id && (done.withFix || !fix) && done.panel === panelHeight) return;
+    framed.current = { id: selected.id, withFix: !!fix, panel: panelHeight };
     if (route && fix && distanceMeters(fix, selected) <= FRAME_ROUTE_WITHIN) map.current?.fit(route.points);
     else map.current?.focus(selected);
-  }, [selected, fix, route, isWalking]);
+  }, [selected, fix, route, isWalking, panelHeight]);
 
   // Walking: the map keeps the student in the middle as they go.
   useEffect(() => {
@@ -565,7 +592,7 @@ function CampusMapScreen({ school }: { school: Institution }) {
     dispatch({ type: 'saveCampusPin', schoolId: school.id, pin });
     haptic.success();
     // The saved place takes over from the map's: same way there, so the map stays as it is.
-    framed.current = { id: pin.id, withFix: !!fix };
+    framed.current = { id: pin.id, withFix: !!fix, panel: panelHeight };
     setSelectedId(pin.id);
     setNotice(`Saved ${destination.name} to your places. Edit it to rename it or add a note.`);
   };
@@ -659,13 +686,16 @@ function CampusMapScreen({ school }: { school: Institution }) {
   };
 
   const hasTrip = !!trip;
+  // The map is bright (its standard tiles stay light in dark mode too); satellite and the drawn plan
+  // in dark mode are dark.
+  const mapIsLight = MAPS_READY ? !satellite : scheme === 'light';
   // Room taken by what floats over the map, so a place or route it shows stays in view. None while
   // picking a spot: the cross is in the middle of the whole map.
   const padding: MapPadding = picking
     ? NO_PADDING
     : fullScreen
       ? { top: topBottom + space.xs, right: 0, bottom: insets.bottom + space.sm + (hasTrip ? barHeight + space.md : 0), left: 0 }
-      : { top: topBottom + space.xs, right: 0, bottom: panelHeight, left: 0 };
+      : { top: topBottom + space.xs, right: 0, bottom: panelHeight ? panelHeight + insets.bottom + space.md + space.sm : 0, left: 0 };
   const resultsTop = searchBottom + space.xs;
   const resultsMax = Math.max(140, bodyHeight - resultsTop - keyboard - space.sm);
   const markerCount = shownPins.length + categoryPlaces.length;
@@ -709,8 +739,8 @@ function CampusMapScreen({ school }: { school: Institution }) {
           ) : null}
         </View>
 
-        {/* The status bar stays readable over the map. */}
-        <View style={[styles.scrim, { height: insets.top }]} />
+        {/* No strip under the status bar: its icons turn dark over the bright map, light over satellite. */}
+        <StatusBar style={mapIsLight ? 'dark' : 'light'} />
 
         <View style={[styles.top, { paddingTop: insets.top + space.sm }]} pointerEvents="box-none" onLayout={(e) => setTopBottom(e.nativeEvent.layout.height)}>
           <View style={[styles.searchRow, side]} onLayout={(e) => setSearchBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
@@ -780,33 +810,42 @@ function CampusMapScreen({ school }: { school: Institution }) {
         )}
 
         {fullScreen ? null : (
-          <View style={styles.sheetWrap} pointerEvents="box-none">
-            <View
-              style={[styles.sheet, { paddingBottom: insets.bottom + space.sm }]}
-              onLayout={(e) => {
-                const next = Math.round(e.nativeEvent.layout.height);
-                setPanelHeight((old) => (Math.abs(old - next) > 24 ? next : old));
-              }}>
-              {/* A flat panel like Home's AI card: a soft corner of the map's colour, no glow or shadow. */}
-              <CornerTint color={accents[moduleAccent.map].solid} opacity={scheme === 'dark' ? 0.16 : 0.08} />
-              <PressableScale
-                scaleTo={1}
-                onPress={() => setSheetOpen((open) => !open)}
-                accessibilityLabel={sheetOpen ? 'Shrink the panel' : 'Show the panel'}
-                accessibilityState={{ expanded: sheetOpen }}
-                style={styles.grabberHit}>
-                <View style={styles.grabber} />
-              </PressableScale>
-              {sheetOpen ? (
-                <ScrollView
-                  style={{ maxHeight: Math.round(height * (destinations.length || trip ? 0.42 : 0.55)) }}
-                  contentContainerStyle={[styles.panel, side]}
-                  keyboardShouldPersistTaps="handled"
-                  showsVerticalScrollIndicator={false}>
-                  {notice ? <Notice text={notice} /> : null}
-
+          <View style={[styles.windowWrap, { left: insets.left + space.md, right: insets.right + space.md, bottom: insets.bottom + space.md }]} pointerEvents="box-none">
+            {trip && !picking ? (
+              // The place window, as the map was first built: it rises on a gentle spring when a place
+              // is picked, and drops back down when it's closed or the map is tapped.
+              <Animated.View key="place" entering={panelIn(motion)} exiting={panelOut(motion)} style={styles.window} onLayout={measureWindow}>
+                <OnCard>
+                  <ScrollView
+                    style={{ maxHeight: Math.round(height * 0.5) }}
+                    contentContainerStyle={styles.panel}
+                    keyboardShouldPersistTaps="handled"
+                    showsVerticalScrollIndicator={false}>
+                    {notice ? <Notice text={notice} /> : null}
+                    <DirectionsCard
+                      trip={trip}
+                      fix={fix}
+                      heading={location.heading}
+                      access={location.access}
+                      walking={isWalking}
+                      onClose={() => select(undefined)}
+                      onWalk={toggleWalk}
+                      onFullScreen={enterFullScreen}
+                      onAllow={location.request}
+                      onSave={trip.destination.saved ? undefined : () => keep(trip.destination)}
+                      onShare={() => shareDestination(trip.destination)}
+                      onEdit={selectedPin ? () => openEdit(selectedPin) : undefined}
+                      onDelete={selectedPin ? () => remove(selectedPin) : undefined}
+                    />
+                  </ScrollView>
+                </OnCard>
+              </Animated.View>
+            ) : showList || picking ? (
+              <View style={styles.window} onLayout={measureWindow}>
+                <OnCard>
                   {picking ? (
-                    <View style={styles.card}>
+                    <View style={[styles.card, styles.panel]}>
+                      {notice ? <Notice text={notice} /> : null}
                       <AppText variant="headline">Move the map until the cross is on the place</AppText>
                       <AppText variant="caption" color={color.textMuted}>
                         Pinch to zoom in close; the satellite view helps you spot buildings.
@@ -824,74 +863,75 @@ function CampusMapScreen({ school }: { school: Institution }) {
                         <Button label="Use this spot" icon="check" onPress={usePicked} style={styles.flex} />
                       </View>
                     </View>
-                  ) : trip ? (
-                    <DirectionsCard
-                      trip={trip}
-                      fix={fix}
-                      heading={location.heading}
-                      access={location.access}
-                      walking={isWalking}
-                      onClose={() => select(undefined)}
-                      onWalk={toggleWalk}
-                      onFullScreen={enterFullScreen}
-                      onAllow={location.request}
-                      onSave={trip.destination.saved ? undefined : () => keep(trip.destination)}
-                      onShare={() => shareDestination(trip.destination)}
-                      onEdit={selectedPin ? () => openEdit(selectedPin) : undefined}
-                      onDelete={selectedPin ? () => remove(selectedPin) : undefined}
-                    />
                   ) : (
                     <>
-                      <LocationPrompt access={location.access} servicesOff={location.servicesOff} onAllow={location.request} onServices={location.enableServices} />
-                      {!destinations.length && category === 'all' ? <EmptyCampus short={short} onAdd={openAdd} onImport={importMap} /> : null}
-                      {listed.length ? (
-                        <>
-                          <View style={styles.listHead}>
-                            <AppText variant="label" color={color.textMuted}>
-                              {category === 'all' ? 'Your places' : categoryInfo(category).label}
+                      <PressableScale
+                        scaleTo={1}
+                        onPress={() => setSheetOpen((open) => !open)}
+                        accessibilityLabel={sheetOpen ? 'Shrink the list' : 'Show the list'}
+                        accessibilityState={{ expanded: sheetOpen }}
+                        style={styles.grabberHit}>
+                        <View style={styles.grabber} />
+                      </PressableScale>
+                      {sheetOpen ? (
+                        <ScrollView
+                          style={{ maxHeight: Math.round(height * (destinations.length ? 0.38 : 0.5)) }}
+                          contentContainerStyle={[styles.panel, styles.underGrabber]}
+                          keyboardShouldPersistTaps="handled"
+                          showsVerticalScrollIndicator={false}>
+                          {notice ? <Notice text={notice} /> : null}
+                          <LocationPrompt access={location.access} servicesOff={location.servicesOff} onAllow={location.request} onServices={location.enableServices} />
+                          {!destinations.length && category === 'all' ? <EmptyCampus short={short} onAdd={openAdd} onImport={importMap} /> : null}
+                          {listed.length ? (
+                            <>
+                              <View style={styles.listHead}>
+                                <AppText variant="label" color={color.textMuted}>
+                                  {category === 'all' ? 'Your places' : categoryInfo(category).label}
+                                </AppText>
+                                <AppText variant="caption" color={color.textFaint} tabular>
+                                  {listed.length} {listed.length === 1 ? 'place' : 'places'}
+                                  {fix ? ' · nearest first' : ''}
+                                </AppText>
+                              </View>
+                              {listed.slice(0, shown).map((r) => (
+                                <DestinationRow key={r.destination.id} destination={r.destination} meters={r.meters} onPress={() => select(r.destination.id)} />
+                              ))}
+                              {listed.length > shown ? (
+                                <Button label={`Show more (${listed.length - shown})`} variant="ghost" compact onPress={() => setShown((n) => n + LIST_PAGE * 2)} />
+                              ) : null}
+                            </>
+                          ) : category !== 'all' ? (
+                            <AppText variant="caption" color={color.textMuted}>
+                              Nothing under {categoryInfo(category).label} yet. Search above, or add your own place.
                             </AppText>
-                            <AppText variant="caption" color={color.textFaint} tabular>
-                              {listed.length} {listed.length === 1 ? 'place' : 'places'}
-                              {fix ? ' · nearest first' : ''}
+                          ) : destinations.length ? (
+                            <AppText variant="caption" color={color.textMuted}>
+                              Search above or pick a kind of place to get directions. Save the places you use most and they’ll show here.
                             </AppText>
-                          </View>
-                          {listed.slice(0, shown).map((r) => (
-                            <DestinationRow key={r.destination.id} destination={r.destination} meters={r.meters} onPress={() => select(r.destination.id)} />
-                          ))}
-                          {listed.length > shown ? (
-                            <Button label={`Show more (${listed.length - shown})`} variant="ghost" compact onPress={() => setShown((n) => n + LIST_PAGE * 2)} />
                           ) : null}
-                        </>
-                      ) : category !== 'all' ? (
-                        <AppText variant="caption" color={color.textMuted}>
-                          Nothing under {categoryInfo(category).label} yet. Search above, or add your own place.
-                        </AppText>
-                      ) : destinations.length ? (
-                        <AppText variant="caption" color={color.textMuted}>
-                          Search above or pick a kind of place to get directions. Save the places you use most and they’ll show here.
-                        </AppText>
-                      ) : null}
-                      <CampusDataRow state={campus} loadHereLabel={loadHereLabel} onRetry={refresh} onLoadHere={loadHere} />
-                      {destinations.length ? (
-                        <View style={styles.row}>
-                          {pins.length ? <Button label="Share my places" icon="share" variant="secondary" compact onPress={shareMap} /> : null}
-                          <Button label="Import" icon="download" variant="secondary" compact onPress={importMap} />
-                        </View>
-                      ) : null}
-                      {places.length ? <OsmCredit /> : null}
+                          <CampusDataRow state={campus} loadHereLabel={loadHereLabel} onRetry={refresh} onLoadHere={loadHere} />
+                          {destinations.length ? (
+                            <View style={styles.row}>
+                              {pins.length ? <Button label="Share my places" icon="share" variant="secondary" compact onPress={shareMap} /> : null}
+                              <Button label="Import" icon="download" variant="secondary" compact onPress={importMap} />
+                            </View>
+                          ) : null}
+                          {places.length ? <OsmCredit /> : null}
+                        </ScrollView>
+                      ) : (
+                        <PressableScale onPress={() => setSheetOpen(true)} accessibilityLabel="Show the list" style={styles.peek}>
+                          <Icon name="map" size={18} color={MAP.fg} />
+                          <AppText variant="label" numberOfLines={1} style={styles.flex}>
+                            {`${short} · ${destinations.length} ${destinations.length === 1 ? 'place' : 'places'}`}
+                          </AppText>
+                          <Icon name="chevronUp" size={18} color={color.textMuted} />
+                        </PressableScale>
+                      )}
                     </>
                   )}
-                </ScrollView>
-              ) : (
-                <PressableScale onPress={() => setSheetOpen(true)} accessibilityLabel="Show the panel" style={[styles.peek, side]}>
-                  <Icon name={trip ? categoryInfo(trip.destination.category).icon : 'map'} size={18} color={MAP.fg} />
-                  <AppText variant="label" numberOfLines={1} style={styles.flex}>
-                    {trip ? trip.destination.name : `${short} · ${destinations.length} ${destinations.length === 1 ? 'place' : 'places'}`}
-                  </AppText>
-                  <Icon name="chevronUp" size={18} color={color.textMuted} />
-                </PressableScale>
-              )}
-            </View>
+                </OnCard>
+              </View>
+            ) : null}
           </View>
         )}
 
@@ -1069,7 +1109,7 @@ function EmptyCampus({ short, onAdd, onImport }: { short: string; onAdd: (preset
 
 const CROSS = 48;
 
-const useStyles = createStyles((_c, _scheme, { accents, color, mapColor }) => {
+const useStyles = createStyles((_c, scheme, { accents, color, mapColor }) => {
   const MAP = accents[moduleAccent.map];
   return {
     flex: { flex: 1 },
@@ -1077,7 +1117,6 @@ const useStyles = createStyles((_c, _scheme, { accents, color, mapColor }) => {
     row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
     wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
     mapFull: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: mapColor.ground },
-    scrim: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: alpha(color.bg, 0.85), zIndex: 2, pointerEvents: 'none' },
     top: { position: 'absolute', top: 0, left: 0, right: 0, gap: space.sm, zIndex: 3 },
     searchRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, width: '100%', maxWidth: size.maxContent, alignSelf: 'center' },
     back: { width: 32, height: 32, marginLeft: -space.xs, alignItems: 'center', justifyContent: 'center' },
@@ -1091,30 +1130,29 @@ const useStyles = createStyles((_c, _scheme, { accents, color, mapColor }) => {
       height: 52,
       paddingHorizontal: space.lg,
       borderRadius: radius.button + 2,
-      backgroundColor: alpha(color.surface, 0.96),
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: color.borderStrong,
+      backgroundColor: color.card,
+      ...softShadow(scheme),
     },
     cross: { position: 'absolute', top: '50%', left: '50%', width: CROSS, height: CROSS, marginLeft: -CROSS / 2, marginTop: -CROSS / 2, alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' },
     crossH: { position: 'absolute', width: 48, height: 3, borderRadius: 2, backgroundColor: color.primary, boxShadow: `0 0 2px ${alpha(color.black, 0.6)}` },
     crossV: { position: 'absolute', width: 3, height: 48, borderRadius: 2, backgroundColor: color.primary, boxShadow: `0 0 2px ${alpha(color.black, 0.6)}` },
     crossDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: color.white, borderWidth: 2, borderColor: color.primary },
-    sheetWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center', zIndex: 3 },
-    sheet: {
+    // The window floats over the map like a card: no outline, a soft shadow on light, 18 pt corners.
+    windowWrap: { position: 'absolute', alignItems: 'center', zIndex: 3 },
+    window: {
       width: '100%',
       maxWidth: size.maxContent,
+      paddingHorizontal: space.lg,
+      paddingBottom: space.xs,
+      borderRadius: radius.card,
       backgroundColor: color.card,
-      borderTopLeftRadius: radius.sheet,
-      borderTopRightRadius: radius.sheet,
-      borderWidth: 1,
-      borderBottomWidth: 0,
-      borderColor: color.border,
-      overflow: 'hidden',
+      ...softShadow(scheme),
     },
-    grabberHit: { alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', height: 24 },
-    grabber: { width: 40, height: 5, borderRadius: 3, backgroundColor: color.borderStrong },
+    grabberHit: { alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', height: 22 },
+    grabber: { width: 36, height: 4, borderRadius: 2, backgroundColor: color.borderStrong },
     peek: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: size.touch, paddingBottom: space.xs },
-    panel: { gap: space.md, paddingBottom: space.sm },
+    panel: { gap: space.md, paddingTop: space.lg, paddingBottom: space.md },
+    underGrabber: { paddingTop: space.xs },
     listHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: space.sm },
     notice: {
       flexDirection: 'row',
@@ -1122,12 +1160,11 @@ const useStyles = createStyles((_c, _scheme, { accents, color, mapColor }) => {
       gap: space.sm,
       padding: space.md,
       borderRadius: radius.input,
-      backgroundColor: color.card,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: alpha(MAP.fg, 0.4),
+      backgroundColor: alpha(MAP.solid, 0.12),
     },
-    noticeFloat: { position: 'absolute', right: 70, zIndex: 3 },
-    prompt: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.input, backgroundColor: color.card },
+    // Over the full-screen map the notice sits on a small card of its own.
+    noticeFloat: { position: 'absolute', right: 70, zIndex: 3, borderRadius: radius.input, backgroundColor: color.card, ...softShadow(scheme) },
+    prompt: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.input, backgroundColor: color.fill },
     card: { gap: space.md },
     barFloat: { position: 'absolute', zIndex: 3 },
     resultsFloat: { position: 'absolute', zIndex: 4, maxWidth: size.maxContent, alignSelf: 'center' },

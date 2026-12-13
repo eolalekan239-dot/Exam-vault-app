@@ -15,7 +15,7 @@ import { loadRoomActivity, loadRooms, type RoomActivity } from '@/services/socia
 import type { ChatRoom } from '@/services/social/types';
 import { useSocial } from '@/store/social-store';
 import { createStyles, useTokens } from '@/theme';
-import { moduleAccent, radius, space } from '@/theme/tokens';
+import { moduleAccent, radius, softShadow, space } from '@/theme/tokens';
 import { AvatarCluster } from '@/ui/avatar';
 import { StatusPill } from '@/ui/badges';
 import { PressableScale } from '@/ui/pressable-scale';
@@ -134,7 +134,7 @@ function RoomCard({ room, activity, now }: { room: ChatRoom; activity?: RoomActi
   );
 }
 
-const useStyles = createStyles((_c, _scheme, { color }) => ({
+const useStyles = createStyles((_c, scheme, { color }) => ({
   list: { gap: space.md },
   card: {
     flexDirection: 'row',
@@ -144,7 +144,8 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
     borderRadius: radius.card,
     backgroundColor: color.card,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: color.border,
+    borderColor: 'transparent',
+    ...softShadow(scheme),
   },
   cardMine: { borderColor: color.primary },
   text: { flex: 1, gap: space.xs },

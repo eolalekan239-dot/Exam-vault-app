@@ -19,7 +19,7 @@ import type { Notebook, NotebookFormat, NotebookOutput, NotebookSource } from '@
 import { createStyles, useColors, useTokens } from '@/theme';
 import { bodyBlocks } from '@/utils/storefront';
 import { timeAgo, voiceClock } from '@/utils/time';
-import { moduleAccent, space, type as t } from '@/theme/tokens';
+import { type as t, moduleAccent, softShadow, space } from '@/theme/tokens';
 import { ThinkingIndicator } from '@/ui/glow-mark';
 
 const FORMAT_ICON: Partial<Record<NotebookFormat, IconName>> = {
@@ -311,7 +311,7 @@ export function TextReader({ text, header, footer, findable = true }: { text: st
   );
 }
 
-const useStyles = createStyles((c) => ({
+const useStyles = createStyles((c, scheme) => ({
   reader: { width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center', paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm },
   readerHead: { gap: Spacing.md, marginBottom: Spacing.md },
   block: { marginBottom: Spacing.sm },
@@ -327,7 +327,8 @@ const useStyles = createStyles((c) => ({
     borderRadius: Radius.lg,
     backgroundColor: c.surface,
     borderWidth: 1,
-    borderColor: c.border,
+    borderColor: 'transparent',
+    ...softShadow(scheme),
   },
   sourceTicked: { borderColor: c.accentFill, backgroundColor: c.accentSoft },
   tick: { paddingTop: space.md },
@@ -344,8 +345,7 @@ const useStyles = createStyles((c) => ({
     padding: Spacing.md,
     borderRadius: Radius.lg,
     backgroundColor: c.surface,
-    borderWidth: 1,
-    borderColor: c.border,
+    ...softShadow(scheme),
   },
   notebookIcon: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accentSoft },
   notebookPhotos: { flexDirection: 'row', gap: space.xs },
@@ -357,8 +357,7 @@ const useStyles = createStyles((c) => ({
     padding: Spacing.md,
     borderRadius: Radius.lg,
     backgroundColor: c.surface,
-    borderWidth: 1,
-    borderColor: c.border,
+    ...softShadow(scheme),
   },
   outputIcon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accentSoft },
 }));

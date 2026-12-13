@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from 'react';
-import { ScrollView, StyleSheet, View, type StyleProp, type TextInputInstance, type ViewStyle } from 'react-native';
+import { ScrollView, View, type StyleProp, type TextInputInstance, type ViewStyle } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
 import { AppText } from '@/components/text';
@@ -8,7 +8,7 @@ import type { CampusAiPick } from '@/services/campusAi';
 import type { CampusDataState } from '@/services/campusData';
 import type { CampusCategory } from '@/store/types';
 import { createStyles, useTokens } from '@/theme';
-import { alpha, moduleAccent, radius, space } from '@/theme/tokens';
+import { alpha, moduleAccent, radius, softShadow, space } from '@/theme/tokens';
 import { Chip } from '@/ui/chip';
 import { CornerTint } from '@/ui/corner-tint';
 import { ThinkingIndicator } from '@/ui/glow-mark';
@@ -456,18 +456,18 @@ export function OsmCredit() {
   );
 }
 
-const useStyles = createStyles((_c, _scheme, { color }) => ({
+const useStyles = createStyles((_c, scheme, { color }) => ({
   flex: { flex: 1 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm, paddingHorizontal: space.md, borderRadius: radius.input },
-  rowCard: { padding: space.md, backgroundColor: color.card, borderWidth: StyleSheet.hairlineWidth, borderColor: color.border },
+  // A place in the map's window: a soft fill on the white card, no outline.
+  rowCard: { padding: space.md, backgroundColor: color.fill },
   icon: { width: 36, height: 36, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
   results: {
     backgroundColor: color.card,
     borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: color.border,
     overflow: 'hidden',
+    ...softShadow(scheme),
   },
   resultsContent: { paddingVertical: space.sm, gap: space.xxs },
   hint: { paddingHorizontal: space.md, paddingVertical: space.xs },

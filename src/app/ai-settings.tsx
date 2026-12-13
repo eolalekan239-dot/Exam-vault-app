@@ -18,6 +18,7 @@ import { updateAiSettings, useAiConfig } from '@/services/ai/settings';
 import { createStyles, useColors } from '@/theme';
 import { haptic } from '@/utils/haptics';
 import { SkeletonList } from '@/ui/skeleton';
+import { softShadow } from '@/theme/tokens';
 
 /**
  * AI settings: which service SchoolVault AI answers with (Google Gemini's free tier or
@@ -160,7 +161,7 @@ export default function AiSettingsScreen() {
   );
 }
 
-const useStyles = createStyles((c) => ({
+const useStyles = createStyles((c, scheme) => ({
   flex: { flex: 1 },
   card: { gap: Spacing.md },
   providers: { flexDirection: 'row', gap: Spacing.md },
@@ -170,9 +171,10 @@ const useStyles = createStyles((c) => ({
     padding: Spacing.md,
     borderRadius: Radius.lg,
     borderWidth: 1,
-    borderColor: c.border,
+    borderColor: 'transparent',
     backgroundColor: c.surface,
     alignItems: 'flex-start',
+    ...softShadow(scheme),
   },
   providerOn: { borderColor: c.accentFill, backgroundColor: c.accentSoft },
   providerHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },

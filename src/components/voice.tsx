@@ -1,5 +1,5 @@
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { ProgressBar } from '@/components/motion';
@@ -9,7 +9,7 @@ import { IconButton } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { voiceClock } from '@/utils/time';
 import { createStyles, useColors } from '@/theme';
-import { space } from '@/theme/tokens';
+import { softShadow, space } from '@/theme/tokens';
 
 const BARS = 5;
 
@@ -104,7 +104,7 @@ export function VoicePlayer({ uri, seconds }: { uri: string; seconds: number }) 
   );
 }
 
-const useStyles = createStyles((c) => ({
+const useStyles = createStyles((c, scheme) => ({
   flex: { flex: 1 },
   bar: {
     flexDirection: 'row',
@@ -113,9 +113,8 @@ const useStyles = createStyles((c) => ({
     minHeight: 48,
     paddingHorizontal: space.xs,
     borderRadius: Radius.pill,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: c.borderStrong,
     backgroundColor: c.surface,
+    ...softShadow(scheme),
   },
   middle: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: c.danger },
@@ -129,8 +128,6 @@ const useStyles = createStyles((c) => ({
     gap: Spacing.md,
     padding: Spacing.md,
     borderRadius: Radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: c.borderStrong,
     backgroundColor: c.surfaceRaised,
   },
   play: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accent },

@@ -19,7 +19,7 @@ import { createStyles, useColors, useTokens } from '@/theme';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 import { PageSkeleton } from '@/ui/skeleton';
-import { moduleAccent, space } from '@/theme/tokens';
+import { moduleAccent, softShadow, space } from '@/theme/tokens';
 
 /** One post with its comments and replies: like, comment, reply, report, block, save and delete. */
 export default function PostScreen() {
@@ -341,7 +341,7 @@ function RefreshControlLink({ refreshing, onRefresh }: { refreshing: boolean; on
 const COMMENT_AVATAR = 36;
 const REPLY_AVATAR = 30;
 
-const useStyles = createStyles((c) => ({
+const useStyles = createStyles((c, scheme) => ({
   flex: { flex: 1 },
   composer: { gap: Spacing.sm },
   replying: {
@@ -365,8 +365,7 @@ const useStyles = createStyles((c) => ({
     paddingVertical: Spacing.sm,
     borderRadius: Radius.md,
     backgroundColor: c.surface,
-    borderWidth: 1,
-    borderColor: c.border,
+    ...softShadow(scheme),
   },
   commentActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.lg, paddingHorizontal: Spacing.sm, paddingTop: space.xs },
 }));

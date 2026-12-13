@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { Reveal } from '@/components/motion';
@@ -15,7 +15,7 @@ import { LINK_CATEGORIES, type DirectoryLink, type LinkCategory, type ReportTarg
 import { isVideoLink, linkHost } from '@/services/social/validate';
 import { useSocial } from '@/store/social-store';
 import { createStyles, useTokens } from '@/theme';
-import { alpha, moduleAccent, radius, space } from '@/theme/tokens';
+import { alpha, moduleAccent, radius, softShadow, space } from '@/theme/tokens';
 import { StatusPill, TrustBadge } from '@/ui/badges';
 import { IconButton } from '@/ui/button';
 import { Chip, ChipBar, type ChipBarItem } from '@/ui/chip';
@@ -278,7 +278,7 @@ function LinkEntry({ item, onMore, onCourse }: { item: DirectoryLink; onMore: ()
   );
 }
 
-const useStyles = createStyles((_c, _scheme, { color }) => ({
+const useStyles = createStyles((_c, scheme, { color }) => ({
   flex: { flex: 1 },
   controls: { gap: space.md },
   countRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
@@ -286,9 +286,8 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
   card: {
     borderRadius: radius.card,
     backgroundColor: color.card,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: color.border,
     overflow: 'hidden',
+    ...softShadow(scheme),
   },
   cardMain: { gap: space.sm, paddingHorizontal: space.lg, paddingTop: space.lg },
   cardHead: { flexDirection: 'row', gap: space.md },

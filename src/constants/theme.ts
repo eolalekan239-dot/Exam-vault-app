@@ -21,6 +21,7 @@ const paletteFor = (color: ColorTokens, scheme: Scheme) => ({
   surface: color.card,
   surfaceRaised: color.cardHigh,
   surfacePressed: color.cardHigher,
+  fill: color.fill,
   border: color.border,
   borderStrong: color.borderStrong,
   text: color.text,

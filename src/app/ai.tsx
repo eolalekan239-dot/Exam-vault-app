@@ -1,7 +1,7 @@
 import { File } from 'expo-file-system';
 import { router, useIsFocused } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Linking, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { KeyboardAvoidingView, Linking, ScrollView, View, type ScrollViewInstance } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -38,7 +38,7 @@ import { useStore } from '@/store/app-store';
 import type { AppData } from '@/store/types';
 import { createStyles, useColors, useMotion, useTokens } from '@/theme';
 import { enterAnimation } from '@/theme/motion';
-import { alpha, moduleAccent, size, space, tint, type as t } from '@/theme/tokens';
+import { alpha, type as t, moduleAccent, size, softShadow, space, tint } from '@/theme/tokens';
 import { Button } from '@/ui/button';
 import { GlowMark, ThinkingIndicator } from '@/ui/glow-mark';
 import { confirmAction } from '@/utils/confirm';
@@ -1221,7 +1221,7 @@ function ActionCard({ action, busy, onUndo, onOpen }: { action: AiAction; busy: 
   );
 }
 
-const useStyles = createStyles((c) => ({
+const useStyles = createStyles((c, scheme) => ({
   flex: { flex: 1 },
   dim: { opacity: 0.4 },
   content: {
@@ -1248,8 +1248,7 @@ const useStyles = createStyles((c) => ({
     padding: Spacing.md,
     borderRadius: Radius.lg,
     backgroundColor: c.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: c.border,
+    ...softShadow(scheme),
   },
   quickIcon: {
     width: 36,
@@ -1268,8 +1267,7 @@ const useStyles = createStyles((c) => ({
     padding: Spacing.md,
     borderRadius: Radius.lg,
     backgroundColor: c.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: c.border,
+    ...softShadow(scheme),
   },
   quick: { gap: Spacing.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
@@ -1288,10 +1286,9 @@ const useStyles = createStyles((c) => ({
     backgroundColor: c.surface,
     borderRadius: Radius.lg,
     borderBottomLeftRadius: Radius.sm,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: c.border,
     padding: Spacing.md,
     marginRight: Spacing.lg,
+    ...softShadow(scheme),
   },
   answerText: { gap: Spacing.xs },
   working: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingVertical: space.xs },
@@ -1304,21 +1301,17 @@ const useStyles = createStyles((c) => ({
     paddingLeft: Spacing.sm,
     paddingRight: Spacing.md,
     borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: c.accentFill,
     backgroundColor: c.accentSoft,
   },
-  chipRan: { backgroundColor: c.surfaceRaised, borderColor: c.border },
+  chipRan: { backgroundColor: c.surfaceRaised },
   chipIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accent },
   action: {
     gap: Spacing.sm,
     padding: Spacing.sm,
     borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: c.accentFill,
-    backgroundColor: c.surfaceRaised,
+    backgroundColor: c.fill,
   },
-  actionUndone: { borderColor: c.border, opacity: 0.75 },
+  actionUndone: { opacity: 0.75 },
   struck: { textDecorationLine: 'line-through' },
   actionTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   actionButtons: { flexDirection: 'row', justifyContent: 'flex-end', gap: Spacing.xs },
@@ -1326,9 +1319,7 @@ const useStyles = createStyles((c) => ({
     paddingHorizontal: Spacing.md,
     paddingVertical: space.sm,
     borderRadius: Radius.pill,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: c.borderStrong,
-    backgroundColor: c.surfaceRaised,
+    backgroundColor: c.fill,
   },
   notice: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.sm, paddingHorizontal: Spacing.xs },
   noticeWrap: { gap: Spacing.sm, alignItems: 'flex-start' },
@@ -1372,9 +1363,8 @@ const useStyles = createStyles((c) => ({
     paddingLeft: Spacing.md,
     paddingRight: space.xs,
     borderRadius: Radius.pill,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: c.borderStrong,
     backgroundColor: c.surface,
+    ...softShadow(scheme),
   },
   // The message box floats as one rounded card: attach, the text, then send or the microphone.
   inputRow: {
@@ -1384,8 +1374,7 @@ const useStyles = createStyles((c) => ({
     padding: space.xs,
     borderRadius: 26,
     backgroundColor: c.surface,
-    borderWidth: 1,
-    borderColor: c.borderStrong,
+    ...softShadow(scheme),
   },
   bareField: { flex: 1, borderWidth: 0, backgroundColor: 'transparent', minHeight: 44, paddingHorizontal: space.xs },
   input: { maxHeight: 120, paddingVertical: (size.touch - t.body.lineHeight) / 2 },
@@ -1393,8 +1382,6 @@ const useStyles = createStyles((c) => ({
     gap: Spacing.sm,
     padding: Spacing.sm,
     borderRadius: Radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: c.borderStrong,
     backgroundColor: c.surfaceRaised,
   },
   trayHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
@@ -1409,8 +1396,6 @@ const useStyles = createStyles((c) => ({
     paddingLeft: space.sm,
     paddingRight: Spacing.sm,
     borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: c.accentFill,
     backgroundColor: c.accentSoft,
   },
   attachChipWarn: { borderColor: c.border, backgroundColor: c.surfaceRaised },

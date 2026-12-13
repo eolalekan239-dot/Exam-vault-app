@@ -464,9 +464,7 @@ const useStyles = createStyles((c) => ({
     paddingHorizontal: Spacing.md,
     paddingVertical: space.sm,
     borderRadius: Radius.pill,
-    borderWidth: 1,
-    borderColor: c.borderStrong,
-    backgroundColor: c.surface,
+    backgroundColor: c.fill,
   },
   body: { flex: 1, ...type.reading, color: c.text, paddingTop: Spacing.sm, paddingBottom: Spacing.lg },
   toolbar: {

@@ -20,6 +20,7 @@ import { createStyles, useMotion } from '@/theme';
 import { springs, timing } from '@/theme/motion';
 import { alpha, radius, size, space } from '@/theme/tokens';
 import { IconButton } from '@/ui/button';
+import { OnCard } from '@/ui/on-card';
 
 /*
  * iOS presents each sheet (a Modal) from the screen, and won't present one while another is still
@@ -269,8 +270,10 @@ function SheetBody({
             ) : null}
           </View>
         </GestureDetector>
-        <View style={styles.body}>{children}</View>
-        {footer}
+        <OnCard>
+          <View style={styles.body}>{children}</View>
+          {footer}
+        </OnCard>
         <View style={styles.skirt} pointerEvents="none" />
       </Animated.View>
     </KeyboardAvoidingView>
@@ -326,7 +329,7 @@ export function DockedSheet({
           <View style={styles.handle} />
         </View>
       </GestureDetector>
-      {children}
+      <OnCard>{children}</OnCard>
     </Animated.View>
   );
 }
@@ -344,9 +347,7 @@ const useStyles = createStyles((_c, scheme, { color }) => ({
     borderTopLeftRadius: radius.sheet,
     borderTopRightRadius: radius.sheet,
     backgroundColor: color.surface,
-    borderWidth: StyleSheet.hairlineWidth,
     borderBottomWidth: 0,
-    borderColor: color.borderStrong,
   },
   // Covers the strip below the sheet while it overshoots or is pulled up (at most 40 pt).
   skirt: { position: 'absolute', left: 0, right: 0, top: '100%', height: 48, backgroundColor: color.surface },
@@ -362,8 +363,6 @@ const useStyles = createStyles((_c, scheme, { color }) => ({
     borderTopLeftRadius: radius.sheet,
     borderTopRightRadius: radius.sheet,
     backgroundColor: color.surface,
-    borderWidth: StyleSheet.hairlineWidth,
     borderBottomWidth: 0,
-    borderColor: color.borderStrong,
   },
 }));

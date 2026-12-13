@@ -18,7 +18,7 @@ import { useSocial } from '@/store/social-store';
 import { createStyles, useColors } from '@/theme';
 import { confirmAction } from '@/utils/confirm';
 import { PageSkeleton } from '@/ui/skeleton';
-import { moduleAccent, space } from '@/theme/tokens';
+import { moduleAccent, softShadow, space } from '@/theme/tokens';
 
 /** The small icon on each alert's avatar, and its colour. */
 const KIND_ICON: Record<NotificationKind, { icon: IconName; tint: 'notification' | 'electric' | 'accent' }> = {
@@ -167,7 +167,7 @@ function NotificationList() {
   );
 }
 
-const useStyles = createStyles((c) => ({
+const useStyles = createStyles((c, scheme) => ({
   flex: { flex: 1, gap: space.xxs },
   row: {
     flexDirection: 'row',
@@ -176,10 +176,9 @@ const useStyles = createStyles((c) => ({
     padding: Spacing.md,
     borderRadius: Radius.lg,
     backgroundColor: c.surface,
-    borderWidth: 1,
-    borderColor: c.border,
+    ...softShadow(scheme),
   },
-  rowUnread: { borderColor: c.electric, backgroundColor: c.surfaceRaised },
+  rowUnread: { backgroundColor: c.surfaceRaised },
   kind: {
     position: 'absolute',
     right: -2,
@@ -190,8 +189,8 @@ const useStyles = createStyles((c) => ({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: c.surface,
-    borderWidth: 1,
-    borderColor: c.border,
+    borderWidth: 2,
+    borderColor: c.surface,
   },
   dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: c.notification },
 }));

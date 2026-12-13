@@ -34,6 +34,7 @@ import { SegmentedPills } from '@/ui/segmented-pills';
 import { AUTOFILL_NEW_USERNAME, AUTOFILL_PASSWORD, AUTOFILL_USERNAME, newPasswordAutofill } from '@/utils/autofill';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
+import { softShadow } from '@/theme/tokens';
 
 type Mode = 'signin' | 'signup';
 /**
@@ -611,7 +612,7 @@ function leave() {
   else router.replace('/feed');
 }
 
-const useStyles = createStyles((c) => ({
+const useStyles = createStyles((c, scheme) => ({
   flex: { flex: 1 },
   hero: { alignItems: 'center', gap: Spacing.sm, marginTop: Spacing.md, paddingHorizontal: Spacing.sm },
   center: { textAlign: 'center' },
@@ -630,7 +631,6 @@ const useStyles = createStyles((c) => ({
     padding: Spacing.md,
     borderRadius: Radius.lg,
     backgroundColor: c.surface,
-    borderWidth: 1,
-    borderColor: c.border,
+    ...softShadow(scheme),
   },
 }));

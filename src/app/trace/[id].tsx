@@ -8,7 +8,7 @@
  */
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { Linking, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CampusMap } from '@/components/campus/campus-map';
@@ -26,7 +26,7 @@ import { ago, clock, mapsUrl, useLivePoint, type LivePointState } from '@/servic
 import { isShareId, type Share } from '@/services/share/model';
 import { useSocial } from '@/store/social-store';
 import { createStyles, useTokens } from '@/theme';
-import { alpha, radius, space, tint } from '@/theme/tokens';
+import { alpha, radius, softShadow, space, tint } from '@/theme/tokens';
 import { Button, IconButton } from '@/ui/button';
 import { IconTile } from '@/ui/icon-tile';
 import { SkeletonCard } from '@/ui/skeleton';
@@ -338,7 +338,7 @@ function Stat({ icon, value, label }: { icon: IconName; value: string; label: st
   const GREEN = accents.green;
   const styles = useStyles();
   return (
-    <View style={[styles.stat, { backgroundColor: tint('green', 0.1), borderColor: alpha(GREEN.fg, 0.22) }]} accessible accessibilityLabel={`${value}, ${label}`}>
+    <View style={[styles.stat, { backgroundColor: tint('green', 0.12) }]} accessible accessibilityLabel={`${value}, ${label}`}>
       <Icon name={icon} size={16} color={GREEN.fg} />
       <View>
         <AppText variant="headline" tabular>
@@ -369,8 +369,7 @@ function Note({ icon, title, text, action }: { icon: IconName; title: string; te
   );
 }
 
-const useStyles = createStyles((_c, _scheme, { accents, color, mapColor }) => {
-  const GREEN = accents.green;
+const useStyles = createStyles((_c, scheme, { color, mapColor }) => {
   return {
     flex: { flex: 1, minWidth: 0 },
     map: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: mapColor.ground },
@@ -379,10 +378,10 @@ const useStyles = createStyles((_c, _scheme, { accents, color, mapColor }) => {
     panel: { paddingHorizontal: space.gutter, paddingTop: space.md, zIndex: 3 },
     floating: { position: 'absolute', left: 0, right: 0, bottom: 0 },
     centred: { flex: 1, justifyContent: 'center' },
-    card: { gap: space.md, padding: space.lg, borderRadius: radius.sheet, backgroundColor: color.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: alpha(GREEN.fg, 0.25) },
+    card: { gap: space.md, padding: space.lg, borderRadius: radius.sheet, backgroundColor: color.card, ...softShadow(scheme) },
     head: { flexDirection: 'row', alignItems: 'center', gap: space.md },
     stats: { flexDirection: 'row', gap: space.sm },
-    stat: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth },
+    stat: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.card },
     allow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
     note: { alignItems: 'center', gap: space.sm, padding: space.lg, borderRadius: radius.sheet, backgroundColor: color.surface },
     center: { textAlign: 'center' },

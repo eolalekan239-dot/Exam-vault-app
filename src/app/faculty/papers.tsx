@@ -12,7 +12,7 @@ import { SocialError } from '@/services/social/client';
 import { useSaved } from '@/services/workspaceStore';
 import { useSocial } from '@/store/social-store';
 import { createStyles, useTokens } from '@/theme';
-import { moduleAccent, radius, space, tint } from '@/theme/tokens';
+import { moduleAccent, radius, softShadow, space, tint } from '@/theme/tokens';
 import { StatusPill } from '@/ui/badges';
 import { Button } from '@/ui/button';
 import { Card } from '@/ui/card';
@@ -150,7 +150,7 @@ export default function PapersScreen() {
   );
 }
 
-const useStyles = createStyles((_c, _scheme, { color }) => ({
+const useStyles = createStyles((_c, scheme, { color }) => ({
   flex: { flex: 1 },
   card: { gap: space.md },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
@@ -161,9 +161,8 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
     gap: space.md,
     padding: space.md,
     borderRadius: radius.button,
-    backgroundColor: color.surface,
-    borderWidth: 1,
-    borderColor: color.border,
+    backgroundColor: color.card,
+    ...softShadow(scheme),
   },
   mark: { width: 40, height: 40, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
 }));

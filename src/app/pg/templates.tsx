@@ -24,7 +24,7 @@ import {
   type TemplateSection,
 } from '@/data/thesis';
 import { createStyles, useColors, useMotion } from '@/theme';
-import { moduleAccent, space, tint } from '@/theme/tokens';
+import { moduleAccent, softShadow, space, tint } from '@/theme/tokens';
 
 type Kind = 'thesis' | 'proposal';
 
@@ -161,11 +161,11 @@ function SectionBlock({
   );
 }
 
-const useStyles = createStyles((c) => ({
+const useStyles = createStyles((c, scheme) => ({
   flex: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   card: { gap: Spacing.md },
-  block: { borderRadius: Radius.lg, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, overflow: 'hidden' },
+  block: { borderRadius: Radius.lg, backgroundColor: c.surface, overflow: 'hidden', ...softShadow(scheme) },
   blockHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, padding: Spacing.lg },
   sections: { gap: Spacing.md, paddingHorizontal: Spacing.lg, paddingBottom: Spacing.lg },
   section: { gap: space.xxs, paddingLeft: Spacing.sm, borderLeftWidth: 2, borderLeftColor: tint(moduleAccent.directory, 0.5) },

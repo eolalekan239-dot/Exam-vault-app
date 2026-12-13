@@ -75,7 +75,7 @@ export function StatusBanner({
           onPress={onPress}
           accessibilityRole="button"
           accessibilityLabel={detail ? `${label}. ${detail}` : label}
-          style={[styles.banner, { backgroundColor: c.bg, borderColor: c.border }]}>
+          style={[styles.banner, { backgroundColor: c.bg }]}>
           {body}
         </PressableScale>
       ) : (
@@ -83,7 +83,7 @@ export function StatusBanner({
           accessible
           accessibilityRole="text"
           accessibilityLabel={detail ? `${label}. ${detail}` : label}
-          style={[styles.banner, { backgroundColor: c.bg, borderColor: c.border }]}>
+          style={[styles.banner, { backgroundColor: c.bg }]}>
           {body}
         </View>
       )}
@@ -101,7 +101,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     paddingVertical: space.sm + space.xxs,
     borderRadius: radius.button,
-    borderWidth: 1,
   },
   text: { flexShrink: 1, alignItems: 'center' },
   center: { textAlign: 'center' },

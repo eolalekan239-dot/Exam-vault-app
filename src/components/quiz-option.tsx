@@ -7,7 +7,7 @@ import { AppText } from '@/components/text';
 import { Motion, Radius, Spacing } from '@/constants/theme';
 import { haptic } from '@/utils/haptics';
 import { createStyles, useColors, useTokens } from '@/theme';
-import { space } from '@/theme/tokens';
+import { softShadow, space } from '@/theme/tokens';
 
 export type OptionState = 'idle' | 'selected' | 'correct' | 'wrong' | 'dim';
 
@@ -33,7 +33,8 @@ export function QuizOption({
   const tone =
     state === 'correct' ? colors.success : state === 'wrong' ? colors.danger : state === 'selected' ? colors.accent : null;
   const frame = useAnimatedStyle(() => ({
-    borderColor: withTiming(tone ?? colors.border, { duration: Motion.base }),
+    // No outline until the option is picked or marked: idle, the border is the card colour.
+    borderColor: withTiming(tone ?? colors.surface, { duration: Motion.base }),
     backgroundColor: withTiming(
       state === 'correct'
         ? colors.successSoft
@@ -58,7 +59,7 @@ export function QuizOption({
       accessibilityState={{ selected: state === 'selected', disabled }}
       accessibilityLabel={`Option ${LETTERS[index]}: ${text}`}>
       <Animated.View style={[styles.option, frame]}>
-        <View style={[styles.letter, tone ? { borderColor: tone } : null]}>
+        <View style={[styles.letter, tone ? { borderColor: tone, backgroundColor: 'transparent' } : null]}>
           <AppText variant="smallStrong" color={tone ?? colors.textSecondary}>
             {LETTERS[index]}
           </AppText>
@@ -84,7 +85,7 @@ export function QuizOption({
   );
 }
 
-const useStyles = createStyles((c) => ({
+const useStyles = createStyles((c, scheme) => ({
   option: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -93,13 +94,15 @@ const useStyles = createStyles((c) => ({
     paddingHorizontal: Spacing.md,
     borderRadius: Radius.md,
     borderWidth: 1,
+    ...softShadow(scheme),
   },
   letter: {
     width: 28,
     height: 28,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: c.borderStrong,
+    borderColor: 'transparent',
+    backgroundColor: c.fill,
     alignItems: 'center',
     justifyContent: 'center',
   },

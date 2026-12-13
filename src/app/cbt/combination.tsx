@@ -13,7 +13,7 @@ import { SUBJECTS } from '@/services/questionBank';
 import { createStyles, useColors, useTokens } from '@/theme';
 import { haptic } from '@/utils/haptics';
 import { checkCombination, COURSES, coursesFor, describeRule, UTME_SUBJECTS } from '@/utils/utme';
-import { moduleAccent, space } from '@/theme/tokens';
+import { moduleAccent, softShadow, space } from '@/theme/tokens';
 
 /** Whether three UTME subjects fit a course, and which courses they fit. */
 export default function CombinationScreen() {
@@ -160,7 +160,7 @@ export default function CombinationScreen() {
   );
 }
 
-const useStyles = createStyles((c) => ({
+const useStyles = createStyles((c, scheme) => ({
   flex: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   card: { gap: Spacing.md },
@@ -171,7 +171,8 @@ const useStyles = createStyles((c) => ({
     borderRadius: Radius.lg,
     backgroundColor: c.surface,
     borderWidth: 1,
-    borderColor: c.border,
+    borderColor: 'transparent',
+    ...softShadow(scheme),
   },
   courseSelected: { borderColor: c.accentFill },
   note: { flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' },

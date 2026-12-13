@@ -5,29 +5,31 @@ import { createStyles } from '@/theme';
 import { type as t } from '@/theme/tokens';
 
 /**
- * The type scale from the design tokens: display 32, title 24, headline 18, body 15, label 13,
- * caption 12. `heading` is the headline style under its older name; `small` is label-size
- * secondary text; `eyebrow` is a caption-size kicker above a section.
+ * The type scale from the design tokens, in DM Sans: display 22 (screen titles), title 20,
+ * section 18 ("For you"), headline 16 (card titles), body 14, label 13 (buttons, chips),
+ * caption 12 (meta). `heading` is the headline style under its older name; `small` is meta-size
+ * secondary text; `eyebrow` is the small capital label above a section ("READING").
  */
 const useVariants = createStyles((c) => ({
   display: { ...t.display, color: c.text },
   title: { ...t.title, color: c.text },
+  section: { ...t.section, color: c.text },
   headline: { ...t.headline, color: c.text },
   heading: { ...t.headline, color: c.text },
   body: { ...t.body, color: c.text },
   bodyStrong: { ...t.body, fontWeight: '600', color: c.text },
   label: { ...t.label, color: c.text },
-  small: { ...t.label, fontWeight: '400', color: c.textSecondary },
-  smallStrong: { ...t.label, color: c.text },
+  small: { ...t.caption, color: c.textSecondary },
+  smallStrong: { ...t.caption, fontWeight: '600', color: c.text },
   caption: { ...t.caption, color: c.textSecondary },
-  eyebrow: { ...t.caption, fontWeight: '600', color: c.accent, letterSpacing: 0.8, textTransform: 'uppercase' },
+  eyebrow: { ...t.eyebrow, color: c.accent, textTransform: 'uppercase' },
   mono: { ...t.code, fontFamily: Fonts.mono, color: c.formula },
 }));
 
 export type TextVariant = keyof ReturnType<typeof useVariants>;
 
 /** Large text grows less with the phone's font size so headings still fit on small screens. */
-const MAX_SCALE: Partial<Record<TextVariant, number>> = { display: 1.2, title: 1.3, headline: 1.4, heading: 1.4, eyebrow: 1.3 };
+const MAX_SCALE: Partial<Record<TextVariant, number>> = { display: 1.3, title: 1.3, section: 1.4, headline: 1.4, heading: 1.4, eyebrow: 1.3 };
 
 /** Text in the current theme. Follows the phone's font size setting, within limits that keep layouts intact. */
 export function AppText({

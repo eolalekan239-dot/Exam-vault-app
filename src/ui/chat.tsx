@@ -1,11 +1,11 @@
 import { Image } from 'expo-image';
 import { useMemo, useState, type ReactNode } from 'react';
-import { StyleSheet, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
+import { TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { AppText } from '@/components/text';
 import { createStyles, useScheme, useTokens } from '@/theme';
-import { alpha, noFocusRing, radius, size, space, type as t } from '@/theme/tokens';
+import { alpha, type as t, noFocusRing, radius, size, softShadow, space } from '@/theme/tokens';
 import { PressableScale } from '@/ui/pressable-scale';
 import { haptic } from '@/utils/haptics';
 
@@ -300,7 +300,7 @@ export function Composer({
 /** One line of text, centred in a touch-sized composer. */
 const INPUT_PAD = (size.touch - t.body.lineHeight) / 2;
 
-const useStyles = createStyles((_c, _scheme, { color }) => ({
+const useStyles = createStyles((_c, scheme, { color }) => ({
   stamp: { textAlign: 'center', marginVertical: space.sm },
   line: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm, marginVertical: space.xxs },
   lineMine: { justifyContent: 'flex-end' },
@@ -308,7 +308,7 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
   stack: { maxWidth: '78%', gap: space.xs, alignItems: 'flex-start' },
   stackMine: { alignItems: 'flex-end' },
   bubble: { paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: radius.card, gap: space.sm },
-  theirs: { backgroundColor: color.card, borderBottomLeftRadius: 6, borderWidth: StyleSheet.hairlineWidth, borderColor: color.border },
+  theirs: { backgroundColor: color.card, borderBottomLeftRadius: 6, ...softShadow(scheme) },
   mine: { backgroundColor: color.primary, borderBottomRightRadius: 6 },
   pending: { opacity: 0.7 },
   meta: { marginLeft: space.sm },
@@ -328,7 +328,7 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
     justifyContent: 'center',
     backgroundColor: color.primary,
   },
-  attach: { backgroundColor: color.card, borderWidth: 1, borderColor: color.border },
+  attach: { backgroundColor: color.fill},
   field: {
     flex: 1,
     minHeight: size.touch,
@@ -339,8 +339,7 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
     paddingRight: space.sm,
     borderRadius: 22,
     backgroundColor: color.card,
-    borderWidth: 1,
-    borderColor: color.border,
+    ...softShadow(scheme),
   },
   fieldFocused: { borderColor: color.accent },
   input: { flex: 1, ...t.body, color: color.text, paddingTop: INPUT_PAD, paddingBottom: INPUT_PAD, maxHeight: 120, ...noFocusRing },

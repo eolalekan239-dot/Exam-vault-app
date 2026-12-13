@@ -33,7 +33,7 @@ import {
 } from '@/utils/portalResolver';
 import { isWebsiteUrl, SITE_URL, WEBSITE_SECTIONS, websiteSectionOf } from '@/utils/website';
 import { createStyles, useColors, useMotion } from '@/theme';
-import { space, type as t } from '@/theme/tokens';
+import { type as t, softShadow, space } from '@/theme/tokens';
 import { PageSkeleton } from '@/ui/skeleton';
 
 /** How long the opening screen waits before saying the site is slow and offering a way out. */
@@ -582,7 +582,7 @@ export default function PortalScreen() {
   );
 }
 
-const useStyles = createStyles((c) => ({
+const useStyles = createStyles((c, scheme) => ({
   flex: { flex: 1, backgroundColor: c.background },
   flexText: { flex: 1 },
   top: {
@@ -642,8 +642,7 @@ const useStyles = createStyles((c) => ({
     padding: Spacing.md,
     borderRadius: Radius.md,
     backgroundColor: c.surfaceRaised,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: c.borderStrong,
+    ...softShadow(scheme),
   },
   hintAction: { paddingHorizontal: space.md, height: 30, justifyContent: 'center', borderRadius: Radius.pill, backgroundColor: c.accentFill },
   toast: {
@@ -655,8 +654,7 @@ const useStyles = createStyles((c) => ({
     paddingVertical: Spacing.sm,
     borderRadius: Radius.pill,
     backgroundColor: c.surfaceRaised,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: c.borderStrong,
+    ...softShadow(scheme),
   },
   fillPill: { position: 'absolute', right: Spacing.md, bottom: Spacing.md },
   fillPillRaised: { bottom: Spacing.md + 76 },
@@ -680,8 +678,7 @@ const useStyles = createStyles((c) => ({
     padding: Spacing.md,
     borderRadius: Radius.md,
     backgroundColor: c.surfaceRaised,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: c.borderStrong,
+    ...softShadow(scheme),
   },
   toolbar: {
     flexDirection: 'row',

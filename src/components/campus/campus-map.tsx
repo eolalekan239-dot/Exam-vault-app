@@ -90,6 +90,8 @@ function NativeMap({
       style={StyleSheet.absoluteFill}
       initialRegion={initialRegion}
       mapType={satellite ? 'hybrid' : 'standard'}
+      // A bright map in dark mode too, under the floating window (Google's tiles already stay light).
+      userInterfaceStyle="light"
       showsUserLocation={showsUser}
       showsMyLocationButton={false}
       showsCompass

@@ -29,7 +29,7 @@ import { Fab } from '@/ui/button';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 import { PAGE_KIND_LABEL } from '@/utils/pages';
-import { moduleAccent, space } from '@/theme/tokens';
+import { moduleAccent, softShadow, space } from '@/theme/tokens';
 
 type Segment = 'campus' | 'feed' | 'news' | 'pages';
 
@@ -314,7 +314,7 @@ function FloatingButton({ icon, label, onPress }: { icon: 'edit' | 'plus'; label
   );
 }
 
-const useStyles = createStyles((c) => ({
+const useStyles = createStyles((c, scheme) => ({
   flex: { flex: 1 },
   title: { gap: space.xs, marginTop: Spacing.sm },
   section: { gap: Spacing.lg },
@@ -327,8 +327,7 @@ const useStyles = createStyles((c) => ({
     padding: Spacing.md,
     borderRadius: Radius.lg,
     backgroundColor: c.surface,
-    borderWidth: 1,
-    borderColor: c.border,
+    ...softShadow(scheme),
   },
   note: {
     flexDirection: 'row',

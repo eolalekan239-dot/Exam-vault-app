@@ -119,12 +119,14 @@ export default function UiGallery() {
   return (
     <Screen header={<StackHeader title="UI gallery" subtitle="Every shared component" ai={false} />}>
       <Section title="Type">
-        <AppText variant="display">Display 32</AppText>
-        <AppText variant="title">Title 24</AppText>
-        <AppText variant="headline">Headline 18</AppText>
-        <AppText variant="body">Body 15: the quick brown fox jumps over the lazy dog.</AppText>
+        <AppText variant="display">Screen title 22</AppText>
+        <AppText variant="title">Title 20</AppText>
+        <AppText variant="section">Section title 18</AppText>
+        <AppText variant="headline">Card title 16</AppText>
+        <AppText variant="body">Body 14: the quick brown fox jumps over the lazy dog.</AppText>
         <AppText variant="label">Label 13</AppText>
-        <AppText variant="caption">Caption 12</AppText>
+        <AppText variant="caption">Meta 12</AppText>
+        <AppText variant="eyebrow">Small label 11</AppText>
         <AppText variant="title" tabular>
           01:23:45 · 98.6%
         </AppText>

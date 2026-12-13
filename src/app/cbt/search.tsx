@@ -16,7 +16,7 @@ import { useStore } from '@/store/app-store';
 import { createStyles, useColors, useTokens } from '@/theme';
 import type { BankItem } from '@/utils/cbtSession';
 import { PageSkeleton } from '@/ui/skeleton';
-import { moduleAccent, space } from '@/theme/tokens';
+import { moduleAccent, softShadow, space } from '@/theme/tokens';
 
 const PAGE = 25;
 /** How many search results "Practise these" takes along. */
@@ -193,7 +193,7 @@ function Result({
   );
 }
 
-const useStyles = createStyles((c) => ({
+const useStyles = createStyles((c, scheme) => ({
   flex: { flex: 1 },
   chips: { gap: Spacing.sm },
   head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
@@ -203,8 +203,7 @@ const useStyles = createStyles((c) => ({
     padding: Spacing.md,
     borderRadius: Radius.lg,
     backgroundColor: c.surface,
-    borderWidth: 1,
-    borderColor: c.border,
+    ...softShadow(scheme),
   },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: space.sm, alignSelf: 'flex-start' },
   note: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },

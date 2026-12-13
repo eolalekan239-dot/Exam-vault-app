@@ -17,7 +17,7 @@ import type { AiFocus } from '@/services/ai/types';
 import { loadAllQuestions, subjectName } from '@/services/questionBank';
 import { useStore } from '@/store/app-store';
 import { createStyles, useColors, useMotion, useTokens } from '@/theme';
-import { moduleAccent, radius, size, space } from '@/theme/tokens';
+import { moduleAccent, radius, size, softShadow, space } from '@/theme/tokens';
 import { Button, IconButton as RoundButton } from '@/ui/button';
 import { Card as KitCard } from '@/ui/card';
 import { MetricGrid, Sparkline, type Metric } from '@/ui/metrics';
@@ -682,7 +682,7 @@ function ReviewCard({
   );
 }
 
-const useStyles = createStyles((c, _scheme, { color }) => ({
+const useStyles = createStyles((c, scheme, { color }) => ({
   flex: { flex: 1 },
   center: { textAlign: 'center' },
   loader: { gap: Spacing.md, paddingVertical: Spacing.sm },
@@ -700,8 +700,7 @@ const useStyles = createStyles((c, _scheme, { color }) => ({
     padding: Spacing.md,
     borderRadius: Radius.lg,
     backgroundColor: c.surface,
-    borderWidth: 1,
-    borderColor: c.border,
+    ...softShadow(scheme),
   },
   // The controls float as one rounded dock over the bottom of the question.
   footer: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: space.md },
@@ -716,8 +715,7 @@ const useStyles = createStyles((c, _scheme, { color }) => ({
     alignSelf: 'center',
     borderRadius: radius.sheet,
     backgroundColor: color.card,
-    borderWidth: 1,
-    borderColor: color.borderStrong,
+    ...softShadow(scheme),
   },
   tool: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: space.xxs, minHeight: size.touch },
   sheetMetrics: { marginBottom: space.sm },
