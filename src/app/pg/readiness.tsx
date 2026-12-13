@@ -14,8 +14,8 @@ import { useAiWriter } from '@/hooks/use-ai-writer';
 import { useQuestionBank } from '@/hooks/use-question-bank';
 import { savedStore, useSaved } from '@/services/workspaceStore';
 import { useStore } from '@/store/app-store';
-import { createStyles } from '@/theme';
-import { accents, alpha, color, moduleAccent, radius, space } from '@/theme/tokens';
+import { createStyles, useTokens } from '@/theme';
+import { alpha, moduleAccent, radius, space } from '@/theme/tokens';
 import { Button } from '@/ui/button';
 import { Card } from '@/ui/card';
 import { Checklist } from '@/ui/checklist';
@@ -42,6 +42,7 @@ const LETTER_SYSTEM = [
  * written with AI; entrance test practice; and the school's PG portal.
  */
 export default function ReadinessScreen() {
+  const { accents, color } = useTokens();
   const styles = useStyles();
   const { data } = useStore();
   const active = useActiveSchool();
@@ -167,9 +168,9 @@ export default function ReadinessScreen() {
   );
 }
 
-const useStyles = createStyles(() => ({
+const useStyles = createStyles((_c, _scheme, { color }) => ({
   card: { gap: space.md },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  track: { height: 6, borderRadius: radius.pill, backgroundColor: alpha(color.white, 0.08), overflow: 'hidden' },
+  track: { height: 6, borderRadius: radius.pill, backgroundColor: alpha(color.text, 0.08), overflow: 'hidden' },
   fill: { height: 6, borderRadius: radius.pill },
 }));

@@ -4,7 +4,8 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { AppText } from '@/components/text';
-import { accents, alpha, color, radius, space, tint, type AccentName } from '@/theme/tokens';
+import { createStyles, useTokens } from '@/theme';
+import { alpha, radius, space, tint, type AccentName } from '@/theme/tokens';
 import { Emblem, type EmblemName } from '@/ui/emblems';
 import { PressableScale } from '@/ui/pressable-scale';
 import { haptic } from '@/utils/haptics';
@@ -52,6 +53,8 @@ export function MediaCard({
   minHeight?: number;
   style?: StyleProp<ViewStyle>;
 }) {
+  const { accents, color } = useTokens();
+  const styles = useStyles();
   const hue = accents[accent];
   const source = typeof image === 'string' ? { uri: image } : image;
   const body = (
@@ -120,7 +123,7 @@ export function MediaCard({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((_c, _scheme, { color }) => ({
   card: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -132,4 +135,4 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   text: { flex: 1, gap: space.xs },
-});
+}));

@@ -1,8 +1,9 @@
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { AppText } from '@/components/text';
-import { alpha, color, radius, space } from '@/theme/tokens';
+import { createStyles, useTokens } from '@/theme';
+import { alpha, radius, space } from '@/theme/tokens';
 import { PressableScale } from '@/ui/pressable-scale';
 import { haptic } from '@/utils/haptics';
 
@@ -21,6 +22,8 @@ export function Checklist({
   onToggle?: (id: string, done: boolean) => void;
   style?: StyleProp<ViewStyle>;
 }) {
+  const { color } = useTokens();
+  const styles = useStyles();
   return (
     <View style={[styles.list, style]}>
       {items.map((item) => {
@@ -65,7 +68,7 @@ export function Checklist({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((_c, _scheme, { color }) => ({
   list: { gap: space.xxs },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, minHeight: 44, paddingVertical: space.sm },
   box: {
@@ -82,4 +85,4 @@ const styles = StyleSheet.create({
   tick: { borderWidth: 0, backgroundColor: alpha(color.success, 0.14), borderRadius: radius.pill },
   text: { flex: 1, gap: space.xxs },
   struck: { textDecorationLine: 'line-through' },
-});
+}));

@@ -16,8 +16,8 @@ import { Radius, Spacing } from '@/constants/theme';
 import type { AiFocus } from '@/services/ai/types';
 import { loadAllQuestions, subjectName } from '@/services/questionBank';
 import { useStore } from '@/store/app-store';
-import { createStyles, useColors, useMotion } from '@/theme';
-import { accents, color, moduleAccent, radius, size, space } from '@/theme/tokens';
+import { createStyles, useColors, useMotion, useTokens } from '@/theme';
+import { moduleAccent, radius, size, space } from '@/theme/tokens';
 import { Button, IconButton as RoundButton } from '@/ui/button';
 import { Card as KitCard } from '@/ui/card';
 import { MetricGrid, Sparkline, type Metric } from '@/ui/metrics';
@@ -36,9 +36,6 @@ import {
 } from '@/utils/cbtSession';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
-
-/** CBT practice and exams are amber. */
-const CBT = accents[moduleAccent.cbt];
 
 type Params = {
   mode?: string;
@@ -78,6 +75,8 @@ const REVIEW_PAGE = 15;
  * checked straight away, with the worked solution.
  */
 export default function CbtSessionScreen() {
+  const { accents, color } = useTokens();
+  const CBT = accents[moduleAccent.cbt];
   const styles = useStyles();
   const colors = useColors();
   const level = useMotion();
@@ -584,13 +583,13 @@ export default function CbtSessionScreen() {
 }
 
 /** A line of the results card: a green check (or another icon) and what it says. */
-const CHECK_TONE = { success: color.success, danger: color.danger, muted: color.textMuted } as const;
-
-function CheckItem({ text, icon = 'checkCircle', tone = 'success' }: { text: string; icon?: IconName; tone?: keyof typeof CHECK_TONE }) {
+function CheckItem({ text, icon = 'checkCircle', tone = 'success' }: { text: string; icon?: IconName; tone?: 'success' | 'danger' | 'muted' }) {
+  const { color } = useTokens();
   const styles = useStyles();
+  const hue = tone === 'muted' ? color.textMuted : color[tone];
   return (
     <View style={styles.checkItem}>
-      <Icon name={icon} size={18} color={CHECK_TONE[tone]} />
+      <Icon name={icon} size={18} color={hue} />
       <AppText variant="body" color={tone === 'muted' ? color.textMuted : color.text} style={styles.flex}>
         {text}
       </AppText>
@@ -599,6 +598,8 @@ function CheckItem({ text, icon = 'checkCircle', tone = 'success' }: { text: str
 }
 
 function Rule({ icon, text }: { icon: IconName; text: string }) {
+  const { accents } = useTokens();
+  const CBT = accents[moduleAccent.cbt];
   const styles = useStyles();
   return (
     <View style={styles.rule}>
@@ -650,6 +651,8 @@ function ReviewCard({
   onBookmark: () => void;
   dataSaver: boolean;
 }) {
+  const { accents } = useTokens();
+  const CBT = accents[moduleAccent.cbt];
   const styles = useStyles();
   const colors = useColors();
   const right = picked === item.question.k;
@@ -679,7 +682,7 @@ function ReviewCard({
   );
 }
 
-const useStyles = createStyles((c) => ({
+const useStyles = createStyles((c, _scheme, { color }) => ({
   flex: { flex: 1 },
   center: { textAlign: 'center' },
   loader: { gap: Spacing.md, paddingVertical: Spacing.sm },

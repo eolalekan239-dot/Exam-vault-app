@@ -17,7 +17,8 @@ import { announcePost, loadFeed, onPostChange, setLiked, withLike } from '@/serv
 import { fetchProfile } from '@/services/social/profiles';
 import type { FeedPost, ReportTarget, SocialProfile } from '@/services/social/types';
 import { useSocial } from '@/store/social-store';
-import { accents, color, moduleAccent, space } from '@/theme/tokens';
+import { createStyles, useTokens } from '@/theme';
+import { moduleAccent, space } from '@/theme/tokens';
 import { Avatar } from '@/ui/avatar';
 import { StatusPill, TrustBadge } from '@/ui/badges';
 import { Button, IconButton } from '@/ui/button';
@@ -27,9 +28,6 @@ import { SkeletonCard, SkeletonRow } from '@/ui/skeleton';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 import { levelText } from '@/utils/profile';
-
-/** Campus social (the feed, posts and profiles) is pink. */
-const FEED = accents[moduleAccent.feed];
 
 /**
  * A student's campus profile: name and photo, badges, the friend buttons (or Edit profile on
@@ -60,6 +58,9 @@ function ProfileView({
   /** Tells the header whether to show its More button (other students' profiles only). */
   onCanMenu: (can: boolean) => void;
 }) {
+  const { accents, color } = useTokens();
+  const FEED = accents[moduleAccent.feed];
+  const styles = useStyles();
   const social = useSocial();
   const [profile, setProfile] = useState<SocialProfile | null>(null);
   const [posts, setPosts] = useState<FeedPost[]>([]);
@@ -273,11 +274,11 @@ function ProfileView({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((_c, _scheme, { color }) => ({
   loading: { gap: space.lg },
   head: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
   headText: { flex: 1, gap: space.xs },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: color.border },
   block: { gap: space.sm },
-});
+}));

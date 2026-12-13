@@ -12,12 +12,12 @@ import { getInstitution } from '@/data/institutions';
 import { activeSchoolIdOf } from '@/hooks/use-active-school';
 import { cleanHost, deleteLogin, getLogin, saveLogin, VAULT_AVAILABLE } from '@/services/vault';
 import { useStore } from '@/store/app-store';
-import { createStyles, useColors } from '@/theme';
+import { createStyles, useColors, useTokens } from '@/theme';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 import { AUTOFILL_PASSWORD, AUTOFILL_USERNAME } from '@/utils/autofill';
 import { openSchoolAction } from '@/utils/portalResolver';
-import { color, space } from '@/theme/tokens';
+import { space } from '@/theme/tokens';
 
 /** True when the host is the school's own domain or one of its subdomains. */
 function onDomain(host: string, domain: string) {
@@ -30,6 +30,7 @@ function onDomain(host: string, domain: string) {
  * the in-app browser.
  */
 export default function PortalLoginScreen() {
+  const { color } = useTokens();
   const styles = useStyles();
   const colors = useColors();
   const { data, dispatch } = useStore();

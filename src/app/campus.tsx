@@ -16,27 +16,28 @@ import { AppText } from '@/components/text';
 import { EmptyState } from '@/components/ui';
 import { getInstitution, type Institution } from '@/data/institutions';
 import { useActiveSchool } from '@/hooks/use-active-school';
+import { useCampusAiSearch } from '@/hooks/use-campus-ai-search';
 import { useKeyboardHeight } from '@/hooks/use-keyboard-height';
 import { useLiveLocation, type LocationAccess } from '@/hooks/use-live-location';
+import { useWorkspace } from '@/hooks/use-workspace';
 import { campusArea, ensureCampusData, useCampusData } from '@/services/campusData';
 import { findCampus } from '@/services/campusLocate';
 import { placeDraft } from '@/services/share/drafts';
 import { pickTextFile, shareJsonFile } from '@/services/sharing';
 import { makeId, useStore } from '@/store/app-store';
 import type { CampusCategory, CampusPin } from '@/store/types';
-import { accents, alpha, color, mapColor, moduleAccent, radius, size, space } from '@/theme/tokens';
+import { createStyles, useTokens } from '@/theme';
+import { alpha, moduleAccent, radius, size, space } from '@/theme/tokens';
 import { Button, IconButton } from '@/ui/button';
 import { Chip } from '@/ui/chip';
 import { PressableScale } from '@/ui/pressable-scale';
 import { CAMPUS_CATEGORIES, COMMON_PLACES, MAX_NAME, MAX_NOTE, campusFile, categoryInfo, newPlaces, parseCampusFile } from '@/utils/campus';
-import { allDestinations, bestDestination, searchDestinations, type Destination, type SearchResult } from '@/utils/campus-places';
+import { allDestinations, bestDestination, type Destination, type SearchResult } from '@/utils/campus-places';
+import { smartSearch, suggestPlaces, topSearched, wantsAi } from '@/utils/campus-search';
 import { EMPTY_NETWORK, buildGraph, planWalk } from '@/utils/campus-route';
 import { confirmAction } from '@/utils/confirm';
 import { NIGERIA_REGION, distanceMeters, hasArrived, isValidPoint, regionAround, regionFor, type GeoPoint } from '@/utils/geo';
 import { haptic } from '@/utils/haptics';
-
-/** The campus map and places are green. */
-const MAP = accents[moduleAccent.map];
 
 /** About 10 cm: plenty for a campus, and it keeps the saved data small. */
 const round = (n: number) => Math.round(n * 1e6) / 1e6;
@@ -128,6 +129,9 @@ export default function CampusScreen() {
 }
 
 function CampusMapScreen({ school }: { school: Institution }) {
+  const { accents, color } = useTokens();
+  const MAP = accents[moduleAccent.map];
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const keyboard = useKeyboardHeight();
@@ -215,12 +219,35 @@ function CampusMapScreen({ school }: { school: Institution }) {
   const counts = new Map<CampusCategory, number>();
   for (const d of destinations) counts.set(d.category, (counts.get(d.category) ?? 0) + 1);
 
+  // The search finds places by name, kind, related words ("eat" finds the cafeteria), short
+  // forms and near spellings; SchoolVault AI looks too when nothing is named like the search.
   const typed = query.trim();
-  const results = typed ? searchDestinations(typed, destinations, { near: fix, category }) : [];
+  const results = typed ? smartSearch(typed, destinations, { near: fix, category }) : [];
   const own = byDistance(
     destinations.filter((d) => d.saved),
     fix,
   );
+  const { workspace } = useWorkspace();
+  const campusAi = useCampusAiSearch({
+    school,
+    query: typed,
+    destinations,
+    auto: destinations.length > 0 && campus.status !== 'loading' && wantsAi(typed, results),
+  });
+  const aiPicks =
+    campusAi.search.phase === 'done'
+      ? campusAi.search.picks
+          .filter((p) => category === 'all' || p.destination.category === category)
+          .map((p) => ({ ...p, meters: fix ? distanceMeters(fix, p.destination) : null }))
+      : [];
+  // Before anything is typed: the places looked for most here, and places suggested for the
+  // student's workspace and department (nearest to them, or to the middle of the campus).
+  const top = typed ? [] : topSearched(data.campusSearches[school.id], destinations, fix);
+  const suggested = typed
+    ? []
+    : suggestPlaces(destinations, { near, workspace, department: data.profile.department })
+        .filter((s) => !top.some((t) => t.destination.id === s.destination.id))
+        .map((s) => (fix ? s : { ...s, meters: null }));
   const listed =
     category === 'all'
       ? own
@@ -376,10 +403,15 @@ function CampusMapScreen({ school }: { school: Institution }) {
     }
   };
 
-  const pickResult = (destination: Destination) => select(destination.id);
+  /** A place picked in the search: it counts towards the student's top searches here. */
+  const pickResult = (destination: Destination) => {
+    dispatch({ type: 'campusSearched', schoolId: school.id, placeId: destination.id, name: destination.name });
+    select(destination.id);
+  };
 
   const submitSearch = () => {
-    if (results[0]) pickResult(results[0].destination);
+    const best = results[0]?.destination ?? aiPicks[0]?.destination;
+    if (best) pickResult(best);
   };
 
   const onMapSelect = (id: string | undefined) => {
@@ -685,19 +717,23 @@ function CampusMapScreen({ school }: { school: Institution }) {
             <CampusSearchBar
               ref={searchBox}
               value={query}
-              placeholder={fullScreen ? 'Search campus' : `Search ${short}: buildings, halls…`}
+              placeholder="Search or describe a place"
               onChangeText={(text) => {
                 setQuery(text);
                 setSearching(true);
               }}
+              // The search stays open while the student scrolls its suggestions (which hides the
+              // keyboard) or taps one: the map, back, or picking a place closes it.
               onFocus={() => setSearching(true)}
-              onBlur={() => {
-                if (!query.trim()) setSearching(false);
-              }}
               onSubmit={submitSearch}
               leading={
                 fullScreen ? undefined : (
-                  <PressableScale scaleTo={0.9} onPress={goBack} accessibilityLabel="Back" hitSlop={8} style={styles.back}>
+                  <PressableScale
+                    scaleTo={0.9}
+                    onPress={searching ? closeSearch : goBack}
+                    accessibilityLabel={searching ? 'Close search' : 'Back'}
+                    hitSlop={8}
+                    style={styles.back}>
                     <Icon name="back" size={20} color={color.text} />
                   </PressableScale>
                 )
@@ -875,6 +911,25 @@ function CampusMapScreen({ school }: { school: Institution }) {
             query={query}
             results={results}
             mine={own.slice(0, 5)}
+            top={top}
+            suggested={suggested}
+            ai={{
+              search: campusAi.search,
+              picks: aiPicks,
+              ready: campusAi.ready,
+              loaded: campusAi.loaded,
+              onAsk: campusAi.ask,
+              onSetUp: () => router.push('/ai-settings'),
+            }}
+            kinds={CAMPUS_CATEGORIES.flatMap((c) => (counts.get(c.value) ? [{ value: c.value, label: c.label, count: counts.get(c.value) ?? 0 }] : []))}
+            onExample={(text) => {
+              setQuery(text);
+              setSearching(true);
+            }}
+            onBrowse={(kind) => {
+              closeSearch();
+              pickCategory(kind);
+            }}
             data={campus}
             loadHereLabel={loadHereLabel}
             maxHeight={resultsMax}
@@ -906,6 +961,9 @@ function CampusMapScreen({ school }: { school: Institution }) {
 
 /** The floating button that takes the map out of full screen. */
 function ExitButton({ onPress }: { onPress: () => void }) {
+  const { accents } = useTokens();
+  const MAP = accents[moduleAccent.map];
+  const styles = useStyles();
   return (
     <PressableScale scaleTo={0.94} onPress={onPress} accessibilityLabel="Exit full screen" hitSlop={4} style={styles.exit}>
       <Icon name="collapse" size={18} color={MAP.fg} />
@@ -915,6 +973,9 @@ function ExitButton({ onPress }: { onPress: () => void }) {
 }
 
 function Notice({ text }: { text: string }) {
+  const { accents, color } = useTokens();
+  const MAP = accents[moduleAccent.map];
+  const styles = useStyles();
   return (
     <View style={styles.notice}>
       <Icon name="info" size={16} color={MAP.fg} />
@@ -940,6 +1001,9 @@ function LocationPrompt({
   onAllow: () => void;
   onServices: () => void;
 }) {
+  const { accents, color } = useTokens();
+  const MAP = accents[moduleAccent.map];
+  const styles = useStyles();
   let text: string;
   let action: string | undefined;
   let onPress = onAllow;
@@ -971,6 +1035,9 @@ function LocationPrompt({
 }
 
 function EmptyCampus({ short, onAdd, onImport }: { short: string; onAdd: (preset?: Partial<PlaceDraft>) => void; onImport: () => void }) {
+  const { accents, color } = useTokens();
+  const MAP = accents[moduleAccent.map];
+  const styles = useStyles();
   return (
     <View style={styles.card}>
       <AppText variant="caption" color={MAP.fg}>
@@ -999,63 +1066,66 @@ function EmptyCampus({ short, onAdd, onImport }: { short: string; onAdd: (preset
 
 const CROSS = 48;
 
-const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  center: { textAlign: 'center' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  mapFull: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: mapColor.ground },
-  scrim: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: alpha(color.bg, 0.85), zIndex: 2, pointerEvents: 'none' },
-  top: { position: 'absolute', top: 0, left: 0, right: 0, gap: space.sm, zIndex: 3 },
-  searchRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, width: '100%', maxWidth: size.maxContent, alignSelf: 'center' },
-  back: { width: 32, height: 32, marginLeft: -space.xs, alignItems: 'center', justifyContent: 'center' },
-  chipStrip: { flexGrow: 0 },
-  chips: { gap: space.sm },
-  mapButtons: { position: 'absolute', gap: space.sm, zIndex: 2 },
-  exit: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-    height: 52,
-    paddingHorizontal: space.lg,
-    borderRadius: radius.button + 2,
-    backgroundColor: alpha(color.surface, 0.96),
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: color.borderStrong,
-  },
-  cross: { position: 'absolute', top: '50%', left: '50%', width: CROSS, height: CROSS, marginLeft: -CROSS / 2, marginTop: -CROSS / 2, alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' },
-  crossH: { position: 'absolute', width: 48, height: 3, borderRadius: 2, backgroundColor: color.primary, boxShadow: `0 0 2px ${alpha(color.black, 0.6)}` },
-  crossV: { position: 'absolute', width: 3, height: 48, borderRadius: 2, backgroundColor: color.primary, boxShadow: `0 0 2px ${alpha(color.black, 0.6)}` },
-  crossDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: color.white, borderWidth: 2, borderColor: color.primary },
-  sheetWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center', zIndex: 3 },
-  sheet: {
-    width: '100%',
-    maxWidth: size.maxContent,
-    backgroundColor: color.surface,
-    borderTopLeftRadius: radius.sheet,
-    borderTopRightRadius: radius.sheet,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: 0,
-    borderColor: color.borderStrong,
-  },
-  grabberHit: { alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', height: 24 },
-  grabber: { width: 40, height: 5, borderRadius: 3, backgroundColor: color.borderStrong },
-  peek: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: size.touch, paddingBottom: space.xs },
-  panel: { gap: space.md, paddingBottom: space.sm },
-  listHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: space.sm },
-  notice: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-    padding: space.md,
-    borderRadius: radius.input,
-    backgroundColor: color.card,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: alpha(MAP.fg, 0.4),
-  },
-  noticeFloat: { position: 'absolute', right: 70, zIndex: 3 },
-  prompt: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.input, backgroundColor: color.card },
-  card: { gap: space.md },
-  barFloat: { position: 'absolute', zIndex: 3 },
-  resultsFloat: { position: 'absolute', zIndex: 4, maxWidth: size.maxContent, alignSelf: 'center' },
+const useStyles = createStyles((_c, _scheme, { accents, color, mapColor }) => {
+  const MAP = accents[moduleAccent.map];
+  return {
+    flex: { flex: 1 },
+    center: { textAlign: 'center' },
+    row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+    wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+    mapFull: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: mapColor.ground },
+    scrim: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: alpha(color.bg, 0.85), zIndex: 2, pointerEvents: 'none' },
+    top: { position: 'absolute', top: 0, left: 0, right: 0, gap: space.sm, zIndex: 3 },
+    searchRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, width: '100%', maxWidth: size.maxContent, alignSelf: 'center' },
+    back: { width: 32, height: 32, marginLeft: -space.xs, alignItems: 'center', justifyContent: 'center' },
+    chipStrip: { flexGrow: 0 },
+    chips: { gap: space.sm },
+    mapButtons: { position: 'absolute', gap: space.sm, zIndex: 2 },
+    exit: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.sm,
+      height: 52,
+      paddingHorizontal: space.lg,
+      borderRadius: radius.button + 2,
+      backgroundColor: alpha(color.surface, 0.96),
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: color.borderStrong,
+    },
+    cross: { position: 'absolute', top: '50%', left: '50%', width: CROSS, height: CROSS, marginLeft: -CROSS / 2, marginTop: -CROSS / 2, alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' },
+    crossH: { position: 'absolute', width: 48, height: 3, borderRadius: 2, backgroundColor: color.primary, boxShadow: `0 0 2px ${alpha(color.black, 0.6)}` },
+    crossV: { position: 'absolute', width: 3, height: 48, borderRadius: 2, backgroundColor: color.primary, boxShadow: `0 0 2px ${alpha(color.black, 0.6)}` },
+    crossDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: color.white, borderWidth: 2, borderColor: color.primary },
+    sheetWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center', zIndex: 3 },
+    sheet: {
+      width: '100%',
+      maxWidth: size.maxContent,
+      backgroundColor: color.surface,
+      borderTopLeftRadius: radius.sheet,
+      borderTopRightRadius: radius.sheet,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderBottomWidth: 0,
+      borderColor: color.borderStrong,
+    },
+    grabberHit: { alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', height: 24 },
+    grabber: { width: 40, height: 5, borderRadius: 3, backgroundColor: color.borderStrong },
+    peek: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: size.touch, paddingBottom: space.xs },
+    panel: { gap: space.md, paddingBottom: space.sm },
+    listHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: space.sm },
+    notice: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.sm,
+      padding: space.md,
+      borderRadius: radius.input,
+      backgroundColor: color.card,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: alpha(MAP.fg, 0.4),
+    },
+    noticeFloat: { position: 'absolute', right: 70, zIndex: 3 },
+    prompt: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.input, backgroundColor: color.card },
+    card: { gap: space.md },
+    barFloat: { position: 'absolute', zIndex: 3 },
+    resultsFloat: { position: 'absolute', zIndex: 4, maxWidth: size.maxContent, alignSelf: 'center' },
+  };
 });

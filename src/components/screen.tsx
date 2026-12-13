@@ -21,7 +21,7 @@ import { MaxContentWidth } from '@/constants/theme';
 import type { AiFocus } from '@/services/ai/types';
 import { useSocial } from '@/store/social-store';
 import { createStyles } from '@/theme';
-import { color, space } from '@/theme/tokens';
+import { space } from '@/theme/tokens';
 import { IconButton as KitIconButton } from '@/ui/button';
 import { FLOATING_TAB_BAR_SPACE } from '@/ui/floating-tab-bar';
 
@@ -174,7 +174,7 @@ export function StackHeader({
   );
 }
 
-const useStyles = createStyles((c) => ({
+const useStyles = createStyles((c, _scheme, { color }) => ({
   flex: { flex: 1 },
   backdrop: { flex: 1, backgroundColor: color.bg },
   content: {

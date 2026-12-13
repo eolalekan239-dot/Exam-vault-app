@@ -11,10 +11,10 @@ import { AppText } from '@/components/text';
 import { IconBadge } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { placeOf, type Institution, type InstitutionCategory } from '@/data/institutions';
-import { createStyles, useColors } from '@/theme';
+import { createStyles, useColors, useTokens } from '@/theme';
 import { haptic } from '@/utils/haptics';
 import { ACTION_INFO, openSchoolAction, savedLinkKey, STUDENT_PAGES, type PortalAction, type SavedLinks } from '@/utils/portalResolver';
-import { accents, alpha, space, tint, type AccentName, type as t } from '@/theme/tokens';
+import { alpha, space, tint, type AccentName, type as t } from '@/theme/tokens';
 
 export const CATEGORY_ICON: Record<InstitutionCategory, IconName> = {
   University: 'school',
@@ -85,6 +85,7 @@ export function SchoolQuickActions({
   accent?: AccentName;
   actions?: PortalAction[];
 }) {
+  const { accents } = useTokens();
   const colors = useColors();
   const styles = useStyles();
   return (

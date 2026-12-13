@@ -3,7 +3,8 @@ import { StyleSheet, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
 import { AppText } from '@/components/text';
-import { color, space } from '@/theme/tokens';
+import { useTokens } from '@/theme';
+import { space } from '@/theme/tokens';
 import { PressableScale } from '@/ui/pressable-scale';
 import { haptic } from '@/utils/haptics';
 
@@ -14,12 +15,12 @@ import { haptic } from '@/utils/haptics';
  */
 export function MetaRow({
   icon,
-  iconColor = color.textMuted,
+  iconColor: iconColorProp,
   title,
   subtitle,
   trailing,
   onPress,
-  titleColor = color.text,
+  titleColor: titleColorProp,
   accessibilityLabel,
   children,
 }: {
@@ -34,6 +35,9 @@ export function MetaRow({
   /** Extra content under the lines (avatars, chips). */
   children?: ReactNode;
 }) {
+  const { color } = useTokens();
+  const iconColor = iconColorProp ?? color.textMuted;
+  const titleColor = titleColorProp ?? color.text;
   const body = (
     <>
       <View style={styles.iconCol}>{icon ? <Icon name={icon} size={20} color={iconColor} /> : null}</View>

@@ -8,7 +8,8 @@ import { StyleSheet, View } from 'react-native';
 import { Screen, StackHeader } from '@/components/screen';
 import { AppText } from '@/components/text';
 import { TextField } from '@/components/ui';
-import { accents, alpha, color, moduleAccent, radius, space, tint, type AccentName } from '@/theme/tokens';
+import { createStyles, useTokens } from '@/theme';
+import { ACCENT_NAMES, alpha, moduleAccent, radius, space, tint, type AccentName } from '@/theme/tokens';
 import {
   Avatar,
   AvatarCluster,
@@ -60,8 +61,6 @@ const SAMPLE_PEOPLE = [
   { id: '5', name: 'Kemi Ade' },
 ];
 
-const ACCENT_NAMES = Object.keys(accents) as AccentName[];
-
 /** What each accent stands for, read from `moduleAccent` so the gallery can't drift from it. */
 function meaning(accent: AccentName) {
   return Object.entries(moduleAccent)
@@ -73,6 +72,7 @@ function meaning(accent: AccentName) {
 const PACE = [42, 55, 38, 61, 70, 48, 52, 90, 84, 46, 40, 58, 64, 49, 37, 45, 66, 72, 50, 44];
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  const styles = useStyles();
   return (
     <View style={styles.section}>
       <AppText variant="eyebrow">{title}</AppText>
@@ -82,6 +82,8 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 export default function UiGallery() {
+  const { accents, color } = useTokens();
+  const styles = useStyles();
   const [filter, setFilter] = useState('all');
   const [view, setView] = useState<'day' | 'week' | 'month'>('week');
   const [search, setSearch] = useState('');
@@ -374,7 +376,7 @@ export default function UiGallery() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((_c, _scheme, { color }) => ({
   section: { gap: space.md, paddingBottom: space.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.border },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
   center: { alignItems: 'center', gap: space.lg },
@@ -383,4 +385,4 @@ const styles = StyleSheet.create({
   swatch: { width: 28, height: 28, borderRadius: radius.sm },
   swatchTint: { minWidth: 76, paddingHorizontal: space.sm, paddingVertical: space.xs, borderRadius: radius.pill, borderWidth: 1, alignItems: 'center' },
   swatchMeaning: { flex: 1 },
-});
+}));

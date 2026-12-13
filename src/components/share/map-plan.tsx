@@ -3,12 +3,13 @@
  * campus plan's colours, a few paths and buildings laid out from the place's coordinates (so
  * each place looks a little different) and the pin in the middle. Decorative only.
  */
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { Icon } from '@/components/icon';
 import type { CampusCategory } from '@/store/types';
-import { alpha, color, mapColor, placeColor } from '@/theme/tokens';
+import { createStyles, useTokens } from '@/theme';
+import { alpha, placeColor } from '@/theme/tokens';
 import { categoryInfo } from '@/utils/campus';
 
 /** A steady pseudo-random sequence from a place's coordinates. */
@@ -21,6 +22,8 @@ function seeded(lat: number, lon: number) {
 }
 
 export function MapPlan({ lat, lon, category, height, style }: { lat: number; lon: number; category?: CampusCategory; height: number; style?: StyleProp<ViewStyle> }) {
+  const { color, mapColor } = useTokens();
+  const styles = useStyles();
   const next = seeded(lat, lon);
   const w = 320;
   const h = 140;
@@ -46,7 +49,7 @@ export function MapPlan({ lat, lon, category, height, style }: { lat: number; lo
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((_c, _scheme, { color }) => ({
   wrap: { width: '100%', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   pin: {
     position: 'absolute',
@@ -58,4 +61,4 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: color.white,
   },
-});
+}));

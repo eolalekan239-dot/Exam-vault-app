@@ -10,16 +10,15 @@ import { AppText } from '@/components/text';
 import { Badge, Card, Chip, GhostButton, PrimaryButton, SectionHeader, TextField } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { SUBJECTS } from '@/services/questionBank';
-import { createStyles, useColors } from '@/theme';
+import { createStyles, useColors, useTokens } from '@/theme';
 import { haptic } from '@/utils/haptics';
 import { checkCombination, COURSES, coursesFor, describeRule, UTME_SUBJECTS } from '@/utils/utme';
-import { accents, moduleAccent, space } from '@/theme/tokens';
-
-/** CBT practice and exams are amber. */
-const CBT = accents[moduleAccent.cbt];
+import { moduleAccent, space } from '@/theme/tokens';
 
 /** Whether three UTME subjects fit a course, and which courses they fit. */
 export default function CombinationScreen() {
+  const { accents } = useTokens();
+  const CBT = accents[moduleAccent.cbt];
   const styles = useStyles();
   const colors = useColors();
   const params = useLocalSearchParams<{ subjects?: string; course?: string }>();

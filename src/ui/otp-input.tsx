@@ -4,17 +4,18 @@
  * "From Mail" suggestion and screen readers all work as they do with any field.
  */
 import { useEffect, useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { TextInput, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 
 import { AppText } from '@/components/text';
-import { useMotion } from '@/theme';
-import { alpha, color, noFocusRing, radius, space, type as t } from '@/theme/tokens';
+import { createStyles, useMotion, useScheme } from '@/theme';
+import { alpha, noFocusRing, radius, space, type as t } from '@/theme/tokens';
 
 /** Supabase codes are 6 to 10 digits long, depending on the project's settings. */
 const MAX_DIGITS = 10;
 
 function Caret() {
+  const styles = useStyles();
   const level = useMotion();
   const on = useSharedValue(1);
   useEffect(() => {
@@ -47,6 +48,8 @@ export function OtpInput({
   error?: boolean;
   label?: string;
 }) {
+  const scheme = useScheme();
+  const styles = useStyles();
   const [focused, setFocused] = useState(false);
   const boxes = Math.min(MAX_DIGITS, Math.max(digits, value.length));
   const cursor = Math.min(value.length, boxes - 1);
@@ -101,7 +104,7 @@ export function OtpInput({
         autoComplete="one-time-code"
         returnKeyType="done"
         maxLength={MAX_DIGITS}
-        keyboardAppearance="dark"
+        keyboardAppearance={scheme}
         caretHidden
         style={styles.input}
       />
@@ -109,7 +112,7 @@ export function OtpInput({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((_c, _scheme, { color }) => ({
   wrap: { justifyContent: 'center' },
   row: { flexDirection: 'row', justifyContent: 'center', gap: space.sm + space.xxs },
   rowCompact: { gap: space.xs + space.xxs },
@@ -144,4 +147,4 @@ const styles = StyleSheet.create({
     fontSize: t.reading.fontSize,
     ...noFocusRing,
   },
-});
+}));

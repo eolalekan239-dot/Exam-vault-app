@@ -15,8 +15,8 @@ import { cleanTitle, contentsLine, createNotebook, notebooksByRecent } from '@/s
 import { useActiveRuns } from '@/services/notebook/runs';
 import { useStore } from '@/store/app-store';
 import type { Notebook, NotebookSource } from '@/store/types';
-import { createStyles } from '@/theme';
-import { accents, color, moduleAccent, radius, size, space, tint } from '@/theme/tokens';
+import { createStyles, useTokens } from '@/theme';
+import { moduleAccent, radius, size, space, tint } from '@/theme/tokens';
 import { BottomSheet } from '@/ui/bottom-sheet';
 import { Button, Fab } from '@/ui/button';
 import { Card } from '@/ui/card';
@@ -33,6 +33,7 @@ import { timeAgo } from '@/utils/time';
  * goes into Notebook Mode, where AI studies it with them.
  */
 export default function NotebookScreen() {
+  const { color } = useTokens();
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   const { data, dispatch } = useStore();
@@ -191,6 +192,7 @@ export default function NotebookScreen() {
 
 /** A notebook as a small page: its first photos or source icons, then its name and when it changed. */
 function NotebookPreview({ notebook, sources, now, onPress }: { notebook: Notebook; sources: NotebookSource[]; now: number; onPress: () => void }) {
+  const { accents, color } = useTokens();
   const styles = useStyles();
   const first = sources.slice(0, 3);
   return (
@@ -218,7 +220,7 @@ function NotebookPreview({ notebook, sources, now, onPress }: { notebook: Notebo
   );
 }
 
-const useStyles = createStyles(() => ({
+const useStyles = createStyles((_c, _scheme, { color }) => ({
   flex: { flex: 1 },
   bleed: { marginHorizontal: -space.gutter },
   shelf: { paddingHorizontal: space.gutter, gap: space.md },

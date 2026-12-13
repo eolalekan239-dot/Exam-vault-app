@@ -6,7 +6,7 @@
  */
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Linking, ScrollView, StyleSheet, View } from 'react-native';
+import { Linking, ScrollView, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
 import { useShareSheet, type ChatTarget, type ShareInput } from '@/components/share/share-sheet';
@@ -21,7 +21,8 @@ import { placeDraft, tasksDraft, timetableDraft } from '@/services/share/drafts'
 import { LIVE_DURATIONS, startLive, stopLive, timeLeft, useLiveSession, type LiveMinutes } from '@/services/share/live';
 import { useStore } from '@/store/app-store';
 import { useSocial } from '@/store/social-store';
-import { accents, color, radius, space, type AccentName } from '@/theme/tokens';
+import { createStyles, useTokens } from '@/theme';
+import { radius, space, type AccentName } from '@/theme/tokens';
 import type { EmblemName } from '@/ui/emblems';
 import { BottomSheet } from '@/ui/bottom-sheet';
 import { Button } from '@/ui/button';
@@ -39,6 +40,8 @@ const WEEK_DAYS = 7;
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export function AttachSheet({ visible, onClose, to }: { visible: boolean; onClose: () => void; to: ChatTarget }) {
+  const { color } = useTokens();
+  const styles = useStyles();
   const { data } = useStore();
   const school = useActiveSchool();
   const shareSheet = useShareSheet();
@@ -182,6 +185,8 @@ export function AttachSheet({ visible, onClose, to }: { visible: boolean; onClos
  * default), and what happens in the background. Sharing starts only when they tap the button.
  */
 function LiveConsent({ to, onShared }: { to: ChatTarget; onShared: () => void }) {
+  const { accents, color } = useTokens();
+  const styles = useStyles();
   const social = useSocial();
   const live = useLiveSession();
   const now = useNow(15_000).getTime();
@@ -288,6 +293,8 @@ type Option = {
 };
 
 function OptionRow({ option }: { option: Option }) {
+  const { accents, color } = useTokens();
+  const styles = useStyles();
   const look = SHARE_LOOK[option.look];
   const accent = option.accent ?? look.accent;
   const emblem: EmblemName | undefined = option.icon ? undefined : look.emblem;
@@ -328,6 +335,8 @@ function PlacePicker({
   onPick: (place: Destination) => void;
   onOpenMap: () => void;
 }) {
+  const { accents, color } = useTokens();
+  const styles = useStyles();
   const [query, setQuery] = useState('');
   const state = useCampusData(schoolId);
   const places = state.status === 'idle' ? [] : (state.data?.places ?? []);
@@ -391,7 +400,7 @@ function PlacePicker({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((_c, _scheme, { color }) => ({
   flex: { flex: 1, minWidth: 0 },
   menu: { gap: space.xs, paddingBottom: space.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm, paddingHorizontal: space.xs, borderRadius: radius.button },
@@ -406,4 +415,4 @@ const styles = StyleSheet.create({
   live: { gap: space.md, paddingBottom: space.sm },
   liveNote: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
   durations: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-});
+}));

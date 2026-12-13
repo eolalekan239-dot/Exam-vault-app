@@ -24,8 +24,7 @@ import { EMAIL_CODE_LENGTH, RESEND_CODE_SECONDS } from '@/services/social/config
 import { fetchBlocked, unblock } from '@/services/social/moderation';
 import type { AuthorSummary } from '@/services/social/types';
 import { useSocial } from '@/store/social-store';
-import { createStyles } from '@/theme';
-import { color } from '@/theme/tokens';
+import { createStyles, useTokens } from '@/theme';
 import { Button } from '@/ui/button';
 import { Card as KitCard } from '@/ui/card';
 import { GlowMark } from '@/ui/glow-mark';
@@ -119,6 +118,7 @@ function useLater() {
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
 function SignInForm({ onHold }: { onHold: (hold: boolean) => void }) {
+  const { color } = useTokens();
   const styles = useStyles();
   const social = useSocial();
   const [mode, setMode] = useState<Mode>('signin');
@@ -479,6 +479,7 @@ function SignInForm({ onHold }: { onHold: (hold: boolean) => void }) {
 }
 
 function Notice({ text }: { text: string }) {
+  const { color } = useTokens();
   const styles = useStyles();
   return (
     <View style={styles.notice} accessibilityLiveRegion="polite">

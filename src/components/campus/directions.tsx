@@ -3,7 +3,8 @@ import { Platform, StyleSheet, View } from 'react-native';
 import { Icon, type IconName } from '@/components/icon';
 import { AppText } from '@/components/text';
 import type { LiveFix, LocationAccess } from '@/hooks/use-live-location';
-import { accents, alpha, color, moduleAccent, radius, space } from '@/theme/tokens';
+import { createStyles, useTokens } from '@/theme';
+import { alpha, moduleAccent, radius, space } from '@/theme/tokens';
 import { StatusPill } from '@/ui/badges';
 import { Button, IconButton } from '@/ui/button';
 import { Chip } from '@/ui/chip';
@@ -11,9 +12,6 @@ import { categoryInfo } from '@/utils/campus';
 import type { Destination } from '@/utils/campus-places';
 import { aimOf, routeNote, type WalkRoute } from '@/utils/campus-route';
 import { bearingDegrees, compassWord, formatDistance, relativeAngle, turnHint, walkMinutes } from '@/utils/geo';
-
-/** The campus map and places are green. */
-const MAP = accents[moduleAccent.map];
 
 /** Where the student is going, and how: worked out afresh with each GPS fix. */
 export type Trip = {
@@ -58,6 +56,8 @@ export function DirectionsCard({
   onEdit?(): void;
   onDelete?(): void;
 }) {
+  const { color } = useTokens();
+  const styles = useStyles();
   const { destination } = trip;
   const info = categoryInfo(destination.category);
   return (
@@ -134,6 +134,9 @@ export function DirectionsBar({
   onWalk(): void;
   onClose(): void;
 }) {
+  const { accents, color } = useTokens();
+  const MAP = accents[moduleAccent.map];
+  const styles = useStyles();
   const { destination, route, arrived } = trip;
   const info = categoryInfo(destination.category);
   let status: string;
@@ -196,6 +199,9 @@ export function DirectionsBar({
  * the phone), or what's needed to work them out.
  */
 function Guidance({ trip, fix, heading, access, onAllow }: { trip: Trip; fix: LiveFix | null; heading: number | null; access: LocationAccess; onAllow(): void }) {
+  const { accents, color } = useTokens();
+  const MAP = accents[moduleAccent.map];
+  const styles = useStyles();
   if (!fix || !trip.route) {
     return (
       <View style={styles.prompt}>
@@ -261,6 +267,9 @@ function Guidance({ trip, fix, heading, access, onAllow }: { trip: Trip; fix: Li
 }
 
 function Stat({ icon, value, label }: { icon: IconName; value: string; label: string }) {
+  const { accents, color } = useTokens();
+  const MAP = accents[moduleAccent.map];
+  const styles = useStyles();
   return (
     <View style={styles.stat} accessible accessibilityLabel={`${value} ${label}`}>
       <View style={styles.statTop}>
@@ -276,7 +285,7 @@ function Stat({ icon, value, label }: { icon: IconName; value: string; label: st
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((_c, _scheme, { color }) => ({
   flex: { flex: 1 },
   card: { gap: space.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
@@ -312,4 +321,4 @@ const styles = StyleSheet.create({
   tileArrow: { backgroundColor: color.primary },
   tags: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   barButton: { alignSelf: 'stretch' },
-});
+}));

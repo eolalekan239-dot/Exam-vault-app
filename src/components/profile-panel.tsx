@@ -8,6 +8,7 @@ import { useSyncExternalStore } from 'react';
 import { AccessibilityInfo, ScrollView, StyleSheet, View } from 'react-native';
 
 import { openAssistant } from '@/components/ai';
+import { AppearancePicker } from '@/components/appearance-picker';
 import { Icon, type IconName } from '@/components/icon';
 import { AppText } from '@/components/text';
 import { getInstitution } from '@/data/institutions';
@@ -25,7 +26,8 @@ import { SUGGESTIONS_ROOM_ID } from '@/services/social/suggestions';
 import { useStore } from '@/store/app-store';
 import { useSocial } from '@/store/social-store';
 import type { Workspace } from '@/store/types';
-import { accents, alpha, color, moduleAccent, radius, space, tint, type AccentName } from '@/theme/tokens';
+import { createStyles, useTokens } from '@/theme';
+import { alpha, moduleAccent, radius, space, tint, type AccentName } from '@/theme/tokens';
 import { Avatar } from '@/ui/avatar';
 import { IconButton } from '@/ui/button';
 import { Monogram } from '@/ui/emblems';
@@ -93,6 +95,8 @@ const EVERYONE: { label: string; detail: string; icon: IconName; accent: AccentN
 ];
 
 function ProfilePanel() {
+  const { accents, color } = useTokens();
+  const styles = useStyles();
   const { data, dispatch } = useStore();
   const social = useSocial();
   const workspace = workspaceOf(data.profile);
@@ -258,6 +262,13 @@ function ProfilePanel() {
         </View>
       </View>
 
+      <View style={styles.section}>
+        <AppText variant="eyebrow" accessibilityRole="header">
+          Appearance
+        </AppText>
+        <AppearancePicker compact />
+      </View>
+
       <View style={styles.footer}>
         <PressableScale onPress={() => go(() => router.navigate('/vault'))} accessibilityLabel="My Vault" style={styles.footerButton}>
           <Icon name="vault" size={18} color={color.text} />
@@ -287,6 +298,8 @@ function Row({
   first: boolean;
   onPress: () => void;
 }) {
+  const { color } = useTokens();
+  const styles = useStyles();
   return (
     <PressableScale highlight scaleTo={0.98} onPress={onPress} accessibilityLabel={`${label}. ${detail}`} style={[styles.row, !first && styles.rowDivider]}>
       <IconTile icon={icon} accent={accent} size={34} />
@@ -303,7 +316,7 @@ function Row({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((_c, _scheme, { color }) => ({
   flex: { flex: 1 },
   content: { padding: space.lg, gap: space.xl, paddingBottom: space.xxl },
   head: { flexDirection: 'row', alignItems: 'center', gap: space.md },
@@ -349,4 +362,4 @@ const styles = StyleSheet.create({
     borderColor: color.borderStrong,
     backgroundColor: color.card,
   },
-});
+}));

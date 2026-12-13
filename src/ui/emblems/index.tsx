@@ -5,9 +5,9 @@ import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue } from 'rea
 import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
 
 import { AppText } from '@/components/text';
-import { useMotion } from '@/theme';
+import { useMotion, useTokens } from '@/theme';
 import { drift } from '@/theme/motion';
-import { accents, alpha, color, tint, type AccentName } from '@/theme/tokens';
+import { alpha, tint, type AccentName } from '@/theme/tokens';
 
 import { SHAPES, type EmblemName } from './shapes';
 
@@ -36,6 +36,7 @@ export function Emblem({
   backdrop?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
+  const { accents, color } = useTokens();
   const level = useMotion();
   const id = `emblem${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const y = useSharedValue(0);
@@ -90,6 +91,7 @@ export function Monogram({
   size?: number;
   style?: StyleProp<ViewStyle>;
 }) {
+  const { accents, color } = useTokens();
   const lines = monogramLines(text);
   const longest = Math.max(...lines.map((line) => line.length));
   const hue = accents[accent];

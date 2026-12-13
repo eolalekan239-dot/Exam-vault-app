@@ -18,9 +18,9 @@ import { useNow } from '@/hooks/use-now';
 import { moreActions, primaryAction, SHARE_LOOK, type ShareActionKey } from '@/services/share/actions';
 import { ago, clock, stopLive, timeLeft, useLastKnownPosition, useLivePoint, useLiveSession } from '@/services/share/live';
 import { kindLabel, metaLine, type SharePreview } from '@/services/share/model';
-import { useMotion } from '@/theme';
+import { createStyles, useMotion, useTokens } from '@/theme';
 import { pulse } from '@/theme/motion';
-import { accents, alpha, categoryAccent, color, radius, space, tint, type Category } from '@/theme/tokens';
+import { alpha, categoryAccent, radius, space, tint, type Category } from '@/theme/tokens';
 import { IconButton } from '@/ui/button';
 import { IconTile } from '@/ui/icon-tile';
 import { PressableScale } from '@/ui/pressable-scale';
@@ -74,6 +74,8 @@ export function ShareCard({
   still?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
+  const { accents, color } = useTokens();
+  const styles = useStyles();
   const [menu, setMenu] = useState(false);
   const look = SHARE_LOOK[preview.type];
   const hue = accents[look.accent];
@@ -235,6 +237,7 @@ const LIVE_HEIGHT = 72;
 const MORE_SIZE = 34;
 
 function SmallAction({ label, icon, fg, onPress }: { label: string; icon: 'retry' | 'trash'; fg: string; onPress: () => void }) {
+  const styles = useStyles();
   return (
     <PressableScale onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={6} style={styles.small}>
       <Icon name={icon} size={14} color={fg} />
@@ -246,6 +249,8 @@ function SmallAction({ label, icon, fg, onPress }: { label: string; icon: 'retry
 }
 
 function Progress({ done, total, fg }: { done: number; total: number; fg: string }) {
+  const { color } = useTokens();
+  const styles = useStyles();
   const share = Math.max(0, Math.min(1, total ? done / total : 0));
   return (
     <View style={styles.progressRow} accessibilityLabel={`${done} of ${total} done`} accessible>
@@ -315,6 +320,8 @@ function useLiveCard(
 
 /** Live location's header: a green dot with a ring that pulses while live (still when paused, over or motion is reduced). */
 function LiveHeader({ active }: { active: boolean }) {
+  const { accents, color } = useTokens();
+  const styles = useStyles();
   const level = useMotion();
   const ring = useSharedValue(0);
   useEffect(() => {
@@ -337,7 +344,7 @@ function LiveHeader({ active }: { active: boolean }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((_c, _scheme, { color }) => ({
   card: {
     width: '100%',
     maxWidth: 360,
@@ -379,4 +386,4 @@ const styles = StyleSheet.create({
   dotWrap: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   ring: { position: 'absolute', width: 18, height: 18, borderRadius: 9 },
   dot: { width: 18, height: 18, borderRadius: 9, borderWidth: 3 },
-});
+}));

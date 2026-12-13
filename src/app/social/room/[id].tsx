@@ -22,9 +22,9 @@ import type { AuthorSummary, ChatMessage, ReportTarget } from '@/services/social
 import { isSuggestionTag, SUGGESTION_TAGS, SUGGESTIONS_ROOM_ID, TAG_INFO, type SuggestionTag } from '@/services/social/suggestions';
 import { normalizeLink } from '@/services/social/validate';
 import { useSocial } from '@/store/social-store';
-import { useMotion } from '@/theme';
+import { createStyles, useMotion, useTokens } from '@/theme';
 import { fadeIn, fadeOut } from '@/theme/motion';
-import { accents, alpha, color, moduleAccent, radius, size, space } from '@/theme/tokens';
+import { alpha, moduleAccent, radius, size, space } from '@/theme/tokens';
 import { Avatar } from '@/ui/avatar';
 import { IconButton } from '@/ui/button';
 import { Composer } from '@/ui/chat';
@@ -32,9 +32,6 @@ import { Chip, ChipBar } from '@/ui/chip';
 import { PressableScale } from '@/ui/pressable-scale';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
-
-/** Chat, study rooms and friends are sky. */
-const CHAT = accents[moduleAccent.chat];
 
 /** A live chat room. New messages arrive over Supabase Realtime; older ones load on scroll. */
 export default function RoomScreen() {
@@ -54,6 +51,9 @@ export default function RoomScreen() {
 const ACTIVE_MS = 10 * 60_000;
 
 function RoomChat({ id, name }: { id: string; name: string }) {
+  const { accents, color } = useTokens();
+  const CHAT = accents[moduleAccent.chat];
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const motion = useMotion();
   const social = useSocial();
@@ -474,7 +474,7 @@ function RoomChat({ id, name }: { id: string; name: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((_c, _scheme, { color }) => ({
   flex: { flex: 1 },
   top: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.sm, paddingTop: space.xs },
   leave: {
@@ -528,4 +528,4 @@ const styles = StyleSheet.create({
   linkRow: { gap: space.xs },
   filters: { paddingBottom: space.xs },
   tagPicker: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
-});
+}));

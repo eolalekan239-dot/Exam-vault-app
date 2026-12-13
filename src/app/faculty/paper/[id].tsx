@@ -36,8 +36,8 @@ import { SocialError } from '@/services/social/client';
 import { useSaved } from '@/services/workspaceStore';
 import { useStore } from '@/store/app-store';
 import { useSocial } from '@/store/social-store';
-import { createStyles } from '@/theme';
-import { alpha, color, moduleAccent, radius, space } from '@/theme/tokens';
+import { createStyles, useTokens } from '@/theme';
+import { alpha, moduleAccent, radius, space } from '@/theme/tokens';
 import { StatusPill } from '@/ui/badges';
 import { Button, IconButton } from '@/ui/button';
 import { Card } from '@/ui/card';
@@ -59,6 +59,7 @@ const fileName = (text: string) => text.replace(/[\\/:*?"<>|]+/g, ' ').replace(/
 
 /** One question: its text, options with the right one marked (multiple choice), marks, topic and marking scheme. */
 function QuestionEditor({ q, label, onChange, onRemove }: { q: PaperQuestion; label: string; onChange: (patch: Partial<PaperQuestion>) => void; onRemove: () => void }) {
+  const { color } = useTokens();
   const styles = useStyles();
   return (
     <Card style={styles.card}>
@@ -132,6 +133,7 @@ function QuestionEditor({ q, label, onChange, onRemove }: { q: PaperQuestion; la
  * and the marking scheme, and sending finished questions to the undergraduate question bank.
  */
 export default function PaperScreen() {
+  const { color } = useTokens();
   const styles = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data } = useStore();
@@ -398,7 +400,7 @@ export default function PaperScreen() {
   );
 }
 
-const useStyles = createStyles(() => ({
+const useStyles = createStyles((_c, _scheme, { color }) => ({
   flex: { flex: 1 },
   card: { gap: space.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
@@ -414,7 +416,7 @@ const useStyles = createStyles(() => ({
     justifyContent: 'center',
     borderWidth: 1.5,
     borderColor: color.border,
-    backgroundColor: alpha(color.white, 0.04),
+    backgroundColor: alpha(color.text, 0.04),
   },
   letterRight: { backgroundColor: color.success, borderColor: color.success },
 }));

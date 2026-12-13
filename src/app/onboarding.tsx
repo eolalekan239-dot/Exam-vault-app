@@ -16,8 +16,8 @@ import { STATS, TRACKS } from '@/data/catalog';
 import { categoryForTrack, getInstitution, placeAfterName, placeOf } from '@/data/institutions';
 import { useStore } from '@/store/app-store';
 import type { Profile } from '@/store/types';
-import { createStyles, useColors, useMotion } from '@/theme';
-import { alpha, color, moduleAccent, space } from '@/theme/tokens';
+import { createStyles, useColors, useMotion, useTokens } from '@/theme';
+import { alpha, moduleAccent, space } from '@/theme/tokens';
 import { StatusPill } from '@/ui/badges';
 import { Button } from '@/ui/button';
 import { GlowMark } from '@/ui/glow-mark';
@@ -97,6 +97,7 @@ export default function OnboardingScreen() {
  * app's name, a few facts and a "Get started →" pill at the bottom.
  */
 function Welcome({ onStart }: { onStart: () => void }) {
+  const { color } = useTokens();
   const styles = useStyles();
   return (
     <View style={styles.welcome}>

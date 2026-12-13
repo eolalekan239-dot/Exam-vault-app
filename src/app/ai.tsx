@@ -36,20 +36,15 @@ import { useReads, type ReadState } from '@/services/notebook/runs';
 import { deleteRecording, MAX_MESSAGE_SECONDS, transcribe, VOICE_AVAILABLE } from '@/services/voice';
 import { useStore } from '@/store/app-store';
 import type { AppData } from '@/store/types';
-import { createStyles, useColors, useMotion } from '@/theme';
+import { createStyles, useColors, useMotion, useTokens } from '@/theme';
 import { enterAnimation } from '@/theme/motion';
-import { accents, alpha, color, moduleAccent, size, space, tint, type as t } from '@/theme/tokens';
+import { alpha, moduleAccent, size, space, tint, type as t } from '@/theme/tokens';
 import { Button } from '@/ui/button';
 import { GlowMark, ThinkingIndicator } from '@/ui/glow-mark';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 import { notePreview, noteTitle } from '@/utils/notes';
 import { voiceClock } from '@/utils/time';
-
-/** The AI Study Hub's colour is violet; notebook things are teal and notes sky, wherever they appear. */
-const AI = accents[moduleAccent.ai];
-const NOTEBOOK = accents[moduleAccent.notebook];
-const NOTES = accents.sky;
 
 /** How long a reply stays on screen before the app opens what the student asked for. */
 const RUN_DELAY = 450;
@@ -73,6 +68,8 @@ export default function AssistantScreen() {
 }
 
 function Assistant() {
+  const { accents, color } = useTokens();
+  const AI = accents[moduleAccent.ai];
   const styles = useStyles();
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -693,6 +690,8 @@ function Intro({
   focus: FocusContent | null;
   answering: string | null;
 }) {
+  const { accents } = useTokens();
+  const AI = accents[moduleAccent.ai];
   const styles = useStyles();
   return (
     <Reveal style={styles.intro}>
@@ -738,6 +737,7 @@ function Intro({
 
 /** One-tap app actions as a three-column grid: six to start, the rest behind "Show more". */
 function QuickGrid({ quick, onRun }: { quick: AppChip[]; onRun: (chip: AppChip) => void }) {
+  const { accents } = useTokens();
   const styles = useStyles();
   const level = useMotion();
   const [all, setAll] = useState(false);
@@ -792,6 +792,8 @@ function UserBubble({
   onOpen: (attachment: Attachment) => void;
   onOpenNotebook: (id: string) => void;
 }) {
+  const { accents, color } = useTokens();
+  const NOTEBOOK = accents[moduleAccent.notebook];
   const styles = useStyles();
   const colors = useColors();
   const notebookId = item.notebookId;
@@ -853,6 +855,9 @@ function sourceKind(source: { format: Parameters<typeof formatLabel>[0]; seconds
 
 /** An attachment as a chip: its photo or icon, its name, and whether AI has read it yet. */
 function AttachmentChip({ item, data, read, onPress, onRemove }: { item: Attachment; data: AppData; read?: ReadState; onPress: () => void; onRemove?: () => void }) {
+  const { accents } = useTokens();
+  const NOTEBOOK = accents[moduleAccent.notebook];
+  const NOTES = accents.sky;
   const styles = useStyles();
   const colors = useColors();
   const source = item.kind === 'source' ? data.notebook.sources.find((s) => s.id === item.id) : undefined;
@@ -955,6 +960,9 @@ function SavedTray({
   onPick: (item: Attachment) => void;
   onBack: () => void;
 }) {
+  const { accents } = useTokens();
+  const NOTEBOOK = accents[moduleAccent.notebook];
+  const NOTES = accents.sky;
   const styles = useStyles();
   const colors = useColors();
   const q = find.trim().toLowerCase();
@@ -1089,6 +1097,8 @@ function ReplyBubble({
   onUndo: (id: string) => void;
   onRun: (chip: AppChip, id?: string) => void;
 }) {
+  const { accents } = useTokens();
+  const NOTEBOOK = accents[moduleAccent.notebook];
   const styles = useStyles();
   const colors = useColors();
   const model = reply.texts[reply.texts.length - 1]?.model;
@@ -1138,6 +1148,7 @@ function ReplyBubble({
 
 /** A tappable card that opens a screen or starts something: "Directions to Faculty of Science". */
 function ActionChip({ chip, ran, onPress }: { chip: AppChip; ran?: boolean; onPress: () => void }) {
+  const { accents, color } = useTokens();
   const styles = useStyles();
   const colors = useColors();
   // The card takes the colour of where it goes: the map green, the timer teal, practice amber.

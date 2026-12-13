@@ -1,6 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Linking, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 
 import { openAssistant } from '@/components/ai';
 import { Icon, type IconName } from '@/components/icon';
@@ -12,28 +11,27 @@ import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { getInstitution, kindOf, placeOf, trackForCategory } from '@/data/institutions';
 import { activeSchoolIdOf } from '@/hooks/use-active-school';
 import { useStore } from '@/store/app-store';
-import { createStyles, useColors } from '@/theme';
+import { createStyles, useColors, useTokens } from '@/theme';
 import { haptic } from '@/utils/haptics';
 import { ACTION_INFO, describeDestination, openSchoolAction, ROLE_PORTALS, savedLinkKey, SCHOOL_PAGES, type PortalAction } from '@/utils/portalResolver';
 import { useWorkspace } from '@/hooks/use-workspace';
 import { WORKSPACE_INFO } from '@/services/roles';
 import { StatusPill } from '@/ui/badges';
+import { useSheetFrame } from '@/utils/sheets';
 import { SUPPORT_EMAIL } from '@/utils/website';
-import { accents, moduleAccent, space, tint } from '@/theme/tokens';
-
-/** The school directory, links and ProfReady research are indigo. */
-const DIRECTORY = accents[moduleAccent.directory];
+import { moduleAccent, space, tint } from '@/theme/tokens';
 
 /**
  * A school's sheet, opened from the School Hub directory: where each of its buttons goes,
- * and "Set as my school". It is a form sheet that fits its contents; on a short screen,
- * or with very large text, the contents scroll.
+ * and "Set as my school". On iOS it is a form sheet that fits its contents (on a short screen,
+ * or with very large text, the contents scroll); on Android it is a slide-up page.
  */
 export default function SchoolSheet() {
+  const { accents } = useTokens();
+  const DIRECTORY = accents[moduleAccent.directory];
   const styles = useStyles();
   const colors = useColors();
-  const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const frame = useSheetFrame();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data, dispatch } = useStore();
   const { workspace } = useWorkspace();
@@ -61,6 +59,8 @@ export default function SchoolSheet() {
       dispatch({ type: 'profile', patch: { schoolId: school.id, ...(track ? { track } : null) } });
       // The active school follows your own school again.
       dispatch({ type: 'activeSchool', schoolId: undefined });
+      // Done: back to where the student picked it, which now shows the new school.
+      close();
     };
     const setActive = () => {
       haptic.success();
@@ -181,9 +181,8 @@ export default function SchoolSheet() {
 
   return (
     <ScrollView
-      // Sized by its contents (the sheet fits them), up to the screen's height.
-      style={[styles.scroll, { maxHeight: height - insets.top - Spacing.xl }]}
-      contentContainerStyle={[styles.sheet, { paddingBottom: Math.max(insets.bottom, Spacing.md) + Spacing.md }]}
+      style={[styles.scroll, frame.scroll]}
+      contentContainerStyle={[styles.sheet, frame.content]}
       nestedScrollEnabled
       showsVerticalScrollIndicator={false}>
       {body()}
@@ -217,6 +216,8 @@ function ActionRow({
   first: boolean;
   onPress: () => void;
 }) {
+  const { accents } = useTokens();
+  const DIRECTORY = accents[moduleAccent.directory];
   const colors = useColors();
   const styles = useStyles();
   return (
@@ -248,11 +249,10 @@ function ActionRow({
 }
 
 const useStyles = createStyles((c) => ({
-  scroll: { flexGrow: 0, backgroundColor: c.background },
+  scroll: { backgroundColor: c.background },
   sheet: {
     gap: Spacing.md,
     paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.xl,
     width: '100%',
     maxWidth: MaxContentWidth,
     alignSelf: 'center',

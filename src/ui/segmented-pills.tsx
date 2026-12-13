@@ -1,8 +1,9 @@
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
 import { AppText } from '@/components/text';
-import { accents, color, radius, size, space, type AccentName } from '@/theme/tokens';
+import { createStyles, useTokens } from '@/theme';
+import { radius, size, space, type AccentName } from '@/theme/tokens';
 import { PressableScale } from '@/ui/pressable-scale';
 import { haptic } from '@/utils/haptics';
 
@@ -29,6 +30,8 @@ export function SegmentedPills<T extends string>({
   style?: StyleProp<ViewStyle>;
   accessibilityLabel?: string;
 }) {
+  const { accents, color } = useTokens();
+  const styles = useStyles();
   return (
     <View style={[styles.row, style]} accessibilityRole="radiogroup" accessibilityLabel={accessibilityLabel}>
       {options.map((option) => {
@@ -61,7 +64,7 @@ export function SegmentedPills<T extends string>({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((_c, _scheme, { color }) => ({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   pill: {
     height: 38,
@@ -75,5 +78,6 @@ const styles = StyleSheet.create({
   },
   idle: { borderColor: color.borderStrong, backgroundColor: 'transparent' },
   selected: { borderColor: color.primary, backgroundColor: color.primary },
-  stretch: { flex: 1 },
-});
+  // Pills that share the row are as wide as it allows, so they need less room either side.
+  stretch: { flex: 1, paddingHorizontal: space.sm },
+}));

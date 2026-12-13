@@ -7,7 +7,8 @@ import { StyleSheet, TextInput, View, type StyleProp, type TextInputInstance, ty
 
 import { Icon, type IconName } from '@/components/icon';
 import { AppText } from '@/components/text';
-import { accents, alpha, color, noFocusRing, radius, size as sizes, space, tint, type AccentName, type as t } from '@/theme/tokens';
+import { createStyles, useScheme, useTokens } from '@/theme';
+import { alpha, noFocusRing, radius, size as sizes, space, tint, type AccentName, type as t } from '@/theme/tokens';
 import { StatusPill } from '@/ui/badges';
 import { Button, IconButton as KitIconButton } from '@/ui/button';
 import { Card as KitCard } from '@/ui/card';
@@ -49,6 +50,8 @@ export function IconBadge({
   tone?: 'accent' | 'muted';
   accent?: AccentName;
 }) {
+  const { accents, color } = useTokens();
+  const styles = useStyles();
   const hue = accent ? accents[accent] : null;
   return (
     <View
@@ -81,6 +84,8 @@ export function ListRow({
   right?: ReactNode;
   accessibilityLabel?: string;
 }) {
+  const { color } = useTokens();
+  const styles = useStyles();
   return (
     <PressableScale
       onPress={() => {
@@ -124,6 +129,8 @@ export function Tile({
   selected?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
+  const { color } = useTokens();
+  const styles = useStyles();
   return (
     <PressableScale
       onPress={() => {
@@ -197,10 +204,13 @@ export function IconButton({
 }
 
 export function Badge({ label, tone = 'accent' }: { label: string; tone?: 'accent' | 'success' | 'muted' | 'danger' }) {
+  const styles = useStyles();
   return <StatusPill label={label} tone={tone === 'muted' ? 'neutral' : tone} dot={false} style={styles.badge} />;
 }
 
 export function SectionHeader({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
+  const { color } = useTokens();
+  const styles = useStyles();
   return (
     <View style={styles.sectionHeader}>
       <AppText variant="headline">{title}</AppText>
@@ -228,6 +238,7 @@ export function EmptyState({
   action?: string;
   onAction?: () => void;
 }) {
+  const styles = useStyles();
   return (
     <KitCard style={styles.empty}>
       <IconBadge name={icon} size={52} />
@@ -286,6 +297,9 @@ export function TextField({
   right?: ReactNode;
   ref?: Ref<TextInputInstance>;
 }) {
+  const scheme = useScheme();
+  const { color } = useTokens();
+  const styles = useStyles();
   const [focused, setFocused] = useState(false);
   const [shown, setShown] = useState(false);
   const eye = secureTextEntry && right === undefined;
@@ -298,7 +312,7 @@ export function TextField({
         selectionColor={color.accent}
         cursorColor={color.accent}
         style={[styles.input, inputStyle]}
-        keyboardAppearance="dark"
+        keyboardAppearance={scheme}
         secureTextEntry={secureTextEntry && !shown}
         onFocus={(e) => {
           setFocused(true);
@@ -332,10 +346,11 @@ export function TextField({
 }
 
 export function Divider() {
+  const styles = useStyles();
   return <View style={styles.divider} />;
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((_c, _scheme, { color }) => ({
   iconBadge: { backgroundColor: alpha(color.accent, 0.12), alignItems: 'center', justifyContent: 'center' },
   row: {
     flexDirection: 'row',
@@ -383,4 +398,4 @@ const styles = StyleSheet.create({
   input: { flex: 1, minWidth: 0, ...t.body, color: color.text, paddingVertical: (sizes.input - 2 - t.body.lineHeight) / 2, ...noFocusRing },
   eye: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: color.border },
-});
+}));

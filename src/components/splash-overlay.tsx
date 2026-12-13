@@ -1,4 +1,5 @@
 import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
@@ -9,7 +10,7 @@ import { AppText } from '@/components/text';
 import { SPLASH_BACKGROUND, Spacing } from '@/constants/theme';
 import { useStartupUpdate } from '@/hooks/use-startup-update';
 import { createStyles, SchemeProvider, useColors, useMotion } from '@/theme';
-import { alpha, color, type as t } from '@/theme/tokens';
+import { alpha, type as t } from '@/theme/tokens';
 import { Shimmer } from '@/ui/skeleton';
 
 /** The logo is seen at least this long, even when everything is already loaded. */
@@ -110,6 +111,8 @@ function Splash({ ready }: { ready: boolean }) {
       pointerEvents={holding ? 'auto' : 'none'}
       accessible
       accessibilityLabel={`School Vault is starting. ${status}`}>
+      {/* Light status-bar icons over the dark opening screen, even in light mode. */}
+      <StatusBar style="light" />
       <View style={styles.center}>
         <Animated.View style={mark}>
           <ScvLogo width={letters} active={visible} />
@@ -139,7 +142,7 @@ function Splash({ ready }: { ready: boolean }) {
   );
 }
 
-const useStyles = createStyles((c) => ({
+const useStyles = createStyles((c, _scheme, { color }) => ({
   screen: { backgroundColor: SPLASH_BACKGROUND },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   name: { position: 'absolute', left: -40, right: -40, alignItems: 'center' },

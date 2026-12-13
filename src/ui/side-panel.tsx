@@ -5,9 +5,9 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } fr
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { useMotion } from '@/theme';
+import { createStyles, useMotion } from '@/theme';
 import { springs, timing } from '@/theme/motion';
-import { alpha, color, radius } from '@/theme/tokens';
+import { alpha, radius } from '@/theme/tokens';
 import { useModalMount } from '@/ui/bottom-sheet';
 
 /** The panel's widest, in points: on a tablet it stays a panel, not a second screen. */
@@ -19,6 +19,7 @@ const MAX_WIDTH = 380;
  * the full height, from under the status bar to above the home indicator).
  */
 export function SidePanel({ visible, onClose, children, label }: { visible: boolean; onClose: () => void; children: ReactNode; label: string }) {
+  const styles = useStyles();
   const { mounted, unmount } = useModalMount(visible);
   if (!mounted) return null;
   return (
@@ -45,6 +46,7 @@ function PanelBody({
   label: string;
   children: ReactNode;
 }) {
+  const styles = useStyles();
   const reduced = useMotion() === 'reduced';
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
@@ -116,9 +118,9 @@ function PanelBody({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((_c, scheme, { color }) => ({
   flex: { flex: 1 },
-  scrim: { backgroundColor: alpha(color.black, 0.6) },
+  scrim: { backgroundColor: alpha(color.black, scheme === 'dark' ? 0.6 : 0.4) },
   panel: {
     position: 'absolute',
     top: 0,
@@ -133,4 +135,4 @@ const styles = StyleSheet.create({
     borderBottomEndRadius: radius.sheet,
     overflow: 'hidden',
   },
-});
+}));

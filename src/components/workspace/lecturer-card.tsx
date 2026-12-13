@@ -7,8 +7,8 @@ import { Reveal } from '@/components/motion';
 import { AppText } from '@/components/text';
 import { toSocialError } from '@/services/social/client';
 import { loadLecturerCard, type LecturerCard } from '@/services/lecturerCards';
-import { createStyles } from '@/theme';
-import { accents, color, moduleAccent, space } from '@/theme/tokens';
+import { createStyles, useTokens } from '@/theme';
+import { moduleAccent, space } from '@/theme/tokens';
 import { StatusPill } from '@/ui/badges';
 import { Button } from '@/ui/button';
 import { Card } from '@/ui/card';
@@ -32,6 +32,7 @@ export function cardIsEmpty(card: Partial<LecturerCard> | null | undefined): boo
  * browser.
  */
 export function LecturerCardView({ card, footer }: { card: Partial<LecturerCard>; footer?: string }) {
+  const { accents, color } = useTokens();
   const styles = useStyles();
   const fg = accents[ACCENT].fg;
   const role = [card.title, card.department].filter((v) => v && v.trim()).join(' · ');
@@ -104,6 +105,7 @@ export function LecturerCardView({ card, footer }: { card: Partial<LecturerCard>
  * own profile.
  */
 export function LecturerCardSection({ userId, mine, index = 4 }: { userId: string; mine: boolean; index?: number }) {
+  const { color } = useTokens();
   const styles = useStyles();
   const [state, setState] = useState<{ status: 'loading' } | { status: 'ready'; card: LecturerCard | null; offline: boolean } | { status: 'failed'; message: string }>({
     status: 'loading',

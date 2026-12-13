@@ -16,8 +16,8 @@ import { rescheduleStudyReminders } from '@/services/notifications';
 import { eventDraft, tasksDraft } from '@/services/share/drafts';
 import { makeId, useStore } from '@/store/app-store';
 import type { CalendarEvent, CalendarKind, ClassEntry, Rsvp } from '@/store/types';
-import { createStyles } from '@/theme';
-import { accents, alpha, categoryAccent, color, radius, size, space, tint, type AccentName, type Category, type as t } from '@/theme/tokens';
+import { createStyles, useTokens } from '@/theme';
+import { alpha, categoryAccent, radius, size, space, tint, type AccentName, type Accents, type Category, type as t } from '@/theme/tokens';
 import { StatusPill } from '@/ui/badges';
 import { BottomSheet } from '@/ui/bottom-sheet';
 import { Button, Fab, IconButton } from '@/ui/button';
@@ -54,9 +54,9 @@ const LEGEND: { group: Category; label: string }[] = [
   { group: 'task', label: 'Task' },
 ];
 const accentOf = (kind: CalendarKind) => categoryAccent[KIND_CATEGORY[kind]];
-const kindColor = (kind: CalendarKind) => accents[accentOf(kind)].fg;
+const kindColor = (accents: Accents, kind: CalendarKind) => accents[accentOf(kind)].fg;
 /** A calendar block: its category's tint over the card, with a hairline in the same colour. */
-const tinted = (accent: AccentName) => ({ backgroundColor: tint(accent, 0.12), borderColor: alpha(accents[accent].fg, 0.22) });
+const tinted = (accents: Accents, accent: AccentName) => ({ backgroundColor: tint(accent, 0.12), borderColor: alpha(accents[accent].fg, 0.22) });
 const RSVP: { value: Rsvp; label: string; icon: 'checkCircle' | 'quiz' | 'close'; accent: 'green' | 'amber' | 'coral' }[] = [
   { value: 'going', label: 'Going', icon: 'checkCircle', accent: 'green' },
   { value: 'maybe', label: 'Maybe', icon: 'quiz', accent: 'amber' },
@@ -70,6 +70,7 @@ type Sheet = { mode: 'detail'; id: string } | { mode: 'edit'; draft: Draft } | n
 
 /** The student's calendar: exams, tests, assignments and reading plans, with reminders. */
 export default function CalendarScreen() {
+  const { accents, color } = useTokens();
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   const { data, dispatch } = useStore();
@@ -90,7 +91,7 @@ export default function CalendarScreen() {
   const classes = classesOn(data.timetable, selected);
   const next = upcoming(data.calendar, today, 8);
   const reminding = data.notifications.study && data.notifications.calendarReminders;
-  const marks = monthMarks(data.calendar, data.timetable, month.year, month.month);
+  const marks = monthMarks(accents, data.calendar, data.timetable, month.year, month.month);
   const shown = sheet?.mode === 'detail' ? data.calendar.find((e) => e.id === sheet.id) : undefined;
 
   const shiftMonth = (delta: number) => {
@@ -218,7 +219,7 @@ export default function CalendarScreen() {
             {classes.map((entry) => (
               <View
                 key={entry.id}
-                style={[styles.event, tinted('blue')]}
+                style={[styles.event, tinted(accents, 'blue')]}
                 accessible
                 accessibilityLabel={`Class: ${entry.code} ${entry.title}, ${formatTime(entry.start)} to ${formatTime(entry.end)}`}>
                 <View style={[styles.bar, { backgroundColor: accents.blue.solid }]} />
@@ -297,14 +298,14 @@ function classesOn(timetable: ClassEntry[], day: string) {
 }
 
 /** Coloured bars for each day the grid shows: calendar items first, then the day's classes. */
-function monthMarks(events: CalendarEvent[], timetable: ClassEntry[], year: number, month: number) {
+function monthMarks(accents: Accents, events: CalendarEvent[], timetable: ClassEntry[], year: number, month: number) {
   const marks: Record<string, DayMark[]> = {};
   // The grid shows whole weeks, so it reaches up to six days into the months either side.
   const from = ymd(new Date(year, month, -6));
   const to = ymd(new Date(year, month + 1, 6));
   for (const e of events) {
     if (e.date < from || e.date > to) continue;
-    (marks[e.date] ??= []).push({ color: kindColor(e.kind), label: `${KIND_LABEL[e.kind]}: ${e.title}` });
+    (marks[e.date] ??= []).push({ color: kindColor(accents, e.kind), label: `${KIND_LABEL[e.kind]}: ${e.title}` });
   }
   if (timetable.length) {
     for (let day = from; day <= to; day = addDays(day, 1)) {
@@ -315,10 +316,11 @@ function monthMarks(events: CalendarEvent[], timetable: ClassEntry[], year: numb
 }
 
 function EventRow({ event, today, showDate, onPress, onToggle }: { event: CalendarEvent; today: string; showDate?: boolean; onPress: () => void; onToggle: () => void }) {
+  const { accents, color } = useTokens();
   const styles = useStyles();
   return (
     // The row and its done button sit side by side: a button can't hold another button on the web.
-    <View style={[styles.event, tinted(accentOf(event.kind)), event.done && styles.eventDone]}>
+    <View style={[styles.event, tinted(accents, accentOf(event.kind)), event.done && styles.eventDone]}>
       <View style={[styles.bar, { backgroundColor: accents[accentOf(event.kind)].solid }]} />
       <PressableScale highlight onPress={onPress} accessibilityLabel={`${KIND_LABEL[event.kind]}: ${event.title}. Details`} style={styles.eventMain}>
         <View style={styles.eventText}>
@@ -328,7 +330,7 @@ function EventRow({ event, today, showDate, onPress, onToggle }: { event: Calend
           <AppText variant="small" color={color.textMuted} tabular numberOfLines={2}>
             {[showDate ? relativeDay(event.date, today) : null, event.time ? formatTime(event.time) : 'All day'].filter(Boolean).join(' · ')}
             {' · '}
-            <AppText variant="small" color={kindColor(event.kind)}>
+            <AppText variant="small" color={kindColor(accents, event.kind)}>
               {event.rsvp ? `${KIND_LABEL[event.kind]} · ${RSVP.find((r) => r.value === event.rsvp)?.label}` : KIND_LABEL[event.kind]}
             </AppText>
             {event.note ? ` · ${event.note}` : ''}
@@ -360,12 +362,13 @@ function EventDetail({
   onDone: (done: boolean) => void;
   onRsvp: (rsvp: Rsvp) => void;
 }) {
+  const { accents, color } = useTokens();
   const styles = useStyles();
   const when = relativeDay(event.date, today);
   return (
     <View style={styles.detail}>
       <View style={styles.detailHead}>
-        <View style={[styles.swatch, { backgroundColor: kindColor(event.kind) }]} />
+        <View style={[styles.swatch, { backgroundColor: kindColor(accents, event.kind) }]} />
         <View style={styles.flex}>
           <AppText variant="title">{event.title}</AppText>
           <AppText variant="small" color={color.textMuted} tabular>
@@ -470,7 +473,7 @@ function EventForm({ draft, today, onChange, onDelete }: { draft: Draft; today: 
 
 const SWATCH = 18;
 
-const useStyles = createStyles(() => ({
+const useStyles = createStyles((_c, _scheme, { color }) => ({
   flex: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   card: { gap: space.md },

@@ -3,9 +3,9 @@ import { ScrollView, StyleSheet, View, type LayoutRectangle, type ScrollViewInst
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 
 import { AppText } from '@/components/text';
-import { useMotion } from '@/theme';
+import { createStyles, useMotion, useTokens } from '@/theme';
 import { springTo } from '@/theme/motion';
-import { alpha, color, radius, space } from '@/theme/tokens';
+import { alpha, radius, space } from '@/theme/tokens';
 import { PressableScale } from '@/ui/pressable-scale';
 import { haptic } from '@/utils/haptics';
 
@@ -46,6 +46,8 @@ const DayCell = memo(function DayCell({
   marks?: DayMark[];
   onSelect: (key: string) => void;
 }) {
+  const { color } = useTokens();
+  const styles = useStyles();
   const key = dateKey(date);
   const shown = marks?.slice(0, 3) ?? [];
   const more = (marks?.length ?? 0) - shown.length;
@@ -108,6 +110,8 @@ export function CalendarMonthGrid({
   weekStartsOn?: 0 | 1;
   style?: StyleProp<ViewStyle>;
 }) {
+  const { color } = useTokens();
+  const styles = useStyles();
   const weeks = useMemo(() => monthWeeks(year, month, weekStartsOn), [year, month, weekStartsOn]);
   const heads = useMemo(() => Array.from({ length: 7 }, (_, i) => (i + weekStartsOn) % 7), [weekStartsOn]);
   return (
@@ -160,6 +164,8 @@ export function DayStrip({
   inset?: number;
   style?: StyleProp<ViewStyle>;
 }) {
+  const { color } = useTokens();
+  const styles = useStyles();
   const reduced = useMotion() === 'reduced';
   const scroller = useRef<ScrollViewInstance>(null);
   const layouts = useRef(new Map<string, LayoutRectangle>());
@@ -227,7 +233,7 @@ export function DayStrip({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((_c, _scheme, { color }) => ({
   headRow: { flexDirection: 'row', marginBottom: space.xs },
   head: { flex: 1, textAlign: 'center' },
   week: { flexDirection: 'row' },
@@ -254,4 +260,4 @@ const styles = StyleSheet.create({
   stripDotOn: { backgroundColor: color.accent },
   underline: { position: 'absolute', left: 0, bottom: 0, height: 2.5, borderRadius: 2, backgroundColor: color.accent },
   rule: { height: StyleSheet.hairlineWidth, backgroundColor: color.border },
-});
+}));

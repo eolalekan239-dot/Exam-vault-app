@@ -13,13 +13,10 @@ import { Radius, Spacing } from '@/constants/theme';
 import { useQuestionBank } from '@/hooks/use-question-bank';
 import { searchQuestions, SUBJECTS } from '@/services/questionBank';
 import { useStore } from '@/store/app-store';
-import { createStyles, useColors } from '@/theme';
+import { createStyles, useColors, useTokens } from '@/theme';
 import type { BankItem } from '@/utils/cbtSession';
 import { PageSkeleton } from '@/ui/skeleton';
-import { accents, moduleAccent, space } from '@/theme/tokens';
-
-/** CBT practice and exams are amber. */
-const CBT = accents[moduleAccent.cbt];
+import { moduleAccent, space } from '@/theme/tokens';
 
 const PAGE = 25;
 /** How many search results "Practise these" takes along. */
@@ -156,6 +153,8 @@ function Result({
   onBookmark: () => void;
   dataSaver: boolean;
 }) {
+  const { accents } = useTokens();
+  const CBT = accents[moduleAccent.cbt];
   const styles = useStyles();
   const q = item.question;
   return (

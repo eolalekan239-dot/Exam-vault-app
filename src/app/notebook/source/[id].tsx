@@ -22,11 +22,11 @@ import { linkPdfDraft } from '@/services/share/drafts';
 import { INLINE_VIDEO } from '@/services/notebook/video';
 import { useStore } from '@/store/app-store';
 import type { NotebookSource } from '@/store/types';
-import { createStyles, useColors } from '@/theme';
+import { createStyles, useColors, useTokens } from '@/theme';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 import { openPortal } from '@/utils/portal';
-import { accents, color, moduleAccent, space } from '@/theme/tokens';
+import { moduleAccent, space } from '@/theme/tokens';
 import { ThinkingIndicator } from '@/ui/glow-mark';
 import { PageSkeleton } from '@/ui/skeleton';
 
@@ -46,6 +46,7 @@ export default function NotebookSourceScreen() {
 }
 
 function SourceReader({ source }: { source: NotebookSource }) {
+  const { accents } = useTokens();
   const styles = useStyles();
   const colors = useColors();
   const { data, dispatch } = useStore();
@@ -364,7 +365,7 @@ function hostOf(url: string) {
   }
 }
 
-const useStyles = createStyles((c) => ({
+const useStyles = createStyles((c, _scheme, { color }) => ({
   flex: { flex: 1 },
   inlineThinking: { paddingVertical: 0 },
   head: { gap: Spacing.md },

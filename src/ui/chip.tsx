@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, View, type LayoutRectangle, type ScrollViewInstance, type StyleProp, type ViewStyle } from 'react-native';
+import { ScrollView, View, type LayoutRectangle, type ScrollViewInstance, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 
 import { Icon, type IconName } from '@/components/icon';
 import { AppText } from '@/components/text';
-import { useMotion } from '@/theme';
+import { createStyles, useMotion, useTokens } from '@/theme';
 import { springTo } from '@/theme/motion';
-import { accents, alpha, color, radius, size, space, tint, type AccentName } from '@/theme/tokens';
+import { alpha, radius, size, space, tint, type AccentName, type Accents } from '@/theme/tokens';
 import { PressableScale } from '@/ui/pressable-scale';
 import { haptic } from '@/utils/haptics';
 
@@ -38,6 +38,8 @@ export function Chip({
   caret?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
+  const { accents, color } = useTokens();
+  const styles = useStyles();
   const fg = selected ? accents[accent].fg : color.text;
   return (
     <PressableScale
@@ -49,7 +51,7 @@ export function Chip({
       hitSlop={{ top: VERTICAL_SLOP, bottom: VERTICAL_SLOP, left: 2, right: 2 }}
       accessibilityLabel={count === undefined ? label : `${label}, ${count}`}
       accessibilityState={{ selected: !!selected }}
-      style={[styles.chip, selected ? selectedLook(accent) : styles.chipIdle, style]}>
+      style={[styles.chip, selected ? selectedLook(accents, accent) : styles.chipIdle, style]}>
       <ChipContent label={label} icon={icon} count={count} caret={caret} fg={fg} muted={selected ? fg : color.textMuted} />
     </PressableScale>
   );
@@ -87,7 +89,7 @@ function ChipContent({
 }
 
 /** A selected chip: the accent's tint with an `fg` outline. */
-function selectedLook(accent: AccentName): ViewStyle {
+function selectedLook(accents: Accents, accent: AccentName): ViewStyle {
   return { backgroundColor: tint(accent, 0.2), borderColor: alpha(accents[accent].fg, 0.55) };
 }
 
@@ -116,6 +118,8 @@ export function ChipBar<T extends string>({
   accent?: AccentName;
   accessibilityLabel?: string;
 }) {
+  const { accents, color } = useTokens();
+  const styles = useStyles();
   const reduced = useMotion() === 'reduced';
   const scroller = useRef<ScrollViewInstance>(null);
   const layouts = useRef(new Map<string, LayoutRectangle>());
@@ -155,7 +159,7 @@ export function ChipBar<T extends string>({
       accessibilityRole="tablist"
       accessibilityLabel={accessibilityLabel}
       contentContainerStyle={[styles.bar, { paddingHorizontal: inset }]}>
-      <Animated.View pointerEvents="none" style={[styles.indicator, selectedLook(accent), pill]} />
+      <Animated.View pointerEvents="none" style={[styles.indicator, selectedLook(accents, accent), pill]} />
       {items.map((item) => {
         const selected = item.value === value;
         return (
@@ -192,10 +196,11 @@ export function ChipBar<T extends string>({
 
 /** A non-scrolling wrap of chips, for forms. */
 export function ChipWrap({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const styles = useStyles();
   return <View style={[styles.wrap, style]}>{children}</View>;
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((_c, _scheme, { color }) => ({
   bar: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: VERTICAL_SLOP },
   chip: {
     height: size.chip,
@@ -217,4 +222,4 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-});
+}));

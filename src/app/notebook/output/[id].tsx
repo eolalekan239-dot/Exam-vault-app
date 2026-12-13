@@ -18,12 +18,12 @@ import { OUTPUT_KINDS } from '@/services/notebook/outputs';
 import { deleteText, loadText } from '@/services/notebook/storage';
 import { useStore } from '@/store/app-store';
 import type { NotebookOutput } from '@/store/types';
-import { createStyles, useColors } from '@/theme';
+import { createStyles, useColors, useTokens } from '@/theme';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 import { timeAgo } from '@/utils/time';
 import { PageSkeleton } from '@/ui/skeleton';
-import { accents, moduleAccent, space } from '@/theme/tokens';
+import { moduleAccent, space } from '@/theme/tokens';
 
 /** A saved write-up or AI answer, to read offline. */
 export default function NotebookOutputScreen() {
@@ -41,6 +41,7 @@ export default function NotebookOutputScreen() {
 }
 
 function OutputReader({ output }: { output: NotebookOutput }) {
+  const { accents } = useTokens();
   const styles = useStyles();
   const colors = useColors();
   const { data, dispatch } = useStore();

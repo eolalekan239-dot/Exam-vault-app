@@ -13,17 +13,14 @@ import { useQuestionBank } from '@/hooks/use-question-bank';
 import { useWorkspace } from '@/hooks/use-workspace';
 import { examPlan, subjectName, SUBJECTS } from '@/services/questionBank';
 import { useStore } from '@/store/app-store';
-import { createStyles, useColors } from '@/theme';
+import { createStyles, useColors, useTokens } from '@/theme';
 import { clock, duration, paceMinutes } from '@/utils/cbtSession';
 import { haptic } from '@/utils/haptics';
 import { openPortal } from '@/utils/portal';
 import { timeAgo } from '@/utils/time';
 import { Website } from '@/utils/website';
 import { PageSkeleton } from '@/ui/skeleton';
-import { accents, moduleAccent, space } from '@/theme/tokens';
-
-/** CBT practice and exams are amber. */
-const CBT = accents[moduleAccent.cbt];
+import { moduleAccent, space } from '@/theme/tokens';
 
 const COUNTS = [10, 20, 40, 0];
 
@@ -33,6 +30,8 @@ const COUNTS = [10, 20, 40, 0];
  * workspace is picked).
  */
 export default function CbtHubScreen() {
+  const { accents } = useTokens();
+  const CBT = accents[moduleAccent.cbt];
   const styles = useStyles();
   const colors = useColors();
   const { data } = useStore();

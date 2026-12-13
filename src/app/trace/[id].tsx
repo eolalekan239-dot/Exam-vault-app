@@ -25,18 +25,18 @@ import { cachedShare, openShare, type OpenResult } from '@/services/share/api';
 import { ago, clock, mapsUrl, useLivePoint, type LivePointState } from '@/services/share/live';
 import { isShareId, type Share } from '@/services/share/model';
 import { useSocial } from '@/store/social-store';
-import { accents, alpha, color, mapColor, radius, space, tint } from '@/theme/tokens';
+import { createStyles, useTokens } from '@/theme';
+import { alpha, radius, space, tint } from '@/theme/tokens';
 import { Button, IconButton } from '@/ui/button';
 import { IconTile } from '@/ui/icon-tile';
 import { SkeletonCard } from '@/ui/skeleton';
 import type { Destination } from '@/utils/campus-places';
 import { EMPTY_NETWORK, buildGraph, planWalk, type WalkRoute } from '@/utils/campus-route';
 import { NIGERIA_REGION, distanceMeters, formatDistance, regionAround, regionFor, walkMinutes, type GeoPoint } from '@/utils/geo';
-
-const GREEN = accents.green;
 const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
 export default function TraceRoute() {
+  const styles = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
   const social = useSocial();
   const insets = useSafeAreaInsets();
@@ -220,6 +220,8 @@ function TraceMap({
   showsUser: boolean;
   padding: { top: number; right: number; bottom: number; left: number };
 }) {
+  const { accents } = useTokens();
+  const GREEN = accents.green;
   const [initialRegion] = useState(() => (destination ? (regionFor(me ? [destination, me] : [destination]) ?? regionAround(destination)) : NIGERIA_REGION));
   return (
     <CampusMap
@@ -276,6 +278,9 @@ function Panel({
   access: string;
   onAllow: () => void;
 }) {
+  const { accents, color } = useTokens();
+  const GREEN = accents.green;
+  const styles = useStyles();
   const meters = route ? route.meters : me ? distanceMeters(me, target) : null;
   const external = mapsUrl(target);
   const statusColor = status.tone === 'live' ? GREEN.fg : status.tone === 'warn' ? accents.amber.fg : color.textMuted;
@@ -329,6 +334,9 @@ function Panel({
 }
 
 function Stat({ icon, value, label }: { icon: IconName; value: string; label: string }) {
+  const { accents, color } = useTokens();
+  const GREEN = accents.green;
+  const styles = useStyles();
   return (
     <View style={[styles.stat, { backgroundColor: tint('green', 0.1), borderColor: alpha(GREEN.fg, 0.22) }]} accessible accessibilityLabel={`${value}, ${label}`}>
       <Icon name={icon} size={16} color={GREEN.fg} />
@@ -345,6 +353,8 @@ function Stat({ icon, value, label }: { icon: IconName; value: string; label: st
 }
 
 function Note({ icon, title, text, action }: { icon: IconName; title: string; text: string; action?: { label: string; icon: IconName; onPress: () => void } }) {
+  const { color } = useTokens();
+  const styles = useStyles();
   return (
     <View style={styles.note}>
       <IconTile icon={icon} accent="green" size={52} />
@@ -359,20 +369,23 @@ function Note({ icon, title, text, action }: { icon: IconName; title: string; te
   );
 }
 
-const styles = StyleSheet.create({
-  flex: { flex: 1, minWidth: 0 },
-  map: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: mapColor.ground },
-  scrim: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: alpha(color.bg, 0.85), zIndex: 2, pointerEvents: 'none' },
-  top: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.gutter, zIndex: 3 },
-  panel: { paddingHorizontal: space.gutter, paddingTop: space.md, zIndex: 3 },
-  floating: { position: 'absolute', left: 0, right: 0, bottom: 0 },
-  centred: { flex: 1, justifyContent: 'center' },
-  card: { gap: space.md, padding: space.lg, borderRadius: radius.sheet, backgroundColor: color.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: alpha(GREEN.fg, 0.25) },
-  head: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  stats: { flexDirection: 'row', gap: space.sm },
-  stat: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth },
-  allow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  note: { alignItems: 'center', gap: space.sm, padding: space.lg, borderRadius: radius.sheet, backgroundColor: color.surface },
-  center: { textAlign: 'center' },
-  wide: { alignSelf: 'stretch', marginTop: space.sm },
+const useStyles = createStyles((_c, _scheme, { accents, color, mapColor }) => {
+  const GREEN = accents.green;
+  return {
+    flex: { flex: 1, minWidth: 0 },
+    map: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: mapColor.ground },
+    scrim: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: alpha(color.bg, 0.85), zIndex: 2, pointerEvents: 'none' },
+    top: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.gutter, zIndex: 3 },
+    panel: { paddingHorizontal: space.gutter, paddingTop: space.md, zIndex: 3 },
+    floating: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+    centred: { flex: 1, justifyContent: 'center' },
+    card: { gap: space.md, padding: space.lg, borderRadius: radius.sheet, backgroundColor: color.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: alpha(GREEN.fg, 0.25) },
+    head: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+    stats: { flexDirection: 'row', gap: space.sm },
+    stat: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth },
+    allow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+    note: { alignItems: 'center', gap: space.sm, padding: space.lg, borderRadius: radius.sheet, backgroundColor: color.surface },
+    center: { textAlign: 'center' },
+    wide: { alignSelf: 'stretch', marginTop: space.sm },
+  };
 });

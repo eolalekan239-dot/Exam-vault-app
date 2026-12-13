@@ -15,14 +15,11 @@ import { block } from '@/services/social/moderation';
 import { addComment, announcePost, deleteComment, deletePost, fetchComments, loadPost, onPostChange, setLiked, threadComments, withLike } from '@/services/social/posts';
 import type { FeedPost, PostComment, ReportTarget } from '@/services/social/types';
 import { useSocial } from '@/store/social-store';
-import { createStyles, useColors } from '@/theme';
+import { createStyles, useColors, useTokens } from '@/theme';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 import { PageSkeleton } from '@/ui/skeleton';
-import { accents, moduleAccent, space } from '@/theme/tokens';
-
-/** Campus social (the feed, posts and profiles) is pink. */
-const FEED = accents[moduleAccent.feed];
+import { moduleAccent, space } from '@/theme/tokens';
 
 /** One post with its comments and replies: like, comment, reply, report, block, save and delete. */
 export default function PostScreen() {
@@ -39,6 +36,8 @@ export default function PostScreen() {
 type Target = { kind: ReportTarget; id: string; label: string };
 
 function PostView({ id }: { id: string }) {
+  const { accents } = useTokens();
+  const FEED = accents[moduleAccent.feed];
   const styles = useStyles();
   const colors = useColors();
   const social = useSocial();
@@ -286,6 +285,8 @@ function CommentRow({
   onMore: () => void;
   small?: boolean;
 }) {
+  const { accents } = useTokens();
+  const FEED = accents[moduleAccent.feed];
   const styles = useStyles();
   const colors = useColors();
   const name = comment.author?.display_name || (comment.author ? `@${comment.author.username}` : 'Student');
@@ -326,6 +327,8 @@ function CommentRow({
 
 /** Loads the post and its comments again. */
 function RefreshControlLink({ refreshing, onRefresh }: { refreshing: boolean; onRefresh: () => void }) {
+  const { accents } = useTokens();
+  const FEED = accents[moduleAccent.feed];
   return (
     <PressableScale onPress={onRefresh} disabled={refreshing} accessibilityLabel="Refresh comments" style={{ alignSelf: 'center', padding: Spacing.md }}>
       <AppText variant="smallStrong" color={FEED.fg}>

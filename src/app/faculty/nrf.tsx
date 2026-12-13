@@ -9,8 +9,8 @@ import { DocumentBuilder } from '@/components/workspace/document-builder';
 import { GRANT_WRITER_SYSTEM, NRF_NOTE } from '@/data/workspaceTemplates';
 import { EMPTY_DRAFT, readDraft, type BuilderDraft } from '@/services/documentDraft';
 import { savedStore, useSaved } from '@/services/workspaceStore';
-import { createStyles } from '@/theme';
-import { color, moduleAccent, space } from '@/theme/tokens';
+import { createStyles, useTokens } from '@/theme';
+import { moduleAccent, space } from '@/theme/tokens';
 import { Button } from '@/ui/button';
 import { Card } from '@/ui/card';
 import { Checklist } from '@/ui/checklist';
@@ -43,6 +43,7 @@ const TIPS = [
  * Saved on the phone; the NRF portal is where it's submitted.
  */
 export default function NrfScreen() {
+  const { color } = useTokens();
   const styles = useStyles();
   const [draft, setDraft] = useSaved(store);
   const about = [

@@ -10,12 +10,9 @@ import { Card, Chip, SectionHeader, TextField } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { useSaveNote } from '@/hooks/use-save-note';
 import { proposalText } from '@/data/thesis';
-import { createStyles, useColors } from '@/theme';
+import { createStyles, useColors, useTokens } from '@/theme';
 import { checkTopic, suggestTopics } from '@/utils/topics';
-import { accents, moduleAccent, space } from '@/theme/tokens';
-
-/** The school directory, links and ProfReady research are indigo. */
-const DIRECTORY = accents[moduleAccent.directory];
+import { moduleAccent, space } from '@/theme/tokens';
 
 const TIPS = [
   'Specific: it names the variables, the people or place, and (for secondary data) the period.',
@@ -27,6 +24,8 @@ const TIPS = [
 
 /** Research topic ideas from the student's variables, and checks on a topic they have. */
 export default function TopicsScreen() {
+  const { accents } = useTokens();
+  const DIRECTORY = accents[moduleAccent.directory];
   const styles = useStyles();
   const colors = useColors();
   const notes = useSaveNote();

@@ -14,10 +14,9 @@ import { useReadingTimer } from '@/hooks/use-reading-timer';
 import { NOTIFICATIONS_AVAILABLE, notifyNow, planStudyReminders, rescheduleStudyReminders } from '@/services/notifications';
 import { useStore } from '@/store/app-store';
 import type { NotificationPrefs } from '@/store/types';
-import { createStyles, useColors } from '@/theme';
+import { createStyles, useColors, useTokens } from '@/theme';
 import { haptic } from '@/utils/haptics';
 import { formatTime } from '@/utils/time';
-import { color } from '@/theme/tokens';
 
 const LEADS = [0, 5, 10, 15, 30, 60];
 const STUDY_TIMES = ['06:00', '07:00', '16:00', '18:00', '19:00', '20:00', '21:00', '22:00'];
@@ -188,6 +187,7 @@ export default function NotificationsScreen() {
 }
 
 function SwitchRow({ icon, title, body, value, onChange }: { icon: IconName; title: string; body: string; value: boolean; onChange: (value: boolean) => void }) {
+  const { color } = useTokens();
   const styles = useStyles();
   const colors = useColors();
   return (

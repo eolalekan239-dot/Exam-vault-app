@@ -30,7 +30,8 @@ import { fetchProfile } from '@/services/social/profiles';
 import type { AuthorSummary, DirectMessage, ReportTarget } from '@/services/social/types';
 import { normalizeLink } from '@/services/social/validate';
 import { useSocial } from '@/store/social-store';
-import { color, moduleAccent, size, space } from '@/theme/tokens';
+import { createStyles, useTokens } from '@/theme';
+import { moduleAccent, size, space } from '@/theme/tokens';
 import { Avatar } from '@/ui/avatar';
 import { IconButton } from '@/ui/button';
 import { Composer } from '@/ui/chat';
@@ -55,6 +56,8 @@ export default function PrivateChatScreen() {
 type Message = DirectMessage & { failed?: boolean };
 
 function PrivateChat({ friendId, initialName }: { friendId: string; initialName?: string }) {
+  const { color } = useTokens();
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const social = useSocial();
   const me = social.userId!;
@@ -395,7 +398,7 @@ function PrivateChat({ friendId, initialName }: { friendId: string; initialName?
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((_c, _scheme, { color }) => ({
   flex: { flex: 1 },
   center: { textAlign: 'center' },
   header: {
@@ -421,4 +424,4 @@ const styles = StyleSheet.create({
   },
   linkRow: { gap: space.xs },
   locked: { gap: space.sm, paddingVertical: space.xs },
-});
+}));

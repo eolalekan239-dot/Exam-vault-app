@@ -15,15 +15,13 @@ import type { ShareTarget } from '@/services/share/api';
 import { autoBody, previewOf, shareOfRow, type SharePreview } from '@/services/share/model';
 import type { OutboxJob } from '@/services/share/outbox';
 import { pendingFor, removeShare, retryShare } from '@/services/share/outbox';
-import { accents, color, moduleAccent, size, space, type AccentName } from '@/theme/tokens';
+import { useTokens } from '@/theme';
+import { moduleAccent, size, space, type AccentName } from '@/theme/tokens';
 import { Avatar } from '@/ui/avatar';
 import { StatusPill } from '@/ui/badges';
 import { ChatBubble, ChatTimestamp } from '@/ui/chat';
 import { Skeleton } from '@/ui/skeleton';
 import { chatGap, chatStamp } from '@/utils/time';
-
-/** Chat, study rooms and friends are sky. */
-const CHAT = accents[moduleAccent.chat];
 
 export type ThreadMessage = {
   id: string;
@@ -110,6 +108,8 @@ export function ChatThread({
   header?: ReactNode;
   style?: StyleProp<ViewStyle>;
 }) {
+  const { accents } = useTokens();
+  const CHAT = accents[moduleAccent.chat];
   // The list is drawn upside down, so it opens at the newest message and grows upwards.
   const newestFirst = useMemo(() => [...messages].reverse(), [messages]);
 
@@ -206,6 +206,7 @@ export function ChatThread({
 }
 
 function DefaultEmpty() {
+  const { color } = useTokens();
   return (
     <>
       <Icon name="chat" size={28} color={color.textMuted} />

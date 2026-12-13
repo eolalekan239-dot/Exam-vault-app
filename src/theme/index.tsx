@@ -1,11 +1,15 @@
 /**
  * Light and dark mode, and how much the app animates.
  *
- * - `useColors()` gives the palette for the current scheme.
- * - `createStyles((c) => ({ ... }))` builds a light and a dark StyleSheet once, at load,
- *   and returns a hook that picks the right one. No styles are rebuilt on render.
- * - `<SchemeProvider scheme="dark">` keeps a brand surface (navy hero card, tab bar)
- *   navy in light mode: everything inside it uses the dark palette.
+ * - `useTokens()` gives the design tokens for the current scheme: `color`, `accents`,
+ *   `mapColor` and `categoryColor`. Components read colours only this way (or through
+ *   `createStyles`), so the whole app follows the Appearance setting.
+ * - `useColors()` gives the older semantic palette for the current scheme.
+ * - `createStyles((c, scheme, { color, accents }) => ({ ... }))` builds a light and a dark
+ *   StyleSheet once, at load, and returns a hook that picks the right one. No styles are
+ *   rebuilt on render. `createThemed` does the same for any other value (a map of looks).
+ * - `<SchemeProvider scheme="dark">` keeps a brand surface (the opening screen) dark in light
+ *   mode: everything inside it uses the dark tokens.
  * - `useMotion()` says how much to animate: `full`, `lite` on low-memory phones (or when
  *   chosen in Settings), `reduced` when the phone's Reduce Motion setting is on.
  */
@@ -14,8 +18,9 @@ import { createContext, useContext, type ReactNode } from 'react';
 import { Platform, StyleSheet } from 'react-native';
 
 import { GradientSets, Palettes, type Scheme, type ThemeColors } from '@/constants/theme';
+import { TOKENS, type Tokens } from '@/theme/tokens';
 
-export type { Scheme, ThemeColors };
+export type { Scheme, ThemeColors, Tokens };
 
 const SchemeContext = createContext<Scheme>('dark');
 
@@ -25,6 +30,11 @@ export function SchemeProvider({ scheme, children }: { scheme: Scheme; children:
 
 export function useScheme(): Scheme {
   return useContext(SchemeContext);
+}
+
+/** The design tokens (`color`, `accents`, `mapColor`, `categoryColor`) for the current scheme. */
+export function useTokens(): Tokens {
+  return TOKENS[useContext(SchemeContext)];
 }
 
 export function useColors(): ThemeColors {
@@ -37,14 +47,28 @@ export function useGradients() {
 
 type NamedStyles = Parameters<typeof StyleSheet.create>[0];
 
-/** A light and a dark StyleSheet, made once; the returned hook picks the current one. */
-export function createStyles<S extends NamedStyles>(factory: (c: ThemeColors, scheme: Scheme) => S & NamedStyles) {
+/**
+ * A light and a dark StyleSheet, made once; the returned hook picks the current one. The
+ * factory gets the semantic palette, the scheme and the design tokens for that scheme.
+ */
+export function createStyles<S extends NamedStyles>(factory: (c: ThemeColors, scheme: Scheme, tokens: Tokens) => S & NamedStyles) {
   const sheets = {
-    light: StyleSheet.create(factory(Palettes.light, 'light')),
-    dark: StyleSheet.create(factory(Palettes.dark, 'dark')),
+    light: StyleSheet.create(factory(Palettes.light, 'light', TOKENS.light)),
+    dark: StyleSheet.create(factory(Palettes.dark, 'dark', TOKENS.dark)),
   };
   return function useThemedStyles() {
     return sheets[useContext(SchemeContext)];
+  };
+}
+
+/**
+ * Any value that depends on the scheme (a map of button looks, say), made once for each
+ * scheme; the returned hook picks the current one.
+ */
+export function createThemed<T>(factory: (tokens: Tokens, scheme: Scheme) => T) {
+  const values = { light: factory(TOKENS.light, 'light'), dark: factory(TOKENS.dark, 'dark') };
+  return function useThemed(): T {
+    return values[useContext(SchemeContext)];
   };
 }
 

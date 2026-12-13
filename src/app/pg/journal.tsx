@@ -11,8 +11,8 @@ import { GALLEY_CHECKS, JOURNAL_CHECKS } from '@/data/workspaceTemplates';
 import { useAiWriter } from '@/hooks/use-ai-writer';
 import { clip, wordCount } from '@/services/documentDraft';
 import { savedStore, useSaved } from '@/services/workspaceStore';
-import { createStyles } from '@/theme';
-import { alpha, accents, color, moduleAccent, radius, space } from '@/theme/tokens';
+import { createStyles, useTokens } from '@/theme';
+import { alpha, moduleAccent, radius, space } from '@/theme/tokens';
 import { Button } from '@/ui/button';
 import { Card } from '@/ui/card';
 import { Checklist } from '@/ui/checklist';
@@ -63,6 +63,7 @@ const GALLEY_SYSTEM = [
  * the accepted version, and where to confirm a journal is genuine.
  */
 export default function JournalScreen() {
+  const { accents, color } = useTokens();
   const styles = useStyles();
   const params = useLocalSearchParams<{ stage?: string }>();
   const [stage, setStage] = useState<Stage>(params.stage === 'galley' ? 'galley' : 'submit');
@@ -182,11 +183,11 @@ export default function JournalScreen() {
   );
 }
 
-const useStyles = createStyles(() => ({
+const useStyles = createStyles((_c, _scheme, { color }) => ({
   flex: { flex: 1 },
   card: { gap: space.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  track: { height: 6, borderRadius: radius.pill, backgroundColor: alpha(color.white, 0.08), overflow: 'hidden' },
+  track: { height: 6, borderRadius: radius.pill, backgroundColor: alpha(color.text, 0.08), overflow: 'hidden' },
   fill: { height: 6, borderRadius: radius.pill },
   input: { minHeight: 140, textAlignVertical: 'top' },
 }));

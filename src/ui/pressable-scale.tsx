@@ -2,9 +2,8 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 
-import { useMotion } from '@/theme';
+import { createStyles, useMotion } from '@/theme';
 import { PRESS_SCALE, springTo } from '@/theme/motion';
-import { color } from '@/theme/tokens';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -31,6 +30,7 @@ export function PressableScale({
   children,
   ...rest
 }: PressableScaleProps) {
+  const styles = useStyles();
   const reduced = useMotion() === 'reduced';
   const pressed = useSharedValue(0);
   const scaleStyle = useAnimatedStyle(() => ({
@@ -58,7 +58,7 @@ export function PressableScale({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((_c, _scheme, { color }) => ({
   clip: { overflow: 'hidden' },
   tint: { backgroundColor: color.cardHigh },
-});
+}));

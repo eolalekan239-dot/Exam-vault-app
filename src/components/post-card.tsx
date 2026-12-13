@@ -11,15 +11,12 @@ import { Badge } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { getCourse } from '@/data/catalog';
 import type { FeedPost } from '@/data/official-feed';
-import { createStyles, useColors } from '@/theme';
+import { createStyles, useColors, useTokens } from '@/theme';
 import { haptic } from '@/utils/haptics';
 import { POST_KIND_LABEL as KIND_LABEL } from '@/utils/pages';
 import { hostOf, openPortal } from '@/utils/portal';
 import { timeAgo } from '@/utils/time';
-import { accents, moduleAccent, personAccent, space, tint } from '@/theme/tokens';
-
-/** Campus social (the feed, posts and profiles) is pink. */
-const FEED = accents[moduleAccent.feed];
+import { moduleAccent, personAccent, space, tint } from '@/theme/tokens';
 
 const SKIP_WORDS = new Set(['with', 'and', 'the', 'of', 'for', 'dr', 'prof', 'mr', 'mrs', 'ms', 'engr']);
 
@@ -38,6 +35,7 @@ export function initials(name: string) {
 }
 
 export function Avatar({ name, verified, size = 40 }: { name: string; verified?: boolean; size?: number }) {
+  const { accents } = useTokens();
   const styles = useStyles();
   if (verified && name === 'SchoolVault') {
     return (
@@ -68,6 +66,8 @@ export function PostCard({
   onDelete?: () => void;
   onOpenPage?: () => void;
 }) {
+  const { accents } = useTokens();
+  const FEED = accents[moduleAccent.feed];
   const colors = useColors();
   const styles = useStyles();
   const heart = usePop();

@@ -16,16 +16,14 @@ import { previewOf } from '@/services/share/model';
 import { onShareDelivered, pendingFor, removeShare, retryShare, useOutbox } from '@/services/share/outbox';
 import { TOPICS, type FeedPost, type ReportTarget, type Topic } from '@/services/social/types';
 import { useSocial } from '@/store/social-store';
-import { accents, type as t, color, moduleAccent, radius, space } from '@/theme/tokens';
+import { createStyles, useTokens } from '@/theme';
+import { type as t, moduleAccent, radius, space } from '@/theme/tokens';
 import { Button } from '@/ui/button';
 import { Chip, ChipBar, type ChipBarItem } from '@/ui/chip';
 import { PressableScale } from '@/ui/pressable-scale';
 import { SearchBar } from '@/ui/search-bar';
 import { SkeletonList } from '@/ui/skeleton';
 import { confirmAction } from '@/utils/confirm';
-
-/** Campus social (the feed, posts and profiles) is pink. */
-const FEED = accents[moduleAccent.feed];
 
 type TopicChoice = Topic | 'all';
 
@@ -44,6 +42,9 @@ export function CampusFeed({ feed }: { feed: CampusFeedState }) {
 }
 
 function FeedBody({ feed }: { feed: CampusFeedState }) {
+  const { accents, color } = useTokens();
+  const FEED = accents[moduleAccent.feed];
+  const styles = useStyles();
   const social = useSocial();
   const [menu, setMenu] = useState<{ title: string; items: MenuItem[] } | null>(null);
   const [reporting, setReporting] = useState<{ kind: ReportTarget; id: string; label: string } | null>(null);
@@ -226,6 +227,9 @@ function FeedBody({ feed }: { feed: CampusFeedState }) {
 
 /** A square door to another part of campus social, with an unread count. */
 function Door({ icon, label, count, onPress }: { icon: IconName; label: string; count?: number; onPress: () => void }) {
+  const { accents, color } = useTokens();
+  const FEED = accents[moduleAccent.feed];
+  const styles = useStyles();
   return (
     <PressableScale scaleTo={0.95} onPress={onPress} accessibilityLabel={count ? `${label}, ${count} unread` : label} style={styles.door}>
       <View>
@@ -245,7 +249,7 @@ function Door({ icon, label, count, onPress }: { icon: IconName; label: string; 
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((_c, _scheme, { color }) => ({
   section: { gap: space.lg },
   waiting: { gap: space.xs },
   doors: { flexDirection: 'row', gap: space.sm },
@@ -278,4 +282,4 @@ const styles = StyleSheet.create({
   filters: { gap: space.md },
   countRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   end: { textAlign: 'center' },
-});
+}));

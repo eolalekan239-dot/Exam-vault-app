@@ -3,16 +3,23 @@
  * sizes. Everything else (the semantic palette in `@/constants/theme`, `src/ui` components,
  * screens) reads from here, so no colour literal lives outside `src/theme/`.
  *
- * Dark navy only. Depth comes from the bg → surface → card steps and a 1 px `border` hairline,
- * never from drop shadows. `primary` is for filled surfaces (always with white text); `accent`
- * is for text links, focus rings, glow and active icons, because blue text on `bg` fails AA.
+ * Two schemes with the same token names: dark navy, and light (a cool off-white canvas with
+ * white cards and navy text). Components never import a scheme's colours directly: they read
+ * them with `useTokens()` (or `createStyles`) from `@/theme`, so the whole app follows the
+ * Appearance setting (System, Light or Dark).
  *
- * Colour carries meaning: navy surfaces make up about 60% of a screen, white and grey text about
- * 30%, and blue plus the module accents (`accents` below) at most 10%. One accent per card.
+ * Depth comes from the bg → surface → card steps and a 1 px `border` hairline, never from drop
+ * shadows. `primary` is for filled surfaces (always with white text); `accent` is for text links,
+ * focus rings, glow and active icons.
+ *
+ * Colour carries meaning: the canvas and cards make up about 60% of a screen, text about 30%,
+ * and blue plus the module accents (`accents` below) at most 10%. One accent per card.
  */
 import { Platform, type TextStyle } from 'react-native';
 
-export const color = {
+export type Scheme = 'light' | 'dark';
+
+const darkColor = {
   /** App canvas. */
   bg: '#060B14',
   /** Headers, tab bar, sheets. */
@@ -53,7 +60,41 @@ export const color = {
   system: '#060B14',
 } as const;
 
-export type ColorToken = keyof typeof color;
+/** The colour tokens: the same names in both schemes. */
+export type ColorTokens = { readonly [K in keyof typeof darkColor]: string };
+export type ColorToken = keyof ColorTokens;
+
+/**
+ * Light: a cool off-white canvas, white cards and sheets, navy text. Every text colour here is
+ * at least 4.5:1 on `bg`, `card` and `cardHigh`; `primary` keeps white text at 5.2:1.
+ */
+const lightColor: ColorTokens = {
+  bg: '#F3F6FB',
+  surface: '#FFFFFF',
+  card: '#FFFFFF',
+  cardHigh: '#EEF2F8',
+  cardHigher: '#E3E9F3',
+  border: '#E2E8F0',
+  borderStrong: '#CBD5E1',
+  text: '#0B1324',
+  textMuted: '#475569',
+  textFaint: '#56657C',
+  primary: '#2563EB',
+  primaryPressed: '#1D4ED8',
+  accent: '#2563EB',
+  /** On a light canvas the glow's "light" end is a mid blue, so it still shows. */
+  accentLight: '#3B82F6',
+  success: '#137333',
+  warning: '#A34A07',
+  danger: '#BE123C',
+  info: '#0369A1',
+  successSolid: '#16A34A',
+  warningSolid: '#D97706',
+  dangerSolid: '#E11D48',
+  white: '#FFFFFF',
+  black: '#000000',
+  system: '#F3F6FB',
+};
 
 /** `alpha('#2563EB', 0.2)` → `rgba(37,99,235,0.2)`. Only for the hex tokens above. */
 export function alpha(hex: string, opacity: number): string {
@@ -66,27 +107,57 @@ export function alpha(hex: string, opacity: number): string {
 /**
  * The accent palette: restrained colours around the brand blue on the colour wheel. Violet,
  * indigo, sky and teal sit next to it; amber is its complement; pink, coral and green are the
- * warm and fresh contrasts. Each `fg` (text, icons, selected chips) is at least 5.6:1 on `card`
- * and 6.6:1 on `bg`; `solid` is for thin bars, dots and fills behind white icons; the tint (the
+ * warm and fresh contrasts. `solid` is the same in both schemes: thin bars, dots and fills
+ * behind white icons. `fg` (text, icons, selected chips) is light on dark (at least 5.6:1 on
+ * `card`) and deep on light (at least 5:1 on `card` and 4.5:1 on its own tint). The tint (the
  * solid at 14%, see `tint`) is the soft fill behind an icon tile or chip.
  */
-export const accents = {
-  blue: { fg: '#60A5FA', solid: '#2563EB' },
-  violet: { fg: '#A78BFA', solid: '#7C3AED' },
-  teal: { fg: '#2DD4BF', solid: '#0D9488' },
-  amber: { fg: '#FBBF24', solid: '#D97706' },
-  green: { fg: '#4ADE80', solid: '#16A34A' },
-  pink: { fg: '#F472B6', solid: '#DB2777' },
-  sky: { fg: '#38BDF8', solid: '#0284C7' },
-  indigo: { fg: '#818CF8', solid: '#4F46E5' },
-  coral: { fg: '#FB7185', solid: '#E11D48' },
+const ACCENT_SOLID = {
+  blue: '#2563EB',
+  violet: '#7C3AED',
+  teal: '#0D9488',
+  amber: '#D97706',
+  green: '#16A34A',
+  pink: '#DB2777',
+  sky: '#0284C7',
+  indigo: '#4F46E5',
+  coral: '#E11D48',
 } as const;
 
-export type AccentName = keyof typeof accents;
+export type AccentName = keyof typeof ACCENT_SOLID;
+export type Accent = { readonly fg: string; readonly solid: string };
+export type Accents = { readonly [K in AccentName]: Accent };
 
-/** An accent's soft fill: its solid colour at 14% (promo gradients start at 28%). */
+const darkAccents: Accents = {
+  blue: { fg: '#60A5FA', solid: ACCENT_SOLID.blue },
+  violet: { fg: '#A78BFA', solid: ACCENT_SOLID.violet },
+  teal: { fg: '#2DD4BF', solid: ACCENT_SOLID.teal },
+  amber: { fg: '#FBBF24', solid: ACCENT_SOLID.amber },
+  green: { fg: '#4ADE80', solid: ACCENT_SOLID.green },
+  pink: { fg: '#F472B6', solid: ACCENT_SOLID.pink },
+  sky: { fg: '#38BDF8', solid: ACCENT_SOLID.sky },
+  indigo: { fg: '#818CF8', solid: ACCENT_SOLID.indigo },
+  coral: { fg: '#FB7185', solid: ACCENT_SOLID.coral },
+};
+
+const lightAccents: Accents = {
+  blue: { fg: '#1D4ED8', solid: ACCENT_SOLID.blue },
+  violet: { fg: '#6D28D9', solid: ACCENT_SOLID.violet },
+  teal: { fg: '#0E6F68', solid: ACCENT_SOLID.teal },
+  amber: { fg: '#A34A07', solid: ACCENT_SOLID.amber },
+  green: { fg: '#137333', solid: ACCENT_SOLID.green },
+  pink: { fg: '#B0175A', solid: ACCENT_SOLID.pink },
+  sky: { fg: '#0369A1', solid: ACCENT_SOLID.sky },
+  indigo: { fg: '#4338CA', solid: ACCENT_SOLID.indigo },
+  coral: { fg: '#BE123C', solid: ACCENT_SOLID.coral },
+};
+
+/** Every accent's name, in palette order. */
+export const ACCENT_NAMES = Object.keys(ACCENT_SOLID) as AccentName[];
+
+/** An accent's soft fill: its solid colour at 14% (promo gradients start at 28%). The same in both schemes. */
 export function tint(name: AccentName, opacity = 0.14): string {
-  return alpha(accents[name].solid, opacity);
+  return alpha(ACCENT_SOLID[name], opacity);
 }
 
 /** The accents people's initials can wear. Coral is left out so a face never reads as an error. */
@@ -158,37 +229,46 @@ export const categoryAccent = {
 
 export type Category = keyof typeof categoryAccent;
 
-/** A category's colour for dots, marks and text (its accent's `fg`). */
-export const categoryColor = {
-  lecture: accents.blue.fg,
-  study: accents.teal.fg,
-  exam: accents.amber.fg,
-  task: accents.violet.fg,
-  deadline: accents.coral.fg,
-  event: accents.pink.fg,
-  personal: accents.green.fg,
-} as const satisfies Record<Category, string>;
+export type CategoryColors = { readonly [K in Category]: string };
 
-/** Map overlays: the walking route, pins and the "you are here" dot. */
-export const mapColor = {
-  route: color.accent,
-  /** The walking route drawn on Apple or Google map tiles: a deeper electric blue that stands out on light tiles too. */
-  routeOnTiles: '#1E9BFF',
-  routeCasing: color.bg,
-  pin: color.primary,
-  pinText: color.white,
-  you: color.accent,
-  youHalo: alpha(color.accent, 0.22),
-  area: alpha(color.primary, 0.12),
-  areaStroke: alpha(color.accent, 0.6),
-  /** Base map colours for the offline drawn campus plan. */
-  ground: '#0A1222',
-  building: '#1A2847',
-  buildingStroke: '#2A3B60',
-  path: '#24324F',
-  water: '#0E2A4A',
-  green: '#0F2A22',
-} as const;
+/** A category's colour for dots, marks and text (its accent's `fg`). */
+function categoryColorFor(a: Accents): CategoryColors {
+  return {
+    lecture: a.blue.fg,
+    study: a.teal.fg,
+    exam: a.amber.fg,
+    task: a.violet.fg,
+    deadline: a.coral.fg,
+    event: a.pink.fg,
+    personal: a.green.fg,
+  };
+}
+
+/** Map overlays: the walking route, pins and the "you are here" dot, and the drawn campus plan. */
+function mapColorFor(c: ColorTokens, scheme: Scheme) {
+  const dark = scheme === 'dark';
+  return {
+    route: c.accent,
+    /** The walking route drawn on Apple or Google map tiles: a deeper electric blue that stands out on light tiles too. */
+    routeOnTiles: '#1E9BFF',
+    routeCasing: c.bg,
+    pin: c.primary,
+    pinText: c.white,
+    you: c.accent,
+    youHalo: alpha(c.accent, 0.22),
+    area: alpha(c.primary, 0.12),
+    areaStroke: alpha(c.accent, 0.6),
+    /** Base map colours for the offline drawn campus plan. */
+    ground: dark ? '#0A1222' : '#E9EEF5',
+    building: dark ? '#1A2847' : '#D3DCE8',
+    buildingStroke: dark ? '#2A3B60' : '#BCC8D8',
+    path: dark ? '#24324F' : '#FFFFFF',
+    water: dark ? '#0E2A4A' : '#C7DDF2',
+    green: dark ? '#0F2A22' : '#D3EBDA',
+  };
+}
+
+export type MapColors = ReturnType<typeof mapColorFor>;
 
 /**
  * Colour per kind of campus place, for map pins, place tiles and list icons: accent solids, so a
@@ -196,14 +276,28 @@ export const mapColor = {
  * libraries teal).
  */
 export const placeColor = {
-  faculty: accents.blue.solid,
-  department: accents.violet.solid,
-  exam: accents.amber.solid,
-  library: accents.teal.solid,
-  hostel: accents.pink.solid,
-  admin: accents.indigo.solid,
+  faculty: ACCENT_SOLID.blue,
+  department: ACCENT_SOLID.violet,
+  exam: ACCENT_SOLID.amber,
+  library: ACCENT_SOLID.teal,
+  hostel: ACCENT_SOLID.pink,
+  admin: ACCENT_SOLID.indigo,
   other: '#5B6B82',
 } as const;
+
+/** Everything that changes with the scheme. Read it with `useTokens()` from `@/theme`. */
+export type Tokens = {
+  readonly scheme: Scheme;
+  readonly color: ColorTokens;
+  readonly accents: Accents;
+  readonly mapColor: MapColors;
+  readonly categoryColor: CategoryColors;
+};
+
+export const TOKENS: { readonly [S in Scheme]: Tokens } = {
+  dark: { scheme: 'dark', color: darkColor, accents: darkAccents, mapColor: mapColorFor(darkColor, 'dark'), categoryColor: categoryColorFor(darkAccents) },
+  light: { scheme: 'light', color: lightColor, accents: lightAccents, mapColor: mapColorFor(lightColor, 'light'), categoryColor: categoryColorFor(lightAccents) },
+};
 
 /** Typography: system sans. Timers, codes, scores, GPAs, distances and times use tabular figures. */
 export const type = {

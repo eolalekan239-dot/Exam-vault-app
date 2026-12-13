@@ -9,8 +9,8 @@ import { PressableScale } from '@/components/pressable-scale';
 import { Sheet } from '@/components/sheet';
 import { AppText } from '@/components/text';
 import { Radius, Spacing } from '@/constants/theme';
-import { createStyles, useColors } from '@/theme';
-import { accents, type AccentName } from '@/theme/tokens';
+import { createStyles, useColors, useTokens } from '@/theme';
+import { type AccentName } from '@/theme/tokens';
 import { haptic } from '@/utils/haptics';
 
 export type MenuItem = { label: string; icon: IconName; onPress: () => void; tone?: 'danger' };
@@ -29,6 +29,7 @@ export function MenuSheet({
   /** The screen's accent for the row icons; the brand accent when left out. */
   accent?: AccentName;
 }) {
+  const { accents } = useTokens();
   const styles = useStyles();
   const colors = useColors();
   return (

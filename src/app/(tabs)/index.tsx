@@ -25,9 +25,9 @@ import { useReadingTimer } from '@/hooks/use-reading-timer';
 import { readNewsCache, type NewsItem } from '@/services/newsSync';
 import { useStore } from '@/store/app-store';
 import type { Workspace } from '@/store/types';
-import { createStyles, useMotion } from '@/theme';
+import { createStyles, useMotion, useTokens } from '@/theme';
 import { enterAnimation, fadeIn } from '@/theme/motion';
-import { accents, categoryAccent, color, moduleAccent, radius, size, space, type AccentName } from '@/theme/tokens';
+import { categoryAccent, moduleAccent, radius, size, space, type AccentName } from '@/theme/tokens';
 import { Button } from '@/ui/button';
 import { Card, PromoCard } from '@/ui/card';
 import { Chip } from '@/ui/chip';
@@ -46,6 +46,7 @@ import { DAY_NAMES, formatTime, greeting, nextClass } from '@/utils/time';
 import { CODE_PRICE_NAIRA, CODE_USES, Website } from '@/utils/website';
 
 export default function HomeScreen() {
+  const { color } = useTokens();
   const styles = useStyles();
   const level = useMotion();
   const { data } = useStore();
@@ -125,6 +126,7 @@ const SCHOOL_LINE: Record<Workspace, string> = {
 };
 
 function Overview() {
+  const { accents, color } = useTokens();
   const styles = useStyles();
   const { data } = useStore();
   const { workspace, can } = useWorkspace();
@@ -306,6 +308,7 @@ const ASK_LINE: Record<Workspace, string> = {
 
 /** The AI entry point: the glowing mark, a box that opens the chat, and three one-tap asks. */
 function AskBox({ workspace }: { workspace: Workspace | null }) {
+  const { accents, color } = useTokens();
   const styles = useStyles();
   const asks = ASK_SHORTCUTS[workspace ?? 'undergraduate'];
   return (
@@ -343,6 +346,7 @@ function AskBox({ workspace }: { workspace: Workspace | null }) {
 
 /** The reading session on the clock, if there is one. */
 function ReadingBanner() {
+  const { accents } = useTokens();
   const { active, status } = useReadingTimer({ primary: false });
   if (!active || !status) return null;
   const running = !!active.runningSince;
@@ -551,6 +555,7 @@ function ToolGrid({ school, workspace }: { school: Institution | undefined; work
 
 /** The next things on the student's calendar. */
 function ComingUp() {
+  const { accents, color } = useTokens();
   const styles = useStyles();
   const { data } = useStore();
   const today = ymd(useNow());
@@ -594,6 +599,7 @@ function ComingUp() {
 
 /** The student's school portal, one tap per page, right on Home. */
 function SchoolShortcuts({ school, saved }: { school: Institution; saved: SavedLinks }) {
+  const { accents, color } = useTokens();
   const styles = useStyles();
   const { workspace } = useWorkspace();
   const portalPages = portalPagesFor(workspace);
@@ -640,7 +646,7 @@ function QuestionsTab({ track }: { track?: string }) {
   );
 }
 
-const useStyles = createStyles(() => ({
+const useStyles = createStyles((_c, _scheme, { color }) => ({
   welcome: { gap: space.xs, marginTop: space.sm },
   section: { gap: space.lg },
   flex: { flex: 1 },

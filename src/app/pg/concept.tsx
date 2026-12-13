@@ -10,8 +10,8 @@ import { PG_WRITER_SYSTEM } from '@/data/workspaceTemplates';
 import { wordCount } from '@/services/documentDraft';
 import { CONCEPT_DEGREES, CONCEPT_KINDS, conceptSections, conceptStore, pagesOf, STYLE_NAME } from '@/services/researchDrafts';
 import { useSaved } from '@/services/workspaceStore';
-import { createStyles } from '@/theme';
-import { color, moduleAccent, space } from '@/theme/tokens';
+import { createStyles, useTokens } from '@/theme';
+import { moduleAccent, space } from '@/theme/tokens';
 import { StatusPill } from '@/ui/badges';
 import { Button } from '@/ui/button';
 import { Card } from '@/ui/card';
@@ -30,6 +30,7 @@ const CONCEPT_PAGES = 5;
  * keeps the concept note near the five pages most PG schools ask for.
  */
 export default function ConceptNoteScreen() {
+  const { color } = useTokens();
   const styles = useStyles();
   const [concept, setConcept] = useSaved(conceptStore);
   const sections = conceptSections(concept.kind);

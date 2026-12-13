@@ -9,8 +9,8 @@ import { getInstitution } from '@/data/institutions';
 import { FUNDING, FUNDING_KINDS } from '@/data/pgFunding';
 import { useActiveSchool } from '@/hooks/use-active-school';
 import { useStore } from '@/store/app-store';
-import { createStyles } from '@/theme';
-import { color, moduleAccent, space } from '@/theme/tokens';
+import { createStyles, useTokens } from '@/theme';
+import { moduleAccent, space } from '@/theme/tokens';
 import { Button } from '@/ui/button';
 import { Card } from '@/ui/card';
 import { StatusBanner } from '@/ui/status-banner';
@@ -24,6 +24,7 @@ const ACCENT = moduleAccent.postgraduate;
  * site, paired with the student's own PG school portal.
  */
 export default function FundingScreen() {
+  const { color } = useTokens();
   const styles = useStyles();
   const { data } = useStore();
   const active = useActiveSchool();

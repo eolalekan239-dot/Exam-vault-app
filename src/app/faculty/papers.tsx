@@ -11,8 +11,8 @@ import { myBankQuestions, type BankRow } from '@/services/questionBankRemote';
 import { SocialError } from '@/services/social/client';
 import { useSaved } from '@/services/workspaceStore';
 import { useSocial } from '@/store/social-store';
-import { createStyles } from '@/theme';
-import { accents, color, moduleAccent, radius, space, tint } from '@/theme/tokens';
+import { createStyles, useTokens } from '@/theme';
+import { moduleAccent, radius, space, tint } from '@/theme/tokens';
 import { StatusPill } from '@/ui/badges';
 import { Button } from '@/ui/button';
 import { Card } from '@/ui/card';
@@ -35,6 +35,7 @@ type Sent = { state: 'idle' } | { state: 'loading' } | { state: 'done'; rows: Ba
  * paper, and the questions they've sent to SchoolVault's question bank with their review status.
  */
 export default function PapersScreen() {
+  const { accents, color } = useTokens();
   const styles = useStyles();
   const social = useSocial();
   const [papers, setPapers, loaded] = useSaved(papersStore);
@@ -149,7 +150,7 @@ export default function PapersScreen() {
   );
 }
 
-const useStyles = createStyles(() => ({
+const useStyles = createStyles((_c, _scheme, { color }) => ({
   flex: { flex: 1 },
   card: { gap: space.md },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
