@@ -13,9 +13,9 @@ import { useNow } from '@/hooks/use-now';
 import { classDraft, timetableDraft } from '@/services/share/drafts';
 import { makeId, useStore } from '@/store/app-store';
 import type { ClassEntry, ClassKind } from '@/store/types';
-import { createStyles, useMotion } from '@/theme';
+import { createStyles, useMotion, useTokens } from '@/theme';
 import { fadeIn } from '@/theme/motion';
-import { accents, alpha, color, radius, size, space, tint, type AccentName } from '@/theme/tokens';
+import { alpha, radius, size, space, tint, type AccentName } from '@/theme/tokens';
 import { StatusPill } from '@/ui/badges';
 import { BottomSheet } from '@/ui/bottom-sheet';
 import { Button, Fab, IconButton } from '@/ui/button';
@@ -48,6 +48,7 @@ const KIND_ACCENT: Record<ClassKind, AccentName> = {
 };
 
 export default function TimetableScreen() {
+  const { color } = useTokens();
   const styles = useStyles();
   const level = useMotion();
   const insets = useSafeAreaInsets();
@@ -147,6 +148,7 @@ export default function TimetableScreen() {
  * class happening now is filled brand blue; the next one has an outline in its colour.
  */
 function ClassCard({ entry, state, onShare, onDelete }: { entry: ClassEntry; state: 'now' | 'next' | 'none'; onShare: () => void; onDelete: () => void }) {
+  const { accents, color } = useTokens();
   const styles = useStyles();
   const now = state === 'now';
   const soft = now ? alpha(color.white, 0.78) : color.textMuted;
@@ -216,6 +218,7 @@ function ClassCard({ entry, state, onShare, onDelete }: { entry: ClassEntry; sta
 }
 
 function AddClassForm({ day, existing, onAdd }: { day: number; existing: ClassEntry[]; onAdd: (entry: ClassEntry) => void }) {
+  const { color } = useTokens();
   const styles = useStyles();
   const level = useMotion();
   const [code, setCode] = useState('');
@@ -302,7 +305,7 @@ function AddClassForm({ day, existing, onAdd }: { day: number; existing: ClassEn
   );
 }
 
-const useStyles = createStyles((c) => ({
+const useStyles = createStyles((c, _scheme, { color }) => ({
   flex: { flex: 1 },
   fab: { position: 'absolute', right: space.gutter },
   classCard: {

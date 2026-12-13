@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useCallback, useDeferredValue, useMemo, useRef, useState, type Ref } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type Ref } from 'react';
 import { FlatList, Keyboard, Linking, ScrollView, Switch, View, type TextInputInstance } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -33,11 +33,8 @@ import { hostOf, normalizeUrl, openPortal, parseLink } from '@/utils/portal';
 import type { SavedLinks } from '@/utils/portalResolver';
 import { searchSchools } from '@/utils/schoolSearch';
 import { SUPPORT_EMAIL, Website } from '@/utils/website';
-import { createStyles, SchemeProvider, useColors } from '@/theme';
-import { accents, color, moduleAccent, space } from '@/theme/tokens';
-
-/** The school directory, links and ProfReady research are indigo. */
-const DIRECTORY = accents[moduleAccent.directory];
+import { createStyles, SchemeProvider, useColors, useTokens } from '@/theme';
+import { moduleAccent, space } from '@/theme/tokens';
 
 /** What the directory list shows, top to bottom. The search box is the first item and sticks to the top. */
 type Item =
@@ -109,6 +106,23 @@ export default function SchoolHubScreen() {
   const [showTop, setShowTop] = useState(false);
   // Typing stays instant on slow phones: the results catch up a moment later.
   const search = useDeferredValue(query);
+  // After "Set as my school", the search clears and the list goes back to the top, to the new
+  // school's card, once the full directory is back in the list.
+  const [shownSchool, setShownSchool] = useState(school?.id);
+  const backToTop = useRef(false);
+  if (shownSchool !== school?.id) {
+    setShownSchool(school?.id);
+    setQuery('');
+  }
+  useEffect(() => {
+    backToTop.current = true;
+  }, [school?.id]);
+  useEffect(() => {
+    if (!backToTop.current || search) return;
+    backToTop.current = false;
+    const frame = requestAnimationFrame(() => list.current?.scrollToOffset({ offset: 0, animated: true }));
+    return () => cancelAnimationFrame(frame);
+  }, [search, school?.id]);
 
   const address = parseLink(search) || undefined;
   const matches = useMemo(() => findSchools(search, address), [search, address]);
@@ -142,6 +156,8 @@ export default function SchoolHubScreen() {
     else Keyboard.dismiss();
   };
   const openSchool = useCallback((picked: Institution) => {
+    // The sheet opens without the keyboard over it.
+    Keyboard.dismiss();
     router.push({ pathname: '/school/[id]', params: { id: picked.id } });
   }, []);
   const reportLink = () =>
@@ -381,6 +397,8 @@ function MySchoolCard(props: { school: Institution; saved: SavedLinks; onChange:
 }
 
 function MySchoolCardBody({ school, saved, onChange }: { school: Institution; saved: SavedLinks; onChange: () => void }) {
+  const { accents } = useTokens();
+  const DIRECTORY = accents[moduleAccent.directory];
   const { workspace } = useWorkspace();
   const portalPages = portalPagesFor(workspace);
   const colors = useColors();
@@ -434,6 +452,7 @@ function PickSchoolCard({ onFind }: { onFind: () => void }) {
 }
 
 function DataSaverRow({ value, onChange }: { value: boolean; onChange: (value: boolean) => void }) {
+  const { color } = useTokens();
   const colors = useColors();
   const styles = useStyles();
   return (

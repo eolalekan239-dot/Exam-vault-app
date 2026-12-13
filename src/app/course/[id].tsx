@@ -25,7 +25,6 @@ type Section = 'syllabus' | 'questions' | 'solutions';
 
 export default function CourseScreen() {
   const colors = useColors();
-  const gradients = useGradients();
   const styles = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
   const course = getCourse(id);
@@ -82,19 +81,13 @@ export default function CourseScreen() {
         <Reveal>
           {/* Brand card: navy in light and dark mode */}
           <SchemeProvider scheme="dark">
-            <View style={styles.hero}>
-              <LinearGradient colors={gradients.hero} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-              <AmbientRipples size={240} />
-              <View style={styles.badges}>
-                {course.free ? <Badge label="Free course" tone="success" /> : <Badge label="Key points free" />}
-                {stat ? <Badge label={`Best ${stat.best}/${stat.total}`} tone="muted" /> : null}
-              </View>
-              <AppText variant="title">{course.title}</AppText>
-              <AppText variant="small">{meta}</AppText>
-              <AppText variant="small" style={styles.heroMuted}>
-                {course.faculty} · {track?.curriculum}
-              </AppText>
-            </View>
+            <CourseHero
+              title={course.title}
+              meta={meta}
+              detail={`${course.faculty} · ${track?.curriculum}`}
+              free={!!course.free}
+              best={stat ? `Best ${stat.best}/${stat.total}` : null}
+            />
           </SchemeProvider>
         </Reveal>
 
@@ -208,6 +201,27 @@ export default function CourseScreen() {
   );
 }
 
+/** Rendered inside a dark SchemeProvider, so its styles and gradient are the dark ones. */
+function CourseHero({ title, meta, detail, free, best }: { title: string; meta: string; detail: string; free: boolean; best: string | null }) {
+  const gradients = useGradients();
+  const styles = useStyles();
+  return (
+    <View style={styles.hero}>
+      <LinearGradient colors={gradients.hero} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+      <AmbientRipples size={240} />
+      <View style={styles.badges}>
+        {free ? <Badge label="Free course" tone="success" /> : <Badge label="Key points free" />}
+        {best ? <Badge label={best} tone="muted" /> : null}
+      </View>
+      <AppText variant="title">{title}</AppText>
+      <AppText variant="small">{meta}</AppText>
+      <AppText variant="small" style={styles.heroMuted}>
+        {detail}
+      </AppText>
+    </View>
+  );
+}
+
 function capitalise(text: string) {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
@@ -220,6 +234,9 @@ const useStyles = createStyles((c) => ({
     padding: Spacing.lg,
     gap: space.sm,
     overflow: 'hidden',
+    // The gradient is partly see-through: the navy page colour under it keeps the card navy
+    // on a light page too (it is always drawn with the dark styles).
+    backgroundColor: c.background,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: c.borderStrong,
   },

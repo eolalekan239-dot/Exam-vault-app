@@ -9,8 +9,8 @@ import { getInstitution } from '@/data/institutions';
 import { useActiveSchool } from '@/hooks/use-active-school';
 import { useQuestionBank } from '@/hooks/use-question-bank';
 import { useStore } from '@/store/app-store';
-import { createStyles } from '@/theme';
-import { color, moduleAccent, space } from '@/theme/tokens';
+import { createStyles, useTokens } from '@/theme';
+import { moduleAccent, space } from '@/theme/tokens';
 import { Button } from '@/ui/button';
 import { Card } from '@/ui/card';
 import { Checklist } from '@/ui/checklist';
@@ -31,6 +31,7 @@ const TEST_PARTS = [
  * funding, with the school's PG portal.
  */
 export function ResearchHub({ tab }: { tab?: boolean }) {
+  const { color } = useTokens();
   const styles = useStyles();
   const { data } = useStore();
   const active = useActiveSchool();

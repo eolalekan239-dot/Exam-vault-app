@@ -4,7 +4,8 @@ import { Platform, StyleSheet, TextInput, View, type StyleProp, type TextInputIn
 
 import { Icon } from '@/components/icon';
 import { AppText } from '@/components/text';
-import { alpha, color, noFocusRing, radius, space, type as t } from '@/theme/tokens';
+import { createStyles, useScheme, useTokens } from '@/theme';
+import { alpha, noFocusRing, radius, space, type as t } from '@/theme/tokens';
 import { PressableScale } from '@/ui/pressable-scale';
 
 /**
@@ -45,13 +46,16 @@ export function SearchBar({
   onBlur?: () => void;
   maxLength?: number;
 }) {
+  const scheme = useScheme();
+  const { color } = useTokens();
+  const styles = useStyles();
   const [focused, setFocused] = useState(false);
   const floating = variant === 'floating';
   const shell = [styles.shell, floating ? styles.floating : styles.filled, focused && styles.focused, style];
 
   const inner = (
     <>
-      {floating && Platform.OS === 'ios' ? <BlurView tint="dark" intensity={40} style={StyleSheet.absoluteFill} /> : null}
+      {floating && Platform.OS === 'ios' ? <BlurView tint={scheme} intensity={40} style={StyleSheet.absoluteFill} /> : null}
       {leading}
       <Icon name="search" size={18} color={focused ? color.accent : color.textMuted} />
       {onChangeText ? (
@@ -64,7 +68,7 @@ export function SearchBar({
           placeholderTextColor={color.textFaint}
           selectionColor={color.accent}
           cursorColor={color.accent}
-          keyboardAppearance="dark"
+          keyboardAppearance={scheme}
           returnKeyType="search"
           autoCorrect={false}
           autoFocus={autoFocus}
@@ -109,7 +113,7 @@ export function SearchBar({
   return <View style={shell}>{inner}</View>;
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((_c, _scheme, { color }) => ({
   flex: { flex: 1 },
   shell: {
     flexDirection: 'row',
@@ -150,4 +154,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: color.textMuted,
   },
-});
+}));

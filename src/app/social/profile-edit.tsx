@@ -19,14 +19,11 @@ import type { ProfileDraft, SocialProfile, SocialRole } from '@/services/social/
 import { normalizeUsername, suggestUsername, usernameProblem } from '@/services/social/validate';
 import { useStore } from '@/store/app-store';
 import { useSocial } from '@/store/social-store';
-import { createStyles, useColors } from '@/theme';
+import { createStyles, useColors, useTokens } from '@/theme';
 import { haptic } from '@/utils/haptics';
 import { levelOptions, levelText } from '@/utils/profile';
 import { PageSkeleton } from '@/ui/skeleton';
-import { accents, moduleAccent, space } from '@/theme/tokens';
-
-/** Campus social (the feed, posts and profiles) is pink. */
-const FEED = accents[moduleAccent.feed];
+import { moduleAccent, space } from '@/theme/tokens';
 
 /** The campus profile form: name, @username, About you, school, faculty, department, level and photo. */
 export default function ProfileEditScreen() {
@@ -51,6 +48,8 @@ type NameStatus = { kind: 'idle' | 'checking' | 'yours' | 'problem' | 'offline' 
 type PhotoState = { status: 'idle' } | { status: 'uploading' } | { status: 'done' } | { status: 'error'; text: string; settings?: boolean };
 
 function ProfileForm({ existing }: { existing: SocialProfile | null }) {
+  const { accents } = useTokens();
+  const FEED = accents[moduleAccent.feed];
   const styles = useStyles();
   const colors = useColors();
   const social = useSocial();

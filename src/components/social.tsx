@@ -28,15 +28,12 @@ import { toSocialError } from '@/services/social/client';
 import { autoBody, shareOfRow } from '@/services/share/model';
 import { useStore } from '@/store/app-store';
 import { useSocial } from '@/store/social-store';
-import { createStyles, useColors } from '@/theme';
+import { createStyles, useColors, useTokens } from '@/theme';
 import { haptic } from '@/utils/haptics';
 import { openPortal } from '@/utils/portal';
 import { timeAgo } from '@/utils/time';
-import { accents, alpha, moduleAccent, space, tint, type AccentName } from '@/theme/tokens';
+import { alpha, moduleAccent, space, tint, type AccentName } from '@/theme/tokens';
 import { PageSkeleton, Shimmer } from '@/ui/skeleton';
-
-/** Campus social (the feed, posts and profiles) is pink. */
-const FEED = accents[moduleAccent.feed];
 
 /** "5m", "2h", "3d" from a server timestamp. */
 export function when(iso: string) {
@@ -211,6 +208,7 @@ export function LinkCard({
   /** The screen's accent for the link icon (videos keep the electric play icon). */
   accent?: AccentName;
 }) {
+  const { accents } = useTokens();
   const styles = useStyles();
   const colors = useColors();
   const video = isVideoLink(url);
@@ -242,6 +240,8 @@ type SaveState = { status: 'idle' } | { status: 'busy' } | { status: 'done'; tex
 
 /** Saves a feed photo to the phone's gallery, or downloads a file, with clear progress. */
 export function SaveButton({ kind, url, name, mime, compact }: { kind: 'image' | 'file'; url: string; name?: string | null; mime?: string | null; compact?: boolean }) {
+  const { accents } = useTokens();
+  const FEED = accents[moduleAccent.feed];
   const styles = useStyles();
   const colors = useColors();
   const [state, setState] = useState<SaveState>({ status: 'idle' });

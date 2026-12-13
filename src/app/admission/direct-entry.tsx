@@ -21,8 +21,8 @@ import {
 } from '@/data/directEntry';
 import { useSaveNote } from '@/hooks/use-save-note';
 import { savedStore, useSaved } from '@/services/workspaceStore';
-import { createStyles } from '@/theme';
-import { accents, color, moduleAccent, space } from '@/theme/tokens';
+import { createStyles, useTokens } from '@/theme';
+import { moduleAccent, space } from '@/theme/tokens';
 import { StatusPill } from '@/ui/badges';
 import { Button } from '@/ui/button';
 import { Card } from '@/ui/card';
@@ -53,6 +53,7 @@ const store = savedStore<Saved>('direct-entry', START, (raw) => (raw && typeof r
  * a course usually needs. Each university can ask for more, so it always points to the brochure.
  */
 export default function DirectEntryScreen() {
+  const { accents, color } = useTokens();
   const styles = useStyles();
   const notes = useSaveNote();
   const [value, setValue, loaded] = useSaved(store);

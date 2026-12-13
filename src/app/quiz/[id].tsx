@@ -18,11 +18,8 @@ import { useStore } from '@/store/app-store';
 import { haptic } from '@/utils/haptics';
 import { openPortal } from '@/utils/portal';
 import { CODE_PRICE_NAIRA, CODE_USES, Website } from '@/utils/website';
-import { createStyles, useColors, useMotion } from '@/theme';
-import { accents, type as t, moduleAccent, size } from '@/theme/tokens';
-
-/** CBT practice and exams are amber. */
-const CBT = accents[moduleAccent.cbt];
+import { createStyles, useColors, useMotion, useTokens } from '@/theme';
+import { type as t, moduleAccent, size } from '@/theme/tokens';
 
 function shuffled(n: number) {
   const order = Array.from({ length: n }, (_, i) => i);
@@ -34,6 +31,8 @@ function shuffled(n: number) {
 }
 
 export default function QuizScreen() {
+  const { accents } = useTokens();
+  const CBT = accents[moduleAccent.cbt];
   const colors = useColors();
   const styles = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();

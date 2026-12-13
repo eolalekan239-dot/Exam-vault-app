@@ -11,8 +11,8 @@ import { AiOutput } from '@/components/workspace/ai-output';
 import { useAiWriter } from '@/hooks/use-ai-writer';
 import { useSaveNote } from '@/hooks/use-save-note';
 import { clip, draftText, wordCount, type BuilderDraft, type BuilderSection } from '@/services/documentDraft';
-import { createStyles, useMotion } from '@/theme';
-import { accents, alpha, color, radius, space, type AccentName } from '@/theme/tokens';
+import { createStyles, useMotion, useTokens } from '@/theme';
+import { alpha, radius, space, type AccentName } from '@/theme/tokens';
 import { Button } from '@/ui/button';
 import { Card } from '@/ui/card';
 import { PressableScale } from '@/ui/pressable-scale';
@@ -62,6 +62,7 @@ export function DocumentBuilder({
   /** Extra choices shown above the sections, like the referencing style. */
   header?: ReactNode;
 }) {
+  const { accents, color } = useTokens();
   const styles = useStyles();
   const motion = useMotion();
   const notes = useSaveNote();
@@ -225,12 +226,12 @@ export function DocumentBuilder({
   );
 }
 
-const useStyles = createStyles(() => ({
+const useStyles = createStyles((_c, _scheme, { color }) => ({
   flex: { flex: 1 },
   card: { gap: space.md },
   title: { minHeight: 52, textAlignVertical: 'top' },
   progressRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  track: { height: 6, borderRadius: radius.pill, backgroundColor: alpha(color.white, 0.08), overflow: 'hidden' },
+  track: { height: 6, borderRadius: radius.pill, backgroundColor: alpha(color.text, 0.08), overflow: 'hidden' },
   fill: { height: 6, borderRadius: radius.pill },
   list: { gap: space.md },
   section: { gap: space.md, paddingVertical: space.md },

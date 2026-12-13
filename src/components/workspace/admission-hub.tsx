@@ -8,8 +8,8 @@ import { HubHero, HubScreen, ShortcutRows, Steps } from '@/components/workspace/
 import { getInstitution } from '@/data/institutions';
 import { useActiveSchool } from '@/hooks/use-active-school';
 import { useStore } from '@/store/app-store';
-import { createStyles } from '@/theme';
-import { color, moduleAccent, space } from '@/theme/tokens';
+import { createStyles, useTokens } from '@/theme';
+import { moduleAccent, space } from '@/theme/tokens';
 import { Button } from '@/ui/button';
 import { Card } from '@/ui/card';
 import { openPortal } from '@/utils/portal';
@@ -32,6 +32,7 @@ const ADMISSION_STEPS = [
  * pre-degree packs, and the target school's admission portal, steps and cut-off guidance.
  */
 export function AdmissionHub({ tab }: { tab?: boolean }) {
+  const { color } = useTokens();
   const styles = useStyles();
   const { data } = useStore();
   const active = useActiveSchool();

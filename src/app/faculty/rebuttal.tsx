@@ -9,8 +9,8 @@ import { SectionHeader, TextField } from '@/components/ui';
 import { AiOutput } from '@/components/workspace/ai-output';
 import { useAiWriter } from '@/hooks/use-ai-writer';
 import { clip, wordCount } from '@/services/documentDraft';
-import { createStyles } from '@/theme';
-import { color, moduleAccent, space } from '@/theme/tokens';
+import { createStyles, useTokens } from '@/theme';
+import { moduleAccent, space } from '@/theme/tokens';
 import { Button } from '@/ui/button';
 import { Card } from '@/ui/card';
 import { Chip, ChipWrap } from '@/ui/chip';
@@ -38,6 +38,7 @@ const SYSTEM = [
  * lives in the journal checker.
  */
 export default function RebuttalScreen() {
+  const { color } = useTokens();
   const styles = useStyles();
   const writer = useAiWriter();
   const [title, setTitle] = useState('');

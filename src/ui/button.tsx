@@ -4,9 +4,9 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { Icon, type IconName } from '@/components/icon';
 import { AppText } from '@/components/text';
-import { useMotion } from '@/theme';
+import { createStyles, createThemed, useMotion, useTokens } from '@/theme';
 import { timing } from '@/theme/motion';
-import { alpha, color, radius, size, space, type as t } from '@/theme/tokens';
+import { alpha, radius, size, space, type as t } from '@/theme/tokens';
 import { PressableScale } from '@/ui/pressable-scale';
 import { Shimmer } from '@/ui/skeleton';
 import { haptic } from '@/utils/haptics';
@@ -47,13 +47,15 @@ export function Button({
   accessibilityLabel?: string;
   accessibilityHint?: string;
 }) {
+  const styles = useStyles();
+  const looks = useLooks();
   const level = useMotion();
   const inactive = !!disabled && !loading;
   // A button that waited in its disabled state fades its colour in when it becomes ready.
   const [waited, setWaited] = useState(inactive);
   if (inactive && !waited) setWaited(true);
 
-  const look = inactive ? LOOKS.inactive : LOOKS[variant];
+  const look = inactive ? looks.inactive : looks[variant];
   const content = (
     <View
       style={[
@@ -113,7 +115,9 @@ export function IconButton({
   /** A count in a red dot on the corner (unread alerts). */
   badge?: number;
 }) {
-  const look = ICON_LOOKS[variant];
+  const { color } = useTokens();
+  const styles = useStyles();
+  const look = useIconLooks()[variant];
   const slop = Math.max(0, (size.touch - diameter) / 2);
   return (
     <PressableScale
@@ -159,6 +163,8 @@ export function Fab({
   /** Replaces the icon (the AI entry point puts its glowing mark here). */
   children?: ReactNode;
 }) {
+  const { color } = useTokens();
+  const styles = useStyles();
   return (
     <PressableScale
       scaleTo={0.94}
@@ -178,23 +184,30 @@ export function Fab({
   );
 }
 
-const LOOKS: Record<ButtonVariant | 'inactive', { box: ViewStyle; fg: string }> = {
-  primary: { box: { backgroundColor: color.primary }, fg: color.white },
-  secondary: { box: { borderWidth: 1, borderColor: color.borderStrong, backgroundColor: color.card }, fg: color.text },
-  ghost: { box: {}, fg: color.accent },
-  danger: { box: { borderWidth: 1, borderColor: alpha(color.danger, 0.5), backgroundColor: alpha(color.danger, 0.08) }, fg: color.danger },
-  light: { box: { backgroundColor: color.white }, fg: color.bg },
-  inactive: { box: { backgroundColor: color.cardHigh }, fg: color.textFaint },
-};
+type Look = { box: ViewStyle; fg: string };
 
-const ICON_LOOKS: Record<'surface' | 'ghost' | 'primary' | 'glass', { box: ViewStyle; fg: string }> = {
-  surface: { box: { backgroundColor: color.card, borderWidth: StyleSheet.hairlineWidth, borderColor: color.borderStrong }, fg: color.text },
-  ghost: { box: {}, fg: color.text },
-  primary: { box: { backgroundColor: color.primary }, fg: color.white },
-  glass: { box: { backgroundColor: alpha(color.surface, 0.86), borderWidth: StyleSheet.hairlineWidth, borderColor: color.borderStrong }, fg: color.text },
-};
+const useLooks = createThemed(
+  ({ color }, scheme): Record<ButtonVariant | 'inactive', Look> => ({
+    primary: { box: { backgroundColor: color.primary }, fg: color.white },
+    secondary: { box: { borderWidth: 1, borderColor: color.borderStrong, backgroundColor: color.card }, fg: color.text },
+    ghost: { box: {}, fg: color.accent },
+    danger: { box: { borderWidth: 1, borderColor: alpha(color.danger, 0.5), backgroundColor: alpha(color.danger, 0.08) }, fg: color.danger },
+    // A white pill with dark ink in both schemes (it sits on coloured promo cards).
+    light: { box: { backgroundColor: color.white }, fg: scheme === 'dark' ? color.bg : color.text },
+    inactive: { box: { backgroundColor: color.cardHigh }, fg: color.textFaint },
+  }),
+);
 
-const styles = StyleSheet.create({
+const useIconLooks = createThemed(
+  ({ color }): Record<'surface' | 'ghost' | 'primary' | 'glass', Look> => ({
+    surface: { box: { backgroundColor: color.card, borderWidth: StyleSheet.hairlineWidth, borderColor: color.borderStrong }, fg: color.text },
+    ghost: { box: {}, fg: color.text },
+    primary: { box: { backgroundColor: color.primary }, fg: color.white },
+    glass: { box: { backgroundColor: alpha(color.surface, 0.86), borderWidth: StyleSheet.hairlineWidth, borderColor: color.borderStrong }, fg: color.text },
+  }),
+);
+
+const useStyles = createStyles((_c, _scheme, { color }) => ({
   base: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -233,4 +246,4 @@ const styles = StyleSheet.create({
     backgroundColor: color.primary,
   },
   fabPill: { paddingHorizontal: space.xl, height: 52, borderRadius: 26 },
-});
+}));

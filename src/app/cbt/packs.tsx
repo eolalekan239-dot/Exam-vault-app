@@ -34,16 +34,13 @@ import { isOtherDocument, shareJsonFile } from '@/services/sharing';
 import { useWorkspace } from '@/hooks/use-workspace';
 import { useStore } from '@/store/app-store';
 import type { PackMeta, PackSource } from '@/store/types';
-import { createStyles, useColors } from '@/theme';
+import { createStyles, useColors, useTokens } from '@/theme';
 import { confirmAction } from '@/utils/confirm';
 import { AUTOFILL_OFF } from '@/utils/autofill';
 import { haptic } from '@/utils/haptics';
 import { hostOf, openPortal } from '@/utils/portal';
 import { timeAgo } from '@/utils/time';
-import { accents, moduleAccent, space } from '@/theme/tokens';
-
-/** CBT practice and exams are amber. */
-const CBT = accents[moduleAccent.cbt];
+import { moduleAccent, space } from '@/theme/tokens';
 
 const SOURCE_LABEL: Record<PackSource, string> = {
   bundled: 'Ships with SchoolVault',
@@ -61,6 +58,8 @@ type Status = { tone: 'success' | 'danger'; text: string } | null;
 
 /** Question packs: what's on the phone, and adding more from ALOC, a link or a file. */
 export default function PacksScreen() {
+  const { accents } = useTokens();
+  const CBT = accents[moduleAccent.cbt];
   const styles = useStyles();
   const colors = useColors();
   const { data, dispatch } = useStore();

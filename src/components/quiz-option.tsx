@@ -6,8 +6,8 @@ import { PressableScale } from '@/components/pressable-scale';
 import { AppText } from '@/components/text';
 import { Motion, Radius, Spacing } from '@/constants/theme';
 import { haptic } from '@/utils/haptics';
-import { createStyles, useColors } from '@/theme';
-import { color, space } from '@/theme/tokens';
+import { createStyles, useColors, useTokens } from '@/theme';
+import { space } from '@/theme/tokens';
 
 export type OptionState = 'idle' | 'selected' | 'correct' | 'wrong' | 'dim';
 
@@ -27,6 +27,7 @@ export function QuizOption({
   onPress: () => void;
   disabled?: boolean;
 }) {
+  const { color } = useTokens();
   const colors = useColors();
   const styles = useStyles();
   const tone =

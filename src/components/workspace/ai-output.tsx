@@ -6,8 +6,8 @@ import { CopyButton } from '@/components/copy-button';
 import { AppText } from '@/components/text';
 import type { AiWriter } from '@/hooks/use-ai-writer';
 import { useSaveNote } from '@/hooks/use-save-note';
-import { createStyles } from '@/theme';
-import { color, space, type AccentName } from '@/theme/tokens';
+import { createStyles, useTokens } from '@/theme';
+import { space, type AccentName } from '@/theme/tokens';
 import { StatusPill } from '@/ui/badges';
 import { Button } from '@/ui/button';
 import { Card } from '@/ui/card';
@@ -36,6 +36,7 @@ export function AiOutput({
   use?: { label: string; onPress: (text: string) => void };
   onRetry?: () => void;
 }) {
+  const { color } = useTokens();
   const styles = useStyles();
   const notes = useSaveNote();
 

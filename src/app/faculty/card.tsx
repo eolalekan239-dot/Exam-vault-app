@@ -13,8 +13,8 @@ import { LECTURER_RANKS } from '@/services/roles';
 import { toSocialError } from '@/services/social/client';
 import { useStore } from '@/store/app-store';
 import { useSocial } from '@/store/social-store';
-import { createStyles } from '@/theme';
-import { color, moduleAccent, space } from '@/theme/tokens';
+import { createStyles, useTokens } from '@/theme';
+import { moduleAccent, space } from '@/theme/tokens';
 import { Button } from '@/ui/button';
 import { Card } from '@/ui/card';
 import { Chip, ChipWrap } from '@/ui/chip';
@@ -74,6 +74,7 @@ export default function LecturerCardScreen() {
 }
 
 function CardEditor() {
+  const { color } = useTokens();
   const styles = useStyles();
   const social = useSocial();
   const { data } = useStore();
@@ -331,6 +332,7 @@ function CardEditor() {
 }
 
 function Problem({ text }: { text: string }) {
+  const { color } = useTokens();
   return (
     <AppText variant="caption" color={color.danger} accessibilityRole="alert">
       {text}

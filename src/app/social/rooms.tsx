@@ -14,14 +14,12 @@ import { toSocialError } from '@/services/social/client';
 import { loadRoomActivity, loadRooms, type RoomActivity } from '@/services/social/rooms';
 import type { ChatRoom } from '@/services/social/types';
 import { useSocial } from '@/store/social-store';
-import { accents, color, moduleAccent, radius, space } from '@/theme/tokens';
+import { createStyles, useTokens } from '@/theme';
+import { moduleAccent, radius, space } from '@/theme/tokens';
 import { AvatarCluster } from '@/ui/avatar';
 import { StatusPill } from '@/ui/badges';
 import { PressableScale } from '@/ui/pressable-scale';
 import { SkeletonList } from '@/ui/skeleton';
-
-/** Chat, study rooms and friends are sky. */
-const CHAT = accents[moduleAccent.chat];
 
 /** Topic chat rooms for every school, with the student's own school room first. */
 export default function RoomsScreen() {
@@ -35,6 +33,8 @@ export default function RoomsScreen() {
 }
 
 function RoomList() {
+  const { color } = useTokens();
+  const styles = useStyles();
   const social = useSocial();
   const schoolId = social.profile?.school_id ?? null;
   const schoolName = getInstitution(schoolId ?? undefined)?.acronym ?? social.profile?.school_name ?? null;
@@ -97,6 +97,9 @@ function RoomList() {
 
 /** A room as a card: where it's from, its name and topic, and the faces of who's been talking. */
 function RoomCard({ room, activity, now }: { room: ChatRoom; activity?: RoomActivity; now: number }) {
+  const { accents, color } = useTokens();
+  const CHAT = accents[moduleAccent.chat];
+  const styles = useStyles();
   const people = activity?.people.map((p) => ({ id: p.id, name: friendName(p), url: p.avatar_url })) ?? [];
   const recent = activity && now - Date.parse(activity.lastAt) < 15 * 60_000;
   const summary = activity
@@ -131,7 +134,7 @@ function RoomCard({ room, activity, now }: { room: ChatRoom; activity?: RoomActi
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((_c, _scheme, { color }) => ({
   list: { gap: space.md },
   card: {
     flexDirection: 'row',
@@ -148,4 +151,4 @@ const styles = StyleSheet.create({
   kicker: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   live: { marginLeft: 'auto' },
   emptyFaces: { width: 68, height: 68, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: color.cardHigh },
-});
+}));

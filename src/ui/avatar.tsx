@@ -1,8 +1,9 @@
 import { Image } from 'expo-image';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { AppText } from '@/components/text';
-import { accents, color, personAccent, space, tint } from '@/theme/tokens';
+import { createStyles, useTokens } from '@/theme';
+import { personAccent, space, tint } from '@/theme/tokens';
 import { PressableScale } from '@/ui/pressable-scale';
 
 /** Initials for a name: "Ada Okafor" → "AO", "@tolu" → "T". */
@@ -35,6 +36,8 @@ export function Avatar({
   onPress?: () => void;
   style?: StyleProp<ViewStyle>;
 }) {
+  const { accents } = useTokens();
+  const styles = useStyles();
   const corner = shape === 'circle' ? size / 2 : size * 0.38;
   const hue = personAccent(name);
   const face = url ? (
@@ -94,6 +97,8 @@ export function AvatarCluster({
   size?: number;
   layout?: 'grid' | 'row';
 }) {
+  const { color } = useTokens();
+  const styles = useStyles();
   const count = total ?? people.length;
   const label = `${count} ${count === 1 ? 'person' : 'people'}`;
 
@@ -170,7 +175,7 @@ export function AvatarCluster({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((_c, _scheme, { color }) => ({
   initials: { alignItems: 'center', justifyContent: 'center' },
   ring: { borderWidth: 2, borderColor: color.accent },
   rowCluster: { flexDirection: 'row', alignItems: 'center' },
@@ -178,4 +183,4 @@ const styles = StyleSheet.create({
   more: { alignItems: 'center', justifyContent: 'center', backgroundColor: color.cardHigh },
   spot: { position: 'absolute' },
   front: { backgroundColor: color.card },
-});
+}));

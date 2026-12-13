@@ -32,8 +32,7 @@ import Animated, {
 import Svg, { Path } from 'react-native-svg';
 
 import LOGO from '@/constants/scv-logo.json';
-import { color } from '@/theme/tokens';
-import { useMotion } from '@/theme';
+import { useMotion, useTokens } from '@/theme';
 
 /** The light behind the letters (scripts/render-scv-logo.mjs): wide and soft, and hugging the edges. */
 const GLOW_WIDE = require('@/assets/images/scv/glow-wide.webp');
@@ -86,7 +85,9 @@ export type ScvLogoProps = {
   fill?: string;
 };
 
-export function ScvLogo({ width, active = true, speed = 1, fill = color.bg }: ScvLogoProps) {
+export function ScvLogo({ width, active = true, speed = 1, fill: fillProp }: ScvLogoProps) {
+  const { color } = useTokens();
+  const fill = fillProp ?? color.bg;
   const level = useMotion();
   const moving = active && level !== 'reduced';
   const sweeping = moving && level === 'full';
@@ -193,7 +194,9 @@ function SweepStep({
 const MARK_BOX = `${(CW - LOGO.width) / 2} ${(CH - LOGO.height) / 2} ${LOGO.width} ${LOGO.height}`;
 
 /** The letters alone, without the light, cropped to their outline: for small marks. */
-export function ScvMark({ width, fill = color.text }: { width: number; fill?: string }) {
+export function ScvMark({ width, fill: fillProp }: { width: number; fill?: string }) {
+  const { color } = useTokens();
+  const fill = fillProp ?? color.text;
   const height = (width * LOGO.height) / LOGO.width;
   return (
     <Svg width={width} height={height} viewBox={MARK_BOX} aria-hidden pointerEvents="none">

@@ -13,8 +13,8 @@ import { useAiWriter } from '@/hooks/use-ai-writer';
 import { useSaveNote } from '@/hooks/use-save-note';
 import { clip, wordCount } from '@/services/documentDraft';
 import { savedStore, useSaved } from '@/services/workspaceStore';
-import { createStyles } from '@/theme';
-import { color, moduleAccent, space } from '@/theme/tokens';
+import { createStyles, useTokens } from '@/theme';
+import { moduleAccent, space } from '@/theme/tokens';
 import { Button } from '@/ui/button';
 import { Card } from '@/ui/card';
 import { Checklist } from '@/ui/checklist';
@@ -81,6 +81,7 @@ const NOTES_SYSTEM = [
  * lecture notes week by week. All saved on the phone to copy, share or keep as notes.
  */
 export default function OutlineScreen() {
+  const { color } = useTokens();
   const styles = useStyles();
   const notes = useSaveNote();
   const [course, setCourse] = useSaved(store);

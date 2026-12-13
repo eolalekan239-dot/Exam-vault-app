@@ -27,7 +27,8 @@ import { saveShare, targetKey, uploadSharedPdf, type LocalPdf, type ShareTarget 
 import { draftPreview, newShareId, shareLink, shareText, toShare, type ShareDraft, type ShareType } from '@/services/share/model';
 import { enqueueShare } from '@/services/share/outbox';
 import { useSocial } from '@/store/social-store';
-import { accents, alpha, color, moduleAccent, radius, space } from '@/theme/tokens';
+import { createStyles, useTokens } from '@/theme';
+import { alpha, moduleAccent, radius, space } from '@/theme/tokens';
 import { Avatar } from '@/ui/avatar';
 import { BottomSheet } from '@/ui/bottom-sheet';
 import { Button } from '@/ui/button';
@@ -97,6 +98,8 @@ function optionFor(target: ChatTarget): ChatOption {
 }
 
 function ShareSheet({ input, onClose }: { input: ShareInput; onClose: () => void }) {
+  const { accents, color } = useTokens();
+  const styles = useStyles();
   const social = useSocial();
   const userId = social.configured ? social.userId : null;
   const ready = !!userId && social.server !== 'not_ready';
@@ -413,6 +416,7 @@ function ShareSheet({ input, onClose }: { input: ShareInput; onClose: () => void
 }
 
 function Section({ title, icon, fg }: { title: string; icon: 'chat' | 'feed' | 'share'; fg: string }) {
+  const styles = useStyles();
   return (
     <View style={styles.section}>
       <Icon name={icon} size={14} color={fg} />
@@ -424,6 +428,7 @@ function Section({ title, icon, fg }: { title: string; icon: 'chat' | 'feed' | '
 }
 
 function Note({ text }: { text: string }) {
+  const { color } = useTokens();
   return (
     <AppText variant="small" color={color.textMuted}>
       {text}
@@ -432,6 +437,8 @@ function Note({ text }: { text: string }) {
 }
 
 function Tick({ on, fg }: { on: boolean; fg: string }) {
+  const { color } = useTokens();
+  const styles = useStyles();
   return (
     <View style={[styles.tick, on ? { backgroundColor: fg, borderColor: fg } : { borderColor: color.borderStrong }]}>
       {on ? <Icon name="check" size={14} color={color.bg} /> : null}
@@ -439,7 +446,7 @@ function Tick({ on, fg }: { on: boolean; fg: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((_c, _scheme, { color }) => ({
   body: { gap: space.sm, paddingBottom: space.lg },
   footer: { gap: space.sm, paddingHorizontal: space.gutter, paddingTop: space.sm },
   doneRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
@@ -449,4 +456,4 @@ const styles = StyleSheet.create({
   option: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm, paddingHorizontal: space.xs, borderRadius: radius.button },
   tick: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   copy: { gap: space.sm, padding: space.md, borderRadius: radius.input, borderWidth: StyleSheet.hairlineWidth, backgroundColor: color.card, alignItems: 'flex-start' },
-});
+}));

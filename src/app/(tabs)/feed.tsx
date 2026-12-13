@@ -24,15 +24,12 @@ import { SOCIAL_CONFIGURED } from '@/services/social/config';
 import { useStore } from '@/store/app-store';
 import { useSocial } from '@/store/social-store';
 import type { Page } from '@/store/types';
-import { createStyles, useColors, useGradients } from '@/theme';
+import { createStyles, useColors, useGradients, useTokens } from '@/theme';
 import { Fab } from '@/ui/button';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 import { PAGE_KIND_LABEL } from '@/utils/pages';
-import { accents, moduleAccent, space } from '@/theme/tokens';
-
-/** Campus social (the feed, posts and profiles) is pink. */
-const FEED = accents[moduleAccent.feed];
+import { moduleAccent, space } from '@/theme/tokens';
 
 type Segment = 'campus' | 'feed' | 'news' | 'pages';
 
@@ -45,6 +42,8 @@ function openPage(id: string) {
 }
 
 export default function FeedScreen() {
+  const { accents } = useTokens();
+  const FEED = accents[moduleAccent.feed];
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   const { data, dispatch } = useStore();

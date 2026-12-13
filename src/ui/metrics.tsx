@@ -1,10 +1,11 @@
 import { useId, useMemo, useState } from 'react';
-import { StyleSheet, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
+import { View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 import { Icon, type IconName } from '@/components/icon';
 import { AppText } from '@/components/text';
-import { alpha, color, size, space } from '@/theme/tokens';
+import { createStyles, useTokens } from '@/theme';
+import { alpha, size, space } from '@/theme/tokens';
 import { PressableScale } from '@/ui/pressable-scale';
 import { haptic } from '@/utils/haptics';
 
@@ -17,10 +18,11 @@ export type Metric = {
   tone?: 'success' | 'warning' | 'danger' | 'accent';
 };
 
-const TONE_COLOR = { success: color.success, warning: color.warning, danger: color.danger, accent: color.accent } as const;
 
 /** Big numbers in a grid, each with a small unit and a label under it (time, answered, pace). */
 export function MetricGrid({ items, columns = 3, style }: { items: Metric[]; columns?: number; style?: StyleProp<ViewStyle> }) {
+  const { color } = useTokens();
+  const styles = useStyles();
   return (
     <View style={[styles.grid, style]}>
       {items.map((m) => (
@@ -30,7 +32,7 @@ export function MetricGrid({ items, columns = 3, style }: { items: Metric[]; col
           accessible
           accessibilityLabel={`${m.label}: ${m.value}${m.unit ? ` ${m.unit}` : ''}`}>
           <View style={styles.valueRow}>
-            <AppText variant="title" tabular color={m.tone ? TONE_COLOR[m.tone] : color.text} numberOfLines={1} adjustsFontSizeToFit>
+            <AppText variant="title" tabular color={m.tone ? color[m.tone] : color.text} numberOfLines={1} adjustsFontSizeToFit>
               {m.value}
             </AppText>
             {m.unit ? (
@@ -62,7 +64,7 @@ export function Sparkline({
   axis,
   maxLabel,
   minLabel,
-  stroke = color.accent,
+  stroke: strokeProp,
   style,
   accessibilityLabel,
 }: {
@@ -77,6 +79,9 @@ export function Sparkline({
   style?: StyleProp<ViewStyle>;
   accessibilityLabel?: string;
 }) {
+  const { color } = useTokens();
+  const stroke = strokeProp ?? color.accent;
+  const styles = useStyles();
   const [width, setWidth] = useState(0);
   const id = useId().replace(/:/g, '');
   const { line, area, xAt } = useMemo(() => {
@@ -173,6 +178,8 @@ export function SessionControls({
   right?: SessionAction;
   style?: StyleProp<ViewStyle>;
 }) {
+  const { color } = useTokens();
+  const styles = useStyles();
   const side = (a?: SessionAction) =>
     a ? (
       <PressableScale scaleTo={0.92} onPress={a.onPress} disabled={a.disabled} accessibilityLabel={a.label} style={[styles.small, a.disabled && styles.dim]}>
@@ -211,7 +218,7 @@ export function SessionControls({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((_c, _scheme, { color }) => ({
   flex: { flex: 1 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: space.lg },
   cell: { paddingRight: space.sm, gap: space.xxs },
@@ -235,4 +242,4 @@ const styles = StyleSheet.create({
   big: { width: 68, height: 68, borderRadius: 34, alignItems: 'center', justifyContent: 'center' },
   toggle: { backgroundColor: color.primary },
   stop: { backgroundColor: color.text },
-});
+}));

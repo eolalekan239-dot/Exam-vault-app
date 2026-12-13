@@ -20,16 +20,13 @@ import { cleanTitle, contentsLine, deleteNotebook, kindOfSource, sourcesIn, type
 import { clearRead, startRead, startRun, stopRead, useActiveRuns, useReads } from '@/services/notebook/runs';
 import { useStore } from '@/store/app-store';
 import type { Notebook, NotebookSource } from '@/store/types';
-import { createStyles, useColors } from '@/theme';
-import { accents, color, moduleAccent, space, tint } from '@/theme/tokens';
+import { createStyles, useColors, useTokens } from '@/theme';
+import { moduleAccent, space, tint } from '@/theme/tokens';
 import { ThinkingIndicator } from '@/ui/glow-mark';
 import { Shimmer } from '@/ui/skeleton';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 import { timeAgo } from '@/utils/time';
-
-const NOTEBOOK = accents[moduleAccent.notebook];
-const AI = accents[moduleAccent.ai];
 
 const ADD_OPTIONS: AttachOption[] = ['photos', 'camera', 'video', 'record', 'file', 'link', 'text'];
 const PICKERS: PickFrom[] = ['photos', 'camera', 'video', 'record', 'file'];
@@ -67,6 +64,9 @@ export default function NotebookModeScreen() {
 }
 
 function NotebookMode({ notebook }: { notebook: Notebook }) {
+  const { accents, color } = useTokens();
+  const NOTEBOOK = accents[moduleAccent.notebook];
+  const AI = accents[moduleAccent.ai];
   const styles = useStyles();
   const colors = useColors();
   const { data, dispatch } = useStore();

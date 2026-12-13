@@ -9,8 +9,8 @@ import { EmptyState, SectionHeader, TextField } from '@/components/ui';
 import { useNow } from '@/hooks/use-now';
 import { itemId, savedStore, useSaved } from '@/services/workspaceStore';
 import { useStore } from '@/store/app-store';
-import { createStyles, useMotion } from '@/theme';
-import { accents, alpha, color, moduleAccent, radius, space } from '@/theme/tokens';
+import { createStyles, useMotion, useTokens } from '@/theme';
+import { alpha, moduleAccent, radius, space } from '@/theme/tokens';
 import { StatusPill } from '@/ui/badges';
 import { Button } from '@/ui/button';
 import { Card } from '@/ui/card';
@@ -61,6 +61,7 @@ const store = savedStore<Supervisee[]>('supervision', [], (raw) =>
  * calendar with a reminder) and notes. Saved on the phone.
  */
 export default function SupervisionScreen() {
+  const { accents, color } = useTokens();
   const styles = useStyles();
   const motion = useMotion();
   const { dispatch } = useStore();
@@ -233,7 +234,7 @@ export default function SupervisionScreen() {
   );
 }
 
-const useStyles = createStyles(() => ({
+const useStyles = createStyles((_c, _scheme, { color }) => ({
   flex: { flex: 1 },
   card: { gap: space.md },
   list: { gap: space.md },
@@ -242,6 +243,6 @@ const useStyles = createStyles(() => ({
   input: { minHeight: 90, textAlignVertical: 'top' },
   time: { width: 96 },
   item: { gap: space.sm, padding: space.md, borderRadius: radius.button, backgroundColor: color.surface, borderWidth: 1, borderColor: color.border },
-  track: { height: 4, borderRadius: radius.pill, backgroundColor: alpha(color.white, 0.08), overflow: 'hidden' },
+  track: { height: 4, borderRadius: radius.pill, backgroundColor: alpha(color.text, 0.08), overflow: 'hidden' },
   fill: { height: 4, borderRadius: radius.pill },
 }));

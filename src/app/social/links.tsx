@@ -14,7 +14,8 @@ import { deleteLink, loadLinks } from '@/services/social/directory';
 import { LINK_CATEGORIES, type DirectoryLink, type LinkCategory, type ReportTarget, type Scope } from '@/services/social/types';
 import { isVideoLink, linkHost } from '@/services/social/validate';
 import { useSocial } from '@/store/social-store';
-import { accents, alpha, color, moduleAccent, radius, space } from '@/theme/tokens';
+import { createStyles, useTokens } from '@/theme';
+import { alpha, moduleAccent, radius, space } from '@/theme/tokens';
 import { StatusPill, TrustBadge } from '@/ui/badges';
 import { IconButton } from '@/ui/button';
 import { Chip, ChipBar, type ChipBarItem } from '@/ui/chip';
@@ -23,9 +24,6 @@ import { SearchBar } from '@/ui/search-bar';
 import { SkeletonList } from '@/ui/skeleton';
 import { confirmAction } from '@/utils/confirm';
 import { openPortal } from '@/utils/portal';
-
-/** The school directory, links and ProfReady research are indigo. */
-const DIRECTORY = accents[moduleAccent.directory];
 
 type CategoryChoice = LinkCategory | 'all';
 
@@ -53,6 +51,9 @@ export default function LinksScreen() {
 }
 
 function Directory() {
+  const { accents, color } = useTokens();
+  const DIRECTORY = accents[moduleAccent.directory];
+  const styles = useStyles();
   const social = useSocial();
   const schoolId = social.profile?.school_id ?? null;
   const [scope, setScope] = useState<Scope>(schoolId ? 'school' : 'all');
@@ -218,9 +219,12 @@ function Directory() {
  * the description, and a meta row (course, school, when it was added). Tapping it opens the link.
  */
 function LinkEntry({ item, onMore, onCourse }: { item: DirectoryLink; onMore: () => void; onCourse: (code: string) => void }) {
+  const { accents, color, scheme } = useTokens();
+  const DIRECTORY = accents[moduleAccent.directory];
+  const styles = useStyles();
   const cat = LINK_CATEGORIES.find((c) => c.value === item.category);
   const video = item.category === 'video' || isVideoLink(item.url);
-  const hue = video ? color.accentLight : DIRECTORY.fg;
+  const hue = video ? (scheme === 'dark' ? color.accentLight : color.accent) : DIRECTORY.fg;
   const host = linkHost(item.url);
   const school = item.school_id ? (getInstitution(item.school_id)?.acronym ?? 'One school') : null;
   return (
@@ -274,7 +278,7 @@ function LinkEntry({ item, onMore, onCourse }: { item: DirectoryLink; onMore: ()
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((_c, _scheme, { color }) => ({
   flex: { flex: 1 },
   controls: { gap: space.md },
   countRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
@@ -301,4 +305,4 @@ const styles = StyleSheet.create({
     backgroundColor: color.cardHigh,
   },
   meta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.sm },
-});
+}));

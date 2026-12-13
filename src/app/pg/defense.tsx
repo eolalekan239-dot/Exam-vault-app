@@ -14,8 +14,8 @@ import { useSaveNote } from '@/hooks/use-save-note';
 import { clip, wordCount } from '@/services/documentDraft';
 import { conceptBrief, conceptStore, thesisBrief, thesisStore } from '@/services/researchDrafts';
 import { savedStore, useSaved } from '@/services/workspaceStore';
-import { createStyles } from '@/theme';
-import { color, moduleAccent, space } from '@/theme/tokens';
+import { createStyles, useTokens } from '@/theme';
+import { moduleAccent, space } from '@/theme/tokens';
 import { StatusPill } from '@/ui/badges';
 import { Button } from '@/ui/button';
 import { Card } from '@/ui/card';
@@ -92,6 +92,7 @@ function materialFor(defense: Defense) {
  * writes a report on strengths, gaps and questions to prepare.
  */
 export default function DefenseScreen() {
+  const { color } = useTokens();
   const styles = useStyles();
   const notes = useSaveNote();
   const [defense, setDefense] = useSaved(store);

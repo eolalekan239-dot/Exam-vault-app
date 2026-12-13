@@ -11,8 +11,8 @@ import { ListRow, SectionHeader } from '@/components/ui';
 import type { Institution } from '@/data/institutions';
 import { WORKSPACE_INFO, WORKSPACE_SHORTCUTS, type Shortcut } from '@/services/roles';
 import type { Workspace } from '@/store/types';
-import { createStyles } from '@/theme';
-import { accents, color, space } from '@/theme/tokens';
+import { createStyles, useTokens } from '@/theme';
+import { space } from '@/theme/tokens';
 import { Card } from '@/ui/card';
 import { Emblem } from '@/ui/emblems';
 import { PressableScale } from '@/ui/pressable-scale';
@@ -33,6 +33,7 @@ export function HubScreen({ workspace, tab, subtitle, children }: { workspace: W
 
 /** The hub's hero: what the workspace is for, with a way to switch to another. */
 export function HubHero({ workspace, title, body, children }: { workspace: Workspace; title?: string; body?: string; children?: ReactNode }) {
+  const { accents, color } = useTokens();
   const styles = useStyles();
   const info = WORKSPACE_INFO[workspace];
   const hue = accents[info.accent];
@@ -98,6 +99,7 @@ export function ShortcutRows({ workspace, school, title = 'Your tools', skip = [
 
 /** A short numbered list of steps. */
 export function Steps({ steps, accent }: { steps: string[]; accent: Parameters<typeof Emblem>[0]['accent'] }) {
+  const { accents } = useTokens();
   const styles = useStyles();
   const hue = accents[accent];
   return (

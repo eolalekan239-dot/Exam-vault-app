@@ -15,9 +15,9 @@ import { AppText } from '@/components/text';
 import { useNow } from '@/hooks/use-now';
 import { pauseLive, restoreLive, resumeLive, stopLive, timeLeft, useLiveSession } from '@/services/share/live';
 import { useSocial } from '@/store/social-store';
-import { useMotion } from '@/theme';
+import { createStyles, useMotion, useTokens } from '@/theme';
 import { pulse } from '@/theme/motion';
-import { accents, alpha, color, radius, space, tint } from '@/theme/tokens';
+import { alpha, radius, space, tint } from '@/theme/tokens';
 import { PressableScale } from '@/ui/pressable-scale';
 import { haptic } from '@/utils/haptics';
 
@@ -25,6 +25,8 @@ import { haptic } from '@/utils/haptics';
 export const LIVE_BANNER_HEIGHT = 44;
 
 export function LiveLocationBanner() {
+  const { color } = useTokens();
+  const styles = useStyles();
   const session = useLiveSession();
   const insets = useSafeAreaInsets();
   const now = useNow(15_000).getTime();
@@ -80,6 +82,8 @@ export function LiveLocationBanner() {
 }
 
 function BarButton({ label, icon, danger, onPress }: { label: string; icon: IconName; danger?: boolean; onPress: () => void }) {
+  const { accents, color } = useTokens();
+  const styles = useStyles();
   const fg = danger ? color.danger : accents.green.fg;
   return (
     <PressableScale
@@ -97,6 +101,8 @@ function BarButton({ label, icon, danger, onPress }: { label: string; icon: Icon
 }
 
 function LiveDot({ active }: { active: boolean }) {
+  const { accents, color } = useTokens();
+  const styles = useStyles();
   const level = useMotion();
   const ring = useSharedValue(0);
   useEffect(() => {
@@ -141,7 +147,7 @@ export function LiveLocationRunner() {
   return null;
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((_c, _scheme, { accents, color }) => ({
   bar: { backgroundColor: color.bg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: alpha(accents.green.fg, 0.35), overflow: 'hidden' },
   row: { height: LIVE_BANNER_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md },
   what: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: LIVE_BANNER_HEIGHT },
@@ -150,4 +156,4 @@ const styles = StyleSheet.create({
   dotWrap: { width: 18, height: 18, alignItems: 'center', justifyContent: 'center' },
   ring: { position: 'absolute', width: 10, height: 10, borderRadius: 5 },
   dot: { width: 10, height: 10, borderRadius: 5 },
-});
+}));

@@ -9,8 +9,8 @@ import { AppText } from '@/components/text';
 import { ListRow, SectionHeader, TextField } from '@/components/ui';
 import { appAlocKey, ALOC_EXAM_LABEL, ALOC_EXAMS, downloadAlocPack, getAlocKey, SUBJECTS, type AlocExam } from '@/services/questionBank';
 import { useStore } from '@/store/app-store';
-import { createStyles } from '@/theme';
-import { color, moduleAccent, space } from '@/theme/tokens';
+import { createStyles, useTokens } from '@/theme';
+import { moduleAccent, space } from '@/theme/tokens';
 import { Button } from '@/ui/button';
 import { Card } from '@/ui/card';
 import { Chip, ChipBar, ChipWrap } from '@/ui/chip';
@@ -28,6 +28,7 @@ type Status = { kind: 'idle' } | { kind: 'busy' } | { kind: 'error'; text: strin
  * wanted), saved on the phone, and opened straight into practice with the worked answers.
  */
 export default function ExamPracticeScreen() {
+  const { color } = useTokens();
   const styles = useStyles();
   const { data, dispatch } = useStore();
   const [exam, setExam] = useState<AlocExam>('waec');
@@ -164,6 +165,7 @@ export default function ExamPracticeScreen() {
 
 /** Whether downloads use the app's ALOC key or the student's own, said once. */
 function KeyNote() {
+  const { color } = useTokens();
   const [own, setOwn] = useState<boolean | null>(null);
   useEffect(() => {
     let current = true;

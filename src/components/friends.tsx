@@ -11,14 +11,12 @@ import { AppText } from '@/components/text';
 import type { useFriendship } from '@/hooks/use-friendship';
 import { friendName } from '@/services/social/friends';
 import type { AuthorSummary } from '@/services/social/types';
-import { accents, color, moduleAccent, radius, space, type as t } from '@/theme/tokens';
+import { createStyles, useTokens } from '@/theme';
+import { moduleAccent, radius, space, type as t } from '@/theme/tokens';
 import { Avatar } from '@/ui/avatar';
 import { Button } from '@/ui/button';
 import { PressableScale } from '@/ui/pressable-scale';
 import { confirmAction } from '@/utils/confirm';
-
-/** Chat, study rooms and friends are sky. */
-const CHAT = accents[moduleAccent.chat];
 
 export function openChat(person: Pick<AuthorSummary, 'id'> & Partial<AuthorSummary>) {
   router.push({ pathname: '/social/chat/[id]', params: { id: person.id, name: friendName(person) } });
@@ -26,6 +24,7 @@ export function openChat(person: Pick<AuthorSummary, 'id'> & Partial<AuthorSumma
 
 /** Rows on one card, with hairlines between them. */
 export function GroupedList({ children }: { children: ReactNode }) {
+  const styles = useStyles();
   const rows = Children.toArray(children).filter(Boolean);
   if (!rows.length) return null;
   return (
@@ -63,6 +62,9 @@ export function PersonRow({
   onPress?: () => void;
   accessibilityLabel?: string;
 }) {
+  const { accents, color } = useTokens();
+  const CHAT = accents[moduleAccent.chat];
+  const styles = useStyles();
   const name = friendName(person);
   const body = (
     <>
@@ -117,6 +119,8 @@ type Friendship = ReturnType<typeof useFriendship>;
  * or when friends aren't set up on it yet.
  */
 export function FriendActions({ person, friendship }: { person: AuthorSummary; friendship: Friendship }) {
+  const { color } = useTokens();
+  const styles = useStyles();
   const name = friendName(person);
   const { status, busy } = friendship;
   if (status === 'unknown' || status === 'off') return null;
@@ -174,7 +178,7 @@ export function FriendActions({ person, friendship }: { person: AuthorSummary; f
 /** The avatar on a person's row; the dividers start after it. */
 const ROW_AVATAR = 48;
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((_c, _scheme, { color }) => ({
   flex: { flex: 1 },
   center: { textAlign: 'center' },
   group: { borderRadius: radius.card, backgroundColor: color.card, borderWidth: StyleSheet.hairlineWidth, borderColor: color.border, overflow: 'hidden' },
@@ -190,4 +194,4 @@ const styles = StyleSheet.create({
   countText: t.badge,
   actions: { gap: space.sm },
   pair: { flexDirection: 'row', gap: space.sm },
-});
+}));

@@ -1,7 +1,8 @@
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
-import { accents, alpha, tint, type AccentName } from '@/theme/tokens';
+import { useTokens } from '@/theme';
+import { alpha, tint, type AccentName } from '@/theme/tokens';
 import { Emblem, type EmblemName } from '@/ui/emblems';
 
 /**
@@ -22,6 +23,7 @@ export function IconTile({
   size?: number;
   style?: StyleProp<ViewStyle>;
 }) {
+  const { accents } = useTokens();
   const hue = accents[accent];
   return (
     <View

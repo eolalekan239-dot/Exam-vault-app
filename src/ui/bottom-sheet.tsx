@@ -16,9 +16,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { AppText } from '@/components/text';
-import { useMotion } from '@/theme';
+import { createStyles, useMotion } from '@/theme';
 import { springs, timing } from '@/theme/motion';
-import { alpha, color, radius, size, space } from '@/theme/tokens';
+import { alpha, radius, size, space } from '@/theme/tokens';
 import { IconButton } from '@/ui/button';
 
 /*
@@ -117,6 +117,7 @@ export function BottomSheet({
   headerRight?: ReactNode;
   showClose?: boolean;
 }) {
+  const styles = useStyles();
   const { mounted, unmount } = useModalMount(visible);
   if (!mounted) return null;
   return (
@@ -162,6 +163,7 @@ function SheetBody({
   headerRight?: ReactNode;
   showClose: boolean;
 }) {
+  const styles = useStyles();
   const reduced = useMotion() === 'reduced';
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
@@ -293,6 +295,7 @@ export function DockedSheet({
   /** Space kept free below the sheet (a floating tab bar). */
   bottomInset?: number;
 }) {
+  const styles = useStyles();
   const reduced = useMotion() === 'reduced';
   const travel = Math.max(0, expanded - peek);
   const y = useSharedValue(travel);
@@ -328,11 +331,11 @@ export function DockedSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((_c, scheme, { color }) => ({
   flex: { flex: 1 },
   root: { flex: 1, justifyContent: 'flex-end' },
   // The colour carries the dimming; the animated opacity fades it in and out with the sheet.
-  scrim: { backgroundColor: alpha(color.black, 0.6) },
+  scrim: { backgroundColor: alpha(color.black, scheme === 'dark' ? 0.6 : 0.4) },
   sheet: {
     width: '100%',
     maxWidth: size.maxContent,
@@ -363,4 +366,4 @@ const styles = StyleSheet.create({
     borderBottomWidth: 0,
     borderColor: color.borderStrong,
   },
-});
+}));

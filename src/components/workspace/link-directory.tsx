@@ -7,8 +7,8 @@ import { expandLayout, Reveal } from '@/components/motion';
 import { AppText } from '@/components/text';
 import { EmptyState, IconBadge } from '@/components/ui';
 import { useSaveNote } from '@/hooks/use-save-note';
-import { createStyles, useMotion } from '@/theme';
-import { color, space, type AccentName } from '@/theme/tokens';
+import { createStyles, useMotion, useTokens } from '@/theme';
+import { space, type AccentName } from '@/theme/tokens';
 import { StatusPill } from '@/ui/badges';
 import { Button } from '@/ui/button';
 import { Card } from '@/ui/card';
@@ -51,6 +51,7 @@ export function LinkDirectory({
   listTitle: string;
   placeholder?: string;
 }) {
+  const { color } = useTokens();
   const styles = useStyles();
   const motion = useMotion();
   const notes = useSaveNote();

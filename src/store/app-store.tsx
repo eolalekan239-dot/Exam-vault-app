@@ -65,6 +65,7 @@ export const INITIAL_DATA: AppData = {
   storefront: [],
   campusPins: {},
   campusCenters: {},
+  campusSearches: {},
   notifications: { study: true, classLead: 15, readingAlarms: true, calendarReminders: true, news: true },
   notebook: { notebooks: [], sources: [], outputs: [], selected: [] },
 };
@@ -117,6 +118,7 @@ export type StoreAction =
   | { type: 'saveCampusPin'; schoolId: string; pin: CampusPin }
   | { type: 'removeCampusPin'; schoolId: string; id: string }
   | { type: 'campusCenter'; schoolId: string; point: { lat: number; lon: number } }
+  | { type: 'campusSearched'; schoolId: string; placeId: string; name: string }
   | { type: 'notifications'; patch: Partial<NotificationPrefs> }
   | { type: 'targetCgpa'; value: number | undefined }
   | { type: 'importSemester'; name: string; courses: CgpaCourse[] }
@@ -306,6 +308,14 @@ export function reduceAppData(state: AppData, action: StoreAction): AppData {
       };
     case 'campusCenter':
       return { ...state, campusCenters: { ...state.campusCenters, [action.schoolId]: action.point } };
+    case 'campusSearched': {
+      const counts = state.campusSearches[action.schoolId] ?? {};
+      const count = (counts[action.placeId]?.count ?? 0) + 1;
+      // The 40 places looked for most recently are kept, this one first.
+      const others = Object.entries(counts).filter(([id]) => id !== action.placeId);
+      const kept = [[action.placeId, { name: action.name, count, at: Date.now() }] as const, ...others.sort((a, b) => b[1].at - a[1].at)].slice(0, 40);
+      return { ...state, campusSearches: { ...state.campusSearches, [action.schoolId]: Object.fromEntries(kept) } };
+    }
     case 'notifications':
       return { ...state, notifications: { ...state.notifications, ...action.patch } };
     case 'targetCgpa':
@@ -476,6 +486,7 @@ function withCurrentSchoolIds(data: AppData): AppData {
     savedLogins: [...new Set(data.savedLogins.map(currentSchoolId))],
     campusPins: byCurrentId(data.campusPins),
     campusCenters: byCurrentId(data.campusCenters),
+    campusSearches: byCurrentId(data.campusSearches),
   };
 }
 

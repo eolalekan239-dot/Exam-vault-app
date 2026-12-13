@@ -4,7 +4,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { useEffect, useState } from 'react';
-import { Appearance, Platform, StyleSheet, View } from 'react-native';
+import { Appearance, Platform, StyleSheet, useColorScheme, View } from 'react-native';
 import Animated, { FadeOut, useReducedMotion } from 'react-native-reanimated';
 
 import { ProfilePanelHost } from '@/components/profile-panel';
@@ -17,6 +17,7 @@ import { Palettes, Radius, type Scheme } from '@/constants/theme';
 import { AppStoreProvider, useStore } from '@/store/app-store';
 import { SocialProvider } from '@/store/social-store';
 import { MotionProvider, resolveMotion, SchemeProvider, useColors, useMotion } from '@/theme';
+import { SHEET_AS_PAGE } from '@/utils/sheets';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 // The phone's splash shows the same wordmark as the opening screen underneath it, so fading
@@ -54,19 +55,23 @@ export default function RootLayout() {
 }
 
 /**
- * School Vault is dark only: the design has no light version. The saved appearance choice is
- * left as it was, unused. This also picks how much to animate.
+ * Light, dark, or whatever the phone uses (Settings → Appearance; System by default). This
+ * also picks how much to animate.
  */
 function ThemedApp() {
   const { data, ready } = useStore();
   const systemReducedMotion = useReducedMotion();
-  const scheme: Scheme = 'dark';
+  const choice = data.appearance;
+  const phone = useColorScheme();
+  // Without a phone setting (some web browsers) the app keeps its original dark look.
+  const scheme: Scheme = choice === 'system' ? (phone === 'light' ? 'light' : 'dark') : choice;
 
   useEffect(() => {
     if (Platform.OS === 'web') return;
-    // Native pieces (keyboard, alerts, date pickers) are dark too.
-    Appearance.setColorScheme('dark');
-  }, []);
+    // Native pieces (keyboard, alerts, date pickers, sheets) follow the same choice; `auto`
+    // hands them back to the phone.
+    Appearance.setColorScheme(choice === 'system' ? 'auto' : choice);
+  }, [choice]);
 
   useEffect(() => {
     // The window behind the app shows during transitions: keep it the page colour.
@@ -101,6 +106,17 @@ function ThemedApp() {
 
 function RootStack() {
   const colors = useColors();
+  // A school and a shared item: a sheet that fits its contents, or a slide-up page on Android.
+  const sheet = SHEET_AS_PAGE
+    ? ({ presentation: 'modal', animation: 'slide_from_bottom', contentStyle: { backgroundColor: colors.background } } as const)
+    : ({
+        presentation: 'formSheet',
+        animation: 'slide_from_bottom',
+        sheetAllowedDetents: 'fitToContents',
+        sheetGrabberVisible: true,
+        sheetCornerRadius: Radius.xl,
+        contentStyle: { backgroundColor: colors.background },
+      } as const);
   return (
     <Stack
       screenOptions={{
@@ -111,28 +127,8 @@ function RootStack() {
       screenLayout={({ children, options }) => <LiveScreenInsets presentation={options.presentation}>{children}</LiveScreenInsets>}>
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="portal" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
-      <Stack.Screen
-        name="school/[id]"
-        options={{
-          presentation: 'formSheet',
-          animation: 'slide_from_bottom',
-          sheetAllowedDetents: 'fitToContents',
-          sheetGrabberVisible: true,
-          sheetCornerRadius: Radius.xl,
-          contentStyle: { backgroundColor: colors.background },
-        }}
-      />
-      <Stack.Screen
-        name="s/[id]"
-        options={{
-          presentation: 'formSheet',
-          animation: 'slide_from_bottom',
-          sheetAllowedDetents: 'fitToContents',
-          sheetGrabberVisible: true,
-          sheetCornerRadius: Radius.xl,
-          contentStyle: { backgroundColor: colors.background },
-        }}
-      />
+      <Stack.Screen name="school/[id]" options={sheet} />
+      <Stack.Screen name="s/[id]" options={sheet} />
       <Stack.Screen name="trace/[id]" />
       <Stack.Screen name="onboarding" options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }} />
       <Stack.Screen name="quiz/[id]" options={{ gestureEnabled: false }} />

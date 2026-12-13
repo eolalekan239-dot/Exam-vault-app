@@ -112,6 +112,8 @@ export type AppData = {
   campusPins: Record<string, CampusPin[]>;
   /** Where each campus is, found once from the school's name so its map opens there. */
   campusCenters: Record<string, { lat: number; lon: number }>;
+  /** Campus places the student searched for and went to, per school, by place id: the map's "Top searched". */
+  campusSearches: Record<string, Record<string, CampusSearchCount>>;
   notifications: NotificationPrefs;
   /** The CGPA the student is aiming for, used by the CGPA calculator and SchoolVault AI. */
   targetCgpa?: number;
@@ -358,6 +360,9 @@ export type StoreItem = {
 };
 
 export type CampusCategory = 'faculty' | 'department' | 'exam' | 'library' | 'hostel' | 'admin' | 'other';
+
+/** A campus place the student looked for: its name, how often, and when last (ms). */
+export type CampusSearchCount = { name: string; count: number; at: number };
 
 export type CampusPin = {
   id: string;

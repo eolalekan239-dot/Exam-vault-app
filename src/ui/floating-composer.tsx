@@ -5,9 +5,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/icon';
 import { AppText } from '@/components/text';
-import { useMotion } from '@/theme';
+import { createStyles, useMotion, useScheme, useTokens } from '@/theme';
 import { enterAnimation, fadeIn } from '@/theme/motion';
-import { alpha, color, noFocusRing, radius, size, space, type as t } from '@/theme/tokens';
+import { alpha, noFocusRing, radius, size, space, type as t } from '@/theme/tokens';
 import { PressableScale } from '@/ui/pressable-scale';
 import { haptic } from '@/utils/haptics';
 
@@ -44,6 +44,9 @@ export function FloatingComposer<T extends string>({
   /** A line under the field, like where the note will be saved. */
   hint?: ReactNode;
 }) {
+  const scheme = useScheme();
+  const { color } = useTokens();
+  const styles = useStyles();
   const level = useMotion();
   const insets = useSafeAreaInsets();
   const input = useRef<TextInputInstance>(null);
@@ -65,7 +68,7 @@ export function FloatingComposer<T extends string>({
               placeholderTextColor={color.textFaint}
               selectionColor={color.accent}
               cursorColor={color.accent}
-              keyboardAppearance="dark"
+              keyboardAppearance={scheme}
               multiline
               autoFocus
               maxLength={2000}
@@ -126,7 +129,7 @@ export function FloatingComposer<T extends string>({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((_c, _scheme, { color }) => ({
   flex: { flex: 1 },
   root: { flex: 1, justifyContent: 'flex-end' },
   scrim: { backgroundColor: alpha(color.bg, 0.78) },
@@ -172,4 +175,4 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
   },
   kindSelected: { backgroundColor: color.cardHigh },
-});
+}));

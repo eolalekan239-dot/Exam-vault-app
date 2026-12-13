@@ -14,8 +14,8 @@ import { BANK_EXAM_LABEL, bankSubjects, downloadBankPack } from '@/services/ques
 import { SUBJECTS } from '@/services/questionBank';
 import { SocialError, toSocialError } from '@/services/social/client';
 import { useStore } from '@/store/app-store';
-import { createStyles } from '@/theme';
-import { color, moduleAccent, space } from '@/theme/tokens';
+import { createStyles, useTokens } from '@/theme';
+import { moduleAccent, space } from '@/theme/tokens';
 import { StatusPill } from '@/ui/badges';
 import { Button } from '@/ui/button';
 import { Card } from '@/ui/card';
@@ -34,6 +34,7 @@ type Bank = { exam: PredegreeExam; state: 'loading' } | { exam: PredegreeExam; s
  * (downloaded once, then offline), and AI drills on any syllabus topic, labelled as AI-written.
  */
 export default function PredegreePacksScreen() {
+  const { color } = useTokens();
   const styles = useStyles();
   const { data, dispatch } = useStore();
   const [exam, setExam] = useState<PredegreeExam>('jupeb');

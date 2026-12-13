@@ -3,9 +3,9 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, View, type DimensionValue, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 
-import { useMotion } from '@/theme';
+import { createStyles, useMotion, useTokens } from '@/theme';
 import { loop, timing } from '@/theme/motion';
-import { alpha, color, radius, size, space } from '@/theme/tokens';
+import { alpha, radius, size, space } from '@/theme/tokens';
 
 /**
  * A soft light band that sweeps across its parent every 1.2 s (the `shimmer` preset). Place it
@@ -13,6 +13,8 @@ import { alpha, color, radius, size, space } from '@/theme/tokens';
  * says "loading" then.
  */
 export function Shimmer({ strength = 0.08 }: { strength?: number }) {
+  const { color } = useTokens();
+  const styles = useStyles();
   const level = useMotion();
   const [width, setWidth] = useState(0);
   const progress = useSharedValue(0);
@@ -57,6 +59,7 @@ export function Skeleton({
   round?: number;
   style?: StyleProp<ViewStyle>;
 }) {
+  const styles = useStyles();
   return (
     <View
       aria-hidden
@@ -68,6 +71,7 @@ export function Skeleton({
 
 /** A list row placeholder: avatar or icon, a title line and a shorter line. */
 export function SkeletonRow({ avatar = true, lines = 2 }: { avatar?: boolean; lines?: number }) {
+  const styles = useStyles();
   return (
     <View style={styles.row}>
       {avatar ? <Skeleton width={44} height={44} round={22} /> : null}
@@ -81,6 +85,7 @@ export function SkeletonRow({ avatar = true, lines = 2 }: { avatar?: boolean; li
 
 /** A card placeholder: optional media area, then text lines. */
 export function SkeletonCard({ media, lines = 3 }: { media?: boolean; lines?: number }) {
+  const styles = useStyles();
   return (
     <View style={styles.card} accessibilityLabel="Loading" accessibilityRole="progressbar">
       {media ? <Skeleton height={140} round={radius.sm} /> : null}
@@ -94,6 +99,7 @@ export function SkeletonCard({ media, lines = 3 }: { media?: boolean; lines?: nu
 
 /** A screenful of loading rows or cards, announced once to screen readers. */
 export function SkeletonList({ count = 5, variant = 'row' }: { count?: number; variant?: 'row' | 'card' | 'media' }) {
+  const styles = useStyles();
   return (
     <View style={styles.list} accessible accessibilityLabel="Loading" accessibilityRole="progressbar">
       {Array.from({ length: count }, (_, i) =>
@@ -109,6 +115,7 @@ const TEXT_WIDTHS: DimensionValue[] = ['100%', '96%', '92%', '98%', '88%', '94%'
 
 /** Lines of body text, the last one short. */
 function TextLines({ count = TEXT_WIDTHS.length }: { count?: number }) {
+  const styles = useStyles();
   return (
     <View style={styles.paragraph}>
       {TEXT_WIDTHS.slice(0, count).map((width, i) => (
@@ -123,6 +130,7 @@ function TextLines({ count = TEXT_WIDTHS.length }: { count?: number }) {
  * `label` is what screen readers announce, such as "Loading your profile…".
  */
 export function PageSkeleton({ shape = 'rows', label = 'Loading' }: { shape?: PageSkeletonShape; label?: string }) {
+  const styles = useStyles();
   let body: ReactNode;
   switch (shape) {
     case 'cards':
@@ -184,10 +192,10 @@ export function PageSkeleton({ shape = 'rows', label = 'Loading' }: { shape?: Pa
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((_c, _scheme, { color }) => ({
   clip: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, overflow: 'hidden' },
   band: { position: 'absolute', top: 0, bottom: 0, left: 0 },
-  block: { backgroundColor: alpha(color.white, 0.06), overflow: 'hidden' },
+  block: { backgroundColor: alpha(color.text, 0.06), overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm },
   lines: { flex: 1, gap: space.sm },
   // No flex here: in a page column, flex would let paragraphs shrink into each other.
@@ -204,4 +212,4 @@ const styles = StyleSheet.create({
   page: { width: '100%', gap: space.lg, paddingVertical: space.sm },
   meta: { marginTop: space.xs },
   profileHead: { alignItems: 'center', gap: space.sm, paddingBottom: space.sm },
-});
+}));

@@ -1,7 +1,7 @@
 import type { BottomTabBarProps } from 'expo-router/tabs';
 import { usePathname } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet } from 'react-native';
+import {  } from 'react-native';
 
 import { openAssistant } from '@/components/ai';
 import type { IconName } from '@/components/icon';
@@ -10,7 +10,8 @@ import { screenLabel } from '@/services/ai/context';
 import { WORKSPACE_INFO, workspaceOf } from '@/services/roles';
 import { makeId, useStore } from '@/store/app-store';
 import { useSocial } from '@/store/social-store';
-import { color, moduleAccent, size, type AccentName } from '@/theme/tokens';
+import { createStyles, useTokens } from '@/theme';
+import { moduleAccent, size, type AccentName } from '@/theme/tokens';
 import { Icon } from '@/components/icon';
 import { dateKey } from '@/ui/calendar';
 import { FloatingComposer, type ComposerKind } from '@/ui/floating-composer';
@@ -46,6 +47,8 @@ const PLACEHOLDER: Record<CaptureKind, string> = {
  * becomes a note, a task on today's calendar, or a question for SchoolVault AI.
  */
 export function TabBar({ state, emitter, navigateToTab, insets }: BottomTabBarProps) {
+  const { color } = useTokens();
+  const styles = useStyles();
   const { data, dispatch } = useStore();
   // The second tab is the workspace's hub: Admission, Questions, Research or Faculty.
   const workspace = workspaceOf(data.profile);
@@ -142,7 +145,7 @@ export function TabBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((_c, _scheme, { color }) => ({
   fab: {
     width: size.tabBar,
     height: size.tabBar,
@@ -151,4 +154,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: color.primary,
   },
-});
+}));

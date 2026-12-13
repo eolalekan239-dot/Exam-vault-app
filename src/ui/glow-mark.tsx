@@ -13,9 +13,9 @@ import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
 
 import { ScvMark } from '@/components/scv-logo';
 import { AppText } from '@/components/text';
-import { useMotion } from '@/theme';
+import { useMotion, useTokens } from '@/theme';
 import { breathe, glowRange, loop } from '@/theme/motion';
-import { color, space } from '@/theme/tokens';
+import { space } from '@/theme/tokens';
 
 /**
  * A soft accent aura behind the School Vault mark (or any focal content): two blurred blue
@@ -35,6 +35,7 @@ export function GlowMark({
   active?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
+  const { color, scheme } = useTokens();
   const level = useMotion();
   const id = useId().replace(/:/g, '');
   const glow = useSharedValue<number>((glowRange.min + glowRange.max) / 2);
@@ -86,7 +87,8 @@ export function GlowMark({
           <Circle cx={r} cy={r} r={r * 0.46} fill={`url(#${id}core)`} />
         </Svg>
       </Animated.View>
-      {children ?? <ScvMark width={size * 0.5} fill={color.white} />}
+      {/* White letters in the light on navy; on a light page, navy letters lit from behind. */}
+      {children ?? <ScvMark width={size * 0.5} fill={scheme === 'dark' ? color.white : color.text} />}
     </View>
   );
 }
@@ -107,6 +109,7 @@ export function ThinkingIndicator({
   showLabel?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
+  const { color } = useTokens();
   const level = useMotion();
   const pulse = useSharedValue(1);
 

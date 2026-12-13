@@ -22,8 +22,8 @@ import {
 } from '@/data/promotion';
 import { itemId, savedStore, useSaved } from '@/services/workspaceStore';
 import { useStore } from '@/store/app-store';
-import { createStyles, useMotion } from '@/theme';
-import { accents, alpha, color, moduleAccent, radius, space } from '@/theme/tokens';
+import { createStyles, useMotion, useTokens } from '@/theme';
+import { alpha, moduleAccent, radius, space } from '@/theme/tokens';
 import { StatusPill } from '@/ui/badges';
 import { Button, IconButton } from '@/ui/button';
 import { Card } from '@/ui/card';
@@ -48,6 +48,7 @@ const NEW_PUB: PubDraft = { id: '', title: '', kind: 'journal', year: '', author
 
 /** A number field with its label beside it, for settings rows. */
 function NumberRow({ label, value, onChange, suffix }: { label: string; value: number; onChange: (n: number) => void; suffix?: string }) {
+  const { color } = useTokens();
   const styles = useStyles();
   const [text, setText] = useState(show(value));
   return (
@@ -82,6 +83,7 @@ function NumberRow({ label, value, onChange, suffix }: { label: string; value: n
  * sets its own.
  */
 export default function PromotionScreen() {
+  const { accents, color } = useTokens();
   const styles = useStyles();
   const motion = useMotion();
   const [record, setRecord, loaded] = useSaved(store);
@@ -372,14 +374,14 @@ export default function PromotionScreen() {
   );
 }
 
-const useStyles = createStyles(() => ({
+const useStyles = createStyles((_c, _scheme, { color }) => ({
   flex: { flex: 1 },
   card: { gap: space.md },
   list: { gap: space.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   target: { gap: space.xs },
-  track: { height: 6, borderRadius: radius.pill, backgroundColor: alpha(color.white, 0.08), overflow: 'hidden' },
+  track: { height: 6, borderRadius: radius.pill, backgroundColor: alpha(color.text, 0.08), overflow: 'hidden' },
   fill: { height: 6, borderRadius: radius.pill },
   setting: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flex: 1 },
   number: { width: 96 },

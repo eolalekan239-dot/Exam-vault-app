@@ -8,8 +8,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { Linking, Platform, ScrollView, Share as NativeShare, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Linking, Platform, ScrollView, Share as NativeShare, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
 import { ShareCard } from '@/components/share/share-card';
@@ -24,7 +23,8 @@ import { clock, fetchLivePoint, mapsUrl, stopLive } from '@/services/share/live'
 import { blockWhen, formatBytes, isShareId, kindLabel, newShareId, previewOf, shareLink, shareText, type Share, type ShareOf, type ShareType } from '@/services/share/model';
 import { useStore } from '@/store/app-store';
 import { useSocial } from '@/store/social-store';
-import { accents, categoryAccent, color, radius, size, space, tint } from '@/theme/tokens';
+import { createStyles, useTokens } from '@/theme';
+import { categoryAccent, radius, size, space, tint } from '@/theme/tokens';
 import { Button } from '@/ui/button';
 import { IconTile } from '@/ui/icon-tile';
 import { SkeletonCard } from '@/ui/skeleton';
@@ -33,6 +33,7 @@ import { KIND_CATEGORY, ymd } from '@/utils/calendar';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 import { formatTime } from '@/utils/time';
+import { useSheetFrame } from '@/utils/sheets';
 
 /** What an action left behind: a message, and where to go next. */
 type Outcome = { message: string; tone: 'done' | 'problem'; next?: { label: string; icon: IconName; go: () => void } };
@@ -40,11 +41,12 @@ type Outcome = { message: string; tone: 'done' | 'problem'; next?: { label: stri
 const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
 export default function ShareRoute() {
+  const { accents, color } = useTokens();
+  const styles = useStyles();
   const { id, run } = useLocalSearchParams<{ id: string; run?: string }>();
   const social = useSocial();
   const { data, dispatch } = useStore();
-  const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const frame = useSheetFrame();
   const valid = isShareId(id);
   const signedIn = social.configured && !!social.userId;
 
@@ -328,8 +330,8 @@ export default function ShareRoute() {
 
   return (
     <ScrollView
-      style={[styles.scroll, { maxHeight: height - insets.top - space.xl }]}
-      contentContainerStyle={[styles.sheet, { paddingBottom: Math.max(insets.bottom, space.md) + space.md }]}
+      style={[styles.scroll, frame.scroll]}
+      contentContainerStyle={[styles.sheet, frame.content]}
       nestedScrollEnabled
       showsVerticalScrollIndicator={false}>
       {body()}
@@ -346,6 +348,7 @@ export default function ShareRoute() {
 }
 
 function Loading() {
+  const styles = useStyles();
   return (
     <View accessibilityLabel="Opening the share" accessible style={styles.loading}>
       <SkeletonCard media lines={3} />
@@ -355,6 +358,8 @@ function Loading() {
 
 /** A calm message with one action (or Close). */
 function Calm({ icon, title, body, action, type }: { icon: IconName; title: string; body: string; action?: { label: string; icon: IconName; onPress: () => void }; type?: ShareType }) {
+  const { color } = useTokens();
+  const styles = useStyles();
   const accent = type ? SHARE_LOOK[type].accent : 'blue';
   return (
     <View style={styles.calm}>
@@ -372,6 +377,8 @@ function Calm({ icon, title, body, action, type }: { icon: IconName; title: stri
 
 /** Everything in the share, under its card. */
 function Details({ share }: { share: Share }) {
+  const { accents, color } = useTokens();
+  const styles = useStyles();
   switch (share.type) {
     case 'location': {
       const p = share.payload;
@@ -442,6 +449,8 @@ function Details({ share }: { share: Share }) {
 }
 
 function Line({ icon, text, tabular }: { icon: IconName; text: string; tabular?: boolean }) {
+  const { color } = useTokens();
+  const styles = useStyles();
   return (
     <View style={styles.line}>
       <Icon name={icon} size={16} color={color.textMuted} />
@@ -452,9 +461,9 @@ function Line({ icon, text, tabular }: { icon: IconName; text: string; tabular?:
   );
 }
 
-const styles = StyleSheet.create({
-  scroll: { flexGrow: 0, backgroundColor: color.bg },
-  sheet: { gap: space.md, paddingHorizontal: space.gutter, paddingTop: space.xl, width: '100%', maxWidth: size.maxContent, alignSelf: 'center' },
+const useStyles = createStyles((_c, _scheme, { color }) => ({
+  scroll: { backgroundColor: color.bg },
+  sheet: { gap: space.md, paddingHorizontal: space.gutter, width: '100%', maxWidth: size.maxContent, alignSelf: 'center' },
   flex: { flex: 1, minWidth: 0 },
   loading: { gap: space.md },
   calm: { alignItems: 'center', gap: space.sm, paddingVertical: space.lg },
@@ -467,4 +476,4 @@ const styles = StyleSheet.create({
   doneText: { textDecorationLine: 'line-through', color: color.textMuted },
   outcome: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm, padding: space.md, borderRadius: radius.input },
   more: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-});
+}));

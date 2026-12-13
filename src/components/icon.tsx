@@ -82,6 +82,7 @@ import MessagesSquareGlyph from 'lucide-react-native/icons/messages-square';
 import MicGlyph from 'lucide-react-native/icons/mic';
 import Minimize2Glyph from 'lucide-react-native/icons/minimize-2';
 import MonitorGlyph from 'lucide-react-native/icons/monitor';
+import MoonGlyph from 'lucide-react-native/icons/moon';
 import NavigationGlyph from 'lucide-react-native/icons/navigation';
 import NewspaperGlyph from 'lucide-react-native/icons/newspaper';
 import NotebookPenGlyph from 'lucide-react-native/icons/notebook-pen';
@@ -107,6 +108,7 @@ import SettingsGlyph from 'lucide-react-native/icons/settings';
 import ShareGlyph from 'lucide-react-native/icons/share';
 import ShieldCheckGlyph from 'lucide-react-native/icons/shield-check';
 import SlidersHorizontalGlyph from 'lucide-react-native/icons/sliders-horizontal';
+import SmartphoneGlyph from 'lucide-react-native/icons/smartphone';
 import SmileGlyph from 'lucide-react-native/icons/smile';
 import SparklesGlyph from 'lucide-react-native/icons/sparkles';
 import SquareGlyph from 'lucide-react-native/icons/square';
@@ -115,6 +117,7 @@ import SquarePenGlyph from 'lucide-react-native/icons/square-pen';
 import StarGlyph from 'lucide-react-native/icons/star';
 import StickyNoteGlyph from 'lucide-react-native/icons/sticky-note';
 import StoreGlyph from 'lucide-react-native/icons/store';
+import SunGlyph from 'lucide-react-native/icons/sun';
 import TagGlyph from 'lucide-react-native/icons/tag';
 import TargetGlyph from 'lucide-react-native/icons/target';
 import TicketGlyph from 'lucide-react-native/icons/ticket';
@@ -277,6 +280,9 @@ const ICONS = {
   brain: BrainGlyph,
   target: TargetGlyph,
   logoutDoor: DoorOpenGlyph,
+  sun: SunGlyph,
+  moon: MoonGlyph,
+  phone: SmartphoneGlyph,
 } satisfies Record<string, Entry>;
 
 export type IconName = keyof typeof ICONS;

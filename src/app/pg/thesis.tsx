@@ -21,8 +21,8 @@ import {
   thesisWords,
 } from '@/services/researchDrafts';
 import { useSaved } from '@/services/workspaceStore';
-import { createStyles } from '@/theme';
-import { color, moduleAccent, space } from '@/theme/tokens';
+import { createStyles, useTokens } from '@/theme';
+import { moduleAccent, space } from '@/theme/tokens';
 import { Button } from '@/ui/button';
 import { Card } from '@/ui/card';
 import { Chip, ChipBar, ChipWrap } from '@/ui/chip';
@@ -39,6 +39,7 @@ const chipLabel = (index: number, title: string) => (index < THESIS_CHAPTERS.len
  * whole thesis is saved on the phone and can be copied or shared in one piece.
  */
 export default function ThesisStudioScreen() {
+  const { color } = useTokens();
   const styles = useStyles();
   const notes = useSaveNote();
   const [thesis, setThesis] = useSaved(thesisStore);

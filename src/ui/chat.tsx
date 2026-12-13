@@ -4,12 +4,15 @@ import { StyleSheet, TextInput, View, type StyleProp, type ViewStyle } from 'rea
 
 import { Icon } from '@/components/icon';
 import { AppText } from '@/components/text';
-import { alpha, color, noFocusRing, radius, size, space, type as t } from '@/theme/tokens';
+import { createStyles, useScheme, useTokens } from '@/theme';
+import { alpha, noFocusRing, radius, size, space, type as t } from '@/theme/tokens';
 import { PressableScale } from '@/ui/pressable-scale';
 import { haptic } from '@/utils/haptics';
 
 /** A centred time between groups of messages ("9:16 AM", "Yesterday"). */
 export function ChatTimestamp({ label }: { label: string }) {
+  const { color } = useTokens();
+  const styles = useStyles();
   return (
     <AppText variant="caption" color={color.textFaint} tabular style={styles.stamp}>
       {label}
@@ -52,6 +55,8 @@ export function ChatBubble({
   footer?: ReactNode;
   accessibilityLabel?: string;
 }) {
+  const { color } = useTokens();
+  const styles = useStyles();
   const ratio = image?.width && image?.height ? image.width / image.height : 1;
   return (
     <View style={[styles.line, mine ? styles.lineMine : null]}>
@@ -138,6 +143,8 @@ export function VoiceNoteBubble({
   seed?: number;
   style?: StyleProp<ViewStyle>;
 }) {
+  const { color } = useTokens();
+  const styles = useStyles();
   const bars = useMemo(() => waveform(seed ?? seconds + 1, 28), [seed, seconds]);
   const fg = mine ? color.white : color.text;
   const dim = mine ? alpha(color.white, 0.45) : alpha(color.text, 0.35);
@@ -209,6 +216,9 @@ export function Composer({
   maxLength?: number;
   style?: StyleProp<ViewStyle>;
 }) {
+  const scheme = useScheme();
+  const { color } = useTokens();
+  const styles = useStyles();
   const [focused, setFocused] = useState(false);
   const ready = value.trim().length > 0 && !sending && !disabled;
   return (
@@ -236,7 +246,7 @@ export function Composer({
           placeholderTextColor={color.textFaint}
           selectionColor={color.accent}
           cursorColor={color.accent}
-          keyboardAppearance="dark"
+          keyboardAppearance={scheme}
           multiline
           maxLength={maxLength}
           editable={!disabled}
@@ -290,7 +300,7 @@ export function Composer({
 /** One line of text, centred in a touch-sized composer. */
 const INPUT_PAD = (size.touch - t.body.lineHeight) / 2;
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((_c, _scheme, { color }) => ({
   stamp: { textAlign: 'center', marginVertical: space.sm },
   line: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm, marginVertical: space.xxs },
   lineMine: { justifyContent: 'flex-end' },
@@ -336,4 +346,4 @@ const styles = StyleSheet.create({
   input: { flex: 1, ...t.body, color: color.text, paddingTop: INPUT_PAD, paddingBottom: INPUT_PAD, maxHeight: 120, ...noFocusRing },
   inline: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
   disabled: { opacity: 0.45 },
-});
+}));

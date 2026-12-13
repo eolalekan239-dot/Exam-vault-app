@@ -1,18 +1,17 @@
 /**
  * SchoolVault's semantic palette, built from the design tokens in `@/theme/tokens` (the single
- * source of truth). Dark navy only: the light and dark entries are the same palette, so older
- * code that asks for a scheme keeps working.
+ * source of truth), once per scheme: dark navy and light.
  *
  * Read colours with `useColors()` and build styles with `createStyles()` from `@/theme`,
  * never from these objects directly in a component.
  */
 import { Platform } from 'react-native';
 
-import { alpha, color, duration, radius, size, space, spring } from '@/theme/tokens';
+import { alpha, duration, radius, size, space, spring, TOKENS, type ColorTokens, type Scheme } from '@/theme/tokens';
 
-export type Scheme = 'light' | 'dark';
+export type { Scheme };
 
-const dark = {
+const paletteFor = (color: ColorTokens, scheme: Scheme) => ({
   /** App canvas. */
   background: color.bg,
   backgroundTop: color.bg,
@@ -44,7 +43,7 @@ const dark = {
   /** Focus rings and the caret. */
   focus: color.accent,
   /** Formulas and monospaced text. */
-  formula: color.accentLight,
+  formula: scheme === 'dark' ? color.accentLight : color.primaryPressed,
   /** The edge-light glow: accent blue with a white core. */
   electric: color.accent,
   electricLight: color.white,
@@ -56,16 +55,19 @@ const dark = {
   dangerSoft: alpha(color.danger, 0.14),
   notification: color.dangerSolid,
   white: color.white,
-  overlay: alpha(color.bg, 0.72),
+  overlay: scheme === 'dark' ? alpha(color.bg, 0.72) : alpha(color.text, 0.4),
   /** Bars and docks that float over scrolling content. */
   bar: alpha(color.surface, 0.94),
-  skeleton: alpha(color.white, 0.06),
-  shimmer: alpha(color.white, 0.09),
+  skeleton: scheme === 'dark' ? alpha(color.white, 0.06) : alpha(color.text, 0.07),
+  shimmer: scheme === 'dark' ? alpha(color.white, 0.09) : alpha(color.white, 0.6),
+});
+
+export type ThemeColors = { [K in keyof ReturnType<typeof paletteFor>]: string };
+
+export const Palettes: Record<Scheme, ThemeColors> = {
+  light: paletteFor(TOKENS.light.color, 'light'),
+  dark: paletteFor(TOKENS.dark.color, 'dark'),
 };
-
-export type ThemeColors = { [K in keyof typeof dark]: string };
-
-export const Palettes: Record<Scheme, ThemeColors> = { light: dark, dark };
 
 type Stops = readonly [string, string, ...string[]];
 
@@ -73,15 +75,21 @@ type Stops = readonly [string, string, ...string[]];
  * Gradients are few: a deep-blue wash for focal hero cards, and the navy atmosphere behind the
  * welcome screen. Buttons are flat `primary`.
  */
-const sets = {
-  screen: [color.bg, color.bg] as Stops,
-  card: [color.cardHigh, color.card] as Stops,
-  hero: [alpha(color.primary, 0.42), alpha(color.primary, 0.12), color.card] as Stops,
-  accent: [color.primary, color.primary] as Stops,
-  atmosphere: [alpha(color.primary, 0.35), color.surface, color.bg] as Stops,
+const setsFor = (color: ColorTokens, scheme: Scheme) => {
+  const dark = scheme === 'dark';
+  return {
+    screen: [color.bg, color.bg] as Stops,
+    card: [color.cardHigh, color.card] as Stops,
+    hero: [alpha(color.primary, dark ? 0.42 : 0.16), alpha(color.primary, dark ? 0.12 : 0.05), color.card] as Stops,
+    accent: [color.primary, color.primary] as Stops,
+    atmosphere: [alpha(color.primary, dark ? 0.35 : 0.14), color.surface, color.bg] as Stops,
+  };
 };
 
-export const GradientSets: Record<Scheme, typeof sets> = { light: sets, dark: sets };
+export const GradientSets: Record<Scheme, ReturnType<typeof setsFor>> = {
+  light: setsFor(TOKENS.light.color, 'light'),
+  dark: setsFor(TOKENS.dark.color, 'dark'),
+};
 
 export const Spacing = {
   xs: space.xs,
@@ -115,8 +123,11 @@ export const Fonts = {
   mono: Platform.select({ ios: 'Menlo', android: 'monospace', default: 'ui-monospace, Menlo, monospace' }),
 };
 
-/** The opening screen's background; app.json's splash screen and the update reload screen match it. */
-export const SPLASH_BACKGROUND = color.system;
+/**
+ * The opening screen's background; app.json's splash screen and the update reload screen match
+ * it. The opening screen is a dark brand moment in both schemes.
+ */
+export const SPLASH_BACKGROUND = TOKENS.dark.color.system;
 
 export const TAB_BAR_HEIGHT = size.tabBar;
 export const MaxContentWidth = size.maxContent;

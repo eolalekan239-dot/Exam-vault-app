@@ -5,9 +5,9 @@ import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanima
 
 import { Icon, type IconName } from '@/components/icon';
 import { AppText } from '@/components/text';
-import { useMotion } from '@/theme';
+import { createStyles, useMotion, useScheme, useTokens } from '@/theme';
 import { springTo } from '@/theme/motion';
-import { accents, alpha, color, radius, size, space, tint as accentTint, type AccentName, type as t } from '@/theme/tokens';
+import { alpha, radius, size, space, tint as accentTint, type AccentName, type as t } from '@/theme/tokens';
 import { haptic } from '@/utils/haptics';
 
 export type FloatingTab = {
@@ -43,6 +43,9 @@ export function FloatingTabBar({
   /** The detached round button to the right (create, ask the AI). */
   action?: ReactNode;
 }) {
+  const scheme = useScheme();
+  const { accents, color } = useTokens();
+  const styles = useStyles();
   const reduced = useMotion() === 'reduced';
   const { width: screenWidth } = useWindowDimensions();
   const [width, setWidth] = useState(0);
@@ -64,7 +67,7 @@ export function FloatingTabBar({
   return (
     <View style={[styles.wrap, { bottom: Math.max(bottomInset, space.sm) + space.xs }]} pointerEvents="box-none">
       <View style={styles.bar} onLayout={(e) => setWidth(e.nativeEvent.layout.width - 2 * BAR_PAD)} accessibilityRole="tablist">
-        {Platform.OS === 'ios' ? <BlurView tint="dark" intensity={50} style={StyleSheet.absoluteFill} /> : null}
+        {Platform.OS === 'ios' ? <BlurView tint={scheme} intensity={50} style={StyleSheet.absoluteFill} /> : null}
         <Animated.View
           style={[styles.indicator, activeAccent ? { backgroundColor: accentTint(activeAccent, 0.24) } : null, pill]}
           pointerEvents="none"
@@ -111,7 +114,7 @@ export function FloatingTabBar({
 
 const BAR_PAD = 6;
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((_c, _scheme, { color }) => ({
   wrap: {
     position: 'absolute',
     left: space.gutter - 4,
@@ -138,7 +141,7 @@ const styles = StyleSheet.create({
     top: BAR_PAD,
     bottom: BAR_PAD,
     borderRadius: radius.pill,
-    backgroundColor: alpha(color.white, 0.08),
+    backgroundColor: alpha(color.text, 0.08),
   },
   item: { flex: 1, height: '100%', alignItems: 'center', justifyContent: 'center', gap: space.xxs },
   /** Slightly tight so "Questions" fits a fifth of the bar; smaller phones shrink it to fit. */
@@ -154,4 +157,4 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: color.surface,
   },
-});
+}));

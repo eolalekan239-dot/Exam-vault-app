@@ -13,7 +13,8 @@ import { friendName, loadConversations, loadFriends, removeFriend, requestFriend
 import { fetchBlocked } from '@/services/social/moderation';
 import type { AuthorSummary, Conversation, FriendEntry } from '@/services/social/types';
 import { useSocial } from '@/store/social-store';
-import { color, moduleAccent, space } from '@/theme/tokens';
+import { useTokens } from '@/theme';
+import { moduleAccent, space } from '@/theme/tokens';
 import { Button, IconButton } from '@/ui/button';
 import { ChipBar, type ChipBarItem } from '@/ui/chip';
 import { SearchBar } from '@/ui/search-bar';
@@ -258,6 +259,7 @@ function FriendList({
   onAccept: (person: AuthorSummary) => void;
   onCancel: (person: AuthorSummary) => void;
 }) {
+  const { color } = useTokens();
   const social = useSocial();
   const [query, setQuery] = useState('');
   const [found, setFound] = useState<AuthorSummary[] | null>(null);
@@ -477,6 +479,7 @@ function RequestList({
 }
 
 function SectionLabel({ children }: { children: string }) {
+  const { color } = useTokens();
   return (
     <AppText variant="label" color={color.textMuted} style={styles.section}>
       {children}

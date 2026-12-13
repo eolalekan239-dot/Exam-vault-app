@@ -10,14 +10,11 @@ import { AppText } from '@/components/text';
 import { Card, PrimaryButton } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { subjectName, SUBJECTS, type BankQuestion } from '@/services/questionBank';
-import { createStyles, useColors } from '@/theme';
+import { createStyles, useColors, useTokens } from '@/theme';
 import { CALC_START, pendingLabel, pressKey, type CalcKey } from '@/utils/calculator';
 import { clock, type BankItem } from '@/utils/cbtSession';
 import { haptic } from '@/utils/haptics';
-import { accents, type as t, moduleAccent, space, tint } from '@/theme/tokens';
-
-/** CBT practice and exams are amber. */
-const CBT = accents[moduleAccent.cbt];
+import { type as t, moduleAccent, space, tint } from '@/theme/tokens';
 
 export function subjectShort(slug: string) {
   return SUBJECTS.find((s) => s.slug === slug)?.short ?? slug.slice(0, 3).toUpperCase();
@@ -25,6 +22,8 @@ export function subjectShort(slug: string) {
 
 /** Time left, in the header. Turns red in the last five minutes. */
 export function TimerPill({ seconds }: { seconds: number }) {
+  const { accents } = useTokens();
+  const CBT = accents[moduleAccent.cbt];
   const styles = useStyles();
   const colors = useColors();
   const low = seconds <= 5 * 60;
@@ -43,6 +42,8 @@ export function TimerPill({ seconds }: { seconds: number }) {
 
 /** A comprehension passage or section instruction. Long ones fold until opened. */
 export function Passage({ text }: { text: string }) {
+  const { accents } = useTokens();
+  const CBT = accents[moduleAccent.cbt];
   const styles = useStyles();
   const colors = useColors();
   const long = text.length > 420;
@@ -116,6 +117,8 @@ export function QuestionView({
 
 /** The right answer and the worked solution, step by step. */
 export function SolutionCard({ question, picked }: { question: BankQuestion; picked: number | undefined }) {
+  const { accents } = useTokens();
+  const CBT = accents[moduleAccent.cbt];
   const styles = useStyles();
   const colors = useColors();
   const right = picked === question.k;
@@ -164,6 +167,8 @@ const CALC_ROWS: CalcKey[][] = [
 
 /** The simulator's basic calculator, as in the UTME CBT software. */
 export function CalculatorSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const { accents } = useTokens();
+  const CBT = accents[moduleAccent.cbt];
   const styles = useStyles();
   const colors = useColors();
   const [state, setState] = useState(CALC_START);
@@ -328,7 +333,7 @@ function Legend({ swatch, label }: { swatch: ReactNode; label: string }) {
 
 const STEP_DOT = 20;
 
-const useStyles = createStyles((c) => ({
+const useStyles = createStyles((c, _scheme, { accents }) => ({
   flex: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   timer: {

@@ -319,12 +319,22 @@ function initials(text: string) {
     .join('');
 }
 
-type Folded = { name: string; compact: string; initials: string; others: { text: string; compact: string; initials: string }[]; about: string };
+export type Folded = {
+  name: string;
+  compact: string;
+  initials: string;
+  others: { text: string; compact: string; initials: string }[];
+  /** What the place is, and the words for it: "food cafeteria restaurant canteen". */
+  kind: string;
+  /** Its kind, category and note. */
+  about: string;
+};
 
 /** Each place's searchable text, worked out once. */
 const foldedCache = new WeakMap<Destination, Folded>();
 
-function folded(destination: Destination): Folded {
+/** A place's searchable text, folded: its name, other names and the words for its kind. */
+export function folded(destination: Destination): Folded {
   let entry = foldedCache.get(destination);
   if (!entry) {
     const info = categoryInfo(destination.category);
@@ -337,6 +347,7 @@ function folded(destination: Destination): Folded {
         const text = fold(other);
         return { text, compact: text.replace(/ /g, ''), initials: initials(text) };
       }),
+      kind: fold(`${destination.kind} ${KIND_WORDS[destination.kind] ?? ''}`),
       about: fold(`${destination.kind} ${KIND_WORDS[destination.kind] ?? ''} ${info.label} ${info.one} ${destination.note ?? ''}`),
     };
     foldedCache.set(destination, entry);
@@ -374,7 +385,13 @@ export function matchScore(destination: Destination, query: string) {
   return score + (destination.saved ? 8 : 0);
 }
 
-export type SearchResult = { destination: Destination; score: number; meters: number | null };
+export type SearchResult = {
+  destination: Destination;
+  score: number;
+  meters: number | null;
+  /** Why a place that isn't named like the search was found, like "Related to “eat”". */
+  why?: string;
+};
 
 /** A match this good (a name or alias that starts with, or holds, what was asked) is taken as meant. */
 export const CONFIDENT_MATCH = 55;

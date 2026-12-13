@@ -16,13 +16,11 @@ import { OUTPUT_KINDS } from '@/services/notebook/outputs';
 import type { ReadState } from '@/services/notebook/runs';
 import { originalUri } from '@/services/notebook/storage';
 import type { Notebook, NotebookFormat, NotebookOutput, NotebookSource } from '@/store/types';
-import { createStyles, useColors } from '@/theme';
+import { createStyles, useColors, useTokens } from '@/theme';
 import { bodyBlocks } from '@/utils/storefront';
 import { timeAgo, voiceClock } from '@/utils/time';
-import { accents, moduleAccent, space, type as t } from '@/theme/tokens';
+import { moduleAccent, space, type as t } from '@/theme/tokens';
 import { ThinkingIndicator } from '@/ui/glow-mark';
-
-const NOTEBOOK = accents[moduleAccent.notebook];
 
 const FORMAT_ICON: Partial<Record<NotebookFormat, IconName>> = {
   pdf: 'paper',
@@ -80,6 +78,8 @@ const TICK_COLUMN = 30;
 const THUMB = 44;
 
 export function SourceThumb({ source, size = THUMB }: { source: NotebookSource; size?: number }) {
+  const { accents } = useTokens();
+  const NOTEBOOK = accents[moduleAccent.notebook];
   const styles = useStyles();
   const colors = useColors();
   const [failed, setFailed] = useState(false);
@@ -131,6 +131,8 @@ export function SourceRow({
   onRead: () => void;
   onStop: () => void;
 }) {
+  const { accents } = useTokens();
+  const NOTEBOOK = accents[moduleAccent.notebook];
   const styles = useStyles();
   const colors = useColors();
   const ready = source.status === 'ready';
@@ -202,6 +204,8 @@ export function SourceRow({
 
 /** A notebook in the Study Notebook's list: what's in it, and when something was last added. */
 export function NotebookCard({ notebook, sources, outputs, now, onPress }: { notebook: Notebook; sources: NotebookSource[]; outputs: number; now: number; onPress: () => void }) {
+  const { accents } = useTokens();
+  const NOTEBOOK = accents[moduleAccent.notebook];
   const styles = useStyles();
   const colors = useColors();
   const photos = sources.filter((s) => kindOfSource(s) === 'photo' && s.hasOriginal).slice(0, 3);
@@ -236,6 +240,8 @@ export function NotebookCard({ notebook, sources, outputs, now, onPress }: { not
 
 /** A saved write-up or AI answer in the notebook list. */
 export function OutputRow({ output, now }: { output: NotebookOutput; now: number }) {
+  const { accents } = useTokens();
+  const NOTEBOOK = accents[moduleAccent.notebook];
   const styles = useStyles();
   const colors = useColors();
   const kind = OUTPUT_KINDS[output.kind];

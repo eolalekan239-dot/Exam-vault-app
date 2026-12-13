@@ -4,8 +4,8 @@ import { View } from 'react-native';
 import { AppText } from '@/components/text';
 import { useWorkspace } from '@/hooks/use-workspace';
 import { useExamvaultCourse, type ExamvaultQuestion } from '@/services/examvaultApi';
-import { createStyles } from '@/theme';
-import { accents, color, moduleAccent, space } from '@/theme/tokens';
+import { createStyles, useTokens } from '@/theme';
+import { moduleAccent, space } from '@/theme/tokens';
 import { StatusPill } from '@/ui/badges';
 import { Button } from '@/ui/button';
 import { Card } from '@/ui/card';
@@ -23,6 +23,7 @@ const FIRST = 8;
  * API's address and key; afterwards each course is kept on the phone, so it opens offline too.
  */
 export function ExamvaultCourseSection({ courseCode, part }: { courseCode: string; part: 'questions' | 'keyPoints' }) {
+  const { accents, color } = useTokens();
   const styles = useStyles();
   const { can } = useWorkspace();
   const sync = useExamvaultCourse(can('courses') ? courseCode : undefined);
@@ -101,6 +102,7 @@ export function ExamvaultCourseSection({ courseCode, part }: { courseCode: strin
 }
 
 function QuestionCard({ q, number }: { q: ExamvaultQuestion; number: number }) {
+  const { accents, color } = useTokens();
   const styles = useStyles();
   const [open, setOpen] = useState(false);
   const fg = accents[ACCENT].fg;

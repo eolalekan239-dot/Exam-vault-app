@@ -4,7 +4,8 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
 import { AppText } from '@/components/text';
-import { accents, alpha, color, radius, space, tint, type AccentName } from '@/theme/tokens';
+import { createStyles, createThemed, useTokens } from '@/theme';
+import { alpha, radius, space, tint, type AccentName } from '@/theme/tokens';
 import { IconButton } from '@/ui/button';
 import { Emblem, type EmblemName } from '@/ui/emblems';
 import { PressableScale } from '@/ui/pressable-scale';
@@ -35,12 +36,17 @@ export function Card({
   padded?: boolean;
   accessibilityLabel?: string;
 }) {
+  const { accents, color, scheme } = useTokens();
+  const styles = useStyles();
+  const looks = useLooks();
   const wash = accent ? accents[accent].solid : color.primary;
+  // On white the same wash reads much stronger, so light mode uses about half.
+  const strength = scheme === 'dark' ? 1 : 0.45;
   const body = (
     <>
       {variant === 'hero' ? (
         <LinearGradient
-          colors={[alpha(wash, accent ? 0.3 : 0.42), alpha(wash, accent ? 0.08 : 0.1), color.card]}
+          colors={[alpha(wash, (accent ? 0.3 : 0.42) * strength), alpha(wash, (accent ? 0.08 : 0.1) * strength), color.card]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={StyleSheet.absoluteFill}
@@ -49,7 +55,7 @@ export function Card({
       {children}
     </>
   );
-  const look = [styles.card, LOOK[variant], variant === 'hero' && accent ? { borderColor: alpha(accents[accent].fg, 0.22) } : null, padded && styles.padded, style];
+  const look = [styles.card, looks[variant], variant === 'hero' && accent ? { borderColor: alpha(accents[accent].fg, 0.22) } : null, padded && styles.padded, style];
   if (onPress) {
     return (
       <PressableScale
@@ -118,6 +124,8 @@ export function PromoCard({
   eyebrow?: string;
   style?: StyleProp<ViewStyle>;
 }) {
+  const { accents, color } = useTokens();
+  const styles = useStyles();
   const accent = accentProp ?? TONE_ACCENT[tone];
   const hue = accents[accent];
   const content = (
@@ -178,14 +186,16 @@ export function PromoCard({
   return <View style={[styles.card, styles.promo, { borderColor: alpha(hue.fg, 0.2) }, style]}>{content}</View>;
 }
 
-const LOOK: Record<CardVariant, ViewStyle> = {
-  default: { backgroundColor: color.card },
-  raised: { backgroundColor: color.cardHigh },
-  outline: { backgroundColor: 'transparent' },
-  hero: { backgroundColor: color.card, borderColor: alpha(color.accent, 0.22) },
-};
+const useLooks = createThemed(
+  ({ color }): Record<CardVariant, ViewStyle> => ({
+    default: { backgroundColor: color.card },
+    raised: { backgroundColor: color.cardHigh },
+    outline: { backgroundColor: 'transparent' },
+    hero: { backgroundColor: color.card, borderColor: alpha(color.accent, 0.22) },
+  }),
+);
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((_c, _scheme, { color }) => ({
   card: {
     borderRadius: radius.card,
     borderWidth: StyleSheet.hairlineWidth,
@@ -220,4 +230,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   dismiss: { position: 'absolute', top: 4, right: 4 },
-});
+}));

@@ -31,8 +31,8 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { Radius } from '@/constants/theme';
-import { useColors, useMotion } from '@/theme';
-import { alpha, color } from '@/theme/tokens';
+import { useColors, useMotion, useTokens } from '@/theme';
+import { alpha } from '@/theme/tokens';
 
 export type EdgeLightningProps = {
   children?: ReactNode;
@@ -76,6 +76,7 @@ export function EdgeLightningFrame({
   style,
   contentStyle,
 }: EdgeLightningProps) {
+  const { color } = useTokens();
   const colors = useColors();
   const level = useMotion();
   const [size, setSize] = useState({ w: 0, h: 0 });

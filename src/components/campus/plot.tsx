@@ -5,7 +5,8 @@ import type { CampusMapProps } from '@/components/campus/types';
 import { Icon } from '@/components/icon';
 import { AppText } from '@/components/text';
 import type { CampusCategory } from '@/store/types';
-import { alpha, color, mapColor, radius, space } from '@/theme/tokens';
+import { createStyles, useTokens } from '@/theme';
+import { alpha, radius, space } from '@/theme/tokens';
 import { PressableScale } from '@/ui/pressable-scale';
 import { categoryInfo } from '@/utils/campus';
 import { distanceMeters, plotPoints, scaleBar, type GeoPoint } from '@/utils/geo';
@@ -22,6 +23,8 @@ const NEARBY = 3000;
  * offline, on the web, and in Android builds that have no Google Maps key.
  */
 export function CampusPlot({ ref, pins, places, destination, destinationColor, selectedId, user, route, routeKind, padding, onSelect }: CampusMapProps) {
+  const { color, mapColor } = useTokens();
+  const styles = useStyles();
   const [size, setSize] = useState({ width: 0, height: 0 });
 
   useImperativeHandle(ref, () => ({ focus() {}, fit() {}, follow() {}, centre: () => null, span: () => null }), []);
@@ -102,6 +105,8 @@ export function CampusPlot({ ref, pins, places, destination, destinationColor, s
 type PlotSpot = { id: string; name: string; category: CampusCategory; lat: number; lon: number; faint: boolean; tint?: string };
 
 function PlotPin({ spot, at, width, selected, dim, onPress }: { spot: PlotSpot; at: Spot; width: number; selected: boolean; dim: boolean; onPress: () => void }) {
+  const { color } = useTokens();
+  const styles = useStyles();
   const info = categoryInfo(spot.category);
   const dot = selected ? 30 : 24;
   // On the right-hand side the name goes to the left of the pin, so it isn't cut off.
@@ -132,6 +137,7 @@ function PlotPin({ spot, at, width, selected, dim, onPress }: { spot: PlotSpot; 
 
 /** A straight line between two spots: a bar, turned to the right angle. Thin and see-through for a straight-line route. */
 function Line({ from, to, color: tint, thin }: { from: Spot; to: Spot; color: string; thin?: boolean }) {
+  const styles = useStyles();
   const length = Math.hypot(to.x - from.x, to.y - from.y);
   const angle = Math.atan2(to.y - from.y, to.x - from.x);
   const height = thin ? 3 : 5;
@@ -153,7 +159,7 @@ function Line({ from, to, color: tint, thin }: { from: Spot; to: Spot; color: st
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((_c, _scheme, { color, mapColor }) => ({
   plot: { flex: 1, backgroundColor: mapColor.ground, overflow: 'hidden' },
   gridV: { position: 'absolute', top: 0, bottom: 0, width: StyleSheet.hairlineWidth, backgroundColor: color.border, pointerEvents: 'none' },
   gridH: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth, backgroundColor: color.border, pointerEvents: 'none' },
@@ -179,4 +185,4 @@ const styles = StyleSheet.create({
   scaleBar: { height: 4, borderRadius: 2, backgroundColor: color.textMuted },
   empty: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center', gap: space.sm, padding: space.xxl, pointerEvents: 'none' },
   center: { textAlign: 'center' },
-});
+}));

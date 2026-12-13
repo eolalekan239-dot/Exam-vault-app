@@ -18,9 +18,9 @@ import { createPost } from '@/services/social/posts';
 import { TOPICS, type Topic } from '@/services/social/types';
 import { extractTags, formatBytes, normalizeLink, normalizeTag } from '@/services/social/validate';
 import { useSocial } from '@/store/social-store';
-import { createStyles, useColors } from '@/theme';
+import { createStyles, useColors, useTokens } from '@/theme';
 import { haptic } from '@/utils/haptics';
-import { alpha, color, moduleAccent, space } from '@/theme/tokens';
+import { alpha, moduleAccent, space } from '@/theme/tokens';
 
 /** Share a post with your school or every school: text, tags, a link, one photo and one small file. */
 export default function ComposeScreen() {
@@ -55,6 +55,7 @@ async function publish(userId: string, draft: Draft, onStage: (stage: Stage) => 
 }
 
 function Composer() {
+  const { color } = useTokens();
   const styles = useStyles();
   const colors = useColors();
   const social = useSocial();
@@ -241,7 +242,7 @@ function Composer() {
   );
 }
 
-const useStyles = createStyles((c) => ({
+const useStyles = createStyles((c, scheme, { color }) => ({
   flex: { flex: 1 },
   group: { gap: Spacing.sm },
   chipRow: { gap: Spacing.sm, paddingRight: Spacing.lg },
@@ -258,7 +259,8 @@ const useStyles = createStyles((c) => ({
     borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: alpha(color.bg, 0.7),
+    // A dark disc for the white ×, over any photo.
+    backgroundColor: scheme === 'dark' ? alpha(color.bg, 0.7) : alpha(color.black, 0.55),
   },
   fileRow: {
     flexDirection: 'row',

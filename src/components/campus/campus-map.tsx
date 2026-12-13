@@ -6,7 +6,7 @@ import MapView, { Marker, Polyline, type Region } from 'react-native-maps';
 
 import { CampusPlot } from '@/components/campus/plot';
 import type { CampusMapProps } from '@/components/campus/types';
-import { mapColor } from '@/theme/tokens';
+import { useTokens } from '@/theme';
 import { categoryInfo } from '@/utils/campus';
 import { CAMPUS_DELTA, type GeoPoint } from '@/utils/geo';
 
@@ -48,6 +48,7 @@ function NativeMap({
   onLongPress,
   onPan,
 }: CampusMapProps) {
+  const { mapColor } = useTokens();
   const map = useRef<MapView>(null);
   const region = useRef<Region>(initialRegion);
   /** When a pin was last tapped: the map's own tap that follows it shouldn't clear the selection. */

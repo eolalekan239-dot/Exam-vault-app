@@ -2,6 +2,7 @@ import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { Linking, Pressable, Switch, View } from 'react-native';
 
+import { AppearancePicker } from '@/components/appearance-picker';
 import { Icon } from '@/components/icon';
 import { Reveal } from '@/components/motion';
 import { Avatar } from '@/components/post-card';
@@ -16,7 +17,7 @@ import { deleteLogin, VAULT_AVAILABLE } from '@/services/vault';
 import { deleteAllRecordings } from '@/services/voice';
 import { useStore } from '@/store/app-store';
 import type { MotionPreference } from '@/store/types';
-import { createStyles, LOW_END_DEVICE, useColors } from '@/theme';
+import { createStyles, LOW_END_DEVICE, useColors, useTokens } from '@/theme';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 import { openPortal } from '@/utils/portal';
@@ -24,7 +25,7 @@ import { whenSynced } from '@/utils/portalData';
 import { levelText } from '@/utils/profile';
 import { levelOptionsFor, switchWorkspacePatch, workspaceOf, WORKSPACE_INFO, WORKSPACES } from '@/services/roles';
 import { SUPPORT_EMAIL, Website } from '@/utils/website';
-import { color, space } from '@/theme/tokens';
+import { space } from '@/theme/tokens';
 
 
 const MOTIONS: { value: MotionPreference; label: string }[] = [
@@ -34,6 +35,7 @@ const MOTIONS: { value: MotionPreference; label: string }[] = [
 ];
 
 export default function SettingsScreen() {
+  const { color } = useTokens();
   const styles = useStyles();
   const colors = useColors();
   const { data, dispatch } = useStore();
@@ -193,6 +195,12 @@ export default function SettingsScreen() {
       <ListRow icon="sparkles" title="AI settings" subtitle="Gemini or Pollinations, your key and model" onPress={() => router.push('/ai-settings')} />
       <ListRow icon="book" title="Study Notebook" subtitle="Your files, links and saved AI answers" onPress={() => router.push('/notebook')} />
 
+
+      <Reveal index={3} style={styles.group}>
+        <SectionHeader title="Appearance" />
+        <AppearancePicker />
+        <AppText variant="small">System follows your phone: light by day, dark at night if your phone switches. The opening screen stays dark.</AppText>
+      </Reveal>
 
       <Reveal index={3} style={styles.group}>
         <SectionHeader title="Animations" />
