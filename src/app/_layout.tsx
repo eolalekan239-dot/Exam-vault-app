@@ -145,6 +145,7 @@ function RootStack() {
       <Stack.Screen name="social/compose" options={{ presentation: 'modal' }} />
       <Stack.Screen name="social/profile-edit" options={{ presentation: 'modal' }} />
       <Stack.Screen name="social/add-link" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="school-photo/suggest" options={{ presentation: 'modal' }} />
     </Stack>
   );
 }

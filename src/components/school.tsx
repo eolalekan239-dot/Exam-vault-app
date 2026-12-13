@@ -14,7 +14,7 @@ import { placeOf, type Institution, type InstitutionCategory } from '@/data/inst
 import { createStyles, useColors, useTokens } from '@/theme';
 import { haptic } from '@/utils/haptics';
 import { ACTION_INFO, openSchoolAction, savedLinkKey, STUDENT_PAGES, type PortalAction, type SavedLinks } from '@/utils/portalResolver';
-import { alpha, space, tint, type AccentName, type as t } from '@/theme/tokens';
+import { alpha, space, tint, TOKENS, type AccentName, type as t } from '@/theme/tokens';
 
 export const CATEGORY_ICON: Record<InstitutionCategory, IconName> = {
   University: 'school',
@@ -79,11 +79,14 @@ export function SchoolQuickActions({
   saved,
   accent,
   actions = STUDENT_PAGES,
+  solid,
 }: {
   school: Institution;
   saved: SavedLinks;
   accent?: AccentName;
   actions?: PortalAction[];
+  /** Over a photo: a near-solid navy fill, so the buttons stay clear on any picture. */
+  solid?: boolean;
 }) {
   const { accents } = useTokens();
   const colors = useColors();
@@ -103,7 +106,12 @@ export function SchoolQuickActions({
             }}
             accessibilityLabel={`${school.acronym} ${info.label}${hasSaved ? ', saved page' : ''}`}
             style={styles.quick}>
-            <View style={[styles.quickIcon, accent ? { backgroundColor: tint(accent), borderColor: alpha(accents[accent].fg, 0.25) } : null]}>
+            <View
+              style={[
+                styles.quickIcon,
+                accent ? { backgroundColor: tint(accent), borderColor: alpha(accents[accent].fg, 0.25) } : null,
+                solid ? styles.quickSolid : null,
+              ]}>
               <Icon name={info.icon} size={20} color={accent ? accents[accent].fg : colors.accent} />
               {hasSaved ? <View style={styles.savedDot} /> : null}
             </View>
@@ -144,6 +152,7 @@ const useStyles = createStyles((c) => ({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: c.borderStrong,
   },
+  quickSolid: { backgroundColor: alpha(TOKENS.dark.color.surface, 0.85), borderColor: alpha(TOKENS.dark.color.text, 0.18) },
   savedDot: {
     position: 'absolute',
     top: 2,

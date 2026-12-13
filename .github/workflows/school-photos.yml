@@ -1,0 +1,120 @@
+# Collects candidate photos of schools' gates and main buildings for an admin to review in the app
+# (Settings → Review school photos). It only runs when started from the Actions tab.
+#
+# It keeps the candidates file and any permission-request emails as an artifact for 7 days. With
+# "upload" ticked it also stores the candidates in Supabase for the review screen, and with
+# "publish" it copies approved photos into the Supabase "school-photos" bucket.
+# Details and the keys each source needs: scripts/school-images/README.md.
+#
+# Optional repository secrets: SUPABASE_SERVICE_ROLE_KEY (upload, publish and students'
+# suggestions), COLLECTOR_CONTACT, FLICKR_API_KEY, MAPILLARY_TOKEN and OPENVERSE_TOKEN. Sources
+# without their key are skipped and the run says so.
+# This repository is public: the artifact holds only public photo links, credits and schools'
+# public contact addresses, and no key is ever printed or saved.
+
+name: School photos
+
+on:
+  workflow_dispatch:
+    inputs:
+      schools:
+        description: School ids or short names, comma separated (ADUN,UI). Empty = use the category below.
+        required: false
+        default: ''
+      category:
+        description: Category (university, polytechnic or college)
+        required: false
+        default: university
+      limit:
+        description: How many schools of that category
+        required: false
+        default: '25'
+      offset:
+        description: Skip this many first (to go through the list in batches)
+        required: false
+        default: '0'
+      sources:
+        description: Sources, in order of preference
+        required: false
+        default: wikimedia,openverse,flickr,mapillary,official,user
+      upload:
+        description: Store the candidates in Supabase for the review screen
+        type: boolean
+        default: false
+      publish:
+        description: Copy approved photos into the school-photos bucket
+        type: boolean
+        default: false
+
+concurrency:
+  group: school-photos
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  collect:
+    name: Collect school photos
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      SUPABASE_URL: ${{ vars.SUPABASE_URL || 'https://awfcawylfjctjnlclpzh.supabase.co' }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      COLLECTOR_CONTACT: ${{ secrets.COLLECTOR_CONTACT }}
+      FLICKR_API_KEY: ${{ secrets.FLICKR_API_KEY }}
+      MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+      OPENVERSE_TOKEN: ${{ secrets.OPENVERSE_TOKEN }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v5
+
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      # The inputs reach the script as environment variables, never pasted into the command.
+      - name: Collect candidates
+        env:
+          SCHOOLS: ${{ inputs.schools }}
+          CATEGORY: ${{ inputs.category }}
+          LIMIT: ${{ inputs.limit }}
+          OFFSET: ${{ inputs.offset }}
+          SOURCES: ${{ inputs.sources }}
+          UPLOAD: ${{ inputs.upload }}
+        run: |
+          args=(--sources "$SOURCES")
+          if [ -n "$SCHOOLS" ]; then
+            args+=(--schools "$SCHOOLS")
+          else
+            args+=(--category "$CATEGORY" --limit "$LIMIT" --offset "$OFFSET")
+          fi
+          if [ "$UPLOAD" = "true" ]; then
+            if [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+              echo "::error::Upload needs the SUPABASE_SERVICE_ROLE_KEY repository secret."
+              exit 1
+            fi
+            args+=(--upload)
+          fi
+          node scripts/school-images/collect.mjs "${args[@]}"
+
+      - name: Draft permission-request emails
+        run: node scripts/school-images/permission-emails.mjs
+
+      - name: Copy approved photos into the bucket
+        if: inputs.publish
+        run: |
+          if [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "::error::Publish needs the SUPABASE_SERVICE_ROLE_KEY repository secret."
+            exit 1
+          fi
+          node scripts/school-images/publish.mjs
+
+      - name: Keep the results for 7 days
+        uses: actions/upload-artifact@v6
+        with:
+          name: school-photos-${{ github.run_number }}
+          path: scripts/school-images/out/
+          retention-days: 7
+          if-no-files-found: warn

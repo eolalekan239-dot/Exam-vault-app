@@ -3,10 +3,10 @@ import { useCallback, useState } from 'react';
 import { ScrollView, useWindowDimensions, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { openAssistant } from '@/components/ai';
 import { CourseCarousel, CourseRow } from '@/components/course-card';
-import { EdgeLightning } from '@/components/edge-lightning';
 import { Icon, type IconName } from '@/components/icon';
+import { AskCard } from '@/components/home/ask-card';
+import { WelcomeCard } from '@/components/home/welcome-card';
 import { openArticle } from '@/components/news';
 import { Reveal } from '@/components/motion';
 import { QuestionOfTheDay } from '@/components/question-of-day';
@@ -30,9 +30,7 @@ import { enterAnimation, fadeIn } from '@/theme/motion';
 import { categoryAccent, moduleAccent, radius, size, space, type AccentName } from '@/theme/tokens';
 import { Button } from '@/ui/button';
 import { Card, PromoCard } from '@/ui/card';
-import { Chip } from '@/ui/chip';
 import { Emblem, Monogram, type EmblemName } from '@/ui/emblems';
-import { GlowMark } from '@/ui/glow-mark';
 import { PressableScale } from '@/ui/pressable-scale';
 import { SegmentedPills } from '@/ui/segmented-pills';
 import { StatusBanner } from '@/ui/status-banner';
@@ -42,11 +40,10 @@ import { openPortal } from '@/utils/portal';
 import type { SavedLinks } from '@/utils/portalResolver';
 import { levelText } from '@/utils/profile';
 import { minutesOn, readingDays, readingTitle } from '@/utils/reading';
-import { DAY_NAMES, formatTime, greeting, nextClass } from '@/utils/time';
+import { DAY_NAMES, formatTime, nextClass } from '@/utils/time';
 import { CODE_PRICE_NAIRA, CODE_USES, Website } from '@/utils/website';
 
 export default function HomeScreen() {
-  const { color } = useTokens();
   const styles = useStyles();
   const level = useMotion();
   const { data } = useStore();
@@ -57,6 +54,8 @@ export default function HomeScreen() {
   const segment = questions ? picked : 'home';
   const firstName = data.profile.name.trim().split(/\s+/)[0];
   const school = getInstitution(data.profile.schoolId);
+  // The school School Hub shows: Home's photo is always the same as its card's.
+  const activeSchool = useActiveSchool();
   const track = getTrack(data.profile.track);
   const incomplete = !data.profile.schoolId || !data.profile.track;
 
@@ -66,15 +65,7 @@ export default function HomeScreen() {
   return (
     <Screen tab header={<AppHeader unread={incomplete} />}>
       <Reveal>
-        <View style={styles.welcome}>
-          <AppText variant="eyebrow" color={color.accent}>
-            {greeting()}
-          </AppText>
-          <AppText variant="display">{firstName ? `Welcome, ${firstName}` : 'Welcome'}</AppText>
-          <AppText variant="small" color={color.textMuted}>
-            {subtitle}
-          </AppText>
-        </View>
+        <WelcomeCard title={firstName ? `Welcome, ${firstName}` : 'Welcome'} subtitle={subtitle} hasSchool={!!school} school={activeSchool} />
       </Reveal>
       {questions ? (
         <SegmentedPills
@@ -140,7 +131,7 @@ function Overview() {
   return (
     <>
       <Reveal index={1}>
-        <AskBox workspace={workspace} />
+        <AskCard workspace={workspace} />
       </Reveal>
 
       <ReadingBanner />
@@ -269,78 +260,6 @@ function Overview() {
         ) : null}
       </Reveal>
     </>
-  );
-}
-
-type Ask = { label: string; icon: IconName; prompt: string };
-
-/** Three one-tap asks for each workspace; the undergraduate ones also show before a workspace is picked. */
-const ASK_SHORTCUTS: Record<Workspace, Ask[]> = {
-  applicant: [
-    { label: 'Explain a topic', icon: 'lightbulb', prompt: 'Explain a topic from one of my UTME subjects step by step, at JAMB level. Ask me which subject and topic first.' },
-    { label: 'Quiz me', icon: 'quiz', prompt: 'Quiz me with 5 UTME-style questions, one at a time. Ask me which subject first.' },
-    { label: 'Plan my prep', icon: 'calendar', prompt: 'Plan my UTME and Post-UTME preparation week by week around my timetable and calendar.' },
-  ],
-  undergraduate: [
-    { label: 'Explain a topic', icon: 'lightbulb', prompt: 'Explain a topic from one of my courses step by step. Ask me which one first.' },
-    { label: 'Quiz me', icon: 'quiz', prompt: 'Quiz me with 5 exam-style questions on one of my courses, one at a time.' },
-    { label: 'Plan my week', icon: 'calendar', prompt: 'Plan my study week around my timetable and what is coming up on my calendar.' },
-  ],
-  postgraduate: [
-    { label: 'Sharpen my topic', icon: 'target', prompt: 'Help me sharpen my research topic into a clear problem, aim and objectives. Ask me about my field first.' },
-    { label: 'Defence question', icon: 'quiz', prompt: 'Ask me one tough question a defence panel might ask about my study, then give feedback on my answer.' },
-    { label: 'Plan my week', icon: 'calendar', prompt: 'Plan my research week around my timetable, my supervisor meetings and what is coming up on my calendar.' },
-  ],
-  lecturer: [
-    { label: 'Learning outcomes', icon: 'syllabus', prompt: 'Help me write measurable learning outcomes for one of my courses. Ask me the course first.' },
-    { label: 'Set questions', icon: 'paper', prompt: 'Set 5 multiple-choice questions with a marking scheme for a topic I teach. Ask me the course and topic first.' },
-    { label: 'Plan my week', icon: 'calendar', prompt: 'Plan my week around my lectures, office hours, supervision and what is coming up on my calendar.' },
-  ],
-};
-
-/** What the assistant says it knows, by workspace. */
-const ASK_LINE: Record<Workspace, string> = {
-  applicant: 'SchoolVault AI knows your subjects, target school, timetable and Study Notebook.',
-  undergraduate: 'SchoolVault AI knows your courses, timetable, notes and Study Notebook.',
-  postgraduate: 'SchoolVault AI knows your research tools, timetable, notes and Study Notebook.',
-  lecturer: 'SchoolVault AI knows your faculty tools, timetable, notes and Study Notebook.',
-};
-
-/** The AI entry point: the glowing mark, a box that opens the chat, and three one-tap asks. */
-function AskBox({ workspace }: { workspace: Workspace | null }) {
-  const { accents, color } = useTokens();
-  const styles = useStyles();
-  const asks = ASK_SHORTCUTS[workspace ?? 'undergraduate'];
-  return (
-    <EdgeLightning intensity={0.35} speed={0.7} radius={radius.card}>
-      <Card variant="raised" style={styles.ask}>
-        <View style={styles.askHead}>
-          <GlowMark size={56} />
-          <View style={styles.flex}>
-            <AppText variant="headline" accessibilityRole="header">
-              {workspace === 'lecturer' ? 'How can I help today?' : 'How can I help you study?'}
-            </AppText>
-            <AppText variant="small" color={color.textMuted}>
-              {ASK_LINE[workspace ?? 'undergraduate']}
-            </AppText>
-          </View>
-        </View>
-        <PressableScale highlight onPress={() => openAssistant({ screen: 'Home' })} accessibilityLabel="Ask SchoolVault AI" style={styles.askField}>
-          <Icon name="sparkles" size={18} color={accents[moduleAccent.ai].fg} />
-          <AppText variant="body" color={color.textFaint} numberOfLines={1} style={styles.flex}>
-            Ask about a topic, a paper or your week…
-          </AppText>
-          <View style={styles.askSend}>
-            <Icon name="arrowUp" size={18} color={color.white} />
-          </View>
-        </PressableScale>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.askChips}>
-          {asks.map((item) => (
-            <Chip key={item.label} label={item.label} icon={item.icon} accent={moduleAccent.ai} onPress={() => openAssistant({ screen: 'Home', prompt: item.prompt })} />
-          ))}
-        </ScrollView>
-      </Card>
-    </EdgeLightning>
   );
 }
 
@@ -647,33 +566,8 @@ function QuestionsTab({ track }: { track?: string }) {
 }
 
 const useStyles = createStyles((_c, _scheme, { color }) => ({
-  welcome: { gap: space.xs, marginTop: space.sm },
   section: { gap: space.lg },
   flex: { flex: 1 },
-
-  ask: { gap: space.md },
-  askHead: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  askField: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-    minHeight: size.input,
-    paddingLeft: space.lg,
-    paddingRight: space.xs + space.xxs,
-    borderRadius: radius.input,
-    backgroundColor: color.surface,
-    borderWidth: 1,
-    borderColor: color.borderStrong,
-  },
-  askSend: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: color.primary,
-  },
-  askChips: { gap: space.sm },
 
   // The promo shelf runs edge to edge; the screen's gutter becomes its inner padding.
   bleed: { marginHorizontal: -space.gutter },

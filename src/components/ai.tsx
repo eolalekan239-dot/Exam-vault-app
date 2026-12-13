@@ -5,13 +5,13 @@ import { AppText, type TextVariant } from '@/components/text';
 import { GhostButton, IconButton } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { screenLabel } from '@/services/ai/context';
-import { setLaunch } from '@/services/ai/launch';
+import { setLaunch, type Launch } from '@/services/ai/launch';
 import type { AiFocus } from '@/services/ai/types';
 import { createStyles, useColors } from '@/theme';
 import { bodyBlocks } from '@/utils/storefront';
 
 /** Opens SchoolVault AI about a screen, and what's on it; with `prompt`, asks that at once. */
-export function openAssistant(options: { screen: string; focus?: AiFocus; prompt?: string }) {
+export function openAssistant(options: Omit<Launch, 'id'>) {
   setLaunch(options);
   router.push('/ai');
 }

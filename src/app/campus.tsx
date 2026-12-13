@@ -30,6 +30,7 @@ import { createStyles, useTokens } from '@/theme';
 import { alpha, moduleAccent, radius, size, space } from '@/theme/tokens';
 import { Button, IconButton } from '@/ui/button';
 import { Chip } from '@/ui/chip';
+import { CornerTint } from '@/ui/corner-tint';
 import { PressableScale } from '@/ui/pressable-scale';
 import { CAMPUS_CATEGORIES, COMMON_PLACES, MAX_NAME, MAX_NOTE, campusFile, categoryInfo, newPlaces, parseCampusFile } from '@/utils/campus';
 import { allDestinations, bestDestination, type Destination, type SearchResult } from '@/utils/campus-places';
@@ -129,7 +130,7 @@ export default function CampusScreen() {
 }
 
 function CampusMapScreen({ school }: { school: Institution }) {
-  const { accents, color } = useTokens();
+  const { accents, color, scheme } = useTokens();
   const MAP = accents[moduleAccent.map];
   const styles = useStyles();
   const insets = useSafeAreaInsets();
@@ -786,6 +787,8 @@ function CampusMapScreen({ school }: { school: Institution }) {
                 const next = Math.round(e.nativeEvent.layout.height);
                 setPanelHeight((old) => (Math.abs(old - next) > 24 ? next : old));
               }}>
+              {/* A flat panel like Home's AI card: a soft corner of the map's colour, no glow or shadow. */}
+              <CornerTint color={accents[moduleAccent.map].solid} opacity={scheme === 'dark' ? 0.16 : 0.08} />
               <PressableScale
                 scaleTo={1}
                 onPress={() => setSheetOpen((open) => !open)}
@@ -1100,12 +1103,13 @@ const useStyles = createStyles((_c, _scheme, { accents, color, mapColor }) => {
     sheet: {
       width: '100%',
       maxWidth: size.maxContent,
-      backgroundColor: color.surface,
+      backgroundColor: color.card,
       borderTopLeftRadius: radius.sheet,
       borderTopRightRadius: radius.sheet,
-      borderWidth: StyleSheet.hairlineWidth,
+      borderWidth: 1,
       borderBottomWidth: 0,
-      borderColor: color.borderStrong,
+      borderColor: color.border,
+      overflow: 'hidden',
     },
     grabberHit: { alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', height: 24 },
     grabber: { width: 40, height: 5, borderRadius: 3, backgroundColor: color.borderStrong },

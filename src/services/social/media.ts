@@ -206,13 +206,20 @@ export function safeFileName(name: string) {
 
 export type StoredFile = { url: string; path: string; name: string; size: number; mime: string };
 
-/** Uploads a small file or avatar to the student's folder in the campus-files bucket. */
-export async function uploadToStorage(userId: string, file: { uri: string; name: string; size?: number; mime: string; webBlob?: Blob }): Promise<StoredFile> {
+/**
+ * Uploads a small file or avatar to the student's folder in the campus-files bucket, or to a
+ * `folder` inside it (a suggested campus photo goes to `campus-photos`).
+ */
+export async function uploadToStorage(
+  userId: string,
+  file: { uri: string; name: string; size?: number; mime: string; webBlob?: Blob },
+  folder?: string,
+): Promise<StoredFile> {
   const size = file.size ?? file.webBlob?.size ?? (Platform.OS !== 'web' ? new File(file.uri).size : 0);
   const problem = sizeProblem(size);
   if (problem) throw new SocialError('too_big', problem);
   const sb = requireSupabase();
-  const path = `${userId}/${Date.now()}-${safeFileName(file.name)}`;
+  const path = `${userId}/${folder ? `${folder}/` : ''}${Date.now()}-${safeFileName(file.name)}`;
   const body: Blob | ArrayBuffer = file.webBlob ?? (await new File(file.uri).arrayBuffer());
   const { error } = await sb.storage.from(STORAGE_BUCKET).upload(path, body, { contentType: file.mime, upsert: false, cacheControl: '3600' });
   if (error) {

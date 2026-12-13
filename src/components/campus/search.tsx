@@ -10,6 +10,7 @@ import type { CampusCategory } from '@/store/types';
 import { createStyles, useTokens } from '@/theme';
 import { alpha, moduleAccent, radius, space } from '@/theme/tokens';
 import { Chip } from '@/ui/chip';
+import { CornerTint } from '@/ui/corner-tint';
 import { ThinkingIndicator } from '@/ui/glow-mark';
 import { PressableScale } from '@/ui/pressable-scale';
 import { SearchBar } from '@/ui/search-bar';
@@ -187,7 +188,7 @@ export function SearchResults({
   onLoadHere(): void;
   style?: StyleProp<ViewStyle>;
 }) {
-  const { color } = useTokens();
+  const { color, accents, scheme } = useTokens();
   const styles = useStyles();
   const typed = query.trim();
   const picks = typed && ai.search.phase === 'done' ? ai.picks : [];
@@ -205,6 +206,8 @@ export function SearchResults({
   const aiSection = typed ? <AiSection query={typed} ai={ai} picks={picks} results={results} onPick={onPick} /> : null;
   return (
     <View style={[styles.results, { maxHeight }, style]}>
+      {/* The same flat card as Home's AI card: a soft violet corner, no glow or shadow. */}
+      <CornerTint color={accents[moduleAccent.ai].solid} opacity={scheme === 'dark' ? 0.18 : 0.1} />
       <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={styles.resultsContent} showsVerticalScrollIndicator={false}>
         {!typed ? (
           <>
@@ -295,7 +298,7 @@ function AiSection({ query, ai, picks, results, onPick }: { query: string; ai: S
     // Only worth saying when the map's own search came up short.
     if (results.some((r) => r.score >= NAMED_MATCH)) return null;
     return (
-      <View style={styles.aiBox}>
+      <View style={[styles.aiBox, styles.aiOff]}>
         <View style={styles.why}>
           <Icon name="sparkles" size={14} color={AI.fg} />
           <AppText variant="caption" color={color.textMuted} style={styles.flex}>
@@ -460,10 +463,10 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
   rowCard: { padding: space.md, backgroundColor: color.card, borderWidth: StyleSheet.hairlineWidth, borderColor: color.border },
   icon: { width: 36, height: 36, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
   results: {
-    backgroundColor: color.surface,
+    backgroundColor: color.card,
     borderRadius: radius.card,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: color.borderStrong,
+    borderWidth: 1,
+    borderColor: color.border,
     overflow: 'hidden',
   },
   resultsContent: { paddingVertical: space.sm, gap: space.xxs },
@@ -472,6 +475,7 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
   section: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.md, paddingTop: space.sm, paddingBottom: space.xxs },
   describe: { gap: space.sm, paddingHorizontal: space.md, paddingVertical: space.sm },
   aiBox: { gap: space.xs, paddingBottom: space.xs },
+  aiOff: { gap: space.sm, paddingHorizontal: space.md, paddingTop: space.sm },
   aiAsk: { flexDirection: 'row', paddingHorizontal: space.md, paddingVertical: space.sm },
   none: { gap: space.sm, paddingHorizontal: space.md, paddingVertical: space.sm },
   status: { flexDirection: 'row', alignItems: 'center', gap: space.sm },

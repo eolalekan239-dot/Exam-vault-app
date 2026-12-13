@@ -1,7 +1,11 @@
 import type { AiFocus } from '@/services/ai/types';
 
-/** How SchoolVault AI was opened: from which screen, about what, and maybe with a question to ask at once. */
-export type Launch = { id: number; screen: string; focus?: AiFocus; prompt?: string };
+/**
+ * How SchoolVault AI was opened: from which screen, about what, and maybe with a question to ask
+ * at once (`prompt`), words to put in the message box unsent (`draft`), or the microphone or the
+ * attach options to open straight away (`start`).
+ */
+export type Launch = { id: number; screen: string; focus?: AiFocus; prompt?: string; draft?: string; start?: 'voice' | 'attach' };
 
 let current: Launch = { id: 0, screen: 'SchoolVault' };
 

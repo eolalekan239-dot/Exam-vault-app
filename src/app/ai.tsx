@@ -84,15 +84,17 @@ function Assistant() {
   // Photos, videos, files and links attached here go into today's "From AI chat" notebook.
   const adder = useNotebookAdder(() => chatNotebookId(dataRef.current.notebook, dispatch), { reuse: true });
   const [attached, setAttached] = useState<Attachment[]>([]);
-  const [tray, setTray] = useState<Tray>('none');
+  const [launch] = useState(currentLaunch);
+  // Opened from Home's attach button: the attach options are open straight away.
+  const [tray, setTray] = useState<Tray>(launch.start === 'attach' ? 'menu' : 'none');
   const [link, setLink] = useState('');
   const [find, setFind] = useState('');
-  const [launch] = useState(currentLaunch);
   const [snapshot] = useState(data);
   const [focus, setFocus] = useState<FocusContent | null>(null);
   const [focusState, setFocusState] = useState<'none' | 'loading' | 'ready'>(launch.focus ? 'loading' : 'none');
   const [focusSent, setFocusSent] = useState(false);
-  const [input, setInput] = useState('');
+  // Words typed on Home and not sent yet wait in the box.
+  const [input, setInput] = useState(launch.draft ?? '');
   const [keyOpen, setKeyOpen] = useState(false);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const autoAsked = useRef(false);
@@ -278,6 +280,19 @@ function Assistant() {
       if (autoAsked.current) return;
       autoAsked.current = true;
       submit(prompt);
+    }, 0);
+    return () => clearTimeout(timer);
+  });
+
+  // Opened from Home's microphone: start listening once the AI settings are read.
+  const voiceAsked = useRef(false);
+  const configLoaded = assistant.loaded;
+  useEffect(() => {
+    if (launch.start !== 'voice' || !configLoaded || voiceAsked.current) return;
+    const timer = setTimeout(() => {
+      if (voiceAsked.current) return;
+      voiceAsked.current = true;
+      void dictation.start();
     }, 0);
     return () => clearTimeout(timer);
   });
