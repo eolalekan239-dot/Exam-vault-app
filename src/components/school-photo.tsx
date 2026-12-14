@@ -9,7 +9,7 @@ import { Icon, type IconName } from '@/components/icon';
 import { AppText } from '@/components/text';
 import type { Institution } from '@/data/institutions';
 import { usePlacesPhoto, type LivePlacesPhoto } from '@/services/placesPhoto';
-import { photoSource, SOURCE_LABEL, useSchoolPhoto, type SchoolPhoto } from '@/services/schoolPhotos';
+import { photoImageSource, SOURCE_LABEL, useSchoolPhoto, type SchoolPhoto } from '@/services/schoolPhotos';
 import { createStyles, useMotion, useTokens } from '@/theme';
 import { timing } from '@/theme/motion';
 import { moduleAccent, ON_PHOTO, ON_PHOTO_TEXT, PHOTO_PILL_SHADOW, radius, space } from '@/theme/tokens';
@@ -42,7 +42,7 @@ export function SchoolPhotoImage({ photo, onFail }: { photo: SchoolPhoto; onFail
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
       <Image
-        source={photoSource(photo.url)}
+        source={photoImageSource(photo)}
         placeholder={photo.blurhash ? { blurhash: photo.blurhash } : undefined}
         placeholderContentFit="cover"
         contentFit="cover"
@@ -322,13 +322,15 @@ function PhotoCreditSheet({ visible, onClose, photo, school }: { visible: boolea
         <>
           <View style={styles.rows}>
             {photo.subject || photo.title ? <CreditRow label="Shows" value={capitalise(photo.subject || photo.title || '')} /> : null}
-            <CreditRow label="Photo" value={photo.author} />
-            <CreditRow label="Licence" value={photo.licence} onPress={photo.licenceUrl ? () => open(photo.licenceUrl, photo.licence) : undefined} />
+            {photo.author ? <CreditRow label="Photo" value={photo.author} /> : null}
+            {photo.licence ? <CreditRow label="Licence" value={photo.licence} onPress={photo.licenceUrl ? () => open(photo.licenceUrl, photo.licence) : undefined} /> : null}
             <CreditRow label="From" value={SOURCE_LABEL[photo.source]} onPress={photo.sourceLink ? () => open(photo.sourceLink, 'Photo source') : undefined} />
             {photo.permission ? <CreditRow label="Permission" value={`Used with permission from ${photo.permission.grantedBy}, ${photo.permission.date}`} /> : null}
           </View>
           <AppText variant="small" color={color.textMuted}>
-            School Vault only shows photos that are free to use, or that the school has allowed. If this photo is wrong, suggest a better one.
+            {photo.source === 'team'
+              ? 'The School Vault team chose this photo. If it is wrong, suggest a better one.'
+              : 'School Vault only shows photos that are free to use, or that the school has allowed. If this photo is wrong, suggest a better one.'}
           </AppText>
         </>
       )}

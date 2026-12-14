@@ -51,7 +51,7 @@ const COLUMNS =
 export type LicenceGroup = 'free' | 'permission' | 'user';
 
 export function licenceGroup(source: PhotoSource): LicenceGroup {
-  if (source === 'official') return 'permission';
+  if (source === 'official' || source === 'team') return 'permission';
   if (source === 'user') return 'user';
   return 'free';
 }

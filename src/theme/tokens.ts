@@ -148,9 +148,8 @@ export const ON_PHOTO = {
   shadeAt: SHADE_STEPS.map((_, i) => i / (SHADE_STEPS.length - 1)) as unknown as readonly [number, number, ...number[]],
   pill: lightColor.white,
   ink: lightColor.text,
-  /** Frosted glass on a photo: the blurred photo shows through a translucent white tile with a fine light edge. */
+  /** Frost on a photo: the blurred photo shows through a translucent white tile, with no edge line. */
   glass: alpha(lightColor.white, 0.5),
-  glassEdge: alpha(lightColor.white, 0.7),
   /** The colour of the soft shadow under white words and icons. */
   shadow: lightColor.black,
 } as const;

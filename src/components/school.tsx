@@ -87,7 +87,7 @@ export function SchoolQuickActions({
   saved: SavedLinks;
   accent?: AccentName;
   actions?: PortalAction[];
-  /** Over a school photo: frosted-glass buttons with dark icons and labels, readable on any photo. */
+  /** Over a school photo: frosted buttons with dark icons and labels, readable on any photo. */
   onPhoto?: boolean;
   /** The photo behind them, wrapped in a BlurTargetView: Android blurs only what it's given. */
   blurTarget?: RefObject<ComponentRef<typeof View> | null>;
@@ -131,7 +131,7 @@ export function SchoolQuickActions({
 }
 
 /**
- * A frosted-glass tile's background: the photo behind it blurred, under a translucent white layer.
+ * A frosted tile's background: the photo behind it blurred, under a translucent white layer.
  * Android blurs from Android 12 on (older phones get the translucent layer alone); iOS and the web
  * always blur.
  */
@@ -175,7 +175,8 @@ const useStyles = createStyles((c, scheme) => ({
     justifyContent: 'center',
     backgroundColor: c.accentSoft,
   },
-  // On a photo, each button is one frosted-glass tile, icon and label together.
+  // On a photo, each button is one frosted tile, icon and label together: the blurred photo under
+  // a translucent white layer, with no outline at its edges.
   quickOnPhoto: {
     gap: space.xxs,
     paddingTop: space.sm,
@@ -183,13 +184,11 @@ const useStyles = createStyles((c, scheme) => ({
     paddingHorizontal: space.xxs,
     borderRadius: radius.button,
     overflow: 'hidden',
-    borderWidth: StyleSheet.hairlineWidth * 2,
-    borderColor: ON_PHOTO.glassEdge,
   },
   glass: { ...StyleSheet.absoluteFill, borderRadius: radius.button, overflow: 'hidden' },
   glassTint: { ...StyleSheet.absoluteFill, backgroundColor: ON_PHOTO.glass },
   quickIconOnPhoto: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
-  savedDotOnPhoto: { top: -2, right: -4, borderColor: ON_PHOTO.glassEdge },
+  savedDotOnPhoto: { top: -2, right: -4, borderColor: ON_PHOTO.pill },
   savedDot: {
     position: 'absolute',
     top: 2,

@@ -174,6 +174,14 @@ To turn it on:
 
 To turn it off, set `PLACES_PHOTOS_ENABLED` to `false`.
 
+## Photos the team picks
+
+A photo the School Vault team chooses for a school can be bundled with the app instead: put the
+file in `assets/images/schools/` (at least 1200 px wide) and add it to `TEAM_PHOTOS` in
+`src/services/schoolPhotos.ts`. For that school it always wins over the starter set and Supabase,
+works offline from the first launch, and shows even with Data saver on, since it costs no data.
+Its credit says "The School Vault team". Federal University Lokoja's main gate is the first.
+
 ## What these scripts never do
 
 - Take images from Google Images, Google Maps or Places, Instagram, Facebook, Bing or Pinterest:
