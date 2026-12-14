@@ -10,7 +10,7 @@
  * Until the table exists (the SQL isn't run yet) or with no connection, the starter set stays.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Image } from 'expo-image';
+import { Image, type ImageSource } from 'expo-image';
 import { useEffect, useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 
@@ -18,11 +18,13 @@ import starter from '@/data/school-photos.json';
 import { getSupabase } from '@/services/social/client';
 import { useStore } from '@/store/app-store';
 
-export type PhotoSource = 'wikimedia' | 'openverse' | 'flickr' | 'mapillary' | 'official' | 'user' | 'google';
+export type PhotoSource = 'wikimedia' | 'openverse' | 'flickr' | 'mapillary' | 'official' | 'user' | 'google' | 'team';
 
 export type SchoolPhoto = {
   schoolId: string;
   url: string;
+  /** A photo bundled with the app (a `require`d image): shown from the phone, never downloaded. */
+  asset?: number;
   width?: number;
   height?: number;
   /** A tiny blurred stand-in that shows while the photo loads. */
@@ -94,7 +96,33 @@ export const SOURCE_LABEL: Record<PhotoSource, string> = {
   official: "The school's website",
   user: 'A School Vault student',
   google: 'Google Maps',
+  team: 'The School Vault team',
 };
+
+/**
+ * Photos the School Vault team picked for a school, bundled with the app. For its school, one of
+ * these always wins over the starter set and Supabase, and shows offline from the first launch.
+ */
+const TEAM_PHOTOS: Readonly<Record<string, SchoolPhoto>> = {
+  fulokoja: {
+    schoolId: 'fulokoja',
+    url: 'bundled:fulokoja',
+    asset: require('@/assets/images/schools/fulokoja.jpg'),
+    width: 1200,
+    height: 801,
+    blurhash: 'L,F?9MbIjboeyGoMfioLS*a#axf6',
+    subject: 'main gate',
+    title: 'Federal University Lokoja main gate',
+    author: '',
+    licence: '',
+    source: 'team',
+  },
+};
+
+/** What an image view loads for a photo: the bundled file, or the URL with the headers it needs. */
+export function photoImageSource(photo: SchoolPhoto): ImageSource | number {
+  return photo.asset ?? photoSource(photo.url);
+}
 
 function fromRow(row: Row): SchoolPhoto {
   return {
@@ -180,20 +208,21 @@ export function loadSchoolPhotos(force = false): Promise<void> {
 
 /** The approved photo for a school, if there is one. */
 export function schoolPhotoFor(schoolId: string | null | undefined): SchoolPhoto | null {
-  return (schoolId && photos.get(schoolId)) || null;
+  return (schoolId && (TEAM_PHOTOS[schoolId] ?? photos.get(schoolId))) || null;
 }
 
 /**
- * The approved photo for a school, and whether to show it: not with Data saver on. Home and
- * School Hub both read the school picked in the store, so a "Change" updates both at once. The
- * photo is fetched ahead into the disk cache, so it is there offline next time.
+ * The approved photo for a school, and whether to show it: not with Data saver on, unless it is
+ * bundled with the app and costs no data. Home and School Hub both read the school picked in the
+ * store, so a "Change" updates both at once. A downloaded photo is fetched ahead into the disk
+ * cache, so it is there offline next time.
  */
 export function useSchoolPhoto(schoolId: string | null | undefined) {
   const list = useSyncExternalStore(subscribe, snapshot, snapshot);
   const { data } = useStore();
   const dataSaver = !!data.dataSaver;
-  const photo = (schoolId && list.get(schoolId)) || null;
-  const url = photo && !dataSaver ? photo.url : null;
+  const photo = (schoolId && (TEAM_PHOTOS[schoolId] ?? list.get(schoolId))) || null;
+  const url = photo && !photo.asset && !dataSaver ? photo.url : null;
 
   useEffect(() => {
     void loadSchoolPhotos();
@@ -203,7 +232,7 @@ export function useSchoolPhoto(schoolId: string | null | undefined) {
     if (url) void Image.prefetch(url, { cachePolicy: 'disk', headers: photoHeaders(url) }).catch(() => false);
   }, [url]);
 
-  return { photo, show: !!photo && !dataSaver, dataSaver };
+  return { photo, show: !!photo && (!dataSaver || !!photo.asset), dataSaver };
 }
 
 /** Called after an admin approves or rejects a photo, so the change shows straight away. */
