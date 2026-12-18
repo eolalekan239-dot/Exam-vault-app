@@ -245,6 +245,12 @@ export default function SettingsScreen() {
 
       <Reveal index={5} style={styles.group}>
         <SectionHeader title="SchoolVault account" />
+        <ListRow
+          icon="ticket"
+          title="Passes & access codes"
+          subtitle="Applicant passes, redeem an SV- code, codes for your students"
+          onPress={() => router.push('/billing')}
+        />
         <ListRow icon="login" title="Sign in on the website" subtitle="Your unlocked papers follow your account" onPress={() => openPortal(Website.login, 'Sign in')} />
         <ListRow icon="person" title="Create an account" onPress={() => openPortal(Website.signup, 'Create account')} />
         <ListRow icon="key" title="My access" subtitle="Unlocked papers and payment references" onPress={() => openPortal(Website.myAccess, 'My access')} />
