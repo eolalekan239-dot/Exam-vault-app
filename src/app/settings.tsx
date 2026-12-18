@@ -1,8 +1,9 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
-import { Linking, Pressable, Switch, View } from 'react-native';
+import { Pressable, Switch, View } from 'react-native';
 
 import { AppearancePicker } from '@/components/appearance-picker';
+import { ContactSupportRow } from '@/components/help';
 import { Icon } from '@/components/icon';
 import { Reveal } from '@/components/motion';
 import { Avatar } from '@/components/post-card';
@@ -25,8 +26,9 @@ import { openPortal } from '@/utils/portal';
 import { whenSynced } from '@/utils/portalData';
 import { levelText } from '@/utils/profile';
 import { levelOptionsFor, switchWorkspacePatch, workspaceOf, WORKSPACE_INFO, WORKSPACES } from '@/services/roles';
-import { SUPPORT_EMAIL, Website } from '@/utils/website';
-import { space } from '@/theme/tokens';
+import { SUGGESTIONS_ROOM_HREF } from '@/services/social/suggestions';
+import { Website } from '@/utils/website';
+import { moduleAccent, space } from '@/theme/tokens';
 
 
 const MOTIONS: { value: MotionPreference; label: string }[] = [
@@ -244,28 +246,51 @@ export default function SettingsScreen() {
       </Reveal>
 
       <Reveal index={5} style={styles.group}>
-        <SectionHeader title="SchoolVault account" />
+        <SectionHeader title="School Vault account" />
+        <ListRow
+          icon="person"
+          accent={moduleAccent.feed}
+          title="Campus account"
+          subtitle="Sign in or sign up, your campus profile, sign out"
+          onPress={() => router.push('/social/account')}
+        />
         <ListRow
           icon="ticket"
+          accent={moduleAccent.admission}
           title="Passes & access codes"
           subtitle="Applicant passes, redeem an SV- code, codes for your students"
           onPress={() => router.push('/billing')}
         />
-        <ListRow icon="login" title="Sign in on the website" subtitle="Your unlocked papers follow your account" onPress={() => openPortal(Website.login, 'Sign in')} />
-        <ListRow icon="person" title="Create an account" onPress={() => openPortal(Website.signup, 'Create account')} />
-        <ListRow icon="key" title="My access" subtitle="Unlocked papers and payment references" onPress={() => openPortal(Website.myAccess, 'My access')} />
-        <ListRow icon="ticket" title="Redeem an access code" onPress={() => openPortal(Website.redeem, 'Redeem code')} />
       </Reveal>
 
       <Reveal index={6} style={styles.group}>
-        <SectionHeader title="Help" />
-        <ListRow icon="info" title="Help centre" onPress={() => openPortal(Website.help, 'Help')} />
+        <SectionHeader title="Help & support" />
         <ListRow
-          icon="mail"
-          title="Contact support"
-          subtitle={SUPPORT_EMAIL}
-          onPress={() => Linking.openURL(`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('SchoolVault app')}`).catch(() => {})}
+          icon="info"
+          accent={moduleAccent.help}
+          title="Help Center"
+          subtitle="Step-by-step guides for every School Vault feature"
+          onPress={() => router.push('/help')}
         />
+        <ListRow
+          icon="lightbulb"
+          accent={moduleAccent.suggestions}
+          title="Suggestions & App Reports"
+          subtitle="Suggest a feature or report a bug"
+          onPress={() => router.push(SUGGESTIONS_ROOM_HREF)}
+        />
+        <ContactSupportRow />
+      </Reveal>
+
+      <Reveal index={6} style={styles.group}>
+        <SectionHeader title="ExamVault website (partner)" />
+        <AppText variant="small">
+          A separate partner site for past papers. Its account, plans and website codes are not School Vault passes or SV- codes.
+        </AppText>
+        <ListRow icon="login" title="Sign in on the website" subtitle="Your unlocked papers follow your account" onPress={() => openPortal(Website.login, 'Sign in')} />
+        <ListRow icon="person" title="Create a website account" onPress={() => openPortal(Website.signup, 'Create account')} />
+        <ListRow icon="key" title="My access" subtitle="Unlocked papers and payment references" onPress={() => openPortal(Website.myAccess, 'My access')} />
+        <ListRow icon="ticket" title="Redeem a website code" subtitle="For past papers on the website" onPress={() => openPortal(Website.redeem, 'Redeem code')} />
       </Reveal>
 
       <Reveal index={7} style={styles.group}>

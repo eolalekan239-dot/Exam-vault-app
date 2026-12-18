@@ -7,9 +7,11 @@
  * only, never delete or overwrite it, and each returns an AiAction whose `undo` takes the change back.
  */
 import { COURSES, findCourseByCode, getCourse, getKeyPoints, getTrack } from '@/data/catalog';
+import { categoryLabel, getHelpArticle, roleLabel } from '@/data/helpCenterRegistry';
 import { getInstitution, kindOf, placeOf, websiteOf } from '@/data/institutions';
 import { ACTION_TOOLS, actionStatus, packPractice, runActionTool } from '@/services/ai/aiActionExecutor';
 import { packSource, packsOf, questionText } from '@/services/ai/context';
+import { helpScreen } from '@/services/ai/help';
 import { BadInput, choice, clip, integer, json, MAX_RESULT, obj, oneOf, str, text, time, type Input } from '@/services/ai/input';
 import type { ToolSpec } from '@/services/ai/transcript';
 import type { AiAction, ToolEnv, ToolOutcome } from '@/services/ai/types';
@@ -28,6 +30,7 @@ import { notePreview, noteTitle, voiceSummary } from '@/utils/notes';
 import { elapsedOf, minutesOn, readingDays, weekTotals } from '@/utils/reading';
 import { itemText, matchesItem, MAX_BODY, MAX_DESCRIPTION, MAX_TITLE, normalizeCourseCode } from '@/utils/storefront';
 import { DAY_NAMES, minutesOf, voiceClock } from '@/utils/time';
+import { searchHelp } from '@/utils/helpSearch';
 import { workspaceLine, workspaceOf } from '@/services/roles';
 
 export type { ToolEnv, ToolOutcome } from '@/services/ai/types';
@@ -35,8 +38,8 @@ export { json } from '@/services/ai/input';
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E'] as const;
 const SECTIONS = ['profile', 'courses', 'timetable', 'calendar', 'cgpa', 'reading', 'cbt', 'notes', 'notebook', 'storefront', 'news', 'campus'] as const;
-const ITEM_KINDS = ['note', 'notebook', 'notebook_source', 'notebook_output', 'storefront', 'news', 'course', 'pack', 'question'] as const;
-const SEARCH_SCOPES = ['all', 'notes', 'notebook', 'storefront', 'news', 'courses', 'questions'] as const;
+const ITEM_KINDS = ['note', 'notebook', 'notebook_source', 'notebook_output', 'storefront', 'news', 'course', 'pack', 'question', 'help_article'] as const;
+const SEARCH_SCOPES = ['all', 'notes', 'notebook', 'storefront', 'news', 'courses', 'questions', 'help'] as const;
 /** A long notebook source is read in parts of this many characters. */
 const PART = 10_000;
 /** Campus buildings listed for the assistant (each is about 100 characters). */
@@ -57,7 +60,7 @@ const DEFINITIONS: ToolSpec[] = [
   {
     name: 'read_item',
     description:
-      'Reads one thing in full by its id: a note, a Study Notebook notebook (its sources, with the start of each), a notebook source (a photo, video, file or web page the student added; long ones come in parts) or saved notebook write-up, a storefront page, a news story, a catalogue course (its id or course code, with key points by topic), a question pack (its questions with answers) or a single question (give pack_id too). Ids come from get_app_data, search or the context.',
+      'Reads one thing in full by its id: a note, a Study Notebook notebook (its sources, with the start of each), a notebook source (a photo, video, file or web page the student added; long ones come in parts) or saved notebook write-up, a storefront page, a news story, a catalogue course (its id or course code, with key points by topic), a question pack (its questions with answers), a single question (give pack_id too) or a School Vault Help Center guide (help_article: its steps for using the app). Ids come from get_app_data, search, the context or the Help Center list in your instructions.',
     parameters: obj(
       {
         kind: oneOf(ITEM_KINDS, 'What to read.'),
@@ -71,7 +74,7 @@ const DEFINITIONS: ToolSpec[] = [
   {
     name: 'search',
     description:
-      "Searches the app by words: the student's notes, the text of their Study Notebook files and web pages, storefront pages, saved school news, the SchoolVault course catalogue (codes and titles), and the questions in every question pack on the phone. Use a scope to search one of them.",
+      "Searches the app by words: the student's notes, the text of their Study Notebook files and web pages, storefront pages, saved school news, the SchoolVault course catalogue (codes and titles), the questions in every question pack on the phone, and the School Vault Help Center's guides to using the app (scope help). Use a scope to search one of them.",
     parameters: obj({ query: str('Words to look for.'), scope: oneOf(SEARCH_SCOPES, 'Where to search.') }, ['query', 'scope']),
   },
   {
@@ -666,6 +669,23 @@ async function readItem(input: Input, env: ToolEnv): Promise<ToolOutcome> {
         }),
       };
     }
+    case 'help_article': {
+      const article = getHelpArticle(id);
+      if (!article) return { content: `No Help Center guide with id ${id}. Use search with scope help to find one.`, isError: true };
+      return {
+        content: json({
+          id: article.id,
+          title: article.title,
+          for: roleLabel(article.role),
+          category: categoryLabel(article.category),
+          summary: article.summary,
+          steps: article.steps,
+          notes: article.notes,
+          screen: helpScreen(article),
+          related: article.related,
+        }),
+      };
+    }
     case 'question': {
       const packId = text(input, 'pack_id', 200);
       if (!packId) return { content: 'Give pack_id too: the id of the pack the question is in.', isError: true };
@@ -738,6 +758,11 @@ async function search(input: Input, env: ToolEnv): Promise<ToolOutcome> {
       question: clip(question.q, 180),
       year: question.year,
     }));
+  }
+  if (want('help')) {
+    out.help = searchHelp(query)
+      .slice(0, scope === 'all' ? 3 : 6)
+      .map(({ article }) => ({ id: article.id, title: article.title, for: roleLabel(article.role), summary: article.summary }));
   }
   return { content: json(out) };
 }

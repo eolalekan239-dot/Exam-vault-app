@@ -108,8 +108,10 @@ export type ChatMessage = {
   /** A shared item (a place, timetable, task list or PDF): its id and the snapshot its card draws from. */
   share_id?: string | null;
   share_preview?: unknown;
-  /** An optional tag (the Suggestions room offers them): feature, bug, portal or study. */
+  /** An optional tag (the Suggestions & App Reports room offers them): feature (Suggestion), bug (Bug report), or the older portal and study. */
   tag?: string | null;
+  /** The part of the app a Suggestions & App Reports message is about, like payments or help_center. */
+  area?: string | null;
 };
 
 export const LINK_CATEGORIES = [

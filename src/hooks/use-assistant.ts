@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { describeFailure, runTurn } from '@/services/ai/agent';
 import { chatSize, clearChat, FULL_CHAT, LONG_CHAT, loadChat, saveChat } from '@/services/ai/chat-store';
 import { contextMessage, type FocusContent } from '@/services/ai/context';
+import { helpBlockFor } from '@/services/ai/help';
 import { aiFetch } from '@/services/ai/http';
 import { makeGenerator } from '@/services/ai/llm';
 import { modelLabel } from '@/services/ai/providers';
@@ -161,7 +162,8 @@ export function useAssistant() {
     if (options.summary) context += `\n- The student attached to this message: ${options.summary}. Their text is in the <attachments> block.`;
     if (!setup.tools) context += "\n- The model in use can't use the app's tools: answer from the conversation, and tell the student when a tool would be needed.";
 
-    const material = [focus?.text, options.material].filter(Boolean).join('\n\n');
+    // Questions about using the app get the Help Center guides that answer them (none for study questions).
+    const material = [focus?.text, options.material, helpBlockFor(question)].filter(Boolean).join('\n\n');
 
     // Tools work on a copy that takes in their own changes at once; the store gets every change too.
     let working = dataRef.current;

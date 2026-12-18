@@ -17,7 +17,9 @@ export type AiFocus =
   /** A notebook in the Study Notebook (Notebook Mode), and the sources ticked in it, if any. */
   | { kind: 'notebook'; id: string; ids?: string[] }
   | { kind: 'notebook_source'; id: string }
-  | { kind: 'notebook_output'; id: string };
+  | { kind: 'notebook_output'; id: string }
+  /** A Help Center guide ("Ask AI to walk me through this"): its id in data/helpCenterRegistry.ts. */
+  | { kind: 'help'; id: string };
 
 /** The app's screens, by the names SchoolVault AI uses for them (open_screen). */
 export const APP_SCREENS = [
@@ -61,6 +63,8 @@ export const APP_SCREENS = [
   'pg_readiness',
   'pg_funding',
   'citations',
+  'thesis_templates',
+  'research_topics',
   'faculty_hub',
   'grant_concept_note',
   'reviewer_response',
@@ -70,6 +74,12 @@ export const APP_SCREENS = [
   'supervision',
   'lecturer_card',
   'suggestions_room',
+  'chat_rooms',
+  'friends',
+  'campus_account',
+  'purchased_codes',
+  'help_center',
+  'help_article',
   'profile',
   'notifications',
   'ai_settings',
@@ -80,7 +90,7 @@ export const APP_SCREENS = [
 export type AppScreen = (typeof APP_SCREENS)[number];
 
 /** Screens that need the id of what to open. */
-export const SCREENS_WITH_ID: readonly AppScreen[] = ['school', 'note', 'notebook_source', 'notebook_output', 'storefront_page', 'news_article', 'course'];
+export const SCREENS_WITH_ID: readonly AppScreen[] = ['school', 'note', 'notebook_source', 'notebook_output', 'storefront_page', 'news_article', 'course', 'help_article'];
 
 /** Ways to add to a notebook: photos and videos from the gallery, the camera, a video recorded now, a file, a link or text. */
 export type NotebookAddMode = 'photos' | 'camera' | 'video' | 'record' | 'file' | 'link' | 'text';

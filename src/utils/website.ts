@@ -1,10 +1,10 @@
 /**
- * Links into the SchoolVault website, the foundation the app is built on.
- * Paid papers, unlocks, payments and sign-in all stay on the website, so the
- * app opens these pages in its in-app browser and the website keeps controlling access.
+ * Links into the ExamVault website (examvault.com.ng), a separate partner site whose past papers
+ * the app opens. Its paid papers, website access codes, payments and sign-in all stay on the
+ * website, so the app opens these pages in its in-app browser and the website keeps controlling
+ * access. School Vault's own passes, SV- codes and support are in the app (utils/support.ts).
  */
 export const SITE_URL = 'https://examvault.com.ng';
-export const SUPPORT_EMAIL = 'support@examvault.com.ng';
 
 /** ₦ price of one access code and how many papers it opens (CODE_PRICE_NAIRA / CODE_USES). */
 export const CODE_PRICE_NAIRA = 100;

@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { KeyboardAvoidingView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Linking, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -19,7 +19,22 @@ import { block } from '@/services/social/moderation';
 import { fetchAuthors } from '@/services/social/profiles';
 import { deleteMessage, loadMessages, loadRooms, MESSAGE_PAGE, sendMessage, subscribeToRoom } from '@/services/social/rooms';
 import type { AuthorSummary, ChatMessage, ReportTarget } from '@/services/social/types';
-import { isSuggestionTag, SUGGESTION_TAGS, SUGGESTIONS_ROOM_ID, TAG_INFO, type SuggestionTag } from '@/services/social/suggestions';
+import {
+  AREA_INFO,
+  isReportArea,
+  isSuggestionTag,
+  REPORT_AREAS,
+  REPORT_KINDS,
+  SUGGESTION_GUIDELINES,
+  SUGGESTION_TAGS,
+  SUGGESTIONS_ROOM_DESCRIPTION,
+  SUGGESTIONS_ROOM_ID,
+  SUGGESTIONS_ROOM_NAME,
+  TAG_INFO,
+  type ReportArea,
+  type ReportKind,
+  type SuggestionTag,
+} from '@/services/social/suggestions';
 import { normalizeLink } from '@/services/social/validate';
 import { useSocial } from '@/store/social-store';
 import { createStyles, useMotion, useTokens } from '@/theme';
@@ -30,21 +45,25 @@ import { IconButton } from '@/ui/button';
 import { Composer } from '@/ui/chat';
 import { Chip, ChipBar } from '@/ui/chip';
 import { PressableScale } from '@/ui/pressable-scale';
+import { StatusPill } from '@/ui/badges';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
+import { supportMailto } from '@/utils/support';
 
 /** A live chat room. New messages arrive over Supabase Realtime; older ones load on scroll. */
 export default function RoomScreen() {
   const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
   const social = useSocial();
+  // Older links name the Suggestions room "Suggestions": it always shows its official name.
+  const title = id === SUGGESTIONS_ROOM_ID ? SUGGESTIONS_ROOM_NAME : name || 'Chat room';
   if (!social.configured || !social.userId || !social.profile) {
     return (
-      <Screen header={<StackHeader title={name || 'Chat room'} ai={false} />}>
+      <Screen header={<StackHeader title={title} ai={false} />}>
         <SocialGate>{null}</SocialGate>
       </Screen>
     );
   }
-  return <RoomChat key={id} id={id} name={name || 'Chat room'} />;
+  return <RoomChat key={id} id={id} name={title} />;
 }
 
 /** How recently someone must have written to count as active in the room. */
@@ -73,11 +92,13 @@ function RoomChat({ id, name }: { id: string; name: string }) {
   const [menu, setMenu] = useState<{ title: string; items: MenuItem[] } | null>(null);
   const [reporting, setReporting] = useState<{ kind: ReportTarget; id: string; label: string } | null>(null);
   const [attaching, setAttaching] = useState(false);
-  // The Suggestions room: a tag for the next message, a filter for the thread, and whether the
-  // server has the room yet (it comes with the roles database update).
+  // Suggestions & App Reports: a type and the part of the app for the next message, filters for
+  // the thread, and whether the server has the room yet (it comes with a database update).
   const suggestions = id === SUGGESTIONS_ROOM_ID;
-  const [tag, setTag] = useState<SuggestionTag | null>(null);
+  const [tag, setTag] = useState<ReportKind | null>(null);
+  const [area, setArea] = useState<ReportArea | null>(null);
   const [filter, setFilter] = useState<SuggestionTag | 'all'>('all');
+  const [areaFilter, setAreaFilter] = useState<ReportArea | 'all'>('all');
   const [roomMissing, setRoomMissing] = useState(false);
   const authors = useRef(new Map<string, AuthorSummary>());
   const mine = id.startsWith('school-');
@@ -116,11 +137,12 @@ function RoomChat({ id, name }: { id: string; name: string }) {
       .then(({ rooms, offline: saved }) => {
         const room = rooms.find((r) => r.id === id);
         if (!alive) return;
-        setTopic(room?.description ?? (mine ? 'Only students of your school can read and write here.' : null));
+        setTopic(room?.description ?? (suggestions ? SUGGESTIONS_ROOM_DESCRIPTION : mine ? 'Only students of your school can read and write here.' : null));
         if (suggestions && !room && !saved) setRoomMissing(true);
       })
       .catch(() => {
         if (alive && mine) setTopic('Only students of your school can read and write here.');
+        if (alive && suggestions) setTopic(SUGGESTIONS_ROOM_DESCRIPTION);
       });
     const stop = subscribeToRoom(id, async (row) => {
       let author = authors.current.get(row.author_id) ?? null;
@@ -138,7 +160,8 @@ function RoomChat({ id, name }: { id: string; name: string }) {
         return [...list, incoming];
       });
     });
-    const hideToast = setTimeout(() => setToast(false), 4500);
+    // "Say hi" fits a chat room, not a place for reports.
+    const hideToast = setTimeout(() => setToast(false), suggestions ? 0 : 4500);
     return () => {
       alive = false;
       stop();
@@ -172,6 +195,7 @@ function RoomChat({ id, name }: { id: string; name: string }) {
     }
     const tempId = `pending-${Date.now()}`;
     const sentTag = suggestions ? tag : null;
+    const sentArea = sentTag ? area : null;
     const pending: ChatMessage = {
       id: tempId,
       room_id: id,
@@ -183,6 +207,7 @@ function RoomChat({ id, name }: { id: string; name: string }) {
       author: myAuthor,
       pending: true,
       tag: sentTag,
+      area: sentArea,
     };
     setMessages((list) => [...list, pending]);
     setText('');
@@ -192,7 +217,8 @@ function RoomChat({ id, name }: { id: string; name: string }) {
     setToast(false);
     setExpanded(false);
     setTag(null);
-    sendMessage(id, body, linkUrl ?? undefined, sentTag)
+    setArea(null);
+    sendMessage(id, body, linkUrl ?? undefined, sentTag, sentArea)
       .then((saved) => {
         haptic.tap();
         setMessages((list) => {
@@ -205,6 +231,7 @@ function RoomChat({ id, name }: { id: string; name: string }) {
         setMessages((list) => list.filter((m) => m.id !== tempId));
         setText(body);
         setTag(sentTag);
+        setArea(sentArea);
         setError(toSocialError(e).message);
       });
   };
@@ -251,9 +278,10 @@ function RoomChat({ id, name }: { id: string; name: string }) {
     setMenu({ title: 'Message', items });
   };
 
+  const ofType = useMemo(() => (filter === 'all' ? messages : messages.filter((m) => m.tag === filter)), [messages, filter]);
   const thread: ThreadMessage[] = useMemo(
     () =>
-      (filter === 'all' ? messages : messages.filter((m) => m.tag === filter)).map((m) => ({
+      (areaFilter === 'all' ? ofType : ofType.filter((m) => m.area === areaFilter)).map((m) => ({
         id: m.id,
         body: m.body,
         link_url: m.link_url,
@@ -264,15 +292,24 @@ function RoomChat({ id, name }: { id: string; name: string }) {
         authorAvatar: m.author?.avatar_url,
         pending: m.pending,
         share: shareOfRow(m),
-        tag: isSuggestionTag(m.tag) ? TAG_INFO[m.tag] : undefined,
+        badges: [
+          ...(isSuggestionTag(m.tag) ? [TAG_INFO[m.tag]] : []),
+          ...(isReportArea(m.area) ? [{ ...AREA_INFO[m.area], accent: moduleAccent.suggestions }] : []),
+        ],
       })),
-    [messages, me, filter],
+    [ofType, me, areaFilter],
   );
   const tagCounts = useMemo(() => {
     const counts: Partial<Record<SuggestionTag, number>> = {};
     for (const m of messages) if (isSuggestionTag(m.tag)) counts[m.tag] = (counts[m.tag] ?? 0) + 1;
     return counts;
   }, [messages]);
+  // Areas among the messages of the chosen type, for the second row of filters.
+  const areaCounts = useMemo(() => {
+    const counts = new Map<ReportArea, number>();
+    for (const m of ofType) if (isReportArea(m.area)) counts.set(m.area, (counts.get(m.area) ?? 0) + 1);
+    return REPORT_AREAS.filter((a) => counts.has(a)).map((a) => ({ value: a, label: AREA_INFO[a].label, icon: AREA_INFO[a].icon, count: counts.get(a) }));
+  }, [ofType]);
   const shown = withOutbox(thread, waiting);
 
   // Who's been talking, most recent first; those who wrote in the last few minutes get a ring.
@@ -323,7 +360,36 @@ function RoomChat({ id, name }: { id: string; name: string }) {
 
           {expanded ? (
             <Animated.View entering={fadeIn(motion)} exiting={fadeOut(motion)} style={styles.details}>
-              {topic ? (
+              {suggestions ? (
+                <View style={styles.guidelines}>
+                  <View style={styles.pills}>
+                    <StatusPill label="Official" icon="verified" accent={moduleAccent.suggestions} />
+                    <StatusPill label="Pinned" icon="pin" accent={moduleAccent.suggestions} />
+                  </View>
+                  <AppText variant="caption" color={color.text}>
+                    {topic ?? SUGGESTIONS_ROOM_DESCRIPTION}
+                  </AppText>
+                  <AppText variant="smallStrong">Community guidelines</AppText>
+                  {SUGGESTION_GUIDELINES.map((line) => (
+                    <View key={line} style={styles.guideline}>
+                      <View style={[styles.dot, { backgroundColor: accents[moduleAccent.suggestions].fg }]} />
+                      <AppText variant="caption" style={styles.flex}>
+                        {line}
+                      </AppText>
+                    </View>
+                  ))}
+                  <PressableScale
+                    scaleTo={0.97}
+                    onPress={() => Linking.openURL(supportMailto()).catch(() => {})}
+                    accessibilityLabel="Email School Vault support"
+                    style={styles.supportLink}>
+                    <Icon name="mail" size={14} color={accents[moduleAccent.suggestions].fg} />
+                    <AppText variant="label" color={accents[moduleAccent.suggestions].fg}>
+                      Email support instead
+                    </AppText>
+                  </PressableScale>
+                </View>
+              ) : topic ? (
                 <View style={styles.pinned}>
                   <Icon name="megaphone" size={18} color={CHAT.fg} />
                   <AppText variant="caption" color={color.text} style={styles.flex} numberOfLines={3}>
@@ -359,12 +425,31 @@ function RoomChat({ id, name }: { id: string; name: string }) {
             <ChipBar
               items={[
                 { value: 'all' as const, label: 'All' },
-                ...SUGGESTION_TAGS.map((t) => ({ value: t, label: TAG_INFO[t].label, icon: TAG_INFO[t].icon, count: tagCounts[t] })),
+                // Suggestions and Bug reports always; the older Portal and Study tags only when used.
+                ...SUGGESTION_TAGS.filter((t) => (REPORT_KINDS as readonly SuggestionTag[]).includes(t) || tagCounts[t]).map((t) => ({
+                  value: t,
+                  label: TAG_INFO[t].plural,
+                  icon: TAG_INFO[t].icon,
+                  count: tagCounts[t],
+                })),
               ]}
               value={filter}
-              onChange={setFilter}
+              onChange={(next) => {
+                setFilter(next);
+                setAreaFilter('all');
+              }}
               accent={moduleAccent.suggestions}
-              accessibilityLabel="Show suggestions by tag"
+              accessibilityLabel="Show messages by type"
+              style={styles.filters}
+            />
+          ) : null}
+          {suggestions && areaCounts.length ? (
+            <ChipBar
+              items={[{ value: 'all' as const, label: 'Every part of the app' }, ...areaCounts]}
+              value={areaFilter}
+              onChange={setAreaFilter}
+              accent={moduleAccent.suggestions}
+              accessibilityLabel="Show messages by part of the app"
               style={styles.filters}
             />
           ) : null}
@@ -376,7 +461,7 @@ function RoomChat({ id, name }: { id: string; name: string }) {
           ) : null}
           {roomMissing ? (
             <View style={styles.banner}>
-              <ErrorNote message="The Suggestions room isn't on the server yet. It arrives with the latest database update (see docs/social-setup.md)." />
+              <ErrorNote message="The Suggestions & App Reports room isn't on the server yet. It arrives with the latest database update (see docs/social-setup.md)." />
             </View>
           ) : null}
 
@@ -432,11 +517,11 @@ function RoomChat({ id, name }: { id: string; name: string }) {
               </View>
             ) : null}
             {suggestions && !roomMissing ? (
-              <View style={styles.tagPicker} accessibilityRole="radiogroup" accessibilityLabel="Tag your message (optional)">
+              <View style={styles.tagPicker} accessibilityRole="radiogroup" accessibilityLabel="What is your message? Optional">
                 <AppText variant="caption" color={color.textMuted}>
-                  Tag
+                  Type
                 </AppText>
-                {SUGGESTION_TAGS.map((t) => (
+                {REPORT_KINDS.map((t) => (
                   <Chip
                     key={t}
                     label={TAG_INFO[t].label}
@@ -451,14 +536,28 @@ function RoomChat({ id, name }: { id: string; name: string }) {
                 ))}
               </View>
             ) : null}
+            {suggestions && !roomMissing && tag ? (
+              <ChipBar
+                items={[{ value: 'none' as const, label: 'Any part' }, ...REPORT_AREAS.map((a) => ({ value: a, label: AREA_INFO[a].label, icon: AREA_INFO[a].icon }))]}
+                value={area ?? 'none'}
+                onChange={(next) => setArea(next === 'none' ? null : next)}
+                accent={moduleAccent.suggestions}
+                inset={0}
+                accessibilityLabel="Which part of the app is it about? Optional"
+              />
+            ) : null}
             <Composer
               value={text}
-              onChangeText={setText}
+              onChangeText={(next) => {
+                setText(next);
+                // The guidelines make way for the conversation once the student starts writing.
+                if (suggestions && next && expanded) setExpanded(false);
+              }}
               onSend={send}
               onLink={() => setShowLink((v) => !v)}
               linkActive={showLink}
               onAttach={() => setAttaching(true)}
-              placeholder={suggestions ? (tag ? `${TAG_INFO[tag].hint}…` : 'Share an idea, a bug or feedback') : `Message ${name}`}
+              placeholder={suggestions ? (tag ? `${TAG_INFO[tag].hint}…` : 'Suggest a feature or report a bug') : `Message ${name}`}
               disabled={!social.online || roomMissing}
               // Shares made offline wait in the outbox and send when the phone is back online.
               attachDisabled={false}
@@ -525,5 +624,16 @@ const useStyles = createStyles((_c, scheme, { color }) => ({
   sayHi: { paddingHorizontal: space.md, minHeight: 32, justifyContent: 'center', borderRadius: radius.pill, backgroundColor: color.primary },
   linkRow: { gap: space.xs },
   filters: { paddingBottom: space.xs },
+  guidelines: {
+    gap: space.sm,
+    padding: space.md,
+    borderRadius: radius.card,
+    backgroundColor: color.card,
+    ...softShadow(scheme),
+  },
+  pills: { flexDirection: 'row', gap: space.xs },
+  guideline: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
+  dot: { width: 5, height: 5, borderRadius: 3, marginTop: 7 },
+  supportLink: { flexDirection: 'row', alignItems: 'center', gap: space.xs, alignSelf: 'flex-start', paddingVertical: space.xxs },
   tagPicker: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
 }));

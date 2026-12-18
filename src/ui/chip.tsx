@@ -158,7 +158,7 @@ export function ChipBar<T extends string>({
       ref={scroller}
       horizontal
       showsHorizontalScrollIndicator={false}
-      style={style}
+      style={[styles.scroller, style]}
       accessibilityRole="tablist"
       accessibilityLabel={accessibilityLabel}
       contentContainerStyle={[styles.bar, { paddingHorizontal: inset }]}>
@@ -204,6 +204,10 @@ export function ChipWrap({ children, style }: { children: ReactNode; style?: Sty
 }
 
 const useStyles = createStyles((_c, _scheme, { color }) => ({
+  // A ScrollView grows to fill spare height by default. In a column with room to spare (a chat
+  // room's header) the row would stretch, the chips would sit in its middle and the pill at its
+  // top, so the bar is only as tall as its chips.
+  scroller: { flexGrow: 0 },
   bar: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: VERTICAL_SLOP },
   chip: {
     height: size.chip,

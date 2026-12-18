@@ -3,7 +3,9 @@
  * question (time, screen, student) and the <on_screen> block for what the student is looking at.
  */
 import { getCourse, getKeyPoints, getQuiz } from '@/data/catalog';
+import { getHelpArticle } from '@/data/helpCenterRegistry';
 import { getInstitution, kindOf, placeOf, websiteOf } from '@/data/institutions';
+import { helpArticleText } from '@/services/ai/help';
 import type { AiFocus } from '@/services/ai/types';
 import { readNewsCache } from '@/services/newsSync';
 import { contentsLine, kindOfSource } from '@/services/notebook/notebooks';
@@ -61,6 +63,9 @@ const SCREENS: [RegExp, string][] = [
   [/^\/page\/.+/, 'A campus page'],
   [/^\/post\/create/, 'Writing a post'],
   [/^\/school\/.+/, 'A school'],
+  [/^\/help\/.+/, 'A Help Center guide'],
+  [/^\/help/, 'Help Center'],
+  [/^\/billing/, 'Passes & access codes'],
 ];
 
 /** A short name for the screen at this path, for the student and for the model. */
@@ -172,7 +177,7 @@ export function questionText(q: BankQuestion, withAnswer: boolean) {
  * page or file is changed to a look-alike, so it reads as text.
  */
 export function neutralize(text: string) {
-  return text.replace(/<(\/?)\s*(on_screen|app_context|sources|source|attachments|attachment)\b/gi, '‹$1$2');
+  return text.replace(/<(\/?)\s*(on_screen|app_context|sources|source|attachments|attachment|help_center)\b/gi, '‹$1$2');
 }
 
 const attr = (value: string) => value.replace(/["<>\n]/g, ' ').slice(0, 120);
@@ -296,6 +301,11 @@ export async function describeFocus(focus: AiFocus, data: AppData): Promise<Focu
       const from = output.sourceTitles.length ? `Made from: ${output.sourceTitles.join('; ')}` : 'Saved from SchoolVault AI';
       return { label: `Saved: ${clip(output.title, 40)}`, text: wrap('saved notebook write-up', 'written by AI earlier', `${output.title}\n${from}\n\n${text}`) };
     }
+    case 'help': {
+      const article = getHelpArticle(focus.id);
+      if (!article) return null;
+      return { label: `Help: ${clip(article.title, 40)}`, text: wrap('help center guide', "School Vault's own Help Center", helpArticleText(article)) };
+    }
     case 'notebook': {
       const notebook = data.notebook.notebooks.find((n) => n.id === focus.id);
       if (!notebook) return null;
@@ -346,6 +356,8 @@ export function suggestionsFor(focus: AiFocus | undefined, screen: string): stri
       return ['Explain this more simply', 'Quiz me on this', 'Turn this into a note'];
     case 'notebook':
       return ['Give me a complete breakdown of this notebook', 'What are the exam key points here?', 'Quiz me on this notebook'];
+    case 'help':
+      return ['Walk me through this step by step', 'Take me there', "What if it doesn't work?"];
   }
   switch (screen) {
     case 'CGPA calculator':
@@ -370,6 +382,11 @@ export function suggestionsFor(focus: AiFocus | undefined, screen: string): stri
       return ['Take me to the library', 'Which campus places have I saved?', 'Plan my route between classes today'];
     case 'School Hub':
       return ['How do I check my result online?', 'What does my school have in the app?'];
+    case 'Help Center':
+    case 'A Help Center guide':
+      return ['How do I redeem an access code?', 'How do I switch my workspace?', 'Where do I find my school portal?'];
+    case 'Passes & access codes':
+      return ['How do I redeem an access code?', 'Which pass do I need?', 'My payment went through but nothing unlocked'];
     default:
       return ['Plan my study week', "What's due soon?", 'Practise JAMB Use of English'];
   }

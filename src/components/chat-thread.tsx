@@ -40,8 +40,8 @@ export type ThreadMessage = {
   share?: SharePreview | null;
   /** A share that stopped sending: why, with Try again and Remove. */
   shareProblem?: string;
-  /** A tag on the message (the Suggestions room's Feature, Bug, Portal or Study), drawn above it. */
-  tag?: { label: string; icon: IconName; accent: AccentName };
+  /** Badges drawn above the message: in Suggestions & App Reports, its type and the part of the app. */
+  badges?: { label: string; icon: IconName; accent: AccentName }[];
   onRetryShare?: () => void;
   onRemoveShare?: () => void;
 };
@@ -153,9 +153,11 @@ export function ChatThread({
                 {item.authorName}
               </AppText>
             ) : null}
-            {item.tag ? (
+            {item.badges?.length ? (
               <View style={[styles.tag, item.mine && styles.tagMine]}>
-                <StatusPill label={item.tag.label} icon={item.tag.icon} accent={item.tag.accent} />
+                {item.badges.map((badge) => (
+                  <StatusPill key={badge.label} label={badge.label} icon={badge.icon} accent={badge.accent} />
+                ))}
               </View>
             ) : null}
             <ChatBubble
@@ -223,8 +225,8 @@ const styles = StyleSheet.create({
   runEnd: { marginBottom: space.sm },
   share: { width: 280, maxWidth: '100%', marginTop: space.xs },
   name: { marginLeft: AVATAR + space.sm, marginTop: space.xs },
-  tag: { marginLeft: AVATAR + space.sm, marginTop: space.xxs, marginBottom: space.xxs, alignItems: 'flex-start' },
-  tagMine: { marginLeft: 0, alignItems: 'flex-end' },
+  tag: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, marginLeft: AVATAR + space.sm, marginTop: space.xxs, marginBottom: space.xxs, justifyContent: 'flex-start' },
+  tagMine: { marginLeft: 0, justifyContent: 'flex-end' },
   older: { alignItems: 'center', paddingVertical: space.md },
   // The list is upside down, so its empty state is turned back.
   empty: { alignItems: 'center', gap: space.sm, paddingVertical: space.xxl, transform: [{ scaleY: -1 }] },

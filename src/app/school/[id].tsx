@@ -18,7 +18,7 @@ import { useWorkspace } from '@/hooks/use-workspace';
 import { WORKSPACE_INFO } from '@/services/roles';
 import { StatusPill } from '@/ui/badges';
 import { useSheetFrame } from '@/utils/sheets';
-import { SUPPORT_EMAIL } from '@/utils/website';
+import { supportMailto } from '@/utils/support';
 import { moduleAccent, softShadow, space, tint } from '@/theme/tokens';
 
 /**
@@ -67,11 +67,7 @@ export default function SchoolSheet() {
       dispatch({ type: 'activeSchool', schoolId: mine ? undefined : school.id });
     };
     const report = () =>
-      Linking.openURL(
-        `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`School Hub link: ${school.acronym}`)}&body=${encodeURIComponent(
-          `School: ${school.name} (${school.acronym})\nWhich button: \nThe right link: \n`,
-        )}`,
-      ).catch(() => {});
+      Linking.openURL(supportMailto(`School Hub link: ${school.acronym}`, `School: ${school.name} (${school.acronym})\nWhich button: \nThe right link: \n`)).catch(() => {});
 
     return (
       <>

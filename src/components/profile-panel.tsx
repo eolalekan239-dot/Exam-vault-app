@@ -22,7 +22,7 @@ import {
   WORKSPACES,
   type Shortcut,
 } from '@/services/roles';
-import { SUGGESTIONS_ROOM_ID } from '@/services/social/suggestions';
+import { SUGGESTIONS_ROOM_HREF } from '@/services/social/suggestions';
 import { useStore } from '@/store/app-store';
 import { useSocial } from '@/store/social-store';
 import type { Workspace } from '@/store/types';
@@ -80,12 +80,13 @@ const EVERYONE: { label: string; detail: string; icon: IconName; accent: AccentN
   { label: 'Campus Social', detail: 'Feed, posts and school news', icon: 'feed', accent: moduleAccent.feed, go: () => router.navigate('/feed') },
   { label: 'Chat and study rooms', detail: 'Your school room, Lounge, Study Help and more', icon: 'chat', accent: moduleAccent.rooms, go: () => router.push('/social/rooms') },
   {
-    label: 'Suggestions',
-    detail: 'Ideas, bugs and feedback for School Vault',
+    label: 'Suggestions & App Reports',
+    detail: 'Suggest a feature or report a bug',
     icon: 'lightbulb',
     accent: moduleAccent.suggestions,
-    go: () => router.push({ pathname: '/social/room/[id]', params: { id: SUGGESTIONS_ROOM_ID, name: 'Suggestions' } }),
+    go: () => router.push(SUGGESTIONS_ROOM_HREF),
   },
+  { label: 'Help Center', detail: 'Step-by-step guides for every feature', icon: 'info', accent: moduleAccent.help, go: () => router.push('/help') },
   { label: 'Friends and private chats', detail: 'Requests, friends and messages', icon: 'people', accent: moduleAccent.chat, go: () => router.push('/social/friends') },
   { label: 'Study Notebook', detail: 'Files, photos and links, studied with AI', icon: 'notebook', accent: moduleAccent.notebook, go: () => router.push('/notebook') },
   { label: 'SchoolVault AI', detail: 'Ask anything, or have it open a tool', icon: 'sparkles', accent: moduleAccent.ai, go: () => openAssistant({ screen: 'Profile panel' }) },
