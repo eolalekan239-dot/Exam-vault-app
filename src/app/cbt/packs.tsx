@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { useState } from 'react';
+import { View } from 'react-native';
 
 import { subjectShort } from '@/components/cbt';
 import { Icon } from '@/components/icon';
@@ -8,26 +8,9 @@ import { Reveal } from '@/components/motion';
 import { PressableScale } from '@/components/pressable-scale';
 import { Screen, StackHeader } from '@/components/screen';
 import { AppText } from '@/components/text';
-import { Badge, Card, Chip, GhostButton, PrimaryButton, IconButton, SectionHeader, TextField } from '@/components/ui';
+import { Badge, Card, IconButton, ListRow, PrimaryButton, SectionHeader, TextField } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
-import {
-  ALOC_EXAMS,
-  appAlocKey,
-  deleteQuestions,
-  fetchAloc,
-  fetchPackFromUrl,
-  getAlocKey,
-  loadQuestions,
-  makePackMeta,
-  pickPackFile,
-  saveQuestions,
-  setAlocKey,
-  starterPack,
-  subjectName,
-  SUBJECTS,
-  type AlocExam,
-  type BankQuestion,
-} from '@/services/questionBank';
+import { deleteQuestions, fetchPackFromUrl, loadQuestions, makePackMeta, pickPackFile, saveQuestions, starterPack, type BankQuestion } from '@/services/questionBank';
 import { addPickedFile } from '@/services/notebook/add';
 import { notebookToAddTo } from '@/services/notebook/notebooks';
 import { isOtherDocument, shareJsonFile } from '@/services/sharing';
@@ -36,9 +19,8 @@ import { useStore } from '@/store/app-store';
 import type { PackMeta, PackSource } from '@/store/types';
 import { createStyles, useColors, useTokens } from '@/theme';
 import { confirmAction } from '@/utils/confirm';
-import { AUTOFILL_OFF } from '@/utils/autofill';
 import { haptic } from '@/utils/haptics';
-import { hostOf, openPortal } from '@/utils/portal';
+import { hostOf } from '@/utils/portal';
 import { timeAgo } from '@/utils/time';
 import { moduleAccent, softShadow, space } from '@/theme/tokens';
 
@@ -51,100 +33,34 @@ const SOURCE_LABEL: Record<PackSource, string> = {
   written: 'Written on this phone',
   bank: 'From the SchoolVault question bank',
 };
-const EXAM_LABEL: Record<AlocExam, string> = { jamb: 'JAMB (UTME)', waec: 'WAEC', neco: 'NECO', post_utme: 'Post-UTME' };
-const ALOC_COUNTS = [15, 30, 45];
+/**
+ * Past questions from ALOC (and SchoolVault's shared bank) are practised through Exam practice,
+ * under the free-drill and pass rules, so packs from there can't be shared as files or published.
+ */
+const LOCKED_SOURCES: PackSource[] = ['aloc', 'bank'];
 
 type Status = { tone: 'success' | 'danger'; text: string } | null;
 
-/** Question packs: what's on the phone, and adding more from ALOC, a link or a file. */
+/** Question packs: what's on the phone, and adding more from a link or a file. */
 export default function PacksScreen() {
   const { accents } = useTokens();
   const CBT = accents[moduleAccent.cbt];
   const styles = useStyles();
   const colors = useColors();
   const { data, dispatch } = useStore();
-  // ALOC's JAMB, WAEC, NECO and Post-UTME downloads are the Applicant workspace's (and everyone's before one is picked).
+  // JAMB, WAEC, NECO and Post-UTME past questions are the Applicant workspace's (and everyone's before one is picked).
   const entry = useWorkspace().can('entryExams');
   const starter = starterPack().meta;
   const packs = [starter, ...data.packs];
 
-  // ALOC
-  const [keySaved, setKeySaved] = useState<boolean | null>(null);
-  // SchoolVault's own ALOC key (set when the app is built): with it, no key of one's own is needed.
-  const shared = !!appAlocKey();
-  const [ownKeyForm, setOwnKeyForm] = useState(false);
-  const [keyText, setKeyText] = useState('');
-  const [alocSubject, setAlocSubject] = useState('english');
-  const [exam, setExam] = useState<AlocExam>('jamb');
-  const [year, setYear] = useState('');
-  const [alocCount, setAlocCount] = useState(30);
-  // Link
   const [link, setLink] = useState('');
-  const [busy, setBusy] = useState<'aloc' | 'link' | 'file' | null>(null);
+  const [busy, setBusy] = useState<'link' | 'file' | null>(null);
   const [status, setStatus] = useState<Status>(null);
-
-  useEffect(() => {
-    let current = true;
-    getAlocKey().then((key) => {
-      if (current) setKeySaved(!!key);
-    });
-    return () => {
-      current = false;
-    };
-  }, []);
 
   const addPack = async (meta: PackMeta, questions: BankQuestion[]) => {
     await saveQuestions(meta.id, questions);
     dispatch({ type: 'savePack', pack: meta });
     haptic.success();
-  };
-
-  const saveKey = async () => {
-    const key = keyText.trim();
-    if (key.length < 8) {
-      setStatus({ tone: 'danger', text: 'That key looks too short. Copy the whole key from your ALOC dashboard.' });
-      return;
-    }
-    await setAlocKey(key);
-    setKeyText('');
-    setKeySaved(true);
-    setOwnKeyForm(false);
-    setStatus({ tone: 'success', text: 'ALOC key saved in secure storage on this phone.' });
-  };
-
-  const removeKey = async () => {
-    if (!(await confirmAction('Remove your ALOC key?', 'Packs you downloaded stay on this phone.', 'Remove'))) return;
-    await setAlocKey(null);
-    setKeySaved(false);
-    setStatus(null);
-  };
-
-  const downloadAloc = async () => {
-    const key = (await getAlocKey()) ?? appAlocKey();
-    if (!key) {
-      setKeySaved(false);
-      return;
-    }
-    const y = Number(year);
-    if (year && (!Number.isInteger(y) || y < 1978 || y > new Date().getFullYear())) {
-      setStatus({ tone: 'danger', text: 'Enter a year like 2015, or leave it empty for mixed years.' });
-      return;
-    }
-    setBusy('aloc');
-    setStatus(null);
-    const result = await fetchAloc({ key, subject: alocSubject, exam, year: y || undefined, count: alocCount });
-    if (result.questions.length) {
-      const title = `${subjectName(alocSubject)} · ${EXAM_LABEL[exam]}${y ? ` ${y}` : ''}`;
-      const meta = makePackMeta(`aloc-${alocSubject}-${exam}-${y || 'mixed'}-${Date.now().toString(36)}`, title, result.questions, 'aloc', 'aloc.com.ng', exam);
-      await addPack(meta, result.questions);
-      setStatus({
-        tone: 'success',
-        text: `Added ${result.questions.length} ${subjectName(alocSubject)} questions.${result.creditsRemaining !== undefined ? ` ALOC credits left: ${result.creditsRemaining}.` : ''}${result.error ? ` (${result.error})` : ''}`,
-      });
-    } else {
-      setStatus({ tone: 'danger', text: result.error ?? 'ALOC sent no questions for that choice. Try another year or exam.' });
-    }
-    setBusy(null);
   };
 
   const importLink = async () => {
@@ -249,13 +165,15 @@ export default function PacksScreen() {
                   Practise
                 </AppText>
               </PressableScale>
-              <PressableScale onPress={() => sharePack(pack)} accessibilityLabel={`Share ${pack.title} as a file`} hitSlop={6} style={styles.action}>
-                <Icon name="share" size={14} color={CBT.fg} />
-                <AppText variant="smallStrong" color={CBT.fg}>
-                  Share file
-                </AppText>
-              </PressableScale>
-              {pack.source !== 'bundled' && pack.source !== 'store' ? (
+              {!LOCKED_SOURCES.includes(pack.source) ? (
+                <PressableScale onPress={() => sharePack(pack)} accessibilityLabel={`Share ${pack.title} as a file`} hitSlop={6} style={styles.action}>
+                  <Icon name="share" size={14} color={CBT.fg} />
+                  <AppText variant="smallStrong" color={CBT.fg}>
+                    Share file
+                  </AppText>
+                </PressableScale>
+              ) : null}
+              {pack.source !== 'bundled' && pack.source !== 'store' && !LOCKED_SOURCES.includes(pack.source) ? (
                 <PressableScale
                   onPress={() => router.push({ pathname: '/storefront/edit', params: { kind: 'pack', pack: pack.id } })}
                   accessibilityLabel={`Publish ${pack.title} to the course storefront`}
@@ -274,79 +192,20 @@ export default function PacksScreen() {
         </Reveal>
       ))}
 
-      <SectionHeader title={entry ? 'Add real past questions' : 'Add questions'} />
       {entry ? (
-        <Card style={styles.card}>
-          <View style={styles.row}>
-            <Icon name="download" size={18} color={CBT.fg} />
-            <AppText variant="heading" style={styles.flex}>
-              From ALOC
-            </AppText>
-            {keySaved ? <Badge label="Key saved" tone="success" /> : shared ? <Badge label="Ready" tone="success" /> : null}
-          </View>
-          <AppText variant="small">
-            {shared
-              ? 'JAMB, WAEC, NECO and Post-UTME past questions from the ALOC question bank, through SchoolVault’s access. Have your own ALOC key? Add it to use your own credits; it stays in secure storage on this phone and is sent only to ALOC.'
-              : 'JAMB, WAEC, NECO and Post-UTME past questions from the ALOC question bank, with your own ALOC key. The key stays in secure storage on this phone and is sent only to ALOC.'}
-          </AppText>
-          {keySaved === false && (!shared || ownKeyForm) ? (
-            <>
-              <TextField
-                icon="key"
-                placeholder="Paste your ALOC API key"
-                value={keyText}
-                onChangeText={setKeyText}
-                secureTextEntry
-                {...AUTOFILL_OFF}
-                accessibilityLabel="ALOC API key"
-              />
-              <PrimaryButton label="Save key" icon="lock" onPress={saveKey} disabled={!keyText.trim()} />
-              <GhostButton label="Get a key at aloc.com.ng" icon="openExternal" onPress={() => openPortal('https://aloc.com.ng/docs', 'ALOC')} />
-            </>
-          ) : keySaved || (keySaved === false && shared) ? (
-            <>
-              <AppText variant="caption" color={colors.textMuted}>
-                Subject
-              </AppText>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-                {SUBJECTS.map((s) => (
-                  <Chip key={s.slug} label={s.name} selected={alocSubject === s.slug} onPress={() => setAlocSubject(s.slug)} />
-                ))}
-              </ScrollView>
-              <AppText variant="caption" color={colors.textMuted}>
-                Exam
-              </AppText>
-              <View style={styles.wrap}>
-                {ALOC_EXAMS.map((e) => (
-                  <Chip key={e} label={EXAM_LABEL[e]} selected={exam === e} onPress={() => setExam(e)} />
-                ))}
-              </View>
-              <View style={styles.inline}>
-                <TextField
-                  icon="calendar"
-                  placeholder="Year (optional)"
-                  value={year}
-                  onChangeText={setYear}
-                  keyboardType="number-pad"
-                  maxLength={4}
-                  style={styles.flex}
-                  accessibilityLabel="Exam year"
-                />
-                {ALOC_COUNTS.map((n) => (
-                  <Chip key={n} label={String(n)} selected={alocCount === n} onPress={() => setAlocCount(n)} />
-                ))}
-              </View>
-              <PrimaryButton label={`Download ${alocCount} questions`} icon="download" onPress={downloadAloc} loading={busy === 'aloc'} disabled={!!busy} />
-              {keySaved ? (
-                <GhostButton label="Remove ALOC key" tone="danger" onPress={removeKey} />
-              ) : (
-                <GhostButton label="Use my own ALOC key" icon="key" onPress={() => setOwnKeyForm(true)} />
-              )}
-            </>
-          ) : null}
-        </Card>
+        <>
+          <SectionHeader title="Real past questions" />
+          <ListRow
+            icon="quiz"
+            accent={moduleAccent.admission}
+            title="Exam practice"
+            subtitle="JAMB (UTME), WAEC, NECO and Post-UTME past questions, with a free 10-question drill every day"
+            onPress={() => router.push('/admission/practice')}
+          />
+        </>
       ) : null}
 
+      <SectionHeader title="Add questions" />
       <Card style={styles.card}>
         <View style={styles.row}>
           <Icon name="link" size={18} color={CBT.fg} />
@@ -419,9 +278,6 @@ function FormatHelp() {
 const useStyles = createStyles((c, scheme) => ({
   flex: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-  inline: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
-  chips: { gap: Spacing.sm },
   card: { gap: Spacing.md },
   pack: {
     gap: space.sm,

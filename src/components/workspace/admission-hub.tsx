@@ -1,9 +1,11 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
 
+import { DrillAccess, MistakeVaultBadge, useFreeDrill } from '@/components/applicant/access';
 import { Reveal } from '@/components/motion';
 import { AppText } from '@/components/text';
 import { ListRow, SectionHeader } from '@/components/ui';
+import { openUnlock } from '@/components/unlock-feature-modal';
 import { HubHero, HubScreen, ShortcutRows, Steps } from '@/components/workspace/hub';
 import { getInstitution } from '@/data/institutions';
 import { useActiveSchool } from '@/hooks/use-active-school';
@@ -38,6 +40,8 @@ export function AdmissionHub({ tab }: { tab?: boolean }) {
   const active = useActiveSchool();
   const school = getInstitution(data.profile.schoolId) ?? active;
   const name = school ? school.acronym || school.name : null;
+  const free = useFreeDrill();
+  const practiceLabel = free.paid ? 'Exam practice' : free.left === 0 ? 'Unlock unlimited CBT' : "Start today's free drill";
 
   return (
     <HubScreen workspace="applicant" tab={tab} subtitle={name ? `Target: ${name}` : 'UTME · Post-UTME · Direct Entry'}>
@@ -59,6 +63,23 @@ export function AdmissionHub({ tab }: { tab?: boolean }) {
           )}
         </View>
       </HubHero>
+
+      <Reveal index={1}>
+        <Card style={styles.card}>
+          <AppText variant="bodyStrong">Practice today</AppText>
+          <DrillAccess free={free} />
+          <View style={styles.actions}>
+            <Button
+              label={practiceLabel}
+              icon={!free.paid && free.left === 0 ? 'lockOpen' : 'play'}
+              compact
+              onPress={() => (!free.paid && free.left === 0 ? openUnlock('cbt') : router.push('/admission/practice'))}
+            />
+            <Button label="Pre-degree packs" icon="layers" variant="secondary" compact onPress={() => router.push('/admission/packs')} />
+          </View>
+        </Card>
+      </Reveal>
+      <MistakeVaultBadge />
 
       <ShortcutRows workspace="applicant" school={school} title="Practise and check" skip={['Admission portal']} />
 
@@ -88,6 +109,7 @@ export function AdmissionHub({ tab }: { tab?: boolean }) {
           <View style={styles.actions}>
             <Button label="Aggregate calculator" icon="calculator" compact onPress={() => router.push('/cbt/aggregate')} />
             <Button label="Subject combination" icon="checklist" variant="secondary" compact onPress={() => router.push('/cbt/combination')} />
+            <Button label="Points calculator" icon="target" variant="ghost" compact onPress={() => router.push('/admission/points')} />
           </View>
         </Card>
       </Reveal>
@@ -96,8 +118,9 @@ export function AdmissionHub({ tab }: { tab?: boolean }) {
         <SectionHeader title="More for applicants" />
       </Reveal>
       <ListRow icon="search" accent={ACCENT} title="Search past questions" subtitle="Every question saved on this phone, by word or subject" onPress={() => router.push('/cbt/search')} />
-      <ListRow icon="layers" accent={ACCENT} title="Question packs" subtitle="ALOC downloads, files and links you added" onPress={() => router.push('/cbt/packs')} />
+      <ListRow icon="layers" accent={ACCENT} title="Question packs" subtitle="Files and links you added" onPress={() => router.push('/cbt/packs')} />
       <ListRow icon="notebook" accent={moduleAccent.notebook} title="Study Notebook" subtitle="Study your own notes, PDFs and syllabus with AI" onPress={() => router.push('/notebook')} />
+      <ListRow icon="ticket" accent={ACCENT} title="Passes & access codes" subtitle="Your passes, redeem a code, or buy codes for your students" onPress={() => router.push('/billing')} />
     </HubScreen>
   );
 }

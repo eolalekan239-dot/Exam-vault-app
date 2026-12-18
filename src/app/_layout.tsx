@@ -7,12 +7,14 @@ import { useEffect, useState } from 'react';
 import { Appearance, Platform, StyleSheet, useColorScheme, View } from 'react-native';
 import Animated, { FadeOut, useReducedMotion } from 'react-native-reanimated';
 
+import { EntitlementsSync } from '@/components/entitlements-sync';
 import { ProfilePanelHost } from '@/components/profile-panel';
 import { BackgroundServices } from '@/components/background-services';
 import { LiveLocationBanner, LiveLocationRunner, LiveScreenInsets } from '@/components/share/live-banner';
 import { ShareOutboxRunner } from '@/components/share/outbox-runner';
 import { ShareSheetProvider } from '@/components/share/share-sheet';
 import { SplashOverlay } from '@/components/splash-overlay';
+import { UnlockFeatureHost } from '@/components/unlock-feature-modal';
 import { Palettes, Radius, type Scheme } from '@/constants/theme';
 import { AppStoreProvider, useStore } from '@/store/app-store';
 import { SocialProvider } from '@/store/social-store';
@@ -94,8 +96,11 @@ function ThemedApp() {
               </View>
             </View>
             <ProfilePanelHost />
+            {/* The pass and access-code sheet any locked Applicant feature opens. */}
+            <UnlockFeatureHost />
           </ShareSheetProvider>
           <BackgroundServices />
+          <EntitlementsSync />
           <ShareOutboxRunner />
           <LiveLocationRunner />
           <SchemeFade scheme={scheme} />

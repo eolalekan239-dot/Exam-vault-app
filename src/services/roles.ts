@@ -201,10 +201,12 @@ export type Shortcut = { label: string; detail: string; icon: IconName; href?: H
 /** Each workspace's main tools, for the profile panel and Home. */
 export const WORKSPACE_SHORTCUTS: Record<Workspace, Shortcut[]> = {
   applicant: [
+    { label: 'Exam practice', detail: 'JAMB (UTME), WAEC, NECO and Post-UTME past questions', icon: 'quiz', href: '/admission/practice' },
+    { label: 'IJMB, JUPEB, NCE and Pre-Degree packs', detail: 'Question bank and AI Practice Drills', icon: 'layers', href: '/admission/packs' },
+    { label: 'Mistake Vault', detail: 'Questions you missed, with timed retakes', icon: 'target', href: '/admission/mistakes' },
+    { label: 'Points calculator', detail: 'Direct Entry points, UTME + Post-UTME aggregate', icon: 'calculator', href: '/admission/points' },
     { label: 'UTME simulator', detail: 'English and 3 subjects, 180 questions in 2 hours', icon: 'timer', href: '/cbt' },
-    { label: 'WAEC, NECO and Post-UTME practice', detail: 'Past questions by subject and year', icon: 'quiz', href: '/admission/practice' },
     { label: 'Direct Entry checker', detail: 'A-level, IJMB, JUPEB, NCE, ND and HND', icon: 'checklist', href: '/admission/direct-entry' },
-    { label: 'IJMB, JUPEB, NCE and Pre-Degree packs', detail: 'Question bank and AI syllabus drills', icon: 'layers', href: '/admission/packs' },
     { label: 'Admission portal', detail: 'Post-UTME forms and admission status', icon: 'ticket', portal: 'applicant' },
   ],
   undergraduate: [

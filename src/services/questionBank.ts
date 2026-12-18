@@ -387,6 +387,18 @@ export async function loadQuestions(id: string): Promise<BankQuestion[]> {
   }
 }
 
+/**
+ * Questions kept only while the app is open (an Applicant drill), so the assistant can read the one
+ * on screen. Nothing is written to the phone.
+ */
+export function rememberQuestions(id: string, questions: BankQuestion[]) {
+  memory.set(id, questions);
+}
+
+export function forgetQuestions(id: string) {
+  memory.delete(id);
+}
+
 export async function deleteQuestions(id: string) {
   memory.delete(id);
   try {
@@ -456,58 +468,11 @@ export async function pickPackFile(): Promise<(ParsedPack & { name: string; erro
 }
 
 // ---------- ALOC ----------
+// Past questions are fetched from ALOC by services/applicant (bank first, then ALOC); this keeps the key.
 
 export const ALOC_BASE = 'https://dev.aloc.com.ng/api/v1';
 export const ALOC_EXAMS = ['jamb', 'waec', 'neco', 'post_utme'] as const;
 export type AlocExam = (typeof ALOC_EXAMS)[number];
-
-export type AlocResult = { questions: BankQuestion[]; error?: string; creditsRemaining?: number };
-
-/** Up to `count` questions for one subject from ALOC, 15 at a time. */
-export async function fetchAloc(options: { key: string; subject: string; exam: AlocExam; year?: number; count: number }): Promise<AlocResult> {
-  const subject = SUBJECTS.find((s) => s.slug === options.subject)?.aloc ?? options.subject;
-  const questions: BankQuestion[] = [];
-  let cursor: string | undefined;
-  let creditsRemaining: number | undefined;
-  for (let page = 0; page < Math.ceil(options.count / 15) && page < 10; page++) {
-    const params = new URLSearchParams({ subject, examType: options.exam, limit: String(Math.min(15, options.count - questions.length)) });
-    if (options.year) params.set('year', String(options.year));
-    else params.set('random', 'true');
-    if (cursor) params.set('cursor', cursor);
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 20_000);
-    try {
-      const res = await fetch(`${ALOC_BASE}/questions?${params.toString()}`, {
-        headers: { Accept: 'application/json', 'X-API-Key': options.key },
-        signal: controller.signal,
-      });
-      const body = (await res.json().catch(() => null)) as Loose | null;
-      if (!res.ok) {
-        const message = cleanText(body?.message ?? body?.error, 200);
-        return {
-          questions,
-          creditsRemaining,
-          error: res.status === 401 || res.status === 403 ? 'ALOC did not accept the key. Check it in ALOC settings.' : message || `ALOC answered ${res.status}.`,
-        };
-      }
-      const list = Array.isArray(body?.data) ? (body?.data as unknown[]) : [];
-      list.forEach((raw, i) => {
-        const q = readQuestion(raw, options.subject, questions.length + i);
-        if (q && !questions.some((x) => x.id === q.id)) questions.push({ ...q, subject: options.subject, exam: q.exam ?? options.exam });
-      });
-      const meta = (body?.meta ?? {}) as Loose;
-      if (typeof meta.creditsRemaining === 'number') creditsRemaining = meta.creditsRemaining;
-      const pagination = (body?.pagination ?? {}) as Loose;
-      cursor = typeof pagination.nextCursor === 'string' ? pagination.nextCursor : undefined;
-      if (!list.length || questions.length >= options.count || (!cursor && options.year)) break;
-    } catch {
-      return { questions, creditsRemaining, error: questions.length ? undefined : "Couldn't reach ALOC. Check your connection." };
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-  return { questions, creditsRemaining };
-}
 
 /**
  * SchoolVault's own ALOC key, set when the app is built (EXPO_PUBLIC_ALOC_TOKEN), so applicants can
@@ -526,37 +491,6 @@ export async function alocKeyToUse(): Promise<{ key: string; own: boolean } | nu
   if (own) return { key: own, own: true };
   const shared = appAlocKey();
   return shared ? { key: shared, own: false } : null;
-}
-
-export const ALOC_EXAM_LABEL: Record<AlocExam, string> = { jamb: 'JAMB (UTME)', waec: 'WAEC', neco: 'NECO', post_utme: 'Post-UTME' };
-
-/**
- * Downloads a pack of ALOC questions and saves its questions on the phone. The caller adds the
- * returned pack to the store (dispatch savePack). Null `pack` means nothing came: see `error`.
- */
-export async function downloadAlocPack(options: {
-  subject: string;
-  exam: AlocExam;
-  year?: number;
-  count: number;
-}): Promise<{ pack: PackMeta | null; questions: number; error?: string; creditsRemaining?: number; noKey?: boolean }> {
-  const access = await alocKeyToUse();
-  if (!access) return { pack: null, questions: 0, noKey: true, error: 'Add an ALOC key to download past questions.' };
-  const result = await fetchAloc({ key: access.key, ...options });
-  if (!result.questions.length) {
-    return { pack: null, questions: 0, creditsRemaining: result.creditsRemaining, error: result.error ?? 'ALOC sent no questions for that choice. Try another year or exam.' };
-  }
-  const title = `${subjectName(options.subject)} · ${ALOC_EXAM_LABEL[options.exam]}${options.year ? ` ${options.year}` : ''}`;
-  const pack = makePackMeta(
-    `aloc-${options.subject}-${options.exam}-${options.year || 'mixed'}-${Date.now().toString(36)}`,
-    title,
-    result.questions,
-    'aloc',
-    'aloc.com.ng',
-    options.exam,
-  );
-  await saveQuestions(pack.id, result.questions);
-  return { pack, questions: result.questions.length, creditsRemaining: result.creditsRemaining, error: result.error };
 }
 
 const ALOC_KEY = 'aloc-api-key';

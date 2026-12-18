@@ -219,6 +219,16 @@ function ProfilePanel() {
                 onPress={() => runShortcut(shortcut)}
               />
             ))}
+            {workspace === 'applicant' ? (
+              <Row
+                first={false}
+                icon="ticket"
+                accent={info.accent}
+                label="Passes & access codes"
+                detail="Your passes, redeem a code, codes for your students"
+                onPress={() => openHref('/billing')}
+              />
+            ) : null}
           </View>
         </View>
       ) : null}
