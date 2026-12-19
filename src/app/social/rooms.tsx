@@ -12,10 +12,11 @@ import { getInstitution } from '@/data/institutions';
 import { friendName } from '@/services/social/friends';
 import { toSocialError } from '@/services/social/client';
 import { loadRoomActivity, loadRooms, type RoomActivity } from '@/services/social/rooms';
+import { SUGGESTIONS_ROOM_DESCRIPTION, SUGGESTIONS_ROOM_ID, SUGGESTIONS_ROOM_NAME } from '@/services/social/suggestions';
 import type { ChatRoom } from '@/services/social/types';
 import { useSocial } from '@/store/social-store';
 import { createStyles, useTokens } from '@/theme';
-import { moduleAccent, radius, softShadow, space } from '@/theme/tokens';
+import { alpha, moduleAccent, radius, softShadow, space } from '@/theme/tokens';
 import { AvatarCluster } from '@/ui/avatar';
 import { StatusPill } from '@/ui/badges';
 import { PressableScale } from '@/ui/pressable-scale';
@@ -50,7 +51,7 @@ function RoomList() {
     loadRooms(schoolId && schoolName ? { id: schoolId, name: schoolName } : null)
       .then((result) => {
         if (!alive) return;
-        setRooms(result.rooms);
+        setRooms(pinned(result.rooms));
         setOffline(result.offline);
         setError(null);
         if (!result.offline) {
@@ -95,16 +96,34 @@ function RoomList() {
   );
 }
 
+/**
+ * Suggestions & App Reports first, as School Vault's official room, then the rest in order. It is
+ * listed even before the server has it, so students can find it (the room says it's coming).
+ */
+function pinned(rooms: ChatRoom[]): ChatRoom[] {
+  const official = rooms.find((r) => r.id === SUGGESTIONS_ROOM_ID) ?? { id: SUGGESTIONS_ROOM_ID, name: SUGGESTIONS_ROOM_NAME, description: SUGGESTIONS_ROOM_DESCRIPTION, sort: -10 };
+  return [{ ...official, name: SUGGESTIONS_ROOM_NAME }, ...rooms.filter((r) => r.id !== SUGGESTIONS_ROOM_ID)];
+}
+
 /** A room as a card: where it's from, its name and topic, and the faces of who's been talking. */
 function RoomCard({ room, activity, now }: { room: ChatRoom; activity?: RoomActivity; now: number }) {
   const { accents, color } = useTokens();
   const CHAT = accents[moduleAccent.chat];
+  const OFFICIAL = accents[moduleAccent.suggestions];
   const styles = useStyles();
+  const official = room.id === SUGGESTIONS_ROOM_ID;
   const people = activity?.people.map((p) => ({ id: p.id, name: friendName(p), url: p.avatar_url })) ?? [];
   const recent = activity && now - Date.parse(activity.lastAt) < 15 * 60_000;
   const summary = activity
     ? `${activity.count} ${activity.count === 1 ? 'student' : 'students'} this week · ${whenAgo(activity.lastAt)}`
-    : 'Quiet this week. Start the conversation.';
+    : official
+      ? 'Suggest a feature or report a bug.'
+      : 'Quiet this week. Start the conversation.';
+  const kicker = official
+    ? { icon: 'lightbulb' as const, label: 'Official · Pinned', tint: OFFICIAL.fg }
+    : room.mine
+      ? { icon: 'school' as const, label: 'Your school', tint: CHAT.fg }
+      : { icon: 'hash' as const, label: 'Every school', tint: color.textMuted };
   return (
     <PressableScale
       scaleTo={0.98}
@@ -113,11 +132,11 @@ function RoomCard({ room, activity, now }: { room: ChatRoom; activity?: RoomActi
       style={[styles.card, room.mine && styles.cardMine]}>
       <View style={styles.text}>
         <View style={styles.kicker}>
-          <Icon name={room.mine ? 'school' : 'hash'} size={14} color={room.mine ? CHAT.fg : color.textMuted} />
-          <AppText variant="caption" color={room.mine ? CHAT.fg : color.textMuted} numberOfLines={1}>
-            {room.mine ? 'Your school' : 'Every school'}
+          <Icon name={kicker.icon} size={14} color={kicker.tint} />
+          <AppText variant="caption" color={kicker.tint} numberOfLines={1}>
+            {kicker.label}
           </AppText>
-          {recent ? <StatusPill label="Active" tone="success" style={styles.live} /> : null}
+          {recent ? <StatusPill label="Active" tone="success" style={styles.live} /> : official ? <StatusPill label="Official" icon="verified" accent={moduleAccent.suggestions} style={styles.live} /> : null}
         </View>
         <AppText variant="headline" numberOfLines={2}>
           {room.name}
@@ -129,7 +148,13 @@ function RoomCard({ room, activity, now }: { room: ChatRoom; activity?: RoomActi
           {summary}
         </AppText>
       </View>
-      {people.length ? <AvatarCluster people={people} total={activity?.count} size={68} /> : <View style={styles.emptyFaces}><Icon name="people" size={24} color={color.textFaint} /></View>}
+      {people.length ? (
+        <AvatarCluster people={people} total={activity?.count} size={68} />
+      ) : (
+        <View style={[styles.emptyFaces, official && { backgroundColor: alpha(OFFICIAL.solid, 0.14) }]}>
+          <Icon name={official ? 'lightbulb' : 'people'} size={24} color={official ? OFFICIAL.fg : color.textFaint} />
+        </View>
+      )}
     </PressableScale>
   );
 }

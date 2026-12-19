@@ -17,8 +17,10 @@
  */
 import type { IconName } from '@/components/icon';
 import { getCourse } from '@/data/catalog';
+import { getHelpArticle } from '@/data/helpCenterRegistry';
 import { getInstitution, type Institution } from '@/data/institutions';
 import { BadInput, bool, choice, flag, integer, json, maybeChoice, obj, oneOf, str, text, textList, time, type Input } from '@/services/ai/input';
+import { SCREENS } from '@/services/ai/screens';
 import type { ToolSpec } from '@/services/ai/transcript';
 import { APP_SCREENS, SCREENS_WITH_ID, type AiAction, type AppAction, type AppChip, type AppScreen, type NotebookAddMode, type ToolEnv, type ToolOutcome } from '@/services/ai/types';
 import { loadCampusData } from '@/services/campusData';
@@ -39,72 +41,7 @@ import { normalizeCourseCode } from '@/utils/storefront';
 import { switchWorkspacePatch, WORKSPACE_INFO, WORKSPACES, workspaceLine, workspaceOf } from '@/services/roles';
 import { Website } from '@/utils/website';
 
-/* ------------------------------------------------------------ screens */
-
-type ScreenInfo = {
-  title: string;
-  icon: IconName;
-  /** Its route. Tabs and one-of-a-kind screens are gone back to if open; screens of one item open fresh. */
-  route?: string;
-  params?: Record<string, string>;
-};
-
-const SCREENS: Record<AppScreen, ScreenInfo> = {
-  home: { title: 'Home', icon: 'home', route: '/' },
-  courses: { title: 'Courses and past questions', icon: 'questions', route: '/questions' },
-  my_vault: { title: 'My Vault', icon: 'vault', route: '/vault' },
-  school_hub: { title: 'School Hub', icon: 'school', route: '/school-hub' },
-  school: { title: 'School page', icon: 'school', route: '/school/[id]' },
-  social_feed: { title: 'Campus feed', icon: 'feed', route: '/feed', params: { tab: 'feed' } },
-  school_news: { title: 'School news', icon: 'news', route: '/feed', params: { tab: 'news' } },
-  chat: { title: 'SchoolVault AI chat', icon: 'sparkles' },
-  cbt_practice: { title: 'CBT practice', icon: 'quiz', route: '/cbt' },
-  question_packs: { title: 'Question packs', icon: 'layers', route: '/cbt/packs' },
-  notes: { title: 'Notes', icon: 'note', route: '/notes' },
-  note: { title: 'Note', icon: 'note', route: '/notes/[id]' },
-  voice_note: { title: 'Voice note', icon: 'mic', route: '/notes/[id]' },
-  study_notebook: { title: 'Study Notebook', icon: 'book', route: '/notebook' },
-  notebook_source: { title: 'Notebook source', icon: 'book', route: '/notebook/source/[id]' },
-  notebook_output: { title: 'Saved write-up', icon: 'book', route: '/notebook/output/[id]' },
-  calendar: { title: 'Calendar', icon: 'calendar', route: '/calendar' },
-  timetable: { title: 'Timetable', icon: 'clock', route: '/timetable' },
-  cgpa: { title: 'CGPA calculator', icon: 'calculator', route: '/cgpa' },
-  reading_timer: { title: 'Reading timer', icon: 'timer', route: '/reading' },
-  campus_map: { title: 'Campus map', icon: 'map', route: '/campus' },
-  storefront: { title: 'Course storefront', icon: 'store', route: '/storefront' },
-  storefront_page: { title: 'Storefront page', icon: 'store', route: '/storefront/[id]' },
-  news_article: { title: 'News story', icon: 'news', route: '/article' },
-  course: { title: 'Course', icon: 'syllabus', route: '/course/[id]' },
-  pg_research: { title: 'Research Hub', icon: 'graduation', route: '/pg' },
-  admission_hub: { title: 'Admission Hub', icon: 'ticket', route: '/admission' },
-  entry_practice: { title: 'Exam practice: JAMB, WAEC, NECO and Post-UTME', icon: 'quiz', route: '/admission/practice' },
-  direct_entry_checker: { title: 'Direct Entry checker', icon: 'checklist', route: '/admission/direct-entry' },
-  entry_packs: { title: 'IJMB, JUPEB, NCE and Pre-Degree packs', icon: 'layers', route: '/admission/packs' },
-  mistake_vault: { title: 'Mistake Vault', icon: 'target', route: '/admission/mistakes' },
-  points_calculator: { title: 'Points calculator', icon: 'calculator', route: '/admission/points' },
-  passes: { title: 'Passes & access codes', icon: 'ticket', route: '/billing' },
-  thesis_studio: { title: 'Thesis studio', icon: 'thesis', route: '/pg/thesis' },
-  concept_note: { title: 'Concept note and proposal', icon: 'doc', route: '/pg/concept' },
-  journal_checker: { title: 'Journal submission checker', icon: 'checklist', route: '/pg/journal' },
-  defense_practice: { title: 'Defence practice', icon: 'target', route: '/pg/defense' },
-  pg_readiness: { title: 'PG admission readiness', icon: 'checklist', route: '/pg/readiness' },
-  pg_funding: { title: 'Scholarships and fellowships', icon: 'trophy', route: '/pg/funding' },
-  citations: { title: 'Citation helper', icon: 'quote', route: '/pg/cite' },
-  faculty_hub: { title: 'Faculty Hub', icon: 'building', route: '/faculty' },
-  grant_concept_note: { title: 'NRF concept note', icon: 'lightbulb', route: '/faculty/nrf' },
-  reviewer_response: { title: 'Reviewer response', icon: 'chat', route: '/faculty/rebuttal' },
-  promotion_calculator: { title: 'Promotion points', icon: 'chart', route: '/faculty/promotion' },
-  course_outline: { title: 'Course outline and lecture notes', icon: 'syllabus', route: '/faculty/outline' },
-  exam_papers: { title: 'Exam papers', icon: 'paper', route: '/faculty/papers' },
-  supervision: { title: 'Supervision', icon: 'people', route: '/faculty/supervision' },
-  lecturer_card: { title: 'Lecturer card', icon: 'person', route: '/faculty/card' },
-  suggestions_room: { title: 'Suggestions room', icon: 'lightbulb', route: '/social/room/[id]', params: { id: 'suggestions' } },
-  profile: { title: 'Profile and settings', icon: 'person', route: '/settings' },
-  notifications: { title: 'Notifications', icon: 'bell', route: '/notifications' },
-  ai_settings: { title: 'AI settings', icon: 'settings', route: '/ai-settings' },
-  website_past_papers: { title: 'Past papers on examvault.com.ng', icon: 'globe' },
-  website_plans: { title: 'SchoolVault plans', icon: 'globe' },
-};
+/* ------------------------------------------------------------ screens (the table is in screens.ts) */
 
 const activeSchoolId = (data: AppData) => data.activeSchoolId ?? data.profile.schoolId;
 const shortName = (school: Institution) => school.acronym || school.name;
@@ -146,7 +83,7 @@ export function openTarget(screen: AppScreen, id: string | undefined, data: AppD
     case 'website_past_papers':
       return { kind: 'web', url: Website.pastQuestions, title: 'Past questions' };
     case 'website_plans':
-      return { kind: 'web', url: Website.plans, title: 'SchoolVault plans' };
+      return { kind: 'web', url: Website.plans, title: 'ExamVault website plans' };
     case 'school':
       return getInstitution(key) ? route('/school/[id]', { id: key }, true) : missing("That school isn't in the app's list.");
     case 'note':
@@ -163,6 +100,8 @@ export function openTarget(screen: AppScreen, id: string | undefined, data: AppD
     }
     case 'course':
       return key && getCourse(key) ? route('/course/[id]', { id: key }, true) : missing('That course is not in the catalogue.');
+    case 'help_article':
+      return getHelpArticle(key) ? route('/help/[id]', { id: key }, true) : missing("That guide isn't in this version's Help Center.");
     case 'voice_note':
       // A new note that starts recording as it opens.
       return route('/notes/[id]', { id: 'new', record: '1' }, true);
@@ -245,6 +184,10 @@ export function chipLabel(action: AppAction, data: AppData): string {
         case 'storefront_page': {
           const page = data.storefront.find((p) => p.id === id);
           return page ? `Open ${page.title}` : 'Open storefront page';
+        }
+        case 'help_article': {
+          const guide = getHelpArticle(id);
+          return guide ? `Help · ${guide.title}` : 'Open the Help Center';
         }
         default:
           return `Open ${SCREENS[action.screen].title}`;
@@ -338,6 +281,8 @@ const SCREEN_ACCENT: Record<AppScreen, AccentName> = {
   pg_readiness: moduleAccent.postgraduate,
   pg_funding: moduleAccent.postgraduate,
   citations: moduleAccent.postgraduate,
+  thesis_templates: moduleAccent.postgraduate,
+  research_topics: moduleAccent.postgraduate,
   faculty_hub: moduleAccent.faculty,
   grant_concept_note: moduleAccent.faculty,
   reviewer_response: moduleAccent.faculty,
@@ -347,6 +292,12 @@ const SCREEN_ACCENT: Record<AppScreen, AccentName> = {
   supervision: moduleAccent.faculty,
   lecturer_card: moduleAccent.faculty,
   suggestions_room: moduleAccent.suggestions,
+  chat_rooms: moduleAccent.rooms,
+  friends: moduleAccent.chat,
+  campus_account: moduleAccent.feed,
+  purchased_codes: moduleAccent.admission,
+  help_center: moduleAccent.help,
+  help_article: moduleAccent.help,
   profile: 'blue',
   notifications: 'sky',
   ai_settings: 'violet',
@@ -580,7 +531,7 @@ export const ACTION_TOOLS: ToolSpec[] = [
   {
     name: 'open_screen',
     description:
-      "Opens a screen of the app. run true: the student asked to open or go to it, so the app opens it as soon as your answer is written. run false: a button for them to tap, for an offer or a next step. Screens: home; courses (course catalogue and past questions); my_vault (saved courses, study tools, quiz history); school_hub (every Nigerian school's website and portals); school (id: a school id: its page with website and portal links); social_feed (campus feed and class pages); school_news (the followed school's news); chat (this chat); cbt_practice (CBT practice and the UTME simulator); question_packs; notes; note (id); voice_note (a new note that starts recording the student's voice as it opens: a lecture, an idea, a reading aloud; they can then have AI write it out); study_notebook; notebook_source (id); notebook_output (id: a saved write-up); calendar; timetable; cgpa; reading_timer; campus_map (id optional: a school id); storefront; storefront_page (id); news_article (id); course (id: catalogue course id); pg_research (the Research Hub: postgraduate tools); admission_hub (the Admission Hub: UTME, Direct Entry and the target school's admission portal); entry_practice (JAMB (UTME), WAEC, NECO and Post-UTME past-question practice, with the free daily 10-question drill); direct_entry_checker (Direct Entry eligibility and subject combinations: A-level, IJMB, JUPEB, NCE, ND, HND); entry_packs (IJMB, JUPEB, NCE and Pre-Degree packs and AI Practice Drills); mistake_vault (questions the student got wrong, by subject and topic, with timed retakes); points_calculator (Direct Entry points from IJMB, JUPEB, A-Level, NCE, ND and HND results, UTME + Post-UTME aggregate, and saved course comparisons); passes (the student's Applicant passes, redeeming an SV- access code, and bulk codes for tutorial centres); thesis_studio (thesis and dissertation chapters in APA 7, Harvard or IEEE); concept_note (the 5-page Ph.D./M.Phil. concept note and proposal builder); journal_checker (journal submission and galley proof checks); defense_practice (an AI examiner for proposal and thesis defences); pg_readiness (transcript, NYSC, referee and supervisor checklist, PG entrance practice); pg_funding (scholarships, fellowships and research internships); citations (APA 7, Harvard and IEEE references); faculty_hub (the Faculty Hub: lecturer tools); grant_concept_note (TETFund NRF concept note); reviewer_response (peer-review rebuttal letters); promotion_calculator (promotion and APER points); course_outline (NUC CCMAS 14-week outlines and lecture notes); exam_papers (exam papers and marking schemes); supervision (supervisees and meetings); lecturer_card (the lecturer's campus card: office hours, research interests, Google Scholar, ORCID); suggestions_room (the Suggestions room: ideas, feature requests and bug reports for SchoolVault); profile (profile and settings); notifications; ai_settings (AI service, model and key); website_past_papers (paid past papers on examvault.com.ng); website_plans (SchoolVault access plans). To start something on a screen, use navigate_campus_location, start_reading_timer, start_practice or open_notebook_mode instead.",
+      "Opens a screen of the app. run true: the student asked to open or go to it, so the app opens it as soon as your answer is written. run false: a button for them to tap, for an offer or a next step. Screens: home; courses (course catalogue and past questions); my_vault (saved courses, study tools, quiz history); school_hub (every Nigerian school's website and portals); school (id: a school id: its page with website and portal links); social_feed (campus feed and class pages); school_news (the followed school's news); chat (this chat); cbt_practice (CBT practice and the UTME simulator); question_packs; notes; note (id); voice_note (a new note that starts recording the student's voice as it opens: a lecture, an idea, a reading aloud; they can then have AI write it out); study_notebook; notebook_source (id); notebook_output (id: a saved write-up); calendar; timetable; cgpa; reading_timer; campus_map (id optional: a school id); storefront; storefront_page (id); news_article (id); course (id: catalogue course id); pg_research (the Research Hub: postgraduate tools); admission_hub (the Admission Hub: UTME, Direct Entry and the target school's admission portal); entry_practice (JAMB (UTME), WAEC, NECO and Post-UTME past-question practice, with the free daily 10-question drill); direct_entry_checker (Direct Entry eligibility and subject combinations: A-level, IJMB, JUPEB, NCE, ND, HND); entry_packs (IJMB, JUPEB, NCE and Pre-Degree packs and AI Practice Drills); mistake_vault (questions the student got wrong, by subject and topic, with timed retakes); points_calculator (Direct Entry points from IJMB, JUPEB, A-Level, NCE, ND and HND results, UTME + Post-UTME aggregate, and saved course comparisons); passes (the student's Applicant passes, redeeming an SV- access code, and bulk codes for tutorial centres); thesis_studio (thesis and dissertation chapters in APA 7, Harvard or IEEE); concept_note (the 5-page Ph.D./M.Phil. concept note and proposal builder); journal_checker (journal submission and galley proof checks); defense_practice (an AI examiner for proposal and thesis defences); pg_readiness (transcript, NYSC, referee and supervisor checklist, PG entrance practice); pg_funding (scholarships, fellowships and research internships); citations (APA 7, Harvard and IEEE references); thesis_templates (thesis, project and proposal templates: Chapters One to Five with what to write under each heading; for a final year project too); research_topics (turn variables into a clear research topic, or check one); faculty_hub (the Faculty Hub: lecturer tools); grant_concept_note (TETFund NRF concept note); reviewer_response (peer-review rebuttal letters); promotion_calculator (promotion and APER points); course_outline (NUC CCMAS 14-week outlines and lecture notes); exam_papers (exam papers and marking schemes); supervision (supervisees and meetings); lecturer_card (the lecturer's campus card: office hours, research interests, Google Scholar, ORCID); suggestions_room (Suggestions & App Reports: feature suggestions and bug reports for School Vault); chat_rooms (campus chat and study rooms); friends (friends, requests and private chats); campus_account (sign in, sign up, the campus profile and sign-out); purchased_codes (bulk codes a tutorial centre bought: copy, WhatsApp, Unused or Redeemed); help_center (the School Vault Help Center: every feature's guide); help_article (id: a Help Center guide's id, from the list in your instructions); profile (profile and settings); notifications; ai_settings (AI service, model and key); website_past_papers (paid past papers on the partner ExamVault website, examvault.com.ng); website_plans (that website's own access plans, not School Vault passes). To start something on a screen, use navigate_campus_location, start_reading_timer, start_practice or open_notebook_mode instead.",
     parameters: obj(
       {
         screen: oneOf(APP_SCREENS, 'The screen.'),

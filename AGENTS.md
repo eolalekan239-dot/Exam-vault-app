@@ -38,4 +38,8 @@ Docs: https://docs.expo.dev/eas/index.md
 
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
-- Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+- Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/v58.0.0/index.md
+
+## Help Center guides
+
+Every user-facing feature, screen, workspace tool or flow you add or change needs its step-by-step guide added or updated in `src/data/helpCenterRegistry.ts` in the same task, using the button names the app shows. The in-app Help Center and SchoolVault AI both read it. The full rule is in `CLAUDE.md`.

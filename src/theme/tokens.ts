@@ -271,6 +271,7 @@ export const moduleAccent = {
   postgraduate: 'indigo',
   faculty: 'teal',
   suggestions: 'violet',
+  help: 'sky',
 } as const satisfies Record<string, AccentName>;
 
 export type Module = keyof typeof moduleAccent;

@@ -34,7 +34,8 @@ import { haptic } from '@/utils/haptics';
 import { hostOf, normalizeUrl, openPortal, parseLink } from '@/utils/portal';
 import type { SavedLinks } from '@/utils/portalResolver';
 import { searchSchools } from '@/utils/schoolSearch';
-import { SUPPORT_EMAIL, Website } from '@/utils/website';
+import { supportMailto } from '@/utils/support';
+import { Website } from '@/utils/website';
 import { createStyles, SchemeProvider, useColors, useTokens } from '@/theme';
 import { moduleAccent, softShadow, space } from '@/theme/tokens';
 
@@ -163,11 +164,7 @@ export default function SchoolHubScreen() {
     router.push({ pathname: '/school/[id]', params: { id: picked.id } });
   }, []);
   const reportLink = () =>
-    Linking.openURL(
-      `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('School Hub link')}&body=${encodeURIComponent(
-        `School: ${school ? `${school.name} (${school.acronym})` : ''}\nWhich button or link: \nThe right link: \n`,
-      )}`,
-    ).catch(() => {});
+    Linking.openURL(supportMailto('School Hub link', `School: ${school ? `${school.name} (${school.acronym})` : ''}\nWhich button or link: \nThe right link: \n`)).catch(() => {});
 
   const renderItem = ({ item }: { item: Item }) => {
     switch (item.kind) {
