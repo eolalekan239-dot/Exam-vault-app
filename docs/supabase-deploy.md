@@ -1,0 +1,136 @@
+# Deploying the database and the payment functions
+
+The **Supabase deploy** workflow ([`.github/workflows/supabase-deploy.yml`](../.github/workflows/supabase-deploy.yml))
+updates the SchoolVault Supabase project (`awfcawylfjctjnlclpzh`) from this repository. It does two things:
+
+1. **Database:** it runs the files in [`supabase/migrations/`](../supabase/migrations) that the
+   database doesn't have yet, oldest first, and leaves alone the ones it already has.
+2. **Edge Functions:** it deploys the payment functions `paystack-init`, `paystack-webhook` and
+   `redeem-access-code`, with "Verify JWT" off.
+
+It runs only when someone starts it, and it works from a phone: no computer or terminal needed.
+
+## Once: add the access token
+
+1. Sign in at <https://supabase.com/dashboard/account/tokens> and tap **Generate new token**.
+   Name it `GitHub deploy` and copy it. Supabase shows it only once.
+2. On GitHub, open the repository, then **Settings → Secrets and variables → Actions → New
+   repository secret**. Name it `SUPABASE_ACCESS_TOKEN`, paste the token, then **Add secret**.
+
+That's the only secret the workflow needs. The Supabase CLI uses the token to make itself a
+temporary database login, so you don't need the database password.
+
+The token can change every project in your Supabase account. Keep it only as a GitHub secret.
+If it ever leaks, delete it on the same page and make a new one.
+
+**If you'd rather use the database password** (optional): in the Supabase dashboard, tap
+**Connect**, choose the **Session pooler** string, put your database password in it, and save it as
+a second secret named `SUPABASE_DB_URL`. Don't use the "Direct connection" string, because GitHub's
+servers can't reach it. Don't use the Transaction pooler (port 6543) either. The workflow checks
+both and stops with a message if the string is wrong.
+
+## Run it
+
+1. On GitHub, open **Actions → Supabase deploy → Run workflow**.
+2. The first time, leave **Apply the changes** off and tap **Run workflow**. This preview changes
+   nothing. When it finishes, open the run: its summary page shows
+   - which migration files the database already has and which are still to run;
+   - any objects that are missing;
+   - the Edge Functions deployed now, with their "Verify JWT" setting;
+   - whether `PAYSTACK_SECRET_KEY` is set (its name only, never its value).
+3. If the preview looks right, run it again with **Apply the changes** on.
+
+Untick **Database migrations** or **Edge Functions** to do only one of the two.
+
+This repository is public, so anyone can read its Actions logs. The workflow never prints a key,
+a password or a row of data.
+
+## What it does
+
+### Migrations
+
+Files run in the SQL Editor leave no record, so the Supabase CLI would try to run them again, and
+some can't run twice: a later file widens the `feed_posts` view that an earlier one makes. So the
+workflow:
+
+1. Checks, read-only, which of the objects each file creates are already in the database:
+   tables, views, functions, added columns, indexes, policies, triggers and named constraints.
+   [`scripts/supabase-migrations.mjs`](../scripts/supabase-migrations.mjs) does this. A file
+   counts as applied only when everything it creates is there.
+2. Marks the files that are fully there as applied in the CLI's history
+   (`supabase migration repair --status applied`). Nothing in them runs again.
+3. Checks the CLI would run exactly the remaining files (`supabase db push --dry-run`), then runs
+   them, oldest first (`supabase db push --include-all`). Each file runs in a single transaction:
+   if one fails, nothing from it stays and it isn't recorded.
+4. Checks every file is now there and recorded, lists the tables, and checks the Suggestions &
+   App Reports room.
+
+It stops before changing anything in two cases:
+- A file still to run is older than one the database already has. Running it could put older
+  definitions back.
+- The history names a file this repository doesn't have.
+
+`20261216120000_applicant_workspace.sql` keeps the `payment_transactions`, `access_codes` and
+`user_entitlements` tables a project may already have, with their rows, and only adds columns.
+Before it deploys the functions, the workflow checks that no older rule on those tables refuses
+what the functions write. For example, a check on `status` that doesn't allow `success` would stop
+it. It also lists any older policies on them for you to look over.
+
+### Edge Functions
+
+In the preview it only reports what's there now. With **Apply the changes** on, it does four things:
+
+1. Checks that the database has every migration and that the payment tables are ready.
+2. Deploys the three functions with `--no-verify-jwt`. [`supabase/config.toml`](../supabase/config.toml)
+   says the same, so a deploy from a computer keeps it too.
+3. Checks each function is active with "Verify JWT" off.
+4. Sends four requests that change nothing (no sign-in, no Paystack signature). Each function has
+   to turn them away with its own answer, which shows the new code is live.
+
+## Left to do by hand
+
+The workflow's summary page repeats these, and it marks the first one done when the secret is set.
+
+1. **Add `PAYSTACK_SECRET_KEY`.** Supabase dashboard → **Edge Functions → Secrets** → add
+   `PAYSTACK_SECRET_KEY` with your Paystack secret key: `sk_test_…` while testing, `sk_live_…` for
+   real payments. Until it's there, the functions answer "Payments are still being set up" and
+   take no payment. The webhook also uses this key to check that each call really comes from
+   Paystack.
+2. **Set the Paystack webhook.** Paystack dashboard → **Settings → API Keys & Webhooks** →
+   **Webhook URL**. Set it for Test mode and for Live mode:
+   `https://awfcawylfjctjnlclpzh.supabase.co/functions/v1/paystack-webhook`. Leave the Callback
+   URL as it is, because each payment sends its own, back to the same function.
+3. **Verify JWT: nothing to do.** It's off for these three functions, and the summary shows it.
+   If you ever redeploy one from the dashboard, keep **Enforce JWT verification** off. Paystack
+   doesn't send a Supabase token. `paystack-init` and `redeem-access-code` check the student's
+   sign-in themselves, which also works with the project's new API keys.
+
+The deploy replaces whatever versions of these three functions were there before. The new webhook
+only fulfils payments that the new `paystack-init` started (their references begin with `sv_`).
+It answers anything else with "ignored", so Paystack doesn't retry.
+
+## Suggestions and bug reports
+
+There's no `suggestions` table. Suggestions and bug reports are messages in `chat_messages` with
+`room_id = 'suggestions'`. The `tag` column marks a feature suggestion or a bug report, and the
+`area` column says which part of the app it's about. To read them in the SQL Editor:
+
+```sql
+select created_at, tag, area, body from public.chat_messages
+where room_id = 'suggestions' and not hidden order by created_at desc;
+```
+
+## From a computer instead
+
+The same steps with the Supabase CLI 3.x. `--remote` replaces 2.x's `--db-url` and
+`--project-ref`. `--db-url` still works, but it's on its way out.
+
+```sh
+npx supabase@3.7.0 login
+node scripts/supabase-migrations.mjs status --psql "$SUPABASE_DB_URL"   # what's applied, what's still to run
+npx supabase@3.7.0 migration repair --status applied <versions it lists> --remote="$SUPABASE_DB_URL"
+npx supabase@3.7.0 db push --include-all --remote="$SUPABASE_DB_URL"
+node scripts/supabase-migrations.mjs verify --psql "$SUPABASE_DB_URL"
+npx supabase@3.7.0 functions deploy paystack-init paystack-webhook redeem-access-code \
+  --remote=awfcawylfjctjnlclpzh --use-api --no-verify-jwt
+```
