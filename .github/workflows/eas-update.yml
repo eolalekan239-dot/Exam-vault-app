@@ -1,30 +1,34 @@
-# Publishes an EAS Update to the update branch "main" on every push to main, so Expo Go (SDK 58)
-# can open the new version a minute or two later. It runs on GitHub's runners, so it never waits
-# in the EAS worker queue. It needs a repository secret named EXPO_TOKEN: see README.md
-# ("Phone previews").
+# Publishes an EAS Update on every push to any branch, to the EAS update branch with the same name
+# (main to main, feature/x to feature/x), so Expo Go (SDK 58) can open that branch a minute or two
+# later. It runs on GitHub's runners, so it never waits in the EAS worker queue. It needs a
+# repository secret named EXPO_TOKEN: see README.md ("Phone previews").
 
-name: EAS Update (main)
+name: EAS Update
 
 on:
   push:
-    branches: [main]
-  # "Run workflow" on the Actions tab publishes main again without a new commit.
+    branches: ['**']
+  # "Run workflow" on the Actions tab publishes the chosen branch again without a new commit.
   workflow_dispatch:
 
-# A newer push waits for the update being published, then publishes its own.
+# One publish per branch at a time. On main a newer push waits for the update being published,
+# then publishes its own. On other branches it cancels the older run, as only the newest commit
+# matters there.
 concurrency:
-  group: eas-update-main
-  cancel-in-progress: false
+  group: eas-update-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
 
 jobs:
   update:
-    name: Publish to the main update branch
-    if: github.ref == 'refs/heads/main'
+    name: Publish an Expo Go preview of the branch
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      # The git branch. Its update goes to the EAS update branch with the same name.
+      BRANCH: ${{ github.ref_name }}
     steps:
       - name: Check for EXPO_TOKEN
         env:
@@ -56,12 +60,13 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # --environment loads the EAS "preview" environment's variables (eas update needs one for
-      # SDK 55 and later). --json saves the published update, outside the checkout, for the summary.
+      # --auto takes the update's message from the commit. --environment loads the EAS "preview"
+      # environment's variables (eas update needs one for SDK 55 and later). --json saves the
+      # published update, outside the checkout, for the links below.
       - name: Publish the update
-        run: eas update --branch main --auto --environment preview --non-interactive --json > "$RUNNER_TEMP/update.json"
+        run: eas update --branch "$BRANCH" --auto --environment preview --non-interactive --json > "$RUNNER_TEMP/update.json"
 
-      - name: Add the Expo Go link to the run summary
+      - name: Add the Expo Go links to the run summary
         continue-on-error: true
         run: |
           group=$(jq -r '.[0].group // empty' "$RUNNER_TEMP/update.json")
@@ -69,10 +74,28 @@ jobs:
           project=$(node -p "require('./app.json').expo.extra.eas.projectId")
           owner=$(node -p "require('./app.json').expo.owner")
           slug=$(node -p "require('./app.json').expo.slug")
+          # The branch link always opens the newest update on the branch, so it keeps working
+          # after later pushes. The group link opens exactly this update.
+          branch_id=$(eas branch:view "$BRANCH" --json --limit 1 --non-interactive | jq -r '.id // empty' || true)
+          [ "$branch_id" = "N/A" ] && branch_id=""
+          group_link="exp://u.expo.dev/$project/group/$group"
+          if [ -n "$branch_id" ]; then
+            branch_link="exp://u.expo.dev/$project/branch/$branch_id"
+            echo "::notice title=Newest update on $BRANCH (Expo Go)::$branch_link"
+          fi
+          echo "::notice title=This update (Expo Go)::$group_link"
           {
-            echo "### Published to the \`main\` update branch"
+            echo "### Published to the \`$BRANCH\` update branch"
             echo
-            echo "Open in Expo Go (SDK 58): \`exp://u.expo.dev/$project/group/$group\`"
+            echo "Commit \`$(git rev-parse --short HEAD)\`: $(git log -1 --format=%s)"
+            echo
+            if [ -n "$branch_id" ]; then
+              echo "**Newest update on \`$BRANCH\`** (the same link works after every later push): \`$branch_link\`"
+              echo
+              echo "<img src=\"https://qr.expo.dev/eas-update?projectId=$project&branchId=$branch_id\" width=\"200\" alt=\"QR code that opens the newest update on this branch in Expo Go\">"
+              echo
+            fi
+            echo "**This update only:** \`$group_link\`"
             echo
             echo "<img src=\"https://qr.expo.dev/eas-update?projectId=$project&groupId=$group\" width=\"200\" alt=\"QR code that opens this update in Expo Go\">"
             echo
