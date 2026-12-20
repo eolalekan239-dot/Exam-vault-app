@@ -44,6 +44,7 @@ export const APP_SCREENS = [
   'cgpa',
   'reading_timer',
   'campus_map',
+  'map_your_campus',
   'storefront',
   'storefront_page',
   'news_article',

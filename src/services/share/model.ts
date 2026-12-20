@@ -168,7 +168,22 @@ function num(value: unknown, min: number, max: number): number | undefined {
 
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
 const HM = /^([01]\d|2[0-3]):[0-5]\d$/;
-const CAMPUS_KINDS: CampusCategory[] = ['faculty', 'department', 'exam', 'library', 'hostel', 'admin', 'other'];
+const CAMPUS_KINDS: CampusCategory[] = [
+  'faculty',
+  'department',
+  'lecture_theatre',
+  'exam',
+  'library',
+  'hostel',
+  'admin',
+  'gate',
+  'medical',
+  'bank_atm',
+  'food',
+  'security',
+  'parking',
+  'other',
+];
 const BLOCK_KINDS = ['lecture', 'lab', 'tutorial', 'study', 'exam', 'test', 'assignment', 'class', 'reading', 'event', 'other'] as const;
 const TASK_KINDS: CalendarKind[] = ['exam', 'test', 'assignment', 'class', 'reading', 'event', 'other'];
 const MAX_ITEMS = 120;

@@ -9,10 +9,17 @@ import { distanceMeters, isValidPoint } from '@/utils/geo';
 export const CAMPUS_CATEGORIES: { value: CampusCategory; label: string; one: string; icon: IconName; color: string }[] = [
   { value: 'faculty', label: 'Faculties', one: 'Faculty', icon: 'graduation', color: placeColor.faculty },
   { value: 'department', label: 'Departments', one: 'Department', icon: 'building', color: placeColor.department },
+  { value: 'lecture_theatre', label: 'Lecture theatres', one: 'Lecture theatre', icon: 'lectureTheatre', color: placeColor.lecture_theatre },
   { value: 'exam', label: 'Exam/ICT', one: 'Exam hall or ICT centre', icon: 'computer', color: placeColor.exam },
   { value: 'library', label: 'Library', one: 'Library', icon: 'book', color: placeColor.library },
   { value: 'hostel', label: 'Hostels', one: 'Hostel', icon: 'hostel', color: placeColor.hostel },
   { value: 'admin', label: 'Admin', one: 'Admin office', icon: 'school', color: placeColor.admin },
+  { value: 'gate', label: 'Gates', one: 'Gate', icon: 'gate', color: placeColor.gate },
+  { value: 'medical', label: 'Medical', one: 'Medical centre', icon: 'medical', color: placeColor.medical },
+  { value: 'bank_atm', label: 'Banks & ATMs', one: 'Bank or ATM', icon: 'bank', color: placeColor.bank_atm },
+  { value: 'food', label: 'Food', one: 'Food', icon: 'food', color: placeColor.food },
+  { value: 'security', label: 'Security', one: 'Security post', icon: 'security', color: placeColor.security },
+  { value: 'parking', label: 'Parking', one: 'Parking', icon: 'parking', color: placeColor.parking },
   { value: 'other', label: 'Other', one: 'Other place', icon: 'pin', color: placeColor.other },
 ];
 
@@ -32,8 +39,10 @@ export const COMMON_PLACES: { name: string; category: CampusCategory }[] = [
   { name: 'My hostel', category: 'hostel' },
   { name: 'Senate building', category: 'admin' },
   { name: 'Bursary', category: 'admin' },
-  { name: 'Health centre', category: 'other' },
-  { name: 'Main gate', category: 'other' },
+  { name: 'Health centre', category: 'medical' },
+  { name: 'Main gate', category: 'gate' },
+  { name: 'Cafeteria', category: 'food' },
+  { name: 'ATM', category: 'bank_atm' },
 ];
 
 export const MAX_NAME = 80;

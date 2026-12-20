@@ -39,12 +39,16 @@ function NativeMap({
   destinationColor,
   selectedId,
   route,
-  routeKind = 'straight',
+  paths,
+  selectedPathId,
+  recording,
+  marks,
   initialRegion,
   satellite,
   showsUser,
   padding,
   onSelect,
+  onPathPress,
   onLongPress,
   onPan,
 }: CampusMapProps) {
@@ -106,6 +110,27 @@ function NativeMap({
         onSelect(undefined);
       }}
       onLongPress={(e) => onLongPress({ lat: e.nativeEvent.coordinate.latitude, lon: e.nativeEvent.coordinate.longitude })}>
+      {(paths ?? []).map((path) => (
+        <Polyline
+          key={`path-${path.id}`}
+          coordinates={path.points.map(toLatLng)}
+          strokeColor={path.flagged ? mapColor.pathFlagged : path.restricted ? mapColor.pathRestricted : mapColor.pathOnTiles}
+          strokeWidth={path.id === selectedPathId ? 6 : 3}
+          lineDashPattern={path.restricted ? [6, 6] : path.flagged ? [2, 6] : undefined}
+          lineCap="round"
+          lineJoin="round"
+          zIndex={1}
+          tappable={!!onPathPress}
+          onPress={
+            onPathPress
+              ? () => {
+                  markerTapAt.current = Date.now();
+                  onPathPress(path.id);
+                }
+              : undefined
+          }
+        />
+      ))}
       {pins.map((pin) => (
         <Marker
           key={pin.id}
@@ -153,16 +178,26 @@ function NativeMap({
           }}
         />
       ) : null}
-      {route && route.length > 1 ? (
-        <Polyline
-          coordinates={route.map(toLatLng)}
-          strokeColor={mapColor.routeOnTiles}
-          strokeWidth={routeKind === 'paths' ? 6 : 4}
-          lineDashPattern={routeKind === 'paths' ? undefined : [10, 8]}
-          lineCap="round"
-          lineJoin="round"
-          zIndex={5}
+      {(marks ?? []).map((mark) => (
+        <Marker
+          key={`mark-${mark.id}`}
+          identifier={mark.id}
+          coordinate={toLatLng(mark.point)}
+          title={mark.title}
+          description={mark.description}
+          pinColor={mark.color}
+          zIndex={3}
+          onPress={() => {
+            markerTapAt.current = Date.now();
+            onSelect(mark.id);
+          }}
         />
+      ))}
+      {route && route.length > 1 ? (
+        <Polyline coordinates={route.map(toLatLng)} strokeColor={mapColor.routeOnTiles} strokeWidth={6} lineCap="round" lineJoin="round" zIndex={5} />
+      ) : null}
+      {recording && recording.length > 1 ? (
+        <Polyline coordinates={recording.map(toLatLng)} strokeColor={mapColor.recording} strokeWidth={5} lineCap="round" lineJoin="round" zIndex={6} />
       ) : null}
     </MapView>
   );

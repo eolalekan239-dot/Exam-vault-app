@@ -2,9 +2,9 @@
  * Route tracing: the way from the student to a friend's live location (or to a shared place), on
  * a map with both positions, the distance and an approximate walk. A live location moves as the
  * friend walks (Realtime), says when it's paused, and ends when they stop or the time is up.
- * The route follows the campus paths when the school's map has them, else it's the straight
- * line; either way the numbers are labelled approx., and Google or Apple Maps takes over for
- * turn-by-turn directions.
+ * The way there follows only mapped walking paths (the campus map students build, else
+ * OpenStreetMap's), never a straight line: with none between them it says so and gives the
+ * distance as the crow flies in words. Google or Apple Maps takes over for turn-by-turn directions.
  */
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -16,10 +16,13 @@ import type { CampusMapHandle } from '@/components/campus/types';
 import { Icon, type IconName } from '@/components/icon';
 import { Backdrop } from '@/components/screen';
 import { AppText } from '@/components/text';
+import { NoPathCard } from '@/components/campus/directions';
 import { useActiveSchool } from '@/hooks/use-active-school';
 import { useLiveLocation } from '@/hooks/use-live-location';
 import { useNow } from '@/hooks/use-now';
+import { useWalkRoute } from '@/hooks/use-walk-route';
 import { ensureCampusData, useCampusData } from '@/services/campusData';
+import { ensureCommunityMap, mapOf, useCommunityMap } from '@/services/campusMapping';
 import { fetchProfile } from '@/services/social/profiles';
 import { cachedShare, openShare, type OpenResult } from '@/services/share/api';
 import { ago, clock, mapsUrl, useLivePoint, type LivePointState } from '@/services/share/live';
@@ -31,8 +34,8 @@ import { Button, IconButton } from '@/ui/button';
 import { IconTile } from '@/ui/icon-tile';
 import { SkeletonCard } from '@/ui/skeleton';
 import type { Destination } from '@/utils/campus-places';
-import { EMPTY_NETWORK, buildGraph, planWalk, type WalkRoute } from '@/utils/campus-route';
-import { NIGERIA_REGION, distanceMeters, formatDistance, regionAround, regionFor, walkMinutes, type GeoPoint } from '@/utils/geo';
+import { routeSourceText, type RoutePlan, type WalkRoute } from '@/utils/campus-route';
+import { NIGERIA_REGION, formatDistance, regionAround, regionFor, type GeoPoint } from '@/utils/geo';
 const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
 export default function TraceRoute() {
@@ -90,19 +93,30 @@ export default function TraceRoute() {
   const me = location.fix;
   const now = useNow(5_000).getTime();
 
-  // Campus paths from the school's saved map, when there are any (nothing new is downloaded for this).
+  // Walking paths: the campus map students build, else OpenStreetMap's from the school's saved map.
   const school = useActiveSchool();
   const campus = useCampusData(school?.id ?? '');
+  const communityState = useCommunityMap(school?.id ?? '');
   useEffect(() => {
-    if (school) void ensureCampusData(school, null).catch(() => {});
+    if (!school) return;
+    void ensureCampusData(school, null).catch(() => {});
+    void ensureCommunityMap(school.id);
   }, [school]);
-  const network = campus.status === 'idle' ? EMPTY_NETWORK : (campus.data?.network ?? EMPTY_NETWORK);
-  const graph = buildGraph(network);
 
   const place = share?.type === 'location' ? share.payload : null;
   const livePoint = point.status === 'live' ? point.point : point.status === 'offline' ? (point.point ?? null) : null;
   const target: GeoPoint | null = place ? { lat: place.lat, lon: place.lon } : livePoint;
-  const route = target && me ? planWalk(graph, me, target) : null;
+  // A shared place asks the server for the way; a friend on the move is worked out on the phone.
+  const directions = useWalkRoute({
+    schoolId: school?.id ?? '',
+    destination: target ? { id: `trace-${id}`, lat: target.lat, lon: target.lon } : null,
+    fix: me,
+    osm: campus.status === 'idle' ? null : (campus.data?.network ?? null),
+    community: mapOf(communityState),
+    server: !live && communityState.status !== 'off',
+  });
+  const plan = directions.plan;
+  const route = plan?.kind === 'route' ? plan.route : null;
 
   // Both positions in view once both are known.
   const map = useRef<CampusMapHandle>(null);
@@ -159,8 +173,9 @@ export default function TraceRoute() {
         title={title}
         status={live ? liveStatus(point, live.expires_at, now, mine) : { text: place?.schoolName ?? 'Shared place', tone: 'muted' as const }}
         live={!!live}
-        route={route}
-        me={me}
+        plan={plan}
+        asking={directions.asking}
+        placeName={place?.name ?? null}
         target={target}
         mine={mine}
         onAllow={() => void location.request()}
@@ -232,7 +247,6 @@ function TraceMap({
       selectedId={destination?.id}
       user={me}
       route={route ? route.points : null}
-      routeKind={route?.kind}
       initialRegion={initialRegion}
       satellite={false}
       showsUser={showsUser}
@@ -261,8 +275,9 @@ function Panel({
   title,
   status,
   live,
-  route,
-  me,
+  plan,
+  asking,
+  placeName,
   target,
   mine,
   access,
@@ -271,8 +286,11 @@ function Panel({
   title: string;
   status: Status;
   live: boolean;
-  route: WalkRoute | null;
-  me: GeoPoint | null;
+  /** The way there along mapped paths, "it's just here", or why there's none; null until the phone knows where it is. */
+  plan: RoutePlan | null;
+  asking: boolean;
+  /** A shared place's name (a live location has none). */
+  placeName: string | null;
   target: GeoPoint;
   mine: boolean;
   access: string;
@@ -281,7 +299,6 @@ function Panel({
   const { accents, color } = useTokens();
   const GREEN = accents.green;
   const styles = useStyles();
-  const meters = route ? route.meters : me ? distanceMeters(me, target) : null;
   const external = mapsUrl(target);
   const statusColor = status.tone === 'live' ? GREEN.fg : status.tone === 'warn' ? accents.amber.fg : color.textMuted;
   return (
@@ -301,16 +318,52 @@ function Panel({
         <AppText variant="small" color={color.textMuted}>
           This is where the chat sees you.
         </AppText>
-      ) : meters !== null ? (
+      ) : plan?.kind === 'route' ? (
         <>
           <View style={styles.stats}>
-            <Stat icon="navigate" value={formatDistance(meters)} label={route?.kind === 'paths' ? 'by path, approx.' : 'straight line, approx.'} />
-            <Stat icon="walk" value={`${walkMinutes(meters)} min`} label="walk, approx." />
+            <Stat icon="navigate" value={formatDistance(plan.route.meters)} label="along paths" />
+            <Stat icon="walk" value={`${Math.max(1, Math.round(plan.route.seconds / 60))} min`} label="walk, approx." />
           </View>
           <AppText variant="caption" color={color.textMuted}>
-            {route?.kind === 'paths' ? 'Along the campus paths on your saved map.' : 'No mapped paths between you, so this is as the crow flies.'} Walking time assumes an easy pace.
+            {routeSourceText(plan.route)}.
+            {plan.route.startGap > 15 ? ` Walk ${formatDistance(plan.route.startGap)} to the nearest mapped path first.` : ''}
+            {live ? ' Their spot moves as they walk.' : ''} Walking time assumes an easy pace.
           </AppText>
         </>
+      ) : plan?.kind === 'here' ? (
+        <View style={styles.allow}>
+          <Icon name="checkCircle" size={18} color={GREEN.fg} />
+          <AppText variant="small" color={color.textMuted} style={styles.flex}>
+            {live ? 'You’re together: they’re within a few metres of you.' : 'You’re there: it’s within a few metres of you.'}
+          </AppText>
+        </View>
+      ) : plan?.kind === 'none' ? (
+        asking ? (
+          <AppText variant="small" color={color.textMuted}>
+            Finding a walking route…
+          </AppText>
+        ) : (
+          <>
+            <NoPathCard place={placeName ?? (live ? 'Their location' : 'It')} reason={plan.reason} meters={plan.meters} />
+            {placeName ? (
+              <Button
+                label="Record this path"
+                icon="record"
+                variant="secondary"
+                onPress={() =>
+                  router.push({ pathname: '/map-your-campus', params: { mode: 'record', to: placeName, lat: String(target.lat), lon: String(target.lon) } })
+                }
+              />
+            ) : null}
+          </>
+        )
+      ) : access === 'granted' ? (
+        <View style={styles.allow}>
+          <Icon name="myLocation" size={18} color={GREEN.fg} />
+          <AppText variant="small" color={color.textMuted} style={styles.flex}>
+            Finding where you are…
+          </AppText>
+        </View>
       ) : (
         <View style={styles.allow}>
           <Icon name="myLocation" size={18} color={GREEN.fg} />

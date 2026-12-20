@@ -4,6 +4,7 @@ import { KeyboardAvoidingView, Linking, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { MapRequestLink } from '@/components/campus/community';
 import { ChatThread, shareOfRow, withOutbox, type ThreadMessage } from '@/components/chat-thread';
 import { Icon } from '@/components/icon';
 import { Backdrop, Screen, StackHeader } from '@/components/screen';
@@ -292,6 +293,7 @@ function RoomChat({ id, name }: { id: string; name: string }) {
         authorAvatar: m.author?.avatar_url,
         pending: m.pending,
         share: shareOfRow(m),
+        card: m.map_report_id ? <MapRequestLink requestId={m.map_report_id} /> : undefined,
         badges: [
           ...(isSuggestionTag(m.tag) ? [TAG_INFO[m.tag]] : []),
           ...(isReportArea(m.area) ? [{ ...AREA_INFO[m.area], accent: moduleAccent.suggestions }] : []),

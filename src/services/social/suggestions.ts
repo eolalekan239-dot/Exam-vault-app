@@ -17,11 +17,12 @@ export const SUGGESTIONS_ROOM_HREF = { pathname: '/social/room/[id]', params: { 
 
 /**
  * A message's type. The composer offers feature (Suggestion) and bug (Bug report); portal and
- * study were quick tags before the room had areas, and still show on older messages.
+ * study were quick tags before the room had areas, and still show on older messages. map (Map
+ * request) is posted by the campus map when a student reports a missing or wrong place or path.
  */
-export type SuggestionTag = 'feature' | 'bug' | 'portal' | 'study';
+export type SuggestionTag = 'feature' | 'bug' | 'portal' | 'study' | 'map';
 
-export const SUGGESTION_TAGS: SuggestionTag[] = ['feature', 'bug', 'portal', 'study'];
+export const SUGGESTION_TAGS: SuggestionTag[] = ['feature', 'bug', 'map', 'portal', 'study'];
 
 /** The types a new message can have. */
 export const REPORT_KINDS = ['feature', 'bug'] as const satisfies readonly SuggestionTag[];
@@ -32,6 +33,7 @@ export const TAG_INFO: Record<SuggestionTag, { label: string; plural: string; ic
   bug: { label: 'Bug report', plural: 'Bug reports', icon: 'flag', accent: 'coral', hint: 'What happened, on which screen, and what you expected' },
   portal: { label: 'Portal', plural: 'Portal', icon: 'login', accent: 'indigo', hint: 'A school link or portal that misbehaves' },
   study: { label: 'Study', plural: 'Study', icon: 'book', accent: 'teal', hint: 'Past questions, practice or study tools' },
+  map: { label: 'Map request', plural: 'Map requests', icon: 'paths', accent: 'green', hint: 'Report it from the campus map' },
 };
 
 export function isSuggestionTag(value: unknown): value is SuggestionTag {

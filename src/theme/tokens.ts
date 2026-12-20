@@ -324,6 +324,12 @@ function mapColorFor(c: ColorTokens, scheme: Scheme) {
     /** The walking route drawn on Apple or Google map tiles: a deeper electric blue that stands out on light tiles too. */
     routeOnTiles: '#1E9BFF',
     routeCasing: c.bg,
+    /** Paths students recorded for the shared campus map: quiet lines under the route. */
+    pathOnTiles: dark ? '#64748B' : '#475569',
+    pathRestricted: '#DC2626',
+    pathFlagged: '#D97706',
+    /** The walk being recorded. */
+    recording: '#F43F5E',
     pin: c.primary,
     pinText: c.white,
     you: c.accent,
@@ -354,6 +360,13 @@ export const placeColor = {
   library: ACCENT_SOLID.teal,
   hostel: ACCENT_SOLID.pink,
   admin: ACCENT_SOLID.indigo,
+  lecture_theatre: ACCENT_SOLID.sky,
+  gate: ACCENT_SOLID.coral,
+  medical: '#DC2626',
+  bank_atm: ACCENT_SOLID.green,
+  food: '#EA580C',
+  security: '#334155',
+  parking: '#0E7490',
   other: '#5B6B82',
 } as const;
 

@@ -120,6 +120,15 @@ select created_at, tag, area, body from public.chat_messages
 where room_id = 'suggestions' and not hidden order by created_at desc;
 ```
 
+## Campus maps
+
+`20261220120000_campus_mapping.sql` turns on **PostGIS** and **pgRouting** (Supabase has both) in
+the `extensions` schema; the workflow runs it like any other file. Missing or wrong places and paths
+that students report are posted in the same room with `tag = 'map'`, and their details are in
+`map_reports`. Places and paths students rated wrong wait for an admin: add yourself to
+`app_admins` once (see [file 5 in the setup guide](social-setup.md)), then open
+**Settings → Review campus maps** in the app.
+
 ## From a computer instead
 
 The same steps with the Supabase CLI 3.x. `--remote` replaces 2.x's `--db-url` and

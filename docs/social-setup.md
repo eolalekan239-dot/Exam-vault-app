@@ -114,6 +114,16 @@ run only the new file, the same way.
    `area` badge (which part of the app a message is about) to room messages. Suggestions and bug
    reports are messages in `chat_messages` with `room_id = 'suggestions'`; there's no separate
    table.
+9. [`20261220120000_campus_mapping.sql`](../supabase/migrations/20261220120000_campus_mapping.sql):
+   campus maps students build together (**Map your campus** in the app). It turns on the
+   **PostGIS** and **pgRouting** extensions in the `extensions` schema, and adds
+   `campus_places` (pins students drop), `campus_nodes` and `campus_paths` (walking paths
+   recorded on foot, with their length and whether they're restricted), `map_reviews` (accurate
+   or not) and `map_reports` (missing or wrong places and paths, posted in the Suggestions &
+   App Reports room with a **map** tag). Walking directions use `pgr_dijkstra` over the open
+   paths only and never fall back to a straight line. Admins (`app_admins`, from file 5) get
+   **Review campus maps** in Settings for places and paths students rated wrong. It needs the
+   suggestions file first.
 
 **Tables from an older setup.** If the project already has a table with one of these names
 that came from another setup (in the SchoolVault project: `profiles`, `posts` and `chat_messages`,

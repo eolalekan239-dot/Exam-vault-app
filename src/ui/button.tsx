@@ -30,6 +30,7 @@ export function Button({
   disabled,
   pill,
   compact,
+  tight,
   style,
   accessibilityLabel,
   accessibilityHint,
@@ -44,6 +45,8 @@ export function Button({
   pill?: boolean;
   /** 40 pt tall and hugging its label, for rows and cards. */
   compact?: boolean;
+  /** Narrower sides, so the label fits beside other buttons in a row on a small phone. */
+  tight?: boolean;
   style?: StyleProp<ViewStyle>;
   accessibilityLabel?: string;
   accessibilityHint?: string;
@@ -63,6 +66,7 @@ export function Button({
       style={[
         styles.base,
         compact ? styles.compact : styles.regular,
+        tight ? styles.tight : null,
         { borderRadius: pill || compact ? radius.pill : radius.button },
         look.box,
       ]}>
@@ -230,6 +234,7 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
   },
   regular: { height: size.button, paddingHorizontal: space.xl },
   compact: { height: size.buttonSmall, paddingHorizontal: space.lg },
+  tight: { paddingHorizontal: space.md },
   hug: { alignSelf: 'flex-start' },
   disabled: { opacity: 0.4 },
   iconButton: { alignItems: 'center', justifyContent: 'center' },

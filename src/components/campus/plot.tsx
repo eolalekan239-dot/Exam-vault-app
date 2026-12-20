@@ -22,7 +22,10 @@ const NEARBY = 3000;
  * A plan of the student's places, to scale and north up, drawn without map tiles: it works
  * offline, on the web, and in Android builds that have no Google Maps key.
  */
-export function CampusPlot({ ref, pins, places, destination, destinationColor, selectedId, user, route, routeKind, padding, onSelect }: CampusMapProps) {
+/** The most stretches of shared-map path the plan draws (each is a view of its own). */
+const MAX_PATH_LINES = 400;
+
+export function CampusPlot({ ref, pins, places, destination, destinationColor, selectedId, user, route, paths, recording, marks, padding, onSelect }: CampusMapProps) {
   const { color, mapColor } = useTokens();
   const styles = useStyles();
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -33,17 +36,30 @@ export function CampusPlot({ ref, pins, places, destination, destinationColor, s
     ...pins.map((pin) => ({ id: pin.id, name: pin.name, category: pin.category, lat: pin.lat, lon: pin.lon, faint: false })),
     ...(places ?? []).filter((p) => p.id !== destination?.id).map((p) => ({ ...p, faint: true })),
     ...(destination && !destination.saved ? [{ ...destination, faint: false, tint: destinationColor }] : []),
+    ...(marks ?? []).map((m) => ({ id: m.id, name: m.title, category: 'other' as const, lat: m.point.lat, lon: m.point.lon, faint: false, tint: m.color })),
   ];
-  const here = user && (!spots.length || spots.some((p) => distanceMeters(user, p) <= NEARBY)) ? user : null;
-  const way = here && route && route.length > 1 ? route : [];
-  const points: GeoPoint[] = [...spots, ...(here ? [here] : []), ...way];
+  const walk = recording && recording.length > 1 ? recording : [];
+  const here = user && (!spots.length || walk.length || spots.some((p) => distanceMeters(user, p) <= NEARBY)) ? user : null;
+  const way = route && route.length > 1 ? route : [];
+  // Shared-map paths: drawn when there aren't too many to draw as views.
+  const pathLines = (paths ?? []).filter((p) => p.points.length > 1);
+  const pathCount = pathLines.reduce((n, p) => n + p.points.length - 1, 0);
+  const drawPaths = pathCount <= MAX_PATH_LINES ? pathLines : [];
+  const pathPoints = drawPaths.flatMap((p) => p.points);
+  const points: GeoPoint[] = [...spots, ...(here ? [here] : []), ...way, ...walk, ...pathPoints];
   // Room for the buttons floating over the plan (and, in full screen, the search and directions), so no place hides under them.
   const edge = { top: 56 + (padding?.top ?? 0), right: 60 + (padding?.right ?? 0), bottom: 40 + (padding?.bottom ?? 0), left: 36 + (padding?.left ?? 0) };
   const plotted = plotPoints(points, Math.max(1, size.width - edge.left - edge.right), Math.max(1, size.height - edge.top - edge.bottom), 0);
   const positions = plotted.positions.map((at) => ({ x: at.x + edge.left, y: at.y + edge.top }));
   const { metersPerPixel } = plotted;
   const me = here ? positions[spots.length] : null;
-  const wayAt = positions.slice(spots.length + (here ? 1 : 0));
+  const wayStart = spots.length + (here ? 1 : 0);
+  const wayAt = positions.slice(wayStart, wayStart + way.length);
+  const walkAt = positions.slice(wayStart + way.length, wayStart + way.length + walk.length);
+  // Each path's positions follow the walk's, in order: where each one starts.
+  const pathsStart = wayStart + way.length + walk.length;
+  const starts = drawPaths.reduce<number[]>((list, p, i) => [...list, i ? list[i - 1] + drawPaths[i - 1].points.length : pathsStart], []);
+  const pathAt = drawPaths.map((p, i) => ({ path: p, at: positions.slice(starts[i], starts[i] + p.points.length) }));
   const scale = scaleBar(metersPerPixel, size.width * 0.3);
 
   return (
@@ -60,8 +76,24 @@ export function CampusPlot({ ref, pins, places, destination, destinationColor, s
       ))}
       {size.width ? (
         <>
+          {pathAt.map(({ path, at }) =>
+            at
+              .slice(1)
+              .map((to, i) => (
+                <Line
+                  key={`p${path.id}-${i}`}
+                  from={at[i]}
+                  to={to}
+                  color={path.flagged ? mapColor.pathFlagged : path.restricted ? mapColor.pathRestricted : mapColor.pathOnTiles}
+                  thin
+                />
+              )),
+          )}
           {wayAt.slice(1).map((to, i) => (
-            <Line key={`r${i}`} from={wayAt[i]} to={to} color={mapColor.route} thin={routeKind !== 'paths'} />
+            <Line key={`r${i}`} from={wayAt[i]} to={to} color={mapColor.route} />
+          ))}
+          {walkAt.slice(1).map((to, i) => (
+            <Line key={`w${i}`} from={walkAt[i]} to={to} color={mapColor.recording} />
           ))}
           {spots.map((spot, i) => (
             <PlotPin
@@ -135,7 +167,7 @@ function PlotPin({ spot, at, width, selected, dim, onPress }: { spot: PlotSpot; 
   );
 }
 
-/** A straight line between two spots: a bar, turned to the right angle. Thin and see-through for a straight-line route. */
+/** A line between two spots: a bar, turned to the right angle. Thin and see-through for the shared map's paths. */
 function Line({ from, to, color: tint, thin }: { from: Spot; to: Spot; color: string; thin?: boolean }) {
   const styles = useStyles();
   const length = Math.hypot(to.x - from.x, to.y - from.y);

@@ -112,6 +112,8 @@ export type ChatMessage = {
   tag?: string | null;
   /** The part of the app a Suggestions & App Reports message is about, like payments or help_center. */
   area?: string | null;
+  /** A map request posted from the campus map: a missing or wrong place or path to claim and map. */
+  map_report_id?: string | null;
 };
 
 export const LINK_CATEGORIES = [

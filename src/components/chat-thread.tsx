@@ -42,6 +42,8 @@ export type ThreadMessage = {
   shareProblem?: string;
   /** Badges drawn above the message: in Suggestions & App Reports, its type and the part of the app. */
   badges?: { label: string; icon: IconName; accent: AccentName }[];
+  /** A card of the room's own under the message, in place of its link (a map request to open on the campus map). */
+  card?: ReactNode;
   onRetryShare?: () => void;
   onRemoveShare?: () => void;
 };
@@ -185,6 +187,8 @@ export function ChatThread({
                     onLongPress={onMessageMenu && !item.pending ? () => onMessageMenu(item) : undefined}
                     style={styles.share}
                   />
+                ) : item.card ? (
+                  item.card
                 ) : item.link_url ? (
                   <LinkCard url={item.link_url} accent={moduleAccent.chat} />
                 ) : undefined
