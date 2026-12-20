@@ -1,0 +1,18 @@
+# Settings the Supabase CLI reads from this folder (`supabase functions deploy`, `supabase db push`
+# and the local stack). Only what this project needs is set here; everything else keeps the
+# CLI's defaults. CLI 2.x and 3.x both read this file.
+project_id = "exam-vault-app"
+
+# "Verify JWT" off for the payment functions. Paystack calls the webhook and the browser opens
+# its callback page without a Supabase token, so the webhook checks Paystack's signature
+# instead. paystack-init and redeem-access-code check the student's token themselves, which also
+# works with the project's new API keys (sb_publishable_ / sb_secret_), where the gateway's own
+# check would turn requests away.
+[functions.paystack-init]
+verify_jwt = false
+
+[functions.paystack-webhook]
+verify_jwt = false
+
+[functions.redeem-access-code]
+verify_jwt = false

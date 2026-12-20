@@ -41,6 +41,11 @@ so start at step 2.
 
 ## 2. Run the SQL
 
+**Easiest:** the **Supabase deploy** workflow runs every file in `supabase/migrations/` that the
+database doesn't have yet, in order, from GitHub: see [Deploying the database and the payment
+functions](supabase-deploy.md). It also deploys the payment Edge Functions. The steps below do the
+same by hand in the SQL Editor.
+
 The whole schema is in one file: [`supabase/migrations/20261209120000_campus_social.sql`](../supabase/migrations/20261209120000_campus_social.sql).
 It creates the tables, row level security policies, triggers, the `campus-files` Storage bucket
 with its policies, the Realtime publication and seven starter chat rooms.
@@ -95,6 +100,20 @@ run only the new file, the same way.
    `insert into public.app_admins (user_id, note) select id, 'owner' from auth.users where email = 'you@example.com';`.
    Finding more photos: [`scripts/school-images/README.md`](../scripts/school-images/README.md).
    It needs the roles file first.
+6. [`20261215120000_school_media.sql`](../supabase/migrations/20261215120000_school_media.sql):
+   the photo checks, the `school_media` view (each school's top 3 photos) and the tables that keep
+   the Google Maps photo fallback within its monthly cap. It needs the school photos file first.
+7. [`20261216120000_applicant_workspace.sql`](../supabase/migrations/20261216120000_applicant_workspace.sql):
+   the Applicant workspace. It adds the question bank, the daily free drill, the Mistake Vault,
+   passes, Paystack payments and `SV-XXXX-XXXX` access codes, and the `sv_products` price list. It
+   keeps the `payment_transactions`, `access_codes` and `user_entitlements` tables a project may
+   already have, with their rows, and adds columns. The payment Edge Functions need this file:
+   see [Deploying the database and the payment functions](supabase-deploy.md).
+8. [`20261218120000_suggestions_and_reports.sql`](../supabase/migrations/20261218120000_suggestions_and_reports.sql):
+   renames the Suggestions room to **Suggestions & App Reports**. It also adds the optional
+   `area` badge (which part of the app a message is about) to room messages. Suggestions and bug
+   reports are messages in `chat_messages` with `room_id = 'suggestions'`; there's no separate
+   table.
 
 **Tables from an older setup.** If the project already has a table with one of these names
 that came from another setup (in the SchoolVault project: `profiles`, `posts` and `chat_messages`,

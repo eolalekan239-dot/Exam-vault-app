@@ -1,0 +1,279 @@
+name: Supabase deploy
+
+# Runs the database migrations that are still to run and deploys the three payment Edge Functions
+# to the SchoolVault Supabase project. It runs only when someone starts it: Actions → Supabase
+# deploy → Run workflow. Leave "Apply the changes" off the first time: that run only reports what
+# it would do and changes nothing. Setup and the steps left to do by hand: docs/supabase-deploy.md
+#
+# Secrets (Settings → Secrets and variables → Actions):
+#   SUPABASE_ACCESS_TOKEN  required. A Supabase personal access token (supabase.com/dashboard/account/tokens).
+#                          With it alone, the CLI signs in to the database with a temporary login role.
+#   SUPABASE_DB_URL        optional. The Session pooler connection string (Connect in the dashboard),
+#                          if you'd rather the CLI use the database password.
+# The logs of this public repository are public: nothing here prints a key, a password or a row.
+
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Apply the changes (off = a preview that changes nothing)
+        type: boolean
+        default: false
+      migrations:
+        description: Database migrations in supabase/migrations
+        type: boolean
+        default: true
+      functions:
+        description: Edge Functions paystack-init, paystack-webhook and redeem-access-code
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-deploy
+  cancel-in-progress: false
+
+env:
+  SUPABASE_PROJECT_REF: awfcawylfjctjnlclpzh
+  SUPABASE_CLI_VERSION: 3.7.0
+  SUPABASE_TELEMETRY_DISABLED: '1'
+  SUPABASE_NO_UPDATE_NOTIFIER: '1'
+  DO_NOT_TRACK: '1'
+
+jobs:
+  migrations:
+    name: Database migrations
+    if: inputs.migrations
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+    steps:
+      - name: Check the secrets
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
+            echo "::error::Add the repository secret SUPABASE_ACCESS_TOKEN (a Supabase personal access token) under Settings → Secrets and variables → Actions. See docs/supabase-deploy.md."
+            exit 1
+          fi
+          case "$SUPABASE_DB_URL" in
+            '') echo "No SUPABASE_DB_URL: the CLI signs in with a temporary login role from the access token." ;;
+            *"@db.${SUPABASE_PROJECT_REF}.supabase.co"*)
+              echo "::error::SUPABASE_DB_URL uses the direct connection, which GitHub's runners can't reach. Use the Session pooler string from Connect in the Supabase dashboard, or delete the secret."
+              exit 1 ;;
+            *":6543/"*)
+              echo "::error::SUPABASE_DB_URL is the Transaction pooler (port 6543). Use the Session pooler string (port 5432) from Connect in the Supabase dashboard."
+              exit 1 ;;
+            *) echo "Using SUPABASE_DB_URL for the database." ;;
+          esac
+
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      - name: Install the Supabase CLI
+        run: |
+          npm install --no-save --no-audit --no-fund --prefix "$RUNNER_TEMP/supabase-cli" "supabase@$SUPABASE_CLI_VERSION"
+          echo "$RUNNER_TEMP/supabase-cli/node_modules/.bin" >> "$GITHUB_PATH"
+
+      - name: What the database already has (read-only)
+        id: status
+        run: node scripts/supabase-migrations.mjs status
+
+      - name: The CLI's migration history (read-only)
+        run: supabase migration list --remote="${SUPABASE_DB_URL:-$SUPABASE_PROJECT_REF}"
+
+      - name: Record the files that were applied outside the CLI
+        if: inputs.apply && steps.status.outputs.repair != ''
+        env:
+          REPAIR: ${{ steps.status.outputs.repair }}
+        run: |
+          # One argument per version.
+          # shellcheck disable=SC2086
+          supabase migration repair --status applied $REPAIR --remote="${SUPABASE_DB_URL:-$SUPABASE_PROJECT_REF}" --yes
+
+      - name: Check the CLI would run exactly the files still to run
+        if: inputs.apply
+        env:
+          PENDING: ${{ steps.status.outputs.pending }}
+        run: |
+          supabase db push --include-all --dry-run --yes --output-format json \
+            --remote="${SUPABASE_DB_URL:-$SUPABASE_PROJECT_REF}" > "$RUNNER_TEMP/dry-run.json"
+          would=$(jq -r '.migrations[]' "$RUNNER_TEMP/dry-run.json" | cut -c1-14 | paste -sd' ' -)
+          echo "The CLI would run: ${would:-nothing}"
+          if [ "$would" != "$PENDING" ]; then
+            echo "::error::The CLI would run '${would:-nothing}', but the check found '${PENDING:-nothing}' still to run. Nothing was run."
+            exit 1
+          fi
+
+      - name: Run the files still to run, oldest first
+        if: inputs.apply && steps.status.outputs.pending != ''
+        run: supabase db push --include-all --yes --remote="${SUPABASE_DB_URL:-$SUPABASE_PROJECT_REF}"
+
+      - name: Verify every file is applied and recorded
+        if: inputs.apply
+        run: node scripts/supabase-migrations.mjs verify
+
+  functions:
+    name: Payment Edge Functions
+    needs: migrations
+    if: ${{ !cancelled() && inputs.functions && (needs.migrations.result == 'success' || needs.migrations.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      FUNCTIONS: paystack-init paystack-webhook redeem-access-code
+    steps:
+      - name: Check the secret
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
+            echo "::error::Add the repository secret SUPABASE_ACCESS_TOKEN (a Supabase personal access token) under Settings → Secrets and variables → Actions. See docs/supabase-deploy.md."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      - name: Install the Supabase CLI
+        run: |
+          npm install --no-save --no-audit --no-fund --prefix "$RUNNER_TEMP/supabase-cli" "supabase@$SUPABASE_CLI_VERSION"
+          echo "$RUNNER_TEMP/supabase-cli/node_modules/.bin" >> "$GITHUB_PATH"
+
+      - name: The functions and the Paystack secret now (read-only)
+        id: before
+        run: |
+          api="https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_REF"
+          curl -fsS --max-time 30 -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$api/functions" > "$RUNNER_TEMP/functions.json"
+          {
+            echo "### Edge Functions before this run"
+            echo
+            echo "| Function | Version | Verify JWT | Status |"
+            echo "| --- | --- | --- | --- |"
+            jq -r '.[] | "| \(.slug) | \(.version) | \(if .verify_jwt == null then "?" else .verify_jwt end) | \(.status) |"' "$RUNNER_TEMP/functions.json"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          # Secret names only: the values never leave Supabase and aren't kept here.
+          curl -fsS --max-time 30 -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$api/secrets" \
+            | jq '[.[].name]' > "$RUNNER_TEMP/secret-names.json"
+          if jq -e 'index("PAYSTACK_SECRET_KEY") != null' "$RUNNER_TEMP/secret-names.json" > /dev/null; then
+            echo "paystack_secret=yes" >> "$GITHUB_OUTPUT"
+            echo "PAYSTACK_SECRET_KEY: set ✅" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "paystack_secret=no" >> "$GITHUB_OUTPUT"
+            echo "::warning::PAYSTACK_SECRET_KEY isn't set in Edge Functions → Secrets yet. The functions deploy, but payments wait until it's added."
+            echo "PAYSTACK_SECRET_KEY: not set yet ⚠️" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: The database has what the functions call
+        if: inputs.apply
+        run: |
+          if ! GITHUB_STEP_SUMMARY='' node scripts/supabase-migrations.mjs verify > "$RUNNER_TEMP/verify.txt"; then
+            cat "$RUNNER_TEMP/verify.txt"
+            echo "::error::Run the migrations first (start this workflow with Database migrations ticked). The payment functions call tables and functions those files create."
+            exit 1
+          fi
+          if ! GITHUB_STEP_SUMMARY='' node scripts/supabase-migrations.mjs payments > "$RUNNER_TEMP/payments.txt"; then
+            tee -a "$GITHUB_STEP_SUMMARY" < "$RUNNER_TEMP/payments.txt"
+            echo "::error::A rule on the older payment tables would refuse what the functions write (above). Change it in the SQL Editor, then run this again."
+            exit 1
+          fi
+
+      - name: Preview
+        if: ${{ !inputs.apply }}
+        run: echo "Would deploy $FUNCTIONS with Verify JWT off. Run again with Apply the changes ticked to deploy." | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Deploy with Verify JWT off
+        if: inputs.apply
+        # Server-side bundling (--use-api) needs no Docker. supabase/config.toml also sets
+        # verify_jwt = false for these three; the flag makes sure of it.
+        run: |
+          # shellcheck disable=SC2086
+          supabase functions deploy $FUNCTIONS --remote="$SUPABASE_PROJECT_REF" --use-api --no-verify-jwt --yes
+
+      - name: Check the deployed functions
+        if: inputs.apply
+        run: |
+          api="https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_REF"
+          base="https://$SUPABASE_PROJECT_REF.supabase.co/functions/v1"
+          curl -fsS --max-time 30 -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$api/functions" > "$RUNNER_TEMP/after.json"
+          fail=0
+          {
+            echo "### Edge Functions after this run"
+            echo
+            echo "| Function | Version | Verify JWT | Status |"
+            echo "| --- | --- | --- | --- |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          for f in $FUNCTIONS; do
+            row=$(jq -r --arg f "$f" '.[] | select(.slug == $f) | "| \(.slug) | \(.version) | \(.verify_jwt) | \(.status) |"' "$RUNNER_TEMP/after.json")
+            echo "${row:-| $f | missing | | |}" | tee -a "$GITHUB_STEP_SUMMARY"
+            jq -e --arg f "$f" 'any(.[]; .slug == $f and .status == "ACTIVE" and .verify_jwt == false)' "$RUNNER_TEMP/after.json" > /dev/null \
+              || { echo "::error::$f isn't active with Verify JWT off."; fail=1; }
+          done
+
+          # Requests that change nothing: no sign-in and no Paystack signature, so each function
+          # has to turn them away with its own answer.
+          {
+            echo
+            echo "| Request (nothing is changed) | Answer | Means |"
+            echo "| --- | --- | --- |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          row() { echo "| $1 | $2 | $3 |" | tee -a "$GITHUB_STEP_SUMMARY"; }
+          ask() { rm -f "$RUNNER_TEMP/answer"; curl -sS --max-time 30 -o "$RUNNER_TEMP/answer" -w '%{http_code}' "$@" || true; }
+
+          code=$(ask -X POST -H 'Content-Type: application/json' -d '{}' "$base/redeem-access-code")
+          if [ "$code" = 200 ] && jq -e '.reason == "signed_out"' "$RUNNER_TEMP/answer" > /dev/null 2>&1; then
+            row "redeem-access-code, signed out" "$code signed_out" "the new code is live and Verify JWT is off ✅"
+          else
+            row "redeem-access-code, signed out" "$code" "unexpected ❌"; fail=1
+          fi
+
+          code=$(ask -X POST -H 'Content-Type: application/json' -d '{}' "$base/paystack-init")
+          if [ "$code" = 401 ] && jq -e '.error == "Sign in again to continue."' "$RUNNER_TEMP/answer" > /dev/null 2>&1; then
+            row "paystack-init, signed out" "$code" "asks the student to sign in ✅"
+          elif [ "$code" = 503 ]; then
+            row "paystack-init, signed out" "$code" "live, but waiting for PAYSTACK_SECRET_KEY ⚠️"
+          else
+            row "paystack-init, signed out" "$code" "unexpected ❌"; fail=1
+          fi
+
+          code=$(ask -X POST -H 'Content-Type: application/json' -H 'x-paystack-signature: not-a-signature' -d '{}' "$base/paystack-webhook")
+          if [ "$code" = 401 ] && jq -e '.error == "bad signature"' "$RUNNER_TEMP/answer" > /dev/null 2>&1; then
+            row "paystack-webhook, unsigned POST" "$code" "turns away calls Paystack didn't sign ✅"
+          elif [ "$code" = 503 ]; then
+            row "paystack-webhook, unsigned POST" "$code" "live, but waiting for PAYSTACK_SECRET_KEY ⚠️"
+          else
+            row "paystack-webhook, unsigned POST" "$code" "unexpected ❌"; fail=1
+          fi
+
+          code=$(ask "$base/paystack-webhook")
+          if [ "$code" = 200 ]; then
+            row "paystack-webhook, browser page" "$code" "the page after paying opens ✅"
+          elif [ "$code" = 503 ]; then
+            row "paystack-webhook, browser page" "$code" "live, but waiting for PAYSTACK_SECRET_KEY ⚠️"
+          else
+            row "paystack-webhook, browser page" "$code" "unexpected ❌"; fail=1
+          fi
+          exit "$fail"
+
+      - name: Steps left to do by hand
+        if: ${{ !cancelled() }}
+        env:
+          SECRET_SET: ${{ steps.before.outputs.paystack_secret }}
+        run: |
+          {
+            echo "### Left to do by hand"
+            echo
+            if [ "$SECRET_SET" = yes ]; then
+              echo "1. PAYSTACK_SECRET_KEY is set ✅. To change it: Supabase dashboard → Edge Functions → Secrets."
+            else
+              echo "1. **Add PAYSTACK_SECRET_KEY**: Supabase dashboard → Edge Functions → Secrets → add \`PAYSTACK_SECRET_KEY\` with your Paystack secret key (\`sk_test_…\` to test, \`sk_live_…\` for real payments)."
+            fi
+            echo "2. **Paystack webhook**: Paystack dashboard → Settings → API Keys & Webhooks → Webhook URL (for Test and for Live): \`https://$SUPABASE_PROJECT_REF.supabase.co/functions/v1/paystack-webhook\`. Leave the Callback URL as it is: each payment sends its own."
+            echo "3. **Verify JWT**: nothing to do. It's off for these three functions (table above). If you redeploy one from the dashboard, keep \"Enforce JWT verification\" off."
+          } >> "$GITHUB_STEP_SUMMARY"
