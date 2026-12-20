@@ -202,13 +202,13 @@ built-in values, and a URL set this way is never paired with the built-in key:
 | `EXPO_PUBLIC_SUPABASE_URL` | That project's URL, like `https://abcdefghijklmnop.supabase.co`. A pasted `/rest/v1/` is removed. |
 | `EXPO_PUBLIC_SUPABASE_ANON_KEY` | That project's publishable key (`sb_publishable_…`). The legacy `anon` key (a long `eyJ…` key) also works, but Supabase plans to turn legacy keys off in early 2027. |
 
-- **For Expo Go (the GitHub Action that publishes `main`):** the workflow
+- **For Expo Go (the GitHub Action that publishes every branch):** the workflow
   `.github/workflows/eas-update.yml` builds each update with the variables in the EAS **preview**
   environment. On expo.dev, open **exam-vault-app → Environment variables**
   ([direct link](https://expo.dev/accounts/ejayleycons-team/projects/exam-vault-app/environment-variables)),
   choose **Add Variables**, tick **preview** and choose **Plain text** visibility (`eas update`
   can't read secret variables). Then publish again: push to `main`, or open GitHub **Actions →
-  EAS Update (main) → Run workflow**. With EAS CLI instead (`npx eas-cli@latest login` first):
+  EAS Update → Run workflow**. With EAS CLI instead (`npx eas-cli@latest login` first):
 
   ```sh
   npx eas-cli@latest env:set --name EXPO_PUBLIC_SUPABASE_URL --value https://YOUR-REF.supabase.co --environment preview --visibility plaintext

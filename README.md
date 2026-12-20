@@ -31,18 +31,22 @@ Screens live in `src/app/` (each file is a route). Shared components are in `src
 
 ## Phone previews (no computer needed)
 
-The app is linked to the Expo project [@ejayleycons-team/exam-vault-app](https://expo.dev/accounts/ejayleycons-team/projects/exam-vault-app). `app.json` holds its `owner`, `extra.eas.projectId` and `updates.url`, and this GitHub repository is connected to the project on expo.dev.
+The app is linked to the Expo project [@ejayleycons-team/exam-vault-app](https://expo.dev/accounts/ejayleycons-team/projects/exam-vault-app) (ID `4ff97942-6878-4b5a-9197-3294ddf1d988`). It belongs to the Expo team account **ejayleycons-team**, of which the personal account **ejayleycon** is a member, so on expo.dev pick **ejayleycons-team** in the account switcher to see it. `app.json` holds its `owner`, `extra.eas.projectId` and `updates.url`, and this GitHub repository is connected to the project on expo.dev. `eas init` reports it as already linked. To move it under a personal account instead, use **Project settings → Advanced → Transfer project** on expo.dev (it needs the Owner role on ejayleycons-team, and Owner or Admin on the account it moves to). Then `owner` in `app.json` must name the new account, and the `EXPO_TOKEN` secret below must be a token that can reach it.
 
-`.github/workflows/eas-update.yml` publishes an EAS Update to the update branch `main` on every push to `main`, so Expo Go can open the new version a minute or two later. It runs on GitHub's own runners. It replaced an EAS workflow whose jobs sometimes waited 45 minutes for an EAS worker. Pull requests no longer get previews.
+`.github/workflows/eas-update.yml` publishes an EAS Update on every push to any branch, to the EAS update branch with the same name: `main` publishes to `main`, `feature/x` to `feature/x`. Expo Go can open it a minute or two later. It runs on GitHub's own runners, so it never waits in the EAS worker queue.
 
-- **It needs a repository secret named `EXPO_TOKEN`.** Create an access token on expo.dev (account settings, **Access tokens**), then add it on GitHub under **Settings → Secrets and variables → Actions → New repository secret**. Never commit it or paste it anywhere else. Without it, the workflow stops at its first step and says so.
-- **What it runs:** `eas update --branch main --auto --environment preview --non-interactive`, after `npm ci` on Node 22. `expo/expo-github-action@v8` installs the latest EAS CLI (cached between runs) and checks the token first; it needs `eas-version` set, as it fails when given only a token. `--environment preview` loads the variables saved in the EAS `preview` environment (like `GOOGLE_MAPS_API_KEY`), and `eas update` requires an environment from SDK 55 on.
-- **To publish again without a new commit,** open the repository's **Actions** tab, pick **EAS Update (main)** and select **Run workflow**. To skip publishing for a commit, put `[skip ci]` in its message.
+- **It needs a repository secret named `EXPO_TOKEN`.** Create an access token on expo.dev (account settings, **Access tokens**), then add it on GitHub under **Settings → Secrets and variables → Actions → New repository secret**. Never commit it or paste it anywhere else. Without it, the workflow stops at its first step and says so. The current token belongs to a robot of ejayleycons-team.
+- **What it runs:** `eas update --branch <git branch> --auto --environment preview --non-interactive`, after `npm ci` on Node 22. `--auto` takes the update's message from the commit. `expo/expo-github-action@v8` installs the latest EAS CLI (cached between runs) and checks the token first; it needs `eas-version` set, as it fails when given only a token. `--environment preview` loads the variables saved in the EAS `preview` environment (like `GOOGLE_MAPS_API_KEY`), and `eas update` requires an environment from SDK 55 on.
+- **One publish per branch at a time.** On `main`, a newer push waits for the update being published. On other branches it cancels the older run, as only the newest commit matters there.
+- **To publish again without a new commit,** open the repository's **Actions** tab, pick **EAS Update**, select **Run workflow** and choose the branch. To skip publishing for a commit, put `[skip ci]` in its message.
 
-To open the latest update, install the SDK 58 version of Expo Go, then:
-- Open the workflow run on GitHub (Actions tab). Its summary has the Expo Go link (`exp://u.expo.dev/<project id>/group/<update group id>`) and a QR code.
-- Or open the project's **Updates** page on expo.dev, pick the update on branch `main` and select **Preview** to see its QR code.
-- Scan the QR code with Expo Go (Android) or the Camera app (iPhone).
+To open an update, install the SDK 58 version of Expo Go, then open the workflow run on GitHub (Actions tab). The notes at the top of the run and its summary have two Expo Go links, and the summary has a QR code for each:
+- **Newest update on the branch:** `exp://u.expo.dev/<project id>/branch/<branch id>`. It stays the same for every later push to that branch, so save it once.
+- **This update only:** `exp://u.expo.dev/<project id>/group/<update group id>`.
+
+Scan a QR code with Expo Go (Android) or the Camera app (iPhone), or, on the phone itself, copy a link and paste it into Expo Go's **Enter URL manually**. The project's **Updates** page on expo.dev also lists every update; select one, then **Preview**, for its QR code.
+
+`eas.json` was written by `eas build:configure`, and `eas update:configure` gave each profile its update channel. It has three build profiles: `development` (a development build; it needs `expo-dev-client`, which this app doesn't use, as it runs in Expo Go), `preview` (internal distribution, channel `preview`) and `production` (store builds, channel `production`, build numbers kept by EAS). They only matter for app builds; Expo Go previews don't use them.
 
 Previews use the `sdkVersion` runtime policy (`exposdk:58.0.0`), because Expo Go only loads updates made for its own SDK. When you start making store builds, switch `runtimeVersion` to the `appVersion` or `fingerprint` policy and publish to those builds' channels.
 
