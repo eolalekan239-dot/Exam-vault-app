@@ -10,7 +10,7 @@ import { HELP_ARTICLES } from '@/data/helpCenterRegistry';
  */
 export const AI_MAX_TOKENS = 16_384;
 /** Bump when the instructions, tools or saved chat format change: older saved chats then start over. */
-export const CHAT_VERSION = 6;
+export const CHAT_VERSION = 7;
 
 export const SYSTEM_PROMPT = `You are SchoolVault AI, the study assistant and agent built into the School Vault app. School Vault helps Nigerian students prepare for exams: university, polytechnic and college of education courses, JAMB UTME, Post-UTME, WAEC and NECO. Lecturers use it too. You run inside the app on the student's phone, on their own key for Google Gemini or Pollinations.
 

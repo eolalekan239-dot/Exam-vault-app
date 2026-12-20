@@ -24,6 +24,7 @@ import { SCREENS } from '@/services/ai/screens';
 import type { ToolSpec } from '@/services/ai/transcript';
 import { APP_SCREENS, SCREENS_WITH_ID, type AiAction, type AppAction, type AppChip, type AppScreen, type NotebookAddMode, type ToolEnv, type ToolOutcome } from '@/services/ai/types';
 import { loadCampusData } from '@/services/campusData';
+import { ensureCommunityMap, getCommunityMap, mapOf } from '@/services/campusMapping';
 import { ACTION_INFO as NOTEBOOK_INFO, NOTEBOOK_ACTIONS, type NotebookAction } from '@/services/notebook/actions';
 import { loadAllQuestions, starterPack, SUBJECTS, subjectName, subjectSlug } from '@/services/questionBank';
 import type { StoreAction } from '@/store/app-store';
@@ -108,6 +109,9 @@ export function openTarget(screen: AppScreen, id: string | undefined, data: AppD
     case 'campus_map':
       if (!key) return route('/campus');
       return getInstitution(key) ? route('/campus', { school: key }) : missing("That school isn't in the app's list.");
+    case 'map_your_campus':
+      if (!key) return route('/map-your-campus');
+      return getInstitution(key) ? route('/map-your-campus', { school: key }) : missing("That school isn't in the app's list.");
     case 'courses': {
       // The second tab is the workspace's hub outside the Undergraduate workspace, so past questions open as a screen of their own.
       const workspace = workspaceOf(data.profile);
@@ -172,6 +176,10 @@ export function chipLabel(action: AppAction, data: AppData): string {
         case 'campus_map': {
           const school = action.id ? getInstitution(action.id) : undefined;
           return school ? `Open ${shortName(school)} campus map` : 'Open Campus map';
+        }
+        case 'map_your_campus': {
+          const school = action.id ? getInstitution(action.id) : undefined;
+          return school ? `Map ${shortName(school)} with classmates` : 'Open Map your campus';
         }
         case 'notebook_source': {
           const source = data.notebook.sources.find((s) => s.id === id);
@@ -262,6 +270,7 @@ const SCREEN_ACCENT: Record<AppScreen, AccentName> = {
   cgpa: 'indigo',
   reading_timer: 'teal',
   campus_map: 'green',
+  map_your_campus: 'green',
   storefront: 'pink',
   storefront_page: 'pink',
   news_article: 'pink',
@@ -531,7 +540,7 @@ export const ACTION_TOOLS: ToolSpec[] = [
   {
     name: 'open_screen',
     description:
-      "Opens a screen of the app. run true: the student asked to open or go to it, so the app opens it as soon as your answer is written. run false: a button for them to tap, for an offer or a next step. Screens: home; courses (course catalogue and past questions); my_vault (saved courses, study tools, quiz history); school_hub (every Nigerian school's website and portals); school (id: a school id: its page with website and portal links); social_feed (campus feed and class pages); school_news (the followed school's news); chat (this chat); cbt_practice (CBT practice and the UTME simulator); question_packs; notes; note (id); voice_note (a new note that starts recording the student's voice as it opens: a lecture, an idea, a reading aloud; they can then have AI write it out); study_notebook; notebook_source (id); notebook_output (id: a saved write-up); calendar; timetable; cgpa; reading_timer; campus_map (id optional: a school id); storefront; storefront_page (id); news_article (id); course (id: catalogue course id); pg_research (the Research Hub: postgraduate tools); admission_hub (the Admission Hub: UTME, Direct Entry and the target school's admission portal); entry_practice (JAMB (UTME), WAEC, NECO and Post-UTME past-question practice, with the free daily 10-question drill); direct_entry_checker (Direct Entry eligibility and subject combinations: A-level, IJMB, JUPEB, NCE, ND, HND); entry_packs (IJMB, JUPEB, NCE and Pre-Degree packs and AI Practice Drills); mistake_vault (questions the student got wrong, by subject and topic, with timed retakes); points_calculator (Direct Entry points from IJMB, JUPEB, A-Level, NCE, ND and HND results, UTME + Post-UTME aggregate, and saved course comparisons); passes (the student's Applicant passes, redeeming an SV- access code, and bulk codes for tutorial centres); thesis_studio (thesis and dissertation chapters in APA 7, Harvard or IEEE); concept_note (the 5-page Ph.D./M.Phil. concept note and proposal builder); journal_checker (journal submission and galley proof checks); defense_practice (an AI examiner for proposal and thesis defences); pg_readiness (transcript, NYSC, referee and supervisor checklist, PG entrance practice); pg_funding (scholarships, fellowships and research internships); citations (APA 7, Harvard and IEEE references); thesis_templates (thesis, project and proposal templates: Chapters One to Five with what to write under each heading; for a final year project too); research_topics (turn variables into a clear research topic, or check one); faculty_hub (the Faculty Hub: lecturer tools); grant_concept_note (TETFund NRF concept note); reviewer_response (peer-review rebuttal letters); promotion_calculator (promotion and APER points); course_outline (NUC CCMAS 14-week outlines and lecture notes); exam_papers (exam papers and marking schemes); supervision (supervisees and meetings); lecturer_card (the lecturer's campus card: office hours, research interests, Google Scholar, ORCID); suggestions_room (Suggestions & App Reports: feature suggestions and bug reports for School Vault); chat_rooms (campus chat and study rooms); friends (friends, requests and private chats); campus_account (sign in, sign up, the campus profile and sign-out); purchased_codes (bulk codes a tutorial centre bought: copy, WhatsApp, Unused or Redeemed); help_center (the School Vault Help Center: every feature's guide); help_article (id: a Help Center guide's id, from the list in your instructions); profile (profile and settings); notifications; ai_settings (AI service, model and key); website_past_papers (paid past papers on the partner ExamVault website, examvault.com.ng); website_plans (that website's own access plans, not School Vault passes). To start something on a screen, use navigate_campus_location, start_reading_timer, start_practice or open_notebook_mode instead.",
+      "Opens a screen of the app. run true: the student asked to open or go to it, so the app opens it as soon as your answer is written. run false: a button for them to tap, for an offer or a next step. Screens: home; courses (course catalogue and past questions); my_vault (saved courses, study tools, quiz history); school_hub (every Nigerian school's website and portals); school (id: a school id: its page with website and portal links); social_feed (campus feed and class pages); school_news (the followed school's news); chat (this chat); cbt_practice (CBT practice and the UTME simulator); question_packs; notes; note (id); voice_note (a new note that starts recording the student's voice as it opens: a lecture, an idea, a reading aloud; they can then have AI write it out); study_notebook; notebook_source (id); notebook_output (id: a saved write-up); calendar; timetable; cgpa; reading_timer; campus_map (id optional: a school id); map_your_campus (id optional: a school id: Map your campus, where students drop pins for missing places, record walking paths with GPS, rate places and paths, and claim map requests from the Suggestions room); storefront; storefront_page (id); news_article (id); course (id: catalogue course id); pg_research (the Research Hub: postgraduate tools); admission_hub (the Admission Hub: UTME, Direct Entry and the target school's admission portal); entry_practice (JAMB (UTME), WAEC, NECO and Post-UTME past-question practice, with the free daily 10-question drill); direct_entry_checker (Direct Entry eligibility and subject combinations: A-level, IJMB, JUPEB, NCE, ND, HND); entry_packs (IJMB, JUPEB, NCE and Pre-Degree packs and AI Practice Drills); mistake_vault (questions the student got wrong, by subject and topic, with timed retakes); points_calculator (Direct Entry points from IJMB, JUPEB, A-Level, NCE, ND and HND results, UTME + Post-UTME aggregate, and saved course comparisons); passes (the student's Applicant passes, redeeming an SV- access code, and bulk codes for tutorial centres); thesis_studio (thesis and dissertation chapters in APA 7, Harvard or IEEE); concept_note (the 5-page Ph.D./M.Phil. concept note and proposal builder); journal_checker (journal submission and galley proof checks); defense_practice (an AI examiner for proposal and thesis defences); pg_readiness (transcript, NYSC, referee and supervisor checklist, PG entrance practice); pg_funding (scholarships, fellowships and research internships); citations (APA 7, Harvard and IEEE references); thesis_templates (thesis, project and proposal templates: Chapters One to Five with what to write under each heading; for a final year project too); research_topics (turn variables into a clear research topic, or check one); faculty_hub (the Faculty Hub: lecturer tools); grant_concept_note (TETFund NRF concept note); reviewer_response (peer-review rebuttal letters); promotion_calculator (promotion and APER points); course_outline (NUC CCMAS 14-week outlines and lecture notes); exam_papers (exam papers and marking schemes); supervision (supervisees and meetings); lecturer_card (the lecturer's campus card: office hours, research interests, Google Scholar, ORCID); suggestions_room (Suggestions & App Reports: feature suggestions and bug reports for School Vault); chat_rooms (campus chat and study rooms); friends (friends, requests and private chats); campus_account (sign in, sign up, the campus profile and sign-out); purchased_codes (bulk codes a tutorial centre bought: copy, WhatsApp, Unused or Redeemed); help_center (the School Vault Help Center: every feature's guide); help_article (id: a Help Center guide's id, from the list in your instructions); profile (profile and settings); notifications; ai_settings (AI service, model and key); website_past_papers (paid past papers on the partner ExamVault website, examvault.com.ng); website_plans (that website's own access plans, not School Vault passes). To start something on a screen, use navigate_campus_location, start_reading_timer, start_practice or open_notebook_mode instead.",
     parameters: obj(
       {
         screen: oneOf(APP_SCREENS, 'The screen.'),
@@ -570,7 +579,7 @@ export const ACTION_TOOLS: ToolSpec[] = [
   {
     name: 'navigate_campus_location',
     description:
-      "Opens the campus map of the school the app follows at a named place (a faculty, department, lecture hall, exam hall, library, hostel, office, gate or one of the student's saved places), with the way there from where the student is, the distance and the walking time. walk true (they want to be taken or shown the way) starts walking directions in full screen; false shows the place and the route. run true does it after your answer, false shows a button. Places come from OpenStreetMap and the student's saved places; if the campus isn't loaded on the phone yet, the map loads it and searches there.",
+      "Opens the campus map of the school the app follows at a named place (a faculty, department, lecture hall, exam hall, library, hostel, office, gate or one of the student's saved places), with the way there from where the student is, the distance and the walking time. walk true (they want to be taken or shown the way) starts walking directions in full screen; false shows the place and the route. run true does it after your answer, false shows a button. Places come from OpenStreetMap, places classmates added in Map your campus, and the student's saved places. The way there follows only mapped walking paths: where none joins the student to the place, the map says \"Walking path not mapped yet\" and draws no line, so never promise a route; offer map_your_campus to record it; if the campus isn't loaded on the phone yet, the map loads it and searches there.",
     parameters: obj(
       {
         place: str('The place, as the student calls it, like "Faculty of Science" or "Main library".'),
@@ -750,6 +759,9 @@ export function selectSchool(input: Input, env: ToolEnv): ToolOutcome {
 
 /* ---------- navigate_campus_location */
 
+/** How long a campus question waits for the shared map to load, when the phone has no copy yet. */
+const SHARED_MAP_WAIT = 3000;
+
 export async function navigateCampusLocation(input: Input, env: ToolEnv): Promise<ToolOutcome> {
   const place = text(input, 'place', 120, true).replace(/\s+/g, ' ');
   const walk = flag(input, 'walk', true);
@@ -760,7 +772,10 @@ export async function navigateCampusLocation(input: Input, env: ToolEnv): Promis
   if (!school) return { content: "The student hasn't chosen a school, so there's no campus map yet. Ask which school, then use select_school.", isError: true };
   const pins = data.campusPins[school.id] ?? [];
   const mapData = await loadCampusData(school.id);
-  const destinations = allDestinations(pins, mapData?.places ?? []);
+  // Places classmates added to the shared map: the copy on the phone, or a load that gets a few seconds at most.
+  await Promise.race([ensureCommunityMap(school.id).catch(() => undefined), new Promise((done) => setTimeout(done, SHARED_MAP_WAIT))]);
+  const shared = mapOf(getCommunityMap(school.id))?.places ?? [];
+  const destinations = allDestinations(pins, mapData?.places ?? [], shared);
   const found = bestDestination(place, destinations);
   if (found) {
     return chipOutcome({ type: 'campus', schoolId: school.id, place: found.name, placeId: found.id, walk }, data, run, {

@@ -85,7 +85,11 @@ export function DestinationRow({
   const AI = accents[moduleAccent.ai];
   const styles = useStyles();
   const info = categoryInfo(destination.category);
-  const about = destination.saved ? `Your place · ${destination.note || info.one}` : destination.kind;
+  const about = destination.saved
+    ? `Your place · ${destination.note || info.one}`
+    : destination.community
+      ? `${destination.kind} · Campus map${destination.community.verified && !destination.community.needsReview ? ' · Verified' : ''}`
+      : destination.kind;
   return (
     <PressableScale
       highlight
@@ -432,7 +436,7 @@ export function CampusDataRow({
           {count
             ? `${count} campus ${count === 1 ? 'place' : 'places'}${walkways ? ' and walkways' : ''} saved on your phone, ${new Date(data.fetchedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}.`
             : 'OpenStreetMap has no named places around here yet. Add your own, or move the map to your campus and load again.'}
-          {count > 0 && !walkways ? ' No walkways are mapped here, so directions are straight lines.' : ''}
+          {count > 0 && !walkways ? ' OpenStreetMap has no walkways here: record the paths you walk in Map your campus to get directions.' : ''}
         </AppText>
       </View>
       <View style={styles.wrap}>

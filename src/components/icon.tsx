@@ -10,24 +10,30 @@ import ArrowUpGlyph from 'lucide-react-native/icons/arrow-up';
 import AudioLinesGlyph from 'lucide-react-native/icons/audio-lines';
 import AwardGlyph from 'lucide-react-native/icons/award';
 import BadgeCheckGlyph from 'lucide-react-native/icons/badge-check';
+import BanknoteGlyph from 'lucide-react-native/icons/banknote';
 import BedDoubleGlyph from 'lucide-react-native/icons/bed-double';
 import BellGlyph from 'lucide-react-native/icons/bell';
 import BookOpenGlyph from 'lucide-react-native/icons/book-open';
 import BookmarkGlyph from 'lucide-react-native/icons/bookmark';
 import BrainGlyph from 'lucide-react-native/icons/brain';
+import BridgeGlyph from 'lucide-react-native/icons/bridge';
 import Building2Glyph from 'lucide-react-native/icons/building-2';
 import CalculatorGlyph from 'lucide-react-native/icons/calculator';
 import CalendarGlyph from 'lucide-react-native/icons/calendar';
 import CameraGlyph from 'lucide-react-native/icons/camera';
+import CarGlyph from 'lucide-react-native/icons/car';
 import ChartColumnGlyph from 'lucide-react-native/icons/chart-column';
 import CheckGlyph from 'lucide-react-native/icons/check';
 import ChevronDownGlyph from 'lucide-react-native/icons/chevron-down';
 import ChevronLeftGlyph from 'lucide-react-native/icons/chevron-left';
 import ChevronRightGlyph from 'lucide-react-native/icons/chevron-right';
 import ChevronUpGlyph from 'lucide-react-native/icons/chevron-up';
+import ChevronsUpGlyph from 'lucide-react-native/icons/chevrons-up';
 import CircleGlyph from 'lucide-react-native/icons/circle';
 import CircleCheckGlyph from 'lucide-react-native/icons/circle-check';
+import CircleDotGlyph from 'lucide-react-native/icons/circle-dot';
 import CircleHelpGlyph from 'lucide-react-native/icons/circle-help';
+import CircleParkingGlyph from 'lucide-react-native/icons/circle-parking';
 import CircleUserGlyph from 'lucide-react-native/icons/circle-user';
 import CircleXGlyph from 'lucide-react-native/icons/circle-x';
 import ClipboardListGlyph from 'lucide-react-native/icons/clipboard-list';
@@ -52,6 +58,7 @@ import GlobeGlyph from 'lucide-react-native/icons/globe';
 import GraduationCapGlyph from 'lucide-react-native/icons/graduation-cap';
 import HashGlyph from 'lucide-react-native/icons/hash';
 import HeartGlyph from 'lucide-react-native/icons/heart';
+import HospitalGlyph from 'lucide-react-native/icons/hospital';
 import HouseGlyph from 'lucide-react-native/icons/house';
 import ImageGlyph from 'lucide-react-native/icons/image';
 import ImagesGlyph from 'lucide-react-native/icons/images';
@@ -74,6 +81,7 @@ import LogOutGlyph from 'lucide-react-native/icons/log-out';
 import MailGlyph from 'lucide-react-native/icons/mail';
 import MapGlyph from 'lucide-react-native/icons/map';
 import MapPinGlyph from 'lucide-react-native/icons/map-pin';
+import MapPinPlusGlyph from 'lucide-react-native/icons/map-pin-plus';
 import Maximize2Glyph from 'lucide-react-native/icons/maximize-2';
 import MegaphoneGlyph from 'lucide-react-native/icons/megaphone';
 import MenuGlyph from 'lucide-react-native/icons/menu';
@@ -92,6 +100,7 @@ import PauseGlyph from 'lucide-react-native/icons/pause';
 import PencilGlyph from 'lucide-react-native/icons/pencil';
 import PlayGlyph from 'lucide-react-native/icons/play';
 import PlusGlyph from 'lucide-react-native/icons/plus';
+import PresentationGlyph from 'lucide-react-native/icons/presentation';
 import QrCodeGlyph from 'lucide-react-native/icons/qr-code';
 import QuoteGlyph from 'lucide-react-native/icons/quote';
 import RectangleEllipsisGlyph from 'lucide-react-native/icons/rectangle-ellipsis';
@@ -100,13 +109,17 @@ import RepeatGlyph from 'lucide-react-native/icons/repeat';
 import RotateCcwGlyph from 'lucide-react-native/icons/rotate-ccw';
 import RotateCwGlyph from 'lucide-react-native/icons/rotate-cw';
 import RouteGlyph from 'lucide-react-native/icons/route';
+import RouteOffGlyph from 'lucide-react-native/icons/route-off';
 import ScanLineGlyph from 'lucide-react-native/icons/scan-line';
 import ScrollTextGlyph from 'lucide-react-native/icons/scroll-text';
 import SearchGlyph from 'lucide-react-native/icons/search';
 import SendHorizontalGlyph from 'lucide-react-native/icons/send-horizontal';
 import SettingsGlyph from 'lucide-react-native/icons/settings';
 import ShareGlyph from 'lucide-react-native/icons/share';
+import ShieldGlyph from 'lucide-react-native/icons/shield';
+import ShieldAlertGlyph from 'lucide-react-native/icons/shield-alert';
 import ShieldCheckGlyph from 'lucide-react-native/icons/shield-check';
+import SignpostGlyph from 'lucide-react-native/icons/signpost';
 import SlidersHorizontalGlyph from 'lucide-react-native/icons/sliders-horizontal';
 import SmartphoneGlyph from 'lucide-react-native/icons/smartphone';
 import SmileGlyph from 'lucide-react-native/icons/smile';
@@ -120,6 +133,8 @@ import StoreGlyph from 'lucide-react-native/icons/store';
 import SunGlyph from 'lucide-react-native/icons/sun';
 import TagGlyph from 'lucide-react-native/icons/tag';
 import TargetGlyph from 'lucide-react-native/icons/target';
+import ThumbsDownGlyph from 'lucide-react-native/icons/thumbs-down';
+import ThumbsUpGlyph from 'lucide-react-native/icons/thumbs-up';
 import TicketGlyph from 'lucide-react-native/icons/ticket';
 import TimerGlyph from 'lucide-react-native/icons/timer';
 import Trash2Glyph from 'lucide-react-native/icons/trash-2';
@@ -130,8 +145,10 @@ import UserCheckGlyph from 'lucide-react-native/icons/user-check';
 import UserMinusGlyph from 'lucide-react-native/icons/user-minus';
 import UserPlusGlyph from 'lucide-react-native/icons/user-plus';
 import UsersGlyph from 'lucide-react-native/icons/users';
+import UtensilsGlyph from 'lucide-react-native/icons/utensils';
 import VaultGlyph from 'lucide-react-native/icons/vault';
 import VideoGlyph from 'lucide-react-native/icons/video';
+import WaypointsGlyph from 'lucide-react-native/icons/waypoints';
 import WifiOffGlyph from 'lucide-react-native/icons/wifi-off';
 import WrenchGlyph from 'lucide-react-native/icons/wrench';
 import XGlyph from 'lucide-react-native/icons/x';
@@ -283,6 +300,24 @@ const ICONS = {
   sun: SunGlyph,
   moon: MoonGlyph,
   phone: SmartphoneGlyph,
+  gate: DoorOpenGlyph,
+  lectureTheatre: PresentationGlyph,
+  medical: HospitalGlyph,
+  bank: BanknoteGlyph,
+  food: UtensilsGlyph,
+  security: ShieldGlyph,
+  parking: CircleParkingGlyph,
+  thumbsUp: ThumbsUpGlyph,
+  thumbsDown: ThumbsDownGlyph,
+  record: CircleDotGlyph,
+  pinAdd: MapPinPlusGlyph,
+  footpath: SignpostGlyph,
+  road: CarGlyph,
+  stairs: ChevronsUpGlyph,
+  bridge: BridgeGlyph,
+  paths: WaypointsGlyph,
+  noPath: RouteOffGlyph,
+  flagged: ShieldAlertGlyph,
 } satisfies Record<string, Entry>;
 
 export type IconName = keyof typeof ICONS;

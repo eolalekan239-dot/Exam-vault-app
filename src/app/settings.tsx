@@ -199,7 +199,10 @@ export default function SettingsScreen() {
       <ListRow icon="sparkles" title="AI settings" subtitle="Gemini or Pollinations, your key and model" onPress={() => router.push('/ai-settings')} />
       <ListRow icon="book" title="Study Notebook" subtitle="Your files, links and saved AI answers" onPress={() => router.push('/notebook')} />
       {admin ? (
-        <ListRow icon="photos" title="Review school photos" subtitle="Approve campus photos for School Hub and Home" onPress={() => router.push('/admin/school-photos')} />
+        <>
+          <ListRow icon="photos" title="Review school photos" subtitle="Approve campus photos for School Hub and Home" onPress={() => router.push('/admin/school-photos')} />
+          <ListRow icon="paths" title="Review campus maps" subtitle="Places and paths students rated as wrong" onPress={() => router.push('/admin/map-review')} />
+        </>
       ) : null}
 
 

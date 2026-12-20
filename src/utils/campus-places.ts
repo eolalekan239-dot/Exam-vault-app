@@ -120,6 +120,7 @@ const NAME_KINDS: [RegExp, string][] = [
   [/\b(bus|shuttle)\b.*\b(station|stop|terminal|park)\b/, 'Bus stop'],
   [/\b(fuel(l?ing)?|filling|petrol)\b/, 'Filling station'],
   [/\bgate\b/, 'Gate'],
+  [/\b(security|police)\b/, 'Security'],
   [/\b(garden|park)\b/, 'Garden'],
   [/\b(shopping|market|shops?)\b/, 'Shops'],
   [/\bhall\b/, 'Hall'],
@@ -128,12 +129,44 @@ const NAME_KINDS: [RegExp, string][] = [
 const CATEGORY_KIND: Record<CampusCategory, string> = {
   faculty: 'Faculty',
   department: 'Department',
+  lecture_theatre: 'Lecture theatre',
   exam: 'Exam hall or ICT centre',
   library: 'Library',
   hostel: 'Hostel',
   admin: 'Office',
+  gate: 'Gate',
+  medical: 'Health centre',
+  bank_atm: 'Bank',
+  food: 'Food',
+  security: 'Security',
+  parking: 'Car park',
   other: 'Place',
 };
+
+/** Kinds of place that have a category of their own on the map (banks, the clinic, gates…). */
+const KIND_CATEGORY: Record<string, CampusCategory> = {
+  'Lecture theatre': 'lecture_theatre',
+  Gate: 'gate',
+  'Health centre': 'medical',
+  Pharmacy: 'medical',
+  Bank: 'bank_atm',
+  ATM: 'bank_atm',
+  Food: 'food',
+  Police: 'security',
+  Security: 'security',
+  'Car park': 'parking',
+};
+
+/**
+ * A place's category once its kind is known: a bank, ATM, clinic, gate, security post, car park,
+ * eatery or lecture theatre gets its own category, unless it is a faculty, department, library or
+ * hostel. Also brings places saved by older versions of the app (which filed them under Other,
+ * Exam/ICT or Admin) into their own categories.
+ */
+export function refineCategory(category: CampusCategory, kind: string): CampusCategory {
+  if (category !== 'other' && category !== 'exam' && category !== 'admin') return category;
+  return KIND_CATEGORY[kind] ?? category;
+}
 
 function kindOf(name: string, tags: Tags, category: CampusCategory): string {
   const n = name.toLowerCase();
@@ -259,13 +292,14 @@ export function placesFromOsm(elements: OsmElement[], school?: { name: string; a
           .filter((v) => v && v !== name),
       ),
     ].slice(0, 6);
-    const category = categoryOf(`${name} ${original}`, tags);
+    const broad = categoryOf(`${name} ${original}`, tags);
+    const kind = kindOf(`${name} ${original}`, tags, broad);
     kept.push({
       id: `osm:${element.type.charAt(0)}${element.id}`,
       name,
       ...(aka.length ? { aka } : null),
-      category,
-      kind: kindOf(`${name} ${original}`, tags, category),
+      category: refineCategory(broad, kind),
+      kind,
       lat: Math.round(point.lat * 1e6) / 1e6,
       lon: Math.round(point.lon * 1e6) / 1e6,
     });
@@ -287,7 +321,49 @@ export type Destination = {
   aka?: string[];
   /** The student's own place (they can edit, share and delete it). */
   saved: boolean;
+  /** A place on the campus map students build together (its id starts with "cp:"). */
+  community?: {
+    placeId: string;
+    verified: boolean;
+    needsReview: boolean;
+    reviews: number;
+    /** The signed-in student added it. */
+    mine: boolean;
+    /** Their own rating of it, if they gave one. */
+    myReview: boolean | null;
+  };
 };
+
+/** The part of a shared campus map place a destination needs. */
+export type SharedPlace = {
+  id: string;
+  name: string;
+  kind: CampusCategory;
+  lat: number;
+  lon: number;
+  note: string;
+  verified: boolean;
+  needsReview: boolean;
+  reviews: number;
+  mine: boolean;
+  myReview: boolean | null;
+};
+
+export const COMMUNITY_PREFIX = 'cp:';
+
+export function communityDestination(place: SharedPlace): Destination {
+  return {
+    id: `${COMMUNITY_PREFIX}${place.id}`,
+    name: place.name,
+    category: place.kind,
+    kind: categoryInfo(place.kind).one,
+    lat: place.lat,
+    lon: place.lon,
+    ...(place.note ? { note: place.note } : null),
+    saved: false,
+    community: { placeId: place.id, verified: place.verified, needsReview: place.needsReview, reviews: place.reviews, mine: place.mine, myReview: place.myReview },
+  };
+}
 
 export function pinDestination(pin: CampusPin): Destination {
   return { id: pin.id, name: pin.name, category: pin.category, kind: categoryInfo(pin.category).one, lat: pin.lat, lon: pin.lon, note: pin.note, saved: true };
@@ -435,9 +511,20 @@ export function searchDestinations(
  * The student's places and the map's, as one list. A map place the student already saved
  * (the same name within 40 m) is shown once, as theirs.
  */
-export function allDestinations(pins: CampusPin[], places: MapPlace[]): Destination[] {
+/**
+ * Every place to search and walk to: the student's own first, then the shared campus map's,
+ * then OpenStreetMap's. A place with the same name within 40 m of one already listed is left out.
+ */
+export function allDestinations(pins: CampusPin[], places: MapPlace[], shared: SharedPlace[] = []): Destination[] {
   const own = pins.map(pinDestination);
-  const mine = own.map((d) => ({ key: key(d.name), point: d }));
-  const rest = places.filter((p) => !mine.some((m) => m.key === key(p.name) && distanceMeters(m.point, p) <= 40)).map(placeDestination);
-  return [...own, ...rest];
+  const listed = own.map((d) => ({ key: key(d.name), point: d as GeoPoint }));
+  const isListed = (p: { name: string; lat: number; lon: number }) => listed.some((m) => m.key === key(p.name) && distanceMeters(m.point, p) <= 40);
+  const community: Destination[] = [];
+  for (const place of shared) {
+    if (isListed(place)) continue;
+    community.push(communityDestination(place));
+    listed.push({ key: key(place.name), point: place });
+  }
+  const rest = places.filter((p) => !isListed(p)).map(placeDestination);
+  return [...own, ...community, ...rest];
 }

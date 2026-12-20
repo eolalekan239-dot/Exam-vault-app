@@ -387,7 +387,7 @@ export function wantsAi(query: string, results: SearchResult[]) {
 type Need = { why: string; queries: string[]; category?: CampusCategory };
 
 const LIBRARY: Need = { why: 'Library', queries: ['library'], category: 'library' };
-const LECTURES: Need = { why: 'Lectures and exams', queries: ['lecture theatre', 'auditorium', 'exam hall'], category: 'exam' };
+const LECTURES: Need = { why: 'Lectures and exams', queries: ['lecture theatre', 'auditorium', 'exam hall'] };
 const CBT: Need = { why: 'CBT and ICT', queries: ['cbt', 'ict', 'computer centre'], category: 'exam' };
 const FOOD: Need = { why: 'Food', queries: ['cafeteria', 'food', 'restaurant', 'canteen'] };
 const HEALTH: Need = { why: 'Health', queries: ['health centre', 'medical centre', 'clinic', 'hospital'] };

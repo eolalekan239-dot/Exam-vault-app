@@ -359,7 +359,21 @@ export type StoreItem = {
   imported?: boolean;
 };
 
-export type CampusCategory = 'faculty' | 'department' | 'exam' | 'library' | 'hostel' | 'admin' | 'other';
+export type CampusCategory =
+  | 'faculty'
+  | 'department'
+  | 'lecture_theatre'
+  | 'exam'
+  | 'library'
+  | 'hostel'
+  | 'admin'
+  | 'gate'
+  | 'medical'
+  | 'bank_atm'
+  | 'food'
+  | 'security'
+  | 'parking'
+  | 'other';
 
 /** A campus place the student looked for: its name, how often, and when last (ms). */
 export type CampusSearchCount = { name: string; count: number; at: number };

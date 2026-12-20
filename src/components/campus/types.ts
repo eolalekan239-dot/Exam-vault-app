@@ -3,7 +3,6 @@ import type { Ref } from 'react';
 import type { LiveFix } from '@/hooks/use-live-location';
 import type { CampusPin } from '@/store/types';
 import type { Destination } from '@/utils/campus-places';
-import type { RouteKind } from '@/utils/campus-route';
 import type { GeoPoint, MapRegion } from '@/utils/geo';
 
 export type CampusMapHandle = {
@@ -32,10 +31,15 @@ export type CampusMapProps = {
   destinationColor?: string;
   selectedId?: string;
   user: LiveFix | null;
-  /** The way to walk, from the student to the destination. */
+  /** The way to walk along mapped paths, from the student's nearest path to the destination's. Never a straight line. */
   route: GeoPoint[] | null;
-  /** Along the paths (a solid line), or the straight line (dashed). */
-  routeKind?: RouteKind;
+  /** Paths on the campus map students build together, drawn quietly under everything else. */
+  paths?: MapPath[];
+  selectedPathId?: number;
+  /** The walk being recorded for the shared map. */
+  recording?: GeoPoint[] | null;
+  /** Other markers: map requests waiting for someone to map them. */
+  marks?: MapMark[];
   initialRegion: MapRegion;
   satellite: boolean;
   /** The phone's own blue dot (needs location permission). */
@@ -43,7 +47,22 @@ export type CampusMapProps = {
   /** Room taken by controls floating over the map, so fitted points stay clear of them. */
   padding?: MapPadding;
   onSelect(id: string | undefined): void;
+  /** A shared map path was tapped (to rate or report it). */
+  onPathPress?(id: number): void;
   onLongPress(point: GeoPoint): void;
   /** The student dragged the map (stop following them). */
   onPan?(): void;
 };
+
+/** A path on the shared campus map. */
+export type MapPath = {
+  id: number;
+  points: GeoPoint[];
+  /** Not open to everyone: dashed, and never routed along. */
+  restricted: boolean;
+  /** Reported wrong or blocked, waiting for an admin. */
+  flagged: boolean;
+};
+
+/** A marker that isn't a place: a map request. */
+export type MapMark = { id: string; point: GeoPoint; title: string; description?: string; color: string };

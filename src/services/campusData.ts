@@ -11,7 +11,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 
-import { placesFromOsm, type MapPlace, type OsmElement } from '@/utils/campus-places';
+import { placesFromOsm, refineCategory, type MapPlace, type OsmElement } from '@/utils/campus-places';
 import { EMPTY_NETWORK, networkFromOsm, type PathNetwork } from '@/utils/campus-route';
 import { distanceMeters, isValidPoint, type GeoPoint } from '@/utils/geo';
 
@@ -39,7 +39,7 @@ export type CampusData = {
   fetchedAt: number;
   places: MapPlace[];
   network: PathNetwork;
-  /** The walkways couldn't be loaded with the places: directions are straight lines until they are. */
+  /** The walkways couldn't be loaded with the places: directions use the shared campus map's paths only, until they are. */
   pathsMissing?: boolean;
 };
 
@@ -207,6 +207,11 @@ export async function loadCampusData(schoolId: string): Promise<CampusData | nul
     const data = JSON.parse(text) as CampusData;
     if (data.version !== DATA_VERSION || data.schoolId !== schoolId || !Array.isArray(data.places) || !isValidPoint(data.centre)) return null;
     if (!data.network || !Array.isArray(data.network.coords) || !Array.isArray(data.network.ways)) data.network = EMPTY_NETWORK;
+    // Places saved before banks, clinics, gates and the like had categories of their own.
+    data.places = data.places.map((p) => {
+      const category = refineCategory(p.category, p.kind);
+      return category === p.category ? p : { ...p, category };
+    });
     return data;
   } catch {
     return null;

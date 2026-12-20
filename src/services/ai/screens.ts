@@ -38,6 +38,7 @@ export const SCREENS: Record<AppScreen, ScreenInfo> = {
   cgpa: { title: 'CGPA calculator', icon: 'calculator', route: '/cgpa' },
   reading_timer: { title: 'Reading timer', icon: 'timer', route: '/reading' },
   campus_map: { title: 'Campus map', icon: 'map', route: '/campus' },
+  map_your_campus: { title: 'Map your campus', icon: 'paths', route: '/map-your-campus' },
   storefront: { title: 'Course storefront', icon: 'store', route: '/storefront' },
   storefront_page: { title: 'Storefront page', icon: 'store', route: '/storefront/[id]' },
   news_article: { title: 'News story', icon: 'news', route: '/article' },

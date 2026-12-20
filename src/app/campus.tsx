@@ -6,10 +6,11 @@ import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CAN_PICK_ON_MAP, CampusMap, MAPS_READY } from '@/components/campus/campus-map';
-import { DirectionsBar, DirectionsCard, type Trip } from '@/components/campus/directions';
+import { AccuracyPrompt, MapStatusCard, ReportForm, type ReportDraft } from '@/components/campus/community';
+import { DirectionsBar, DirectionsCard, routeOf, type Trip } from '@/components/campus/directions';
 import { PlaceForm, pointOf, type PlaceDraft, type Where } from '@/components/campus/place-form';
 import { CampusDataRow, CampusSearchBar, DestinationRow, OsmCredit, SearchResults } from '@/components/campus/search';
-import type { CampusMapHandle, MapPadding } from '@/components/campus/types';
+import type { CampusMapHandle, MapPadding, MapPath } from '@/components/campus/types';
 import { Icon, type IconName } from '@/components/icon';
 import { Backdrop, Screen, StackHeader } from '@/components/screen';
 import { Sheet } from '@/components/sheet';
@@ -21,12 +22,15 @@ import { useActiveSchool } from '@/hooks/use-active-school';
 import { useCampusAiSearch } from '@/hooks/use-campus-ai-search';
 import { useKeyboardHeight } from '@/hooks/use-keyboard-height';
 import { useLiveLocation, type LocationAccess } from '@/hooks/use-live-location';
+import { useWalkRoute } from '@/hooks/use-walk-route';
 import { useWorkspace } from '@/hooks/use-workspace';
 import { campusArea, ensureCampusData, useCampusData } from '@/services/campusData';
+import { EMPTY_STATUS, createRequest, ensureCommunityMap, mapOf, toMapError, useCommunityMap, type MapRequestKind } from '@/services/campusMapping';
 import { findCampus } from '@/services/campusLocate';
 import { placeDraft } from '@/services/share/drafts';
 import { pickTextFile, shareJsonFile } from '@/services/sharing';
 import { makeId, useStore } from '@/store/app-store';
+import { useSocial } from '@/store/social-store';
 import type { CampusCategory, CampusPin } from '@/store/types';
 import { createStyles, useMotion, useTokens } from '@/theme';
 import { panelIn, panelOut, timing } from '@/theme/motion';
@@ -38,7 +42,7 @@ import { PressableScale } from '@/ui/pressable-scale';
 import { CAMPUS_CATEGORIES, COMMON_PLACES, MAX_NAME, MAX_NOTE, campusFile, categoryInfo, newPlaces, parseCampusFile } from '@/utils/campus';
 import { allDestinations, bestDestination, type Destination, type SearchResult } from '@/utils/campus-places';
 import { smartSearch, suggestPlaces, topSearched, wantsAi } from '@/utils/campus-search';
-import { EMPTY_NETWORK, buildGraph, planWalk } from '@/utils/campus-route';
+import type { WalkRoute } from '@/utils/campus-route';
 import { confirmAction } from '@/utils/confirm';
 import { NIGERIA_REGION, distanceMeters, hasArrived, isValidPoint, regionAround, regionFor, type GeoPoint } from '@/utils/geo';
 import { haptic } from '@/utils/haptics';
@@ -76,6 +80,17 @@ function sharedDestination(asked: { lat?: string; lon?: string; name?: string; c
   if (own) return { id: own.id, name: own.name, category: own.category, kind: categoryInfo(own.category).one, lat: own.lat, lon: own.lon, note: own.note, saved: true };
   const category = CAMPUS_CATEGORIES.find((c) => c.value === asked.cat)?.value ?? 'other';
   return { id: `shared-${asked.share ?? 'place'}`, name, category, kind: `${categoryInfo(category).one} · shared with you`, lat: point.lat, lon: point.lon, saved: false };
+}
+
+/** The leg of a route the student is on (or the first along a shared-map path): what a "blocked path" report is about. */
+function legNear(route: WalkRoute | null, along: number) {
+  if (!route) return null;
+  let walked = 0;
+  for (const leg of route.legs) {
+    walked += leg.meters;
+    if (walked >= along && leg.pathId !== undefined) return leg;
+  }
+  return route.legs.find((leg) => leg.pathId !== undefined) ?? null;
 }
 
 /** The place among them nearest to all the others: the campus's middle, not thrown off by a hostel in town. */
@@ -198,16 +213,48 @@ function CampusMapScreen({ school }: { school: Institution }) {
   const campus = useCampusData(school.id);
   const campusData = campus.status === 'idle' ? undefined : campus.data;
   const places = campusData?.places ?? [];
-  const destinations = sharedPlace && !sharedPlace.saved ? [sharedPlace, ...allDestinations(pins, places)] : allDestinations(pins, places);
-  const graph = buildGraph(campusData?.network ?? EMPTY_NETWORK);
+  // The campus map students build together: their places, paths and ratings (saved on the phone too).
+  const social = useSocial();
+  const communityState = useCommunityMap(school.id);
+  const community = mapOf(communityState);
+  const communityPlaces = community?.places ?? [];
+  const all = allDestinations(pins, places, communityPlaces);
+  const destinations = sharedPlace && !sharedPlace.saved ? [sharedPlace, ...all] : all;
+  const mapPaths: MapPath[] = (community?.paths ?? []).map((p) => ({ id: p.id, points: p.points, restricted: p.restricted, flagged: p.needsReview }));
 
-  // Where the student is going, and the way there from where they are now.
+  // Where the student is going, and the way there along mapped paths from where they are now.
   const selected = selectedId ? destinations.find((d) => d.id === selectedId) : undefined;
   const selectedPin = selectedId ? pins.find((p) => p.id === selectedId) : undefined;
-  const route = selected && fix ? planWalk(graph, fix, selected) : null;
+  const directions = useWalkRoute({
+    schoolId: school.id,
+    destination: selected ?? null,
+    fix,
+    osm: campusData?.network ?? null,
+    community,
+    server: communityState.status !== 'off',
+  });
   const arrived = !!selected && !!fix && hasArrived(distanceMeters(fix, selected), fix.accuracy);
-  const trip: Trip | null = selected ? { destination: selected, route, arrived } : null;
+  const trip: Trip | null = selected ? { destination: selected, plan: directions.plan, progress: directions.progress, asking: directions.asking, arrived } : null;
+  const route = routeOf(trip);
   const isWalking = walking && !!trip;
+  const [report, setReport] = useState<ReportDraft | null>(null);
+  const [reportBusy, setReportBusy] = useState(false);
+  const [reportError, setReportError] = useState<string | null>(null);
+  const mappingOn = communityState.status !== 'off';
+
+  // The shared-map paths the way there used, kept for the trip: rated together on arrival (when the
+  // route itself is gone because the place is just there).
+  const routePathKey = route?.source === 'community' ? route.legs.map((leg) => leg.pathId ?? '').join(',') : '';
+  const [tripPaths, setTripPaths] = useState<{ id: string; key: string; paths: number[] } | null>(null);
+  if (selected && routePathKey && (tripPaths?.id !== selected.id || tripPaths.key !== routePathKey)) {
+    const ids = routePathKey
+      .split(',')
+      .map(Number)
+      .filter((id) => Number.isFinite(id) && id > 0);
+    const before = tripPaths?.id === selected.id ? tripPaths.paths : [];
+    setTripPaths({ id: selected.id, key: routePathKey, paths: [...new Set([...before, ...ids])] });
+  }
+  const walkedPaths = selected && tripPaths?.id === selected.id ? tripPaths.paths : [];
 
   // The list waits for the place window to finish dropping away before it shows again.
   const placeOpen = !!selected;
@@ -242,6 +289,8 @@ function CampusMapScreen({ school }: { school: Institution }) {
         )
           .slice(0, CATEGORY_MARKERS)
           .map((r) => r.destination);
+  // With no kind picked, the shared map's places still show (they're few, and checked by classmates).
+  const communityMarkers = category === 'all' ? destinations.filter((d) => d.community && d.id !== selectedId).slice(0, CATEGORY_MARKERS) : [];
   const counts = new Map<CampusCategory, number>();
   for (const d of destinations) counts.set(d.category, (counts.get(d.category) ?? 0) + 1);
 
@@ -332,6 +381,9 @@ function CampusMapScreen({ school }: { school: Institution }) {
   useEffect(() => {
     void ensureCampusData(school, area);
   }, [school, area]);
+  useEffect(() => {
+    void ensureCommunityMap(school.id);
+  }, [school.id]);
 
   // Find the campus once from the school's name, so an empty map opens in the right town.
   const canLookUp = !pins.length && !centre && Platform.OS !== 'web' && (Platform.OS === 'ios' || location.access === 'granted');
@@ -369,7 +421,7 @@ function CampusMapScreen({ school }: { school: Institution }) {
   // A new destination: show the whole way there (once the phone knows where it is), or the place.
   // The place window's height counts too: once it has risen, the map frames the place (or the way
   // there) again in the space above it, so the window never covers the place or the student.
-  const framed = useRef<{ id: string; withFix: boolean; panel: number } | null>(null);
+  const framed = useRef<{ id: string; withFix: boolean; panel: number; routed: boolean } | null>(null);
   useEffect(() => {
     if (!selected) {
       framed.current = null;
@@ -377,9 +429,10 @@ function CampusMapScreen({ school }: { school: Institution }) {
     }
     if (isWalking) return;
     const done = framed.current;
-    if (done && done.id === selected.id && (done.withFix || !fix) && done.panel === panelHeight) return;
-    framed.current = { id: selected.id, withFix: !!fix, panel: panelHeight };
-    if (route && fix && distanceMeters(fix, selected) <= FRAME_ROUTE_WITHIN) map.current?.fit(route.points);
+    if (done && done.id === selected.id && (done.withFix || !fix) && done.panel === panelHeight && (done.routed || !route)) return;
+    framed.current = { id: selected.id, withFix: !!fix, panel: panelHeight, routed: !!route };
+    // The student, the place, and the way between them along the paths (when there is one).
+    if (fix && distanceMeters(fix, selected) <= FRAME_ROUTE_WITHIN) map.current?.fit([fix, selected, ...(route?.points ?? [])]);
     else map.current?.focus(selected);
   }, [selected, fix, route, isWalking, panelHeight]);
 
@@ -496,7 +549,7 @@ function CampusMapScreen({ school }: { school: Institution }) {
 
   /** After the map changes size, show the way there again (unless it's following the student). */
   const reframeSoon = () => {
-    const points = trip?.route && !isWalking ? trip.route.points : null;
+    const points = trip && fix && !isWalking ? [fix, trip.destination, ...(route?.points ?? [])] : null;
     if (points) setTimeout(() => map.current?.fit(points), 350);
   };
 
@@ -592,7 +645,7 @@ function CampusMapScreen({ school }: { school: Institution }) {
     dispatch({ type: 'saveCampusPin', schoolId: school.id, pin });
     haptic.success();
     // The saved place takes over from the map's: same way there, so the map stays as it is.
-    framed.current = { id: pin.id, withFix: !!fix, panel: panelHeight };
+    framed.current = { id: pin.id, withFix: !!fix, panel: panelHeight, routed: !!route };
     setSelectedId(pin.id);
     setNotice(`Saved ${destination.name} to your places. Edit it to rename it or add a note.`);
   };
@@ -641,6 +694,84 @@ function CampusMapScreen({ school }: { school: Institution }) {
         : 'Every place in that file is already on your map.',
     );
     if (fresh.length) map.current?.fit([...existing, ...fresh]);
+  };
+
+  const signIn = () => router.push({ pathname: '/social/account', params: { next: 'back' } });
+
+  /** Map your campus: to record the path to a place, or to map the campus. */
+  const openMapping = (to?: Destination) => {
+    haptic.tap();
+    if (to) router.push({ pathname: '/map-your-campus', params: { school: school.id, mode: 'record', to: to.name, lat: String(to.lat), lon: String(to.lon) } });
+    else router.push({ pathname: '/map-your-campus', params: { school: school.id } });
+  };
+
+  /** A report about the place picked or the way there, for the Suggestions & App Reports room. */
+  const reportFor = (kind: MapRequestKind): ReportDraft | null => {
+    if (!selected) return null;
+    const name = selected.name;
+    const place = { lat: selected.lat, lon: selected.lon };
+    if (kind === 'wrong_place') return { kind, name, note: '', point: place, to: null, placeId: selected.community?.placeId, about: `${name}, where it is on the map` };
+    if (kind === 'blocked_path' || kind === 'wrong_path') {
+      const leg = legNear(route, directions.progress?.along ?? 0);
+      return { kind, name: '', note: '', point: leg?.points[0] ?? (fix ? { lat: fix.lat, lon: fix.lon } : place), to: null, pathId: leg?.pathId, about: `The mapped path on the way to ${name}` };
+    }
+    return { kind: 'missing_path', name, note: '', point: fix ? { lat: fix.lat, lon: fix.lon } : null, to: place, about: fix ? `From where you are to ${name}` : undefined };
+  };
+  const reportKinds: MapRequestKind[] = selected
+    ? ['missing_path', ...(selected.community ? (['wrong_place'] as const) : []), ...(route?.source === 'community' ? (['blocked_path', 'wrong_path'] as const) : [])]
+    : [];
+  const openReport = () => {
+    haptic.tap();
+    setReportError(null);
+    setReport(reportFor(trip?.plan?.kind !== 'none' && selected?.community ? 'wrong_place' : 'missing_path'));
+  };
+  const sendReport = async () => {
+    if (!report?.point) return;
+    setReportBusy(true);
+    setReportError(null);
+    try {
+      await createRequest({
+        schoolId: school.id,
+        kind: report.kind,
+        point: report.point,
+        name: report.name,
+        note: report.note,
+        to: report.to,
+        placeId: report.placeId,
+        pathId: report.pathId,
+        label: short,
+      });
+      haptic.success();
+      setReport(null);
+      setNotice('Posted in the Suggestions & App Reports room. A classmate can claim it and map it.');
+    } catch (e) {
+      setReportError(toMapError(e).message);
+    } finally {
+      setReportBusy(false);
+    }
+  };
+
+  /** "Was this right?" on a shared-map place, and on arrival for the place and the paths walked. */
+  const ratingFor = (t: Trip) => {
+    if (!mappingOn) return undefined;
+    const place = t.destination.community;
+    const pathIds = t.arrived ? walkedPaths : [];
+    if (!place && !pathIds.length) return undefined;
+    return (
+      <AccuracyPrompt
+        key={`${t.destination.id}-${t.arrived}`}
+        target={{
+          schoolId: school.id,
+          placeIds: place ? [place.placeId] : [],
+          pathIds,
+          mine: !!place?.mine && !pathIds.length,
+          myReview: pathIds.length ? null : (place?.myReview ?? null),
+        }}
+        question={t.arrived ? 'You’re here. Was the map right?' : 'Is this place in the right spot?'}
+        signedIn={!!social.userId}
+        onSignIn={signIn}
+      />
+    );
   };
 
   const loadHereLabel = MAPS_READY ? 'Load around map centre' : 'Load around me';
@@ -721,12 +852,12 @@ function CampusMapScreen({ school }: { school: Institution }) {
           <CampusMap
             ref={map}
             pins={shownPins}
-            places={categoryPlaces}
+            places={communityMarkers.length ? [...categoryPlaces, ...communityMarkers] : categoryPlaces}
             destination={selected ?? null}
             selectedId={selectedId}
             user={fix}
             route={route && !arrived ? route.points : null}
-            routeKind={route?.kind}
+            paths={mapPaths}
             initialRegion={initialRegion}
             satellite={satellite}
             showsUser={location.access === 'granted'}
@@ -850,6 +981,9 @@ function CampusMapScreen({ school }: { school: Institution }) {
                       onShare={() => shareDestination(trip.destination)}
                       onEdit={selectedPin ? () => openEdit(selectedPin) : undefined}
                       onDelete={selectedPin ? () => remove(selectedPin) : undefined}
+                      onRecordPath={mappingOn ? () => openMapping(trip.destination) : undefined}
+                      onReport={mappingOn ? openReport : undefined}
+                      rating={ratingFor(trip)}
                     />
                   </ScrollView>
                 </OnCard>
@@ -895,7 +1029,9 @@ function CampusMapScreen({ school }: { school: Institution }) {
                           showsVerticalScrollIndicator={false}>
                           {notice ? <Notice text={notice} /> : null}
                           <LocationPrompt access={location.access} servicesOff={location.servicesOff} onAllow={location.request} onServices={location.enableServices} />
-                          {!destinations.length && category === 'all' ? <EmptyCampus short={short} onAdd={openAdd} onImport={importMap} /> : null}
+                          {!destinations.length && category === 'all' ? (
+                            <EmptyCampus short={short} onAdd={openAdd} onImport={importMap} onMapping={mappingOn ? () => openMapping() : undefined} />
+                          ) : null}
                           {listed.length ? (
                             <>
                               <View style={styles.listHead}>
@@ -923,6 +1059,7 @@ function CampusMapScreen({ school }: { school: Institution }) {
                               Search above or pick a kind of place to get directions. Save the places you use most and they’ll show here.
                             </AppText>
                           ) : null}
+                          {mappingOn ? <MapStatusCard status={community?.status ?? EMPTY_STATUS} title={`Map ${short} with classmates`} onPress={() => openMapping()} /> : null}
                           <CampusDataRow state={campus} loadHereLabel={loadHereLabel} onRetry={refresh} onLoadHere={loadHere} />
                           {destinations.length ? (
                             <View style={styles.row}>
@@ -959,7 +1096,15 @@ function CampusMapScreen({ school }: { school: Institution }) {
           <View
             style={[styles.barFloat, { bottom: insets.bottom + space.md, left: insets.left + space.md, right: insets.right + space.md }]}
             onLayout={(e) => setBarHeight(e.nativeEvent.layout.height)}>
-            <DirectionsBar trip={trip} fix={fix} heading={location.heading} walking={isWalking} onWalk={toggleWalk} onClose={() => select(undefined)} />
+            <DirectionsBar
+              trip={trip}
+              fix={fix}
+              heading={location.heading}
+              walking={isWalking}
+              onWalk={toggleWalk}
+              onClose={() => select(undefined)}
+              onRecordPath={mappingOn ? () => openMapping(trip.destination) : undefined}
+            />
           </View>
         ) : null}
 
@@ -998,6 +1143,25 @@ function CampusMapScreen({ school }: { school: Institution }) {
           />
         ) : null}
       </View>
+
+      <Sheet visible={!!report} onClose={() => setReport(null)} title="Report a map problem">
+        {report ? (
+          <ReportForm
+            draft={report}
+            kinds={reportKinds}
+            fix={fix}
+            busy={reportBusy}
+            error={reportError}
+            signedIn={!!social.userId}
+            onChange={(next) => setReport(next.kind !== report.kind ? (reportFor(next.kind) ?? next) : next)}
+            onSubmit={sendReport}
+            onSignIn={() => {
+              setReport(null);
+              signIn();
+            }}
+          />
+        ) : null}
+      </Sheet>
 
       <Sheet visible={!!form} onClose={() => setForm(null)} title={form?.id ? 'Edit place' : 'Add campus location'}>
         {form ? (
@@ -1091,7 +1255,17 @@ function LocationPrompt({
   );
 }
 
-function EmptyCampus({ short, onAdd, onImport }: { short: string; onAdd: (preset?: Partial<PlaceDraft>) => void; onImport: () => void }) {
+function EmptyCampus({
+  short,
+  onAdd,
+  onImport,
+  onMapping,
+}: {
+  short: string;
+  onAdd: (preset?: Partial<PlaceDraft>) => void;
+  onImport: () => void;
+  onMapping?: () => void;
+}) {
   const { accents, color } = useTokens();
   const MAP = accents[moduleAccent.map];
   const styles = useStyles();
@@ -1111,6 +1285,7 @@ function EmptyCampus({ short, onAdd, onImport }: { short: string; onAdd: (preset
           <Chip accent={moduleAccent.map} key={place.name} label={place.name} icon={categoryInfo(place.category).icon} onPress={() => onAdd({ name: place.name, category: place.category })} />
         ))}
       </View>
+      {onMapping ? <Button label="Map your campus with classmates" icon="paths" variant="secondary" onPress={onMapping} /> : null}
       <Button label="Import a classmate's map" icon="download" variant="ghost" onPress={onImport} />
       {MAPS_READY ? (
         <AppText variant="caption" color={color.textFaint} style={styles.center}>
