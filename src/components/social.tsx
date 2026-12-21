@@ -23,7 +23,7 @@ import { Radius, Spacing } from '@/constants/theme';
 import { downloadFile, saveImageToPhone } from '@/services/social/media';
 import { report } from '@/services/social/moderation';
 import { REPORT_REASONS, topicLabel, type FeedPost, type ReportReason, type ReportTarget } from '@/services/social/types';
-import { formatBytes, isVideoLink, linkHost } from '@/services/social/validate';
+import { formatBytes, isVideoLink, linkHost, linkRuleMessage, type LinkPlace, type LinkRule } from '@/services/social/validate';
 import { toSocialError } from '@/services/social/client';
 import { autoBody, shareOfRow } from '@/services/share/model';
 import { useStore } from '@/store/app-store';
@@ -100,6 +100,20 @@ export function OfflineNote({ text = "You're offline. Showing what was saved on 
 }
 
 /** An error line with an optional retry. */
+/**
+ * Why a payment, checkout or shortened link can't be shared where it's being written, said as
+ * it's typed (nothing when `rule` is null). The send button stays off while it shows.
+ */
+export function LinkRuleNote({ rule, place }: { rule: LinkRule | null; place: LinkPlace }) {
+  const colors = useColors();
+  if (!rule) return null;
+  return (
+    <AppText variant="small" color={colors.danger} accessibilityLiveRegion="polite">
+      {linkRuleMessage(rule, place)}
+    </AppText>
+  );
+}
+
 export function ErrorNote({ message, onRetry }: { message: string; onRetry?: () => void }) {
   const styles = useStyles();
   const colors = useColors();

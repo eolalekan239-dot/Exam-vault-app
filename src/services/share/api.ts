@@ -11,9 +11,10 @@ import { File } from 'expo-file-system';
 import { Platform } from 'react-native';
 
 import { readCache, writeCache } from '@/services/social/cache';
-import { NOT_READY_MESSAGE, requireSupabase, run, SocialError, toSocialError } from '@/services/social/client';
+import { NOT_READY_MESSAGE, refuseLink, requireSupabase, run, SocialError, toSocialError } from '@/services/social/client';
 import { safeFileName, sizeProblem } from '@/services/social/media';
 import type { Topic } from '@/services/social/types';
+import { textLinkRule } from '@/services/social/validate';
 import { autoBody, peekOf, previewOf, readShare, type Share, type ShareType } from '@/services/share/model';
 
 /** The private bucket shared PDFs go to (see the migration). */
@@ -114,6 +115,7 @@ export function targetKey(target: ShareTarget) {
 export async function deliverShare(share: Share, target: ShareTarget, caption: string, messageId: string): Promise<void> {
   const sb = requireSupabase();
   const body = (caption.trim() || autoBody(previewOf(share))).slice(0, target.kind === 'room' ? 1000 : 2000);
+  refuseLink(textLinkRule(body), target.kind === 'friend' ? 'chat' : 'posts');
   const snapshot = { peek: peekOf(share) };
   const ignore = { onConflict: 'id', ignoreDuplicates: true } as const;
   if (target.kind === 'room') {

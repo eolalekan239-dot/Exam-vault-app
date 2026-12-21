@@ -10,10 +10,10 @@
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 
 import { readCache, writeCache } from '@/services/social/cache';
-import { requireSupabase, run, SocialError } from '@/services/social/client';
+import { refuseLink, requireSupabase, run, SocialError } from '@/services/social/client';
 import { AUTHOR_COLUMNS, fetchAuthors } from '@/services/social/profiles';
 import type { AuthorSummary, Conversation, DirectMessage, FriendEntry, Friendship, FriendStatus } from '@/services/social/types';
-import { normalizeLink, searchTerm } from '@/services/social/validate';
+import { contentLinkRule, linkRuleMessage, normalizeLink, searchTerm } from '@/services/social/validate';
 
 type DirectListener = (message: DirectMessage) => void;
 const directListeners = new Set<DirectListener>();
@@ -224,6 +224,9 @@ export function checkDirectMessage(body: string, link?: string): { text: string;
     linkUrl = normalizeLink(link);
     if (!linkUrl) throw new SocialError('invalid', 'Links must be web addresses starting with http:// or https://.');
   }
+  // Only payment, checkout and shortened links are refused: account numbers, prices, phone
+  // numbers, pickup spots and map links are what buying and selling between students needs.
+  refuseLink(contentLinkRule(linkUrl, text), 'chat');
   return { text, linkUrl };
 }
 
@@ -240,6 +243,8 @@ export async function sendDirectMessage(friend: string, body: string, link?: str
     if (error instanceof SocialError && error.kind === 'not_allowed') {
       throw new SocialError('not_allowed', 'You can only message friends. Send a friend request first.');
     }
+    // A site the database refuses that this app version doesn't know yet: say it for a chat.
+    if (error instanceof SocialError && error.linkRule) throw new SocialError('invalid', linkRuleMessage(error.linkRule, 'chat'), undefined, error.linkRule);
     throw error;
   }
 }

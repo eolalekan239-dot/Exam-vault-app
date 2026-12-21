@@ -8,9 +8,9 @@
  * still sees it, marked hidden, and is told what happens.
  */
 import { readCache, writeCache } from '@/services/social/cache';
-import { requireSupabase, run, SocialError } from '@/services/social/client';
+import { refuseLink, requireSupabase, run, SocialError } from '@/services/social/client';
 import type { DirectoryLink, LinkCategory, LinkReviewItem, Scope } from '@/services/social/types';
-import { extractTags, LINK_RULE_MESSAGE, linkRuleOf, normalizeLink, searchTerm } from '@/services/social/validate';
+import { contentLinkRule, extractTags, normalizeLink, searchTerm } from '@/services/social/validate';
 
 export type LinkQuery = {
   scope: Scope;
@@ -68,11 +68,11 @@ export type NewLink = {
 export async function addLink(input: NewLink): Promise<DirectoryLink> {
   const url = normalizeLink(input.url);
   if (!url) throw new SocialError('invalid', 'Add a web address starting with http:// or https://.');
-  const rule = linkRuleOf(url);
-  if (rule) throw new SocialError('invalid', LINK_RULE_MESSAGE[rule]);
   const title = input.title.trim();
   if (title.length < 3) throw new SocialError('invalid', 'Give the link a title (at least 3 characters).');
   const description = (input.description ?? '').trim().slice(0, 500);
+  // The address, and any web address written in the title or description.
+  refuseLink(contentLinkRule(url, title, description), 'links');
   const sb = requireSupabase();
   try {
     return await run<DirectoryLink>(

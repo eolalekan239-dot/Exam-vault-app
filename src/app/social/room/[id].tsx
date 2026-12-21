@@ -11,7 +11,7 @@ import { Backdrop, Screen, StackHeader } from '@/components/screen';
 import { AttachSheet } from '@/components/share/attach-sheet';
 import { useChatShares } from '@/components/share/use-chat-shares';
 import { useNow } from '@/hooks/use-now';
-import { ErrorNote, MenuSheet, OfflineNote, openProfile, ReportSheet, SocialGate, type MenuItem } from '@/components/social';
+import { ErrorNote, LinkRuleNote, MenuSheet, OfflineNote, openProfile, ReportSheet, SocialGate, type MenuItem } from '@/components/social';
 import { AppText } from '@/components/text';
 import { TextField } from '@/components/ui';
 import { toSocialError } from '@/services/social/client';
@@ -36,7 +36,7 @@ import {
   type ReportKind,
   type SuggestionTag,
 } from '@/services/social/suggestions';
-import { normalizeLink } from '@/services/social/validate';
+import { contentLinkRule, normalizeLink } from '@/services/social/validate';
 import { useSocial } from '@/store/social-store';
 import { createStyles, useMotion, useTokens } from '@/theme';
 import { fadeIn, fadeOut } from '@/theme/motion';
@@ -186,10 +186,12 @@ function RoomChat({ id, name }: { id: string; name: string }) {
 
   const typedLink = link.trim();
   const linkUrl = typedLink ? normalizeLink(typedLink) : null;
+  // A payment, checkout or shortened link, in the text or the link box: said as it's typed.
+  const linkRule = contentLinkRule(linkUrl, text);
 
   const send = () => {
     const body = text.trim();
-    if (!social.online || !body) return;
+    if (!social.online || !body || linkRule) return;
     if (typedLink && !linkUrl) {
       setError('Links must be web addresses starting with http:// or https://.');
       return;
@@ -500,6 +502,7 @@ function RoomChat({ id, name }: { id: string; name: string }) {
               </Animated.View>
             ) : null}
             {error ? <ErrorNote message={error} /> : null}
+            <LinkRuleNote rule={linkRule} place="posts" />
             {showLink ? (
               <View style={styles.linkRow}>
                 <TextField
@@ -556,9 +559,14 @@ function RoomChat({ id, name }: { id: string; name: string }) {
                 if (suggestions && next && expanded) setExpanded(false);
               }}
               onSend={send}
-              onLink={() => setShowLink((v) => !v)}
+              onLink={() => {
+                // Hiding the link box takes the link away, as its button says.
+                if (showLink) setLink('');
+                setShowLink(!showLink);
+              }}
               linkActive={showLink}
               onAttach={() => setAttaching(true)}
+              sendDisabled={!!linkRule}
               placeholder={suggestions ? (tag ? `${TAG_INFO[tag].hint}…` : 'Suggest a feature or report a bug') : `Message ${name}`}
               disabled={!social.online || roomMissing}
               // Shares made offline wait in the outbox and send when the phone is back online.

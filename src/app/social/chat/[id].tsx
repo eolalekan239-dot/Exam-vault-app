@@ -9,7 +9,7 @@ import { Icon } from '@/components/icon';
 import { Backdrop, Screen, StackHeader } from '@/components/screen';
 import { AttachSheet } from '@/components/share/attach-sheet';
 import { useChatShares } from '@/components/share/use-chat-shares';
-import { ErrorNote, MenuSheet, OfflineNote, openProfile, ReportSheet, SocialGate, whenAgo, type MenuItem } from '@/components/social';
+import { ErrorNote, LinkRuleNote, MenuSheet, OfflineNote, openProfile, ReportSheet, SocialGate, whenAgo, type MenuItem } from '@/components/social';
 import { AppText } from '@/components/text';
 import { TextField } from '@/components/ui';
 import { useFriendship } from '@/hooks/use-friendship';
@@ -28,7 +28,7 @@ import {
 import { block } from '@/services/social/moderation';
 import { fetchProfile } from '@/services/social/profiles';
 import type { AuthorSummary, DirectMessage, ReportTarget } from '@/services/social/types';
-import { normalizeLink } from '@/services/social/validate';
+import { contentLinkRule, normalizeLink } from '@/services/social/validate';
 import { useSocial } from '@/store/social-store';
 import { createStyles, useTokens } from '@/theme';
 import { moduleAccent, size, space } from '@/theme/tokens';
@@ -178,8 +178,12 @@ function PrivateChat({ friendId, initialName }: { friendId: string; initialName?
 
   const typedLink = link.trim();
   const linkUrl = typedLink ? normalizeLink(typedLink) : null;
+  // Only payment, checkout and shortened links are stopped: account numbers, prices, phone
+  // numbers, pickup spots and map links all send.
+  const linkRule = contentLinkRule(showLink ? linkUrl : null, text);
 
   const send = () => {
+    if (linkRule) return;
     let checked: { text: string; linkUrl: string | null };
     try {
       checked = checkDirectMessage(text, showLink ? link : undefined);
@@ -348,6 +352,7 @@ function PrivateChat({ friendId, initialName }: { friendId: string; initialName?
             {friendship.error ? <ErrorNote message={friendship.error} /> : null}
             {canWrite ? (
               <>
+                <LinkRuleNote rule={linkRule} place="chat" />
                 {showLink ? (
                   <View style={styles.linkRow}>
                     <TextField
@@ -375,6 +380,7 @@ function PrivateChat({ friendId, initialName }: { friendId: string; initialName?
                   onAttach={() => setAttaching(true)}
                   placeholder={`Message ${firstName}`}
                   disabled={!social.online}
+                  sendDisabled={!!linkRule}
                   // Shares made offline wait in the outbox and send when the phone is back online.
                   attachDisabled={false}
                   maxLength={DIRECT_MAX}

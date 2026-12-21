@@ -64,13 +64,15 @@ export function normalizeLink(input: string): string | null {
 export type LinkRule = 'checkout' | 'shortener' | 'invalid';
 
 /**
- * Sites the Links directory doesn't take, the same list the database keeps in public.link_rules
- * (see the link safety SQL), so students hear why before they save. A site covers its
- * subdomains: "paystack.com" covers "checkout.paystack.com".
+ * Sites SchoolVault doesn't take links to, the same list the database keeps in public.link_rules
+ * (see the link safety SQL), so students hear why before they send. A site covers its
+ * subdomains: "paystack.com" covers "checkout.paystack.com". They apply to Links & directories,
+ * feed posts, comments, room chats and private chats.
  * - checkout: payment, checkout and storefront pages. App stores don't allow an app to send
  *   students to an outside checkout, and SchoolVault's passes and codes are sold only on its own
  *   payment screen. School fee and exam registration portals (Remita and the like) aren't on it.
- * - shortener: shortened links, which hide where they really go (a checkout, for one).
+ * - shortener: shortened links, which hide where they really go (a checkout, for one). Not
+ *   goo.gl: Google Maps share links use it (maps.app.goo.gl), and it makes no new short links.
  */
 export const LINK_RULE_HOSTS: Record<Exclude<LinkRule, 'invalid'>, readonly string[]> = {
   checkout: [
@@ -83,7 +85,7 @@ export const LINK_RULE_HOSTS: Record<Exclude<LinkRule, 'invalid'>, readonly stri
     'buymeacoffee.com', 'ko-fi.com', 'patreon.com',
   ],
   shortener: [
-    'bit.ly', 'bitly.com', 'tinyurl.com', 't.co', 'goo.gl', 'cutt.ly', 'rb.gy', 'is.gd', 'v.gd', 'ow.ly', 'buff.ly',
+    'bit.ly', 'bitly.com', 'tinyurl.com', 't.co', 'cutt.ly', 'rb.gy', 'is.gd', 'v.gd', 'ow.ly', 'buff.ly',
     'shorturl.at', 'tiny.cc', 's.id', 't.ly', 'rebrand.ly', 'bl.ink', 'lnkd.in', 'shorte.st', 'adf.ly', 'ouo.io',
   ],
 };
@@ -95,31 +97,118 @@ export const LINK_RULE_MESSAGE: Record<LinkRule, string> = {
   invalid: "That web address can't be checked. Copy it from your browser's address bar.",
 };
 
-/** The site a link opens, as the database reads it: lowercased, with no trailing dot. */
-function ruleHost(url: string) {
+/** Where a link was refused: Links & directories, a public post or room chat, or a private chat. */
+export type LinkPlace = 'links' | 'posts' | 'chat';
+
+/** Why something can't be shared, in the words students see where they're writing it. */
+export function linkRuleMessage(rule: LinkRule, place: LinkPlace): string {
+  if (place === 'links') return LINK_RULE_MESSAGE[rule];
+  if (rule === 'checkout') {
+    return place === 'chat'
+      ? "Payment and checkout links can't be sent. Account numbers, prices and pickup spots are fine."
+      : "Payment and checkout links can't be posted. To buy or sell, agree on payment in a private chat.";
+  }
+  return LINK_RULE_MESSAGE[rule];
+}
+
+// Text read the way a browser reads a web address in it, as the database's link_text does:
+// ｆｕｌｌ-ｗｉｄｔｈ letters and dots made plain, invisible characters (zero-width spaces, soft
+// hyphens, direction marks) dropped, other spaces made plain spaces, and lowercased.
+const INVISIBLE = /[\u00ad\u034f\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufe00-\ufe0f\ufeff]/g;
+const WIDE_SPACE = /[\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]/g;
+
+function linkText(text: string) {
+  let plain = text;
   try {
-    return new URL(url).hostname.toLowerCase().replace(/\.+$/, '');
+    plain = plain.normalize('NFKC');
   } catch {
-    return '';
+    // Without Unicode tables, the letters stay as typed; the database still reads them.
   }
+  return plain.replace(INVISIBLE, '').replace(WIDE_SPACE, ' ').toLowerCase().replace(/\u3002/g, '.');
 }
 
-/** The rule a link breaks in the Links directory, or null when it can go in. */
-export function linkRuleOf(url: string): LinkRule | null {
-  const host = ruleHost(url);
-  if (!host || host.includes('%')) return 'invalid';
+/**
+ * The site a web address opens, as the database's link_host reads it: without a user name or
+ * port, ending at a slash or any other character a site can't have, without a trailing dot.
+ * "https://x@Pay.Paystack.com.:443/a" → "pay.paystack.com". Null when there's none.
+ */
+function siteOf(url: string): string | null {
+  const authority = /^[a-z][a-z0-9+.-]*:[/\\]*([^/?#\\]*)/.exec(linkText(url))?.[1];
+  if (authority === undefined) return null;
+  const host = /^[^\][\t\n\v\f\r !"$&'()*+,:;<=>?@\\^`{|}~/#]*/.exec(authority.replace(/^[\s\S]*@/, ''))![0];
+  return host.replace(/\.+$/, '') || null;
+}
+
+/** The rule a site breaks, or null. */
+function siteRule(site: string): Exclude<LinkRule, 'invalid'> | null {
   for (const rule of ['checkout', 'shortener'] as const) {
-    if (LINK_RULE_HOSTS[rule].some((site) => host === site || host.endsWith(`.${site}`))) return rule;
+    if (LINK_RULE_HOSTS[rule].some((listed) => site === listed || site.endsWith(`.${listed}`))) return rule;
   }
   return null;
 }
 
-/** The rule in a refusal from the database ("link_checkout" in its hint), or null. */
-export function linkRuleOfHint(hint: string | null | undefined): LinkRule | null {
-  if (hint === 'link_checkout') return 'checkout';
-  if (hint === 'link_shortener') return 'shortener';
-  if (hint === 'link_invalid') return 'invalid';
+const LISTED = new Set<string>([...LINK_RULE_HOSTS.checkout, ...LINK_RULE_HOSTS.shortener]);
+
+/** The rule a link (a full web address) breaks, or null when it's fine. */
+export function linkRuleOf(url: string): LinkRule | null {
+  const site = siteOf(url);
+  if (!site || /[%\s]/.test(site)) return 'invalid';
+  return siteRule(site);
+}
+
+const WEB_ADDRESS = /https?:[^\t\n\v\f\r ]*/g;
+// The site, starting and ending where a site can (so not inside an email address), then what
+// follows it when that starts a page: "/", "\", ":443", "?q" or "#x".
+const BARE_ADDRESS = /(?<![a-z0-9_@-])(?<![a-z0-9_@-]\.)([a-z0-9_-]+(?:\.[a-z0-9_-]+)+)(?![a-z0-9_@-]|\.[a-z0-9_-])((?::[0-9]|[/\\]|[?#][a-z0-9_=&%-])?)/g;
+
+/**
+ * The rule broken by a web address written in a piece of text, as the database's
+ * text_link_rule reads it, or null:
+ * 1. addresses that start with http:// or https://, by the site they open;
+ * 2. addresses written without it: "site.com/page", "www.site.com", "shop.site.com". Not email
+ *    addresses, and not a site's bare name on its own ("I paid on paystack.com"), which is talk
+ *    about the site rather than a link to a page on it.
+ * Nothing else is checked, so account numbers, prices, phone numbers and pickup spots always pass.
+ */
+export function textLinkRule(text: string | null | undefined): LinkRule | null {
+  if (!text) return null;
+  const plain = linkText(text);
+  if (!/[.%]/.test(plain)) return null;
+  for (const match of plain.matchAll(WEB_ADDRESS)) {
+    const site = siteOf(match[0]);
+    if (!site) continue;
+    if (site.includes('%')) return 'invalid';
+    const rule = siteRule(site);
+    if (rule) return rule;
+  }
+  for (const match of plain.replace(WEB_ADDRESS, ' ').matchAll(BARE_ADDRESS)) {
+    const site = match[1]!;
+    const rule = siteRule(site);
+    if (!rule || (!match[2] && LISTED.has(site))) continue;
+    return rule;
+  }
   return null;
+}
+
+/** The rule broken by a link box (`link`, a full web address) or by any of `texts`, the link first. */
+export function contentLinkRule(link: string | null | undefined, ...texts: (string | null | undefined)[]): LinkRule | null {
+  const rule = link ? linkRuleOf(link) : null;
+  if (rule) return rule;
+  for (const text of texts) {
+    const found = textLinkRule(text);
+    if (found) return found;
+  }
+  return null;
+}
+
+/**
+ * The rule and where it was broken, from a refusal by the database: "link_checkout" in its hint
+ * for Links & directories, "message_link_checkout" for posts, comments and chats. Null otherwise.
+ */
+export function linkRuleOfHint(hint: string | null | undefined): { rule: LinkRule; place: 'links' | 'posts' } | null {
+  const match = /^(message_)?link_(checkout|shortener|invalid)$/.exec(hint ?? '');
+  if (!match) return null;
+  return { rule: match[2] as LinkRule, place: match[1] ? 'posts' : 'links' };
 }
 
 /** "https://www.youtube.com/watch?v=x" → "youtube.com". */

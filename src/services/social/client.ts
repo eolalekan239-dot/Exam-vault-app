@@ -9,7 +9,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { AppState, Platform } from 'react-native';
 
 import { SOCIAL_CONFIGURED, SUPABASE_KEY, SUPABASE_URL } from '@/services/social/config';
-import { LINK_RULE_MESSAGE, linkRuleOfHint } from '@/services/social/validate';
+import { linkRuleMessage, linkRuleOfHint, type LinkPlace, type LinkRule } from '@/services/social/validate';
 
 let client: SupabaseClient | null = null;
 
@@ -69,10 +69,17 @@ export class SocialError extends Error {
     message: string,
     /** For rate limits that say how long to wait: the seconds before trying again. */
     readonly retryAfter?: number,
+    /** For a payment, checkout or shortened link the database refused: which rule it broke. */
+    readonly linkRule?: LinkRule,
   ) {
     super(message);
     this.name = 'SocialError';
   }
+}
+
+/** Refuses a payment, checkout or shortened link (`rule`, when set) in the words used `place`. */
+export function refuseLink(rule: LinkRule | null, place: LinkPlace): void {
+  if (rule) throw new SocialError('invalid', linkRuleMessage(rule, place), undefined, rule);
 }
 
 type PgError = { code?: string; message?: string; details?: string; hint?: string; status?: number };
@@ -102,8 +109,8 @@ export function toSocialError(error: unknown, fallback = 'Something went wrong. 
   if ((e.code && NOT_READY_CODES.has(e.code)) || /could not find the (table|function)|bucket not found/i.test(message)) {
     return new SocialError('not_ready', SETUP_PENDING_MESSAGE);
   }
-  const rule = e.code === 'P0001' ? linkRuleOfHint(e.hint) : null;
-  if (rule) return new SocialError('invalid', LINK_RULE_MESSAGE[rule]);
+  const refused = e.code === 'P0001' ? linkRuleOfHint(e.hint) : null;
+  if (refused) return new SocialError('invalid', linkRuleMessage(refused.rule, refused.place), undefined, refused.rule);
   if (e.code === 'P0001' && (e.hint === 'rate_limited' || /going a little fast/i.test(message))) {
     return new SocialError('rate_limited', 'You are going a little fast. Wait a moment and try again.');
   }

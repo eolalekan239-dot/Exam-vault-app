@@ -71,9 +71,9 @@ const errorText = (e: unknown) => {
 
 /** Why a rule-breaking link can only be removed. */
 const RULE_WHY: Record<NonNullable<LinkReviewItem['rule']>, string> = {
-  checkout: 'A payment or checkout link. These can’t go in Links, so it can only be removed.',
-  shortener: 'A shortened link that hides where it goes, so it can only be removed.',
-  invalid: 'Its web address can’t be checked, so it can only be removed.',
+  checkout: 'Its address, title or description has a payment or checkout link. These can’t go in Links, so it can only be removed.',
+  shortener: 'Its address, title or description has a shortened link that hides where it goes, so it can only be removed.',
+  invalid: 'A web address in it can’t be checked, so it can only be removed.',
 };
 
 /** Where a link stands, for the pill on its card. */

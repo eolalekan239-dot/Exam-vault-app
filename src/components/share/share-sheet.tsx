@@ -22,6 +22,7 @@ import { NOT_READY_MESSAGE, SocialError, toSocialError } from '@/services/social
 import { friendName, loadConversations, loadFriends } from '@/services/social/friends';
 import { loadRooms } from '@/services/social/rooms';
 import type { Topic } from '@/services/social/types';
+import { linkRuleMessage, textLinkRule } from '@/services/social/validate';
 import { SHARE_LOOK } from '@/services/share/actions';
 import { saveShare, targetKey, uploadSharedPdf, type LocalPdf, type ShareTarget } from '@/services/share/api';
 import { draftPreview, newShareId, shareLink, shareText, toShare, type ShareDraft, type ShareType } from '@/services/share/model';
@@ -168,7 +169,11 @@ function ShareSheet({ input, onClose }: { input: ShareInput; onClose: () => void
   const shown = (options ?? []).filter((o) => !typed || o.name.toLowerCase().includes(typed) || o.detail.toLowerCase().includes(typed));
   const chosen = (options ?? []).filter((o) => picked.has(targetKey(o.target)));
   const count = chosen.length + (toFeed ? 1 : 0);
-  const canSend = ready && count > 0 && !busy && !done;
+  // A payment, checkout or shortened link in the message goes nowhere; said as it's typed, in
+  // the words for a public room or the feed when it goes to one, else for a private chat.
+  const captionRule = textLinkRule(caption);
+  const captionPlace = toFeed || chosen.some((o) => o.target.kind === 'room') ? 'posts' : 'chat';
+  const canSend = ready && count > 0 && !busy && !done && !captionRule;
 
   const toggle = (option: ChatOption) => {
     haptic.select();
@@ -302,6 +307,11 @@ function ShareSheet({ input, onClose }: { input: ShareInput; onClose: () => void
             maxLength={500}
             accessibilityLabel="Message to send with it"
           />
+        ) : null}
+        {ready && captionRule ? (
+          <AppText variant="caption" color={color.danger} accessibilityLiveRegion="polite">
+            {linkRuleMessage(captionRule, captionPlace)}
+          </AppText>
         ) : null}
 
         <Section title="Chats" icon="chat" fg={chatHue.fg} />

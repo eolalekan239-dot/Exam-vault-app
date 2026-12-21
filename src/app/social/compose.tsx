@@ -8,7 +8,7 @@ import { Icon } from '@/components/icon';
 import { ProgressBar, Reveal } from '@/components/motion';
 import { PressableScale } from '@/components/pressable-scale';
 import { Screen, StackHeader } from '@/components/screen';
-import { ErrorNote, LinkCard, OfflineNote, SocialGate } from '@/components/social';
+import { ErrorNote, LinkCard, LinkRuleNote, OfflineNote, SocialGate } from '@/components/social';
 import { AppText } from '@/components/text';
 import { Chip, GhostButton, IconBadge, PrimaryButton, SectionHeader, TextField } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
@@ -16,7 +16,7 @@ import { toSocialError } from '@/services/social/client';
 import { pickImage, pickSmallFile, uploadToCloudinary, uploadToStorage, type PickedFile, type PreparedImage } from '@/services/social/media';
 import { createPost } from '@/services/social/posts';
 import { TOPICS, type Topic } from '@/services/social/types';
-import { extractTags, formatBytes, normalizeLink, normalizeTag } from '@/services/social/validate';
+import { contentLinkRule, extractTags, formatBytes, normalizeLink, normalizeTag, textLinkRule } from '@/services/social/validate';
 import { useSocial } from '@/store/social-store';
 import { createStyles, useColors, useTokens } from '@/theme';
 import { haptic } from '@/utils/haptics';
@@ -78,7 +78,10 @@ function Composer() {
     .filter(Boolean);
   const tags = extractTags(body, extraTags);
   const busy = stage.step !== 'idle';
-  const canPost = social.online && !busy && body.trim().length > 0 && body.length <= 2000 && (!typedLink || !!linkUrl);
+  // Payment, checkout and shortened links, in the text or the link box: said as they're typed.
+  const bodyRule = textLinkRule(body);
+  const linkRule = linkUrl ? contentLinkRule(linkUrl, linkTitle) : null;
+  const canPost = social.online && !busy && body.trim().length > 0 && body.length <= 2000 && (!typedLink || !!linkUrl) && !bodyRule && !linkRule;
   const school = social.profile?.school_name;
 
   const addPhoto = async (from: 'photos' | 'camera') => {
@@ -161,6 +164,7 @@ function Composer() {
             {body.length}/2000
           </AppText>
         </View>
+        <LinkRuleNote rule={bodyRule} place="posts" />
         <TextField icon="filter" value={tagText} onChangeText={setTagText} placeholder="More tags (e.g. jamb, mth101)" autoCapitalize="none" autoCorrect={false} />
       </Reveal>
 
@@ -178,8 +182,9 @@ function Composer() {
         {typedLink && !linkUrl ? <AppText variant="small" color={colors.danger}>That isn&apos;t a web link. Links start with http:// or https://.</AppText> : null}
         {linkUrl ? (
           <>
+            <LinkRuleNote rule={linkRule} place="posts" />
             <TextField value={linkTitle} onChangeText={setLinkTitle} placeholder="Link title (optional)" maxLength={200} />
-            <LinkCard url={linkUrl} title={linkTitle || null} />
+            {linkRule ? null : <LinkCard url={linkUrl} title={linkTitle || null} />}
           </>
         ) : (
           <AppText variant="small">Videos and big resources are shared as links, so they never use up anyone&apos;s data until opened.</AppText>

@@ -83,7 +83,6 @@ insert into public.link_rules (host, kind, note) values
   ('bitly.com', 'shortener', ''),
   ('tinyurl.com', 'shortener', ''),
   ('t.co', 'shortener', ''),
-  ('goo.gl', 'shortener', ''),
   ('cutt.ly', 'shortener', ''),
   ('rb.gy', 'shortener', ''),
   ('is.gd', 'shortener', ''),
