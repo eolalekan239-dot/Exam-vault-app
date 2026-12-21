@@ -77,6 +77,7 @@ export const APP_SCREENS = [
   'suggestions_room',
   'chat_rooms',
   'friends',
+  'links_directory',
   'campus_account',
   'purchased_codes',
   'help_center',

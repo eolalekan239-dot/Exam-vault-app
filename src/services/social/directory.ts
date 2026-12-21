@@ -1,27 +1,46 @@
 /**
  * Links and directories: lecture videos, past questions, notes, portals and tools, shared
  * as checked web links (never uploads), filterable by category, school and keywords.
+ *
+ * A link goes live as soon as it passes the link rules (validate.ts, and the same list in the
+ * database): no payment, checkout or shortened links. One that 3 students report is hidden
+ * until an admin keeps or removes it in Settings → Review links; the student who shared it
+ * still sees it, marked hidden, and is told what happens.
  */
 import { readCache, writeCache } from '@/services/social/cache';
 import { requireSupabase, run, SocialError } from '@/services/social/client';
-import type { DirectoryLink, LinkCategory, Scope } from '@/services/social/types';
-import { extractTags, normalizeLink, searchTerm } from '@/services/social/validate';
+import type { DirectoryLink, LinkCategory, LinkReviewItem, Scope } from '@/services/social/types';
+import { extractTags, LINK_RULE_MESSAGE, linkRuleOf, normalizeLink, searchTerm } from '@/services/social/validate';
 
-export type LinkQuery = { scope: Scope; schoolId?: string | null; category?: LinkCategory | null; search?: string };
+export type LinkQuery = {
+  scope: Scope;
+  schoolId?: string | null;
+  category?: LinkCategory | null;
+  search?: string;
+  /** Only the links this student shared, hidden ones included (whatever the scope). */
+  mine?: string | null;
+};
 
-const COLUMNS = 'id, submitted_by, school_id, category, title, url, description, course_code, tags, created_at';
+/**
+ * Every column: the list needs `hidden` to mark a student's own hidden link, and `*` also
+ * works on a database that doesn't have the link safety SQL's `reviewed_at` yet.
+ */
+const COLUMNS = '*';
 
 /**
  * Links for a view. "My School" shows the school's own links and the ones for every school;
- * "All schools" shows everything.
+ * "All schools" shows everything; "Links I shared" shows the student's own.
  */
 export async function loadLinks(q: LinkQuery): Promise<{ links: DirectoryLink[]; offline: boolean }> {
   const term = q.search ? searchTerm(q.search) : '';
-  const key = term ? null : `links.${q.scope}.${q.scope === 'school' ? q.schoolId ?? 'none' : 'all'}.${q.category ?? 'any'}`;
+  const view = q.mine ? `mine.${q.mine}` : `${q.scope}.${q.scope === 'school' ? q.schoolId ?? 'none' : 'all'}`;
+  const key = term ? null : `links.${view}.${q.category ?? 'any'}`;
   try {
     const sb = requireSupabase();
     let query = sb.from('link_directory').select(COLUMNS).order('created_at', { ascending: false }).limit(100);
-    if (q.scope === 'school') {
+    if (q.mine) {
+      query = query.eq('submitted_by', q.mine);
+    } else if (q.scope === 'school') {
       query = q.schoolId ? query.or(`school_id.is.null,school_id.eq.${q.schoolId}`) : query.is('school_id', null);
     }
     if (q.category) query = query.eq('category', q.category);
@@ -49,6 +68,8 @@ export type NewLink = {
 export async function addLink(input: NewLink): Promise<DirectoryLink> {
   const url = normalizeLink(input.url);
   if (!url) throw new SocialError('invalid', 'Add a web address starting with http:// or https://.');
+  const rule = linkRuleOf(url);
+  if (rule) throw new SocialError('invalid', LINK_RULE_MESSAGE[rule]);
   const title = input.title.trim();
   if (title.length < 3) throw new SocialError('invalid', 'Give the link a title (at least 3 characters).');
   const description = (input.description ?? '').trim().slice(0, 500);
@@ -78,4 +99,20 @@ export async function addLink(input: NewLink): Promise<DirectoryLink> {
 export async function deleteLink(id: string): Promise<void> {
   const sb = requireSupabase();
   await run(sb.from('link_directory').delete().eq('id', id));
+}
+
+/** Links waiting for an admin: hidden ones first, then reported ones that still show. Admins only. */
+export async function fetchLinkReviewQueue(): Promise<LinkReviewItem[]> {
+  const sb = requireSupabase();
+  const items = await run<LinkReviewItem[] | null>(sb.rpc('link_review_queue'));
+  return items ?? [];
+}
+
+/**
+ * An admin's decision: 'keep' shows the link again and clears its reports (refused for a
+ * link that breaks a rule), 'remove' takes it out. The student who shared it is told.
+ */
+export async function reviewLink(id: string, action: 'keep' | 'remove'): Promise<void> {
+  const sb = requireSupabase();
+  await run(sb.rpc('link_review_action', { link: id, action }));
 }

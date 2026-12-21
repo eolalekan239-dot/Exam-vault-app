@@ -72,7 +72,10 @@ export function subscribeToNotifications(userId: string, onChange: () => void): 
   };
 }
 
-/** "Ada liked your post", "Bola replied to your comment", "Chidi sent you a friend request". */
+/**
+ * "Ada liked your post", "Bola replied to your comment", "Chidi sent you a friend request",
+ * "Your link is hidden while an admin checks it" (the link's title is the body).
+ */
 export function notificationText(n: Pick<AppNotification, 'type' | 'actor'>) {
   const who = n.actor?.display_name || (n.actor?.username ? `@${n.actor.username}` : 'Someone');
   if (n.type === 'like') return `${who} liked your post`;
@@ -81,5 +84,9 @@ export function notificationText(n: Pick<AppNotification, 'type' | 'actor'>) {
   if (n.type === 'friend_request') return `${who} sent you a friend request`;
   if (n.type === 'friend_accept') return `${who} accepted your friend request`;
   if (n.type === 'message') return `${who} sent you a message`;
+  if (n.type === 'link_hidden') return 'Your link is hidden while an admin checks it';
+  if (n.type === 'link_kept') return 'Your link was checked and shows again';
+  if (n.type === 'link_removed') return 'Your link was removed after review';
+  if (n.type === 'link_review') return 'A link is waiting for your review';
   return 'SchoolVault';
 }

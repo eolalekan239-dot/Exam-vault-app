@@ -9,6 +9,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { AppState, Platform } from 'react-native';
 
 import { SOCIAL_CONFIGURED, SUPABASE_KEY, SUPABASE_URL } from '@/services/social/config';
+import { LINK_RULE_MESSAGE, linkRuleOfHint } from '@/services/social/validate';
 
 let client: SupabaseClient | null = null;
 
@@ -79,6 +80,12 @@ type PgError = { code?: string; message?: string; details?: string; hint?: strin
 export const NOT_READY_MESSAGE = 'Campus social is still being set up. Everything else in SchoolVault works as usual. Try again a little later.';
 
 /**
+ * The same for any feature. toSocialError serves every part of the app (past questions, maps,
+ * passes), and can't tell whose tables are missing, so it doesn't name campus social.
+ */
+export const SETUP_PENDING_MESSAGE = 'This part of SchoolVault is still being set up. Everything else works as usual. Try again a little later.';
+
+/**
  * Errors that mean the server's tables don't match the app yet: a table, view, column,
  * relationship or function that isn't there (PostgREST PGRST2xx, Postgres 42P01, 42703, 42883).
  */
@@ -93,8 +100,10 @@ export function toSocialError(error: unknown, fallback = 'Something went wrong. 
     return new SocialError('offline', "You're offline or the connection is weak. Try again when you're back online.");
   }
   if ((e.code && NOT_READY_CODES.has(e.code)) || /could not find the (table|function)|bucket not found/i.test(message)) {
-    return new SocialError('not_ready', NOT_READY_MESSAGE);
+    return new SocialError('not_ready', SETUP_PENDING_MESSAGE);
   }
+  const rule = e.code === 'P0001' ? linkRuleOfHint(e.hint) : null;
+  if (rule) return new SocialError('invalid', LINK_RULE_MESSAGE[rule]);
   if (e.code === 'P0001' && (e.hint === 'rate_limited' || /going a little fast/i.test(message))) {
     return new SocialError('rate_limited', 'You are going a little fast. Wait a moment and try again.');
   }

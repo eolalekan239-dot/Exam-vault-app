@@ -29,6 +29,10 @@ const KIND_ICON: Record<NotificationKind, { icon: IconName; tint: 'notification'
   friend_request: { icon: 'personAdd', tint: 'accent' },
   friend_accept: { icon: 'personCheck', tint: 'accent' },
   message: { icon: 'chat', tint: 'accent' },
+  link_hidden: { icon: 'eyeOff', tint: 'electric' },
+  link_kept: { icon: 'checkCircle', tint: 'accent' },
+  link_removed: { icon: 'trash', tint: 'notification' },
+  link_review: { icon: 'shieldCheck', tint: 'electric' },
 };
 
 /** In-app notifications: likes, comments, replies, friend requests and messages, live over Supabase Realtime. */
@@ -107,6 +111,10 @@ function NotificationList() {
     else if (item.actor_id && item.type === 'message') openChat(item.actor ?? { id: item.actor_id });
     else if (item.type === 'friend_request') router.push({ pathname: '/social/friends', params: { tab: 'requests' } });
     else if (item.actor_id && item.type === 'friend_accept') openProfile(item.actor_id);
+    else if (item.type === 'link_review') router.push('/admin/link-review');
+    else if (item.type === 'link_hidden' || item.type === 'link_kept' || item.type === 'link_removed') {
+      router.push({ pathname: '/social/links', params: { view: 'mine' } });
+    }
   };
 
   const clear = async () => {

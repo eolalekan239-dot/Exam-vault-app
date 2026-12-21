@@ -142,9 +142,52 @@ export type DirectoryLink = {
   course_code: string | null;
   tags: string[];
   created_at: string;
+  /**
+   * Hidden after 3 reports (or for breaking a link rule) until an admin checks it. Only the
+   * student who shared it sees a hidden link in the list.
+   */
+  hidden?: boolean;
+  report_count?: number;
+  /** When an admin last kept it (from the link safety SQL on). */
+  reviewed_at?: string | null;
 };
 
-export type NotificationKind = 'like' | 'comment' | 'reply' | 'system' | 'friend_request' | 'friend_accept' | 'message';
+/** A link in Settings → Review links, from link_review_queue(). */
+export type LinkReviewItem = {
+  id: string;
+  title: string;
+  url: string;
+  category: LinkCategory;
+  description: string;
+  course_code: string | null;
+  school_id: string | null;
+  created_at: string;
+  hidden: boolean;
+  report_count: number;
+  reviewed_at: string | null;
+  /** The link rule it breaks, if any: then it can only be removed. */
+  rule: 'checkout' | 'shortener' | 'invalid' | null;
+  shared_by: { id: string; username: string; display_name: string } | null;
+  /** Report reasons since an admin last kept it, with how many students gave each. */
+  reasons: Partial<Record<ReportReason, number>>;
+  /** What reporters wrote, newest first (at most 5). */
+  notes: string[];
+};
+
+export type NotificationKind =
+  | 'like'
+  | 'comment'
+  | 'reply'
+  | 'system'
+  | 'friend_request'
+  | 'friend_accept'
+  | 'message'
+  /** Your link was hidden after reports, kept or removed by an admin. The body is its title. */
+  | 'link_hidden'
+  | 'link_kept'
+  | 'link_removed'
+  /** Admins: a link is waiting in Review links. */
+  | 'link_review';
 
 export type AppNotification = {
   id: string;

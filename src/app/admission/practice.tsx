@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Switch, View } from 'react-native';
 
 import { AlocKeySheet, DrillAccess, DrillProblemBanner, MistakeVaultBadge } from '@/components/applicant/access';
 import { subjectShort } from '@/components/cbt';
@@ -17,7 +17,7 @@ import { deleteOfflinePack, listOfflinePacks, OfflineLocked, openOfflinePack, ty
 import { startDrill } from '@/services/applicant/session';
 import { useEntitlements } from '@/services/entitlements';
 import { alocKeyToUse, subjectName, SUBJECTS } from '@/services/questionBank';
-import { createStyles, useTokens } from '@/theme';
+import { createStyles, useColors, useTokens } from '@/theme';
 import { moduleAccent, space } from '@/theme/tokens';
 import { Button } from '@/ui/button';
 import { Card } from '@/ui/card';
@@ -43,6 +43,7 @@ type Mode = 'practice' | 'timed';
  */
 export default function ExamPracticeScreen() {
   const { color } = useTokens();
+  const colors = useColors();
   const styles = useStyles();
   const passes = useEntitlements();
   const { free, busy, problem, setProblem, start } = useStartDrill();
@@ -199,7 +200,7 @@ export default function ExamPracticeScreen() {
       header={
         <StackHeader
           title="Exam practice"
-          subtitle="JAMB (UTME) · WAEC · NECO · Post-UTME"
+          subtitle="JAMB, WAEC, NECO, Post-UTME"
           right={<IconButton icon="key" label="Your own ALOC key" size={40} onPress={() => setKeySheet(true)} />}
         />
       }>
@@ -218,7 +219,12 @@ export default function ExamPracticeScreen() {
       <MistakeVaultBadge />
 
       <SectionHeader title="Exam" />
-      <ChipBar items={EXAMS.map((value) => ({ value, label: EXAM_LABEL[value] }))} value={exam} onChange={chooseExam} accent={ACCENT} inset={0} accessibilityLabel="Exam" />
+      {/* A wrap, not a scrolling row: with four exams, Post-UTME was cut off at the screen's edge. */}
+      <ChipWrap>
+        {EXAMS.map((value) => (
+          <Chip key={value} label={EXAM_LABEL[value]} selected={exam === value} accent={ACCENT} onPress={() => chooseExam(value)} />
+        ))}
+      </ChipWrap>
 
       <SectionHeader title={paid ? `Subjects · up to ${MAX_SUBJECTS}` : 'Subject'} />
       <ChipWrap>
@@ -232,7 +238,26 @@ export default function ExamPracticeScreen() {
         </AppText>
       ) : null}
       {exam === 'JAMB' ? (
-        <Chip label="UTME mock: English + 3 subjects, 180 questions, 2 hours" icon={paid ? 'timer' : 'lock'} selected={mock} accent={ACCENT} onPress={toggleMock} style={styles.mock} />
+        // A row with a switch: as a chip, the whole description ran off the right edge of the screen.
+        <ListRow
+          icon={paid ? 'timer' : 'lock'}
+          accent={ACCENT}
+          title="UTME mock"
+          subtitle={`English + 3 subjects · 180 questions in 2 hours${paid ? '' : ' · with a pass'}`}
+          onPress={toggleMock}
+          accessibilityLabel={paid ? `UTME mock, ${mock ? 'on' : 'off'}` : 'UTME mock, with a pass'}
+          right={
+            paid ? (
+              <Switch
+                value={mock}
+                onValueChange={toggleMock}
+                trackColor={{ true: colors.accentFill, false: colors.surfaceRaised }}
+                thumbColor={color.white}
+                accessibilityLabel="UTME mock"
+              />
+            ) : undefined
+          }
+        />
       ) : null}
 
       {single ? (
@@ -325,5 +350,4 @@ export default function ExamPracticeScreen() {
 const useStyles = createStyles(() => ({
   card: { gap: space.md },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  mock: { alignSelf: 'flex-start' },
 }));
