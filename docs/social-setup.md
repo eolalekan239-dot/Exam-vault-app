@@ -150,6 +150,15 @@ run only the new file, the same way.
    so a profile saved before the file runs can still change its photo or level. Those older
    profiles aren't changed; the app asks the student to take an old link out the next time they
    edit their profile. It needs file 11 first.
+13. [`20261224120000_payment_status_and_isolation.sql`](../supabase/migrations/20261224120000_payment_status_and_isolation.sql):
+   the payment tables fit the payment functions and keep each student to their own rows.
+   `payment_transactions_status_check` allows every status the functions write (`pending`,
+   `init_failed`, `failed`, `abandoned`, `reversed`, `success`, `amount_mismatch`,
+   `paid_unknown_product`) and replaces an older rule that allowed only `pending`, `success` and
+   `failed`. Each of `payment_transactions`, `access_codes` and `user_entitlements` gets an
+   owner-only policy, older policies that let everyone, anon or authenticated users in are
+   removed, and students can only read the tables. A view over them that students can read runs
+   with the reader's rights. It needs file 7 first.
 
 **Tables from an older setup.** If the project already has a table with one of these names
 that came from another setup (in the SchoolVault project: `profiles`, `posts` and `chat_messages`,

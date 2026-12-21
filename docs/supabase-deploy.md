@@ -72,9 +72,23 @@ It stops before changing anything in two cases:
 
 `20261216120000_applicant_workspace.sql` keeps the `payment_transactions`, `access_codes` and
 `user_entitlements` tables a project may already have, with their rows, and only adds columns.
-Before it deploys the functions, the workflow checks that no older rule on those tables refuses
-what the functions write. For example, a check on `status` that doesn't allow `success` would stop
-it. It also lists any older policies on them for you to look over.
+`20261224120000_payment_status_and_isolation.sql` then makes those tables fit the app:
+- `payment_transactions_status_check` allows every status the payment functions write:
+  `pending`, `init_failed`, `failed`, `abandoned`, `reversed`, `success`, `amount_mismatch` and
+  `paid_unknown_product`. An older rule that allowed only `pending`, `success` and `failed`
+  stopped the functions' deploy. It would also have made fulfilment fail whenever Paystack took
+  the wrong amount or the product was unknown.
+- Each table gets an owner-only policy that every other policy must also pass. A student reads
+  only their own payments and passes, and only the codes they bought or redeemed. Older policies
+  that let everyone, anon or authenticated users in are removed, and students can only read the
+  tables.
+- A view over these tables that students can read runs with the reader's rights.
+
+Before it deploys the functions, the workflow checks again that no rule on those tables refuses
+what the functions write. The summary of the migrations step, written before anything runs, lists
+each older policy with what it allowed, so there's a record of what the file removes. It also
+lists any function that runs with its owner's rights, reads these tables and can be called by
+students, for you to check.
 
 ### Edge Functions
 
