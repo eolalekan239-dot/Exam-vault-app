@@ -124,6 +124,15 @@ run only the new file, the same way.
    paths only and never fall back to a straight line. Admins (`app_admins`, from file 5) get
    **Review campus maps** in Settings for places and paths students rated wrong. It needs the
    suggestions file first.
+10. [`20261221120000_link_safety.sql`](../supabase/migrations/20261221120000_link_safety.sql):
+   rules for **Links & directories**. Payment and checkout links (Paystack, Flutterwave, Stripe,
+   PayPal, Selar and similar) and shortened links (bit.ly, TinyURL and similar) are refused when a
+   link is added or its address changed; the list is the `link_rules` table. Links still go live
+   straight away. One that 3 students report is hidden as before, and now the student who shared
+   it gets a notification and still sees it, marked hidden. Admins (`app_admins`, from file 5) get
+   a notification and **Review links** in Settings: **Keep it** shows the link again and clears
+   its reports, **Remove** deletes it, and the student is told either way. Links already in the
+   directory that break a rule are hidden when the file runs, for an admin to remove.
 
 **Tables from an older setup.** If the project already has a table with one of these names
 that came from another setup (in the SchoolVault project: `profiles`, `posts` and `chat_messages`,
@@ -305,8 +314,10 @@ campus-files**.
 
 - Any post, comment, chat message or link that **3 different students** report is hidden
   automatically. Each report is in the `reports` table (who, what, why).
-- To bring something back, open its table (`posts`, `post_comments`, `chat_messages` or
-  `link_directory`) in **Table Editor** and set `hidden` to `false`. To remove it, delete the row.
+- Links have their own screen: **Settings → Review links** (admins only, from file 10) lists
+  hidden and reported links with **Keep it** and **Remove**.
+- To bring back a post, comment or message, open its table (`posts`, `post_comments` or
+  `chat_messages`) in **Table Editor** and set `hidden` to `false`. To remove it, delete the row.
 - To remove a student completely, open **Authentication → Users**, select them and delete the
   user. Their profile, posts, comments, messages and links go with them.
 - Each student's blocks are in the `blocks` table. Blocking works both ways: neither sees the other.

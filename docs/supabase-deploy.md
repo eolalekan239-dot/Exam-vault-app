@@ -129,6 +129,23 @@ that students report are posted in the same room with `tag = 'map'`, and their d
 `app_admins` once (see [file 5 in the setup guide](social-setup.md)), then open
 **Settings → Review campus maps** in the app.
 
+## Links
+
+`20261221120000_link_safety.sql` keeps payment, checkout and shortened links out of **Links &
+directories**: the app refuses them as the student types, and the database refuses them again on
+save. Links still show as soon as they're added; nothing waits for approval. A link that 3 students
+report is hidden, the student who shared it is told, and admins get a notification. Open
+**Settings → Review links** in the app (as an admin, see above) to keep it or remove it.
+
+To refuse another site, add it in the SQL Editor (its subdomains are covered too):
+
+```sql
+insert into public.link_rules (host, kind) values ('example.com', 'checkout');
+```
+
+Use `'shortener'` for a link shortener. Add the same site to `LINK_RULE_HOSTS` in
+`src/services/social/validate.ts`, so the app warns before saving.
+
 ## From a computer instead
 
 The same steps with the Supabase CLI 3.x. `--remote` replaces 2.x's `--db-url` and

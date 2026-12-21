@@ -43,12 +43,17 @@ export function passEnds(passes: ReturnType<typeof useEntitlements>, key: Entitl
   return Math.max(own, all);
 }
 
+/** What a student reads while the server doesn't have the past-question tables yet. */
+export const DRILLS_SETTING_UP = 'Past-question drills are still being set up. Practise in the free UTME simulator meanwhile.';
+
 /** Today's free drill, read from the server (so clearing the app doesn't reset it). Reloads when the screen comes back into view. */
 export function useFreeDrill() {
   const { userId, configured } = useSocial();
   const passes = useEntitlements();
   const [status, setStatus] = useState<FreeDrillStatus | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  /** The server doesn't have the past-question tables yet (its setup SQL hasn't been run). */
+  const [settingUp, setSettingUp] = useState(false);
 
   const load = useCallback(async () => {
     if (!userId || !configured) {
@@ -58,8 +63,11 @@ export function useFreeDrill() {
     try {
       setStatus(await freeDrillStatus());
       setProblem(null);
+      setSettingUp(false);
     } catch (error) {
-      setProblem(toSocialError(error).message);
+      const failure = toSocialError(error);
+      setSettingUp(failure.kind === 'not_ready');
+      setProblem(failure.kind === 'not_ready' ? null : failure.message);
     }
   }, [userId, configured]);
 
@@ -71,8 +79,10 @@ export function useFreeDrill() {
 
   const paid = passes.has('aloc_full_access');
   const left = status ? Math.max(0, status.limit - status.used) : null;
-  return { signedIn: !!userId, configured, status, problem, paid, left, reload: load };
+  return { signedIn: !!userId, configured, status, problem, settingUp, paid, left, reload: load };
 }
+
+const openSimulator = () => router.push('/cbt');
 
 /** The line above a practice screen: the pass, or today's free drill, or signing in for one. */
 export function DrillAccess({ free }: { free: ReturnType<typeof useFreeDrill> }) {
@@ -100,6 +110,9 @@ export function DrillAccess({ free }: { free: ReturnType<typeof useFreeDrill> })
         onPress={() => router.push({ pathname: '/social/account', params: { next: 'back' } })}
       />
     );
+  }
+  if (free.settingUp) {
+    return <StatusBanner tone="info" icon="clock" label="Past-question drills are still being set up" detail="Practise in the free UTME simulator meanwhile" onPress={openSimulator} />;
   }
   if (free.problem && !free.status) return <StatusBanner tone="warning" label={free.problem} />;
   if (free.left === null) return null;
@@ -214,7 +227,7 @@ export function DrillProblemBanner({
   onKey,
   onAi,
 }: {
-  problem: { text: string; action?: 'key' | 'signIn' | 'ai'; unlock?: Parameters<typeof openUnlock>[0] } | null;
+  problem: { text: string; action?: 'key' | 'signIn' | 'ai' | 'simulator'; unlock?: Parameters<typeof openUnlock>[0] } | null;
   onKey?: () => void;
   onAi?: () => void;
 }) {
@@ -227,6 +240,7 @@ export function DrillProblemBanner({
   if (problem.action === 'signIn') {
     return <StatusBanner tone="info" icon="login" label={problem.text} detail="Sign in" onPress={() => router.push({ pathname: '/social/account', params: { next: 'back' } })} />;
   }
+  if (problem.action === 'simulator') return <StatusBanner tone="info" icon="clock" label={problem.text} detail="Open the UTME simulator" onPress={openSimulator} />;
   if (problem.action === 'ai') return <StatusBanner tone="warning" icon="sparkles" label={problem.text} detail={onAi ? 'Write an AI Practice Drill' : 'Open AI settings'} onPress={onAi ?? (() => router.push('/ai-settings'))} />;
   return <StatusBanner tone="danger" label={problem.text} />;
 }

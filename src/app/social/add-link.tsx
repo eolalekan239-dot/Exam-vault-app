@@ -12,7 +12,7 @@ import { getInstitution } from '@/data/institutions';
 import { toSocialError } from '@/services/social/client';
 import { addLink } from '@/services/social/directory';
 import { LINK_CATEGORIES, type LinkCategory } from '@/services/social/types';
-import { isVideoLink, normalizeLink } from '@/services/social/validate';
+import { isVideoLink, LINK_RULE_MESSAGE, linkRuleOf, normalizeLink } from '@/services/social/validate';
 import { useSocial } from '@/store/social-store';
 import { createStyles, useColors } from '@/theme';
 import { haptic } from '@/utils/haptics';
@@ -46,7 +46,9 @@ function AddLinkForm() {
 
   const typed = url.trim();
   const link = typed ? normalizeLink(typed) : null;
-  const canSave = social.online && !!link && title.trim().length >= 3 && !saving;
+  // Payment, checkout and shortened links: said as soon as the address is typed, not on Save.
+  const rule = link ? linkRuleOf(link) : null;
+  const canSave = social.online && !!link && !rule && title.trim().length >= 3 && !saving;
 
   const save = () => {
     if (!link) return;
@@ -88,8 +90,13 @@ function AddLinkForm() {
             That isn&apos;t a web link. Links start with http:// or https://.
           </AppText>
         ) : null}
+        {rule ? (
+          <AppText variant="small" color={colors.danger}>
+            {LINK_RULE_MESSAGE[rule]}
+          </AppText>
+        ) : null}
         <TextField value={title} onChangeText={setTitle} placeholder="Title (e.g. MTH 101 limits explained)" maxLength={140} />
-        {link ? <LinkCard url={link} title={title || null} accent={moduleAccent.directory} /> : null}
+        {link && !rule ? <LinkCard url={link} title={title || null} accent={moduleAccent.directory} /> : null}
       </Reveal>
 
       <Reveal index={1} style={styles.group}>
@@ -117,7 +124,10 @@ function AddLinkForm() {
         <PrimaryButton label="Add to directory" icon="plus" loading={saving} disabled={!canSave} onPress={save} />
         <GhostButton label="Cancel" onPress={() => router.back()} />
         <AppText variant="small">
-          Only web links (http or https) are saved. Videos stay on YouTube, Drive or wherever they&apos;re hosted, so nobody downloads them until they choose to.
+          Only web links (http or https) are saved, and no payment, checkout or shortened links. Videos stay on YouTube, Drive or wherever they&apos;re hosted, so nobody downloads them until they choose to.
+        </AppText>
+        <AppText variant="small">
+          Your link shows as soon as you add it. If 3 students report it, it&apos;s hidden until an admin checks it, and you get a notification either way.
         </AppText>
       </Reveal>
     </>

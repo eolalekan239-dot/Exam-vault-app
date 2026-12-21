@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 
-import { nextFreeDrillAt, timeOf, useFreeDrill } from '@/components/applicant/access';
+import { DRILLS_SETTING_UP, nextFreeDrillAt, timeOf, useFreeDrill } from '@/components/applicant/access';
 import { openUnlock, type UnlockFeature } from '@/components/unlock-feature-modal';
 import { claimFreeDrill, loadSet, type DrillQuestion, type LoadResult } from '@/services/applicant/bank';
 import { stepsFromText } from '@/services/applicant/drills';
@@ -25,7 +25,7 @@ export type DrillPlan = {
   topUp?: (part: DrillPart, need: number) => Promise<DrillQuestion[]>;
 };
 
-export type DrillProblem = { text: string; action?: 'key' | 'signIn' | 'ai'; unlock?: UnlockFeature };
+export type DrillProblem = { text: string; action?: 'key' | 'signIn' | 'ai' | 'simulator'; unlock?: UnlockFeature };
 
 /** Thrown by a plan's topUp when SchoolVault AI couldn't write the questions: its message is shown as it is. */
 export class TopUpError extends Error {
@@ -84,6 +84,11 @@ export function useStartDrill() {
       return false;
     }
     const paid = free.paid;
+    if (!paid && free.settingUp) {
+      // A free drill is recorded on the server, which doesn't have the tables for it yet.
+      setProblem({ text: DRILLS_SETTING_UP, action: 'simulator' });
+      return false;
+    }
     if (!paid && (plan.timed || plan.parts.length > 1)) {
       openUnlock('cbt');
       return false;
@@ -170,7 +175,8 @@ export function useStartDrill() {
         return false;
       }
       const problem = toSocialError(error);
-      if (problem.kind === 'signed_out') setProblem({ text: 'Sign in again to practise.', action: 'signIn' });
+      if (problem.kind === 'not_ready') setProblem({ text: DRILLS_SETTING_UP, action: 'simulator' });
+      else if (problem.kind === 'signed_out') setProblem({ text: 'Sign in again to practise.', action: 'signIn' });
       else if (problem.kind === 'not_allowed') setProblem({ text: problem.message, unlock: 'cbt' });
       else setProblem({ text: problem.message });
       return false;

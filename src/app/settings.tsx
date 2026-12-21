@@ -202,6 +202,7 @@ export default function SettingsScreen() {
         <>
           <ListRow icon="photos" title="Review school photos" subtitle="Approve campus photos for School Hub and Home" onPress={() => router.push('/admin/school-photos')} />
           <ListRow icon="paths" title="Review campus maps" subtitle="Places and paths students rated as wrong" onPress={() => router.push('/admin/map-review')} />
+          <ListRow icon="link" title="Review links" subtitle="Links hidden or reported by students" onPress={() => router.push('/admin/link-review')} />
         </>
       ) : null}
 

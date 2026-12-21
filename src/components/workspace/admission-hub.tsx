@@ -41,7 +41,7 @@ export function AdmissionHub({ tab }: { tab?: boolean }) {
   const school = getInstitution(data.profile.schoolId) ?? active;
   const name = school ? school.acronym || school.name : null;
   const free = useFreeDrill();
-  const practiceLabel = free.paid ? 'Exam practice' : free.left === 0 ? 'Unlock unlimited CBT' : "Start today's free drill";
+  const practiceLabel = free.paid || free.settingUp ? 'Exam practice' : free.left === 0 ? 'Unlock unlimited CBT' : "Start today's free drill";
 
   return (
     <HubScreen workspace="applicant" tab={tab} subtitle={name ? `Target: ${name}` : 'UTME · Post-UTME · Direct Entry'}>

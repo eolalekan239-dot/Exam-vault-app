@@ -54,7 +54,7 @@ export function Chip({
       hitSlop={{ top: VERTICAL_SLOP, bottom: VERTICAL_SLOP, left: 2, right: 2 }}
       accessibilityLabel={count === undefined ? label : `${label}, ${count}`}
       accessibilityState={{ selected: !!selected }}
-      style={[styles.chip, selected ? selectedLook(accents, accent) : styles.chipIdle, style]}>
+      style={[styles.chip, styles.fit, selected ? selectedLook(accents, accent) : styles.chipIdle, style]}>
       <ChipContent label={label} icon={icon} count={count} caret={caret} fg={fg} muted={selected ? fg : color.textMuted} />
     </PressableScale>
   );
@@ -75,10 +75,11 @@ function ChipContent({
   fg: string;
   muted: string;
 }) {
+  const styles = useStyles();
   return (
     <>
       {icon ? <Icon name={icon} size={15} color={fg} /> : null}
-      <AppText variant="label" color={fg} numberOfLines={1}>
+      <AppText variant="label" color={fg} numberOfLines={1} style={styles.label}>
         {label}
       </AppText>
       {count !== undefined ? (
@@ -217,6 +218,10 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
     paddingHorizontal: space.md,
     borderRadius: radius.chip,
   },
+  // A chip in a wrap or a column is never wider than its row: a long label ends in … instead
+  // of running off the screen. (Not in ChipBar, whose row scrolls.)
+  fit: { maxWidth: '100%' },
+  label: { flexShrink: 1 },
   // A soft fill, no outline.
   chipIdle: { backgroundColor: color.fill },
   chipOnIndicator: { backgroundColor: 'transparent' },

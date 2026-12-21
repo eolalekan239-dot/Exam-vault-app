@@ -61,6 +61,67 @@ export function normalizeLink(input: string): string | null {
   }
 }
 
+export type LinkRule = 'checkout' | 'shortener' | 'invalid';
+
+/**
+ * Sites the Links directory doesn't take, the same list the database keeps in public.link_rules
+ * (see the link safety SQL), so students hear why before they save. A site covers its
+ * subdomains: "paystack.com" covers "checkout.paystack.com".
+ * - checkout: payment, checkout and storefront pages. App stores don't allow an app to send
+ *   students to an outside checkout, and SchoolVault's passes and codes are sold only on its own
+ *   payment screen. School fee and exam registration portals (Remita and the like) aren't on it.
+ * - shortener: shortened links, which hide where they really go (a checkout, for one).
+ */
+export const LINK_RULE_HOSTS: Record<Exclude<LinkRule, 'invalid'>, readonly string[]> = {
+  checkout: [
+    'paystack.com', 'paystack.co', 'paystack.shop',
+    'flutterwave.com', 'ravepay.co',
+    'checkout.stripe.com', 'buy.stripe.com', 'donate.stripe.com', 'invoice.stripe.com', 'billing.stripe.com',
+    'paypal.com', 'paypal.me',
+    'korapay.com', 'monnify.com', 'squadco.com', 'opayweb.com',
+    'selar.co', 'selar.com', 'gumroad.com', 'gum.co', 'payhip.com', 'lemonsqueezy.com',
+    'buymeacoffee.com', 'ko-fi.com', 'patreon.com',
+  ],
+  shortener: [
+    'bit.ly', 'bitly.com', 'tinyurl.com', 't.co', 'goo.gl', 'cutt.ly', 'rb.gy', 'is.gd', 'v.gd', 'ow.ly', 'buff.ly',
+    'shorturl.at', 'tiny.cc', 's.id', 't.ly', 'rebrand.ly', 'bl.ink', 'lnkd.in', 'shorte.st', 'adf.ly', 'ouo.io',
+  ],
+};
+
+/** Why a link can't go in the Links directory, in the words students see. */
+export const LINK_RULE_MESSAGE: Record<LinkRule, string> = {
+  checkout: "Payment and checkout links can't go in Links. Share the free notes, video or page itself.",
+  shortener: 'Shortened links hide where they go. Paste the full web address instead.',
+  invalid: "That web address can't be checked. Copy it from your browser's address bar.",
+};
+
+/** The site a link opens, as the database reads it: lowercased, with no trailing dot. */
+function ruleHost(url: string) {
+  try {
+    return new URL(url).hostname.toLowerCase().replace(/\.+$/, '');
+  } catch {
+    return '';
+  }
+}
+
+/** The rule a link breaks in the Links directory, or null when it can go in. */
+export function linkRuleOf(url: string): LinkRule | null {
+  const host = ruleHost(url);
+  if (!host || host.includes('%')) return 'invalid';
+  for (const rule of ['checkout', 'shortener'] as const) {
+    if (LINK_RULE_HOSTS[rule].some((site) => host === site || host.endsWith(`.${site}`))) return rule;
+  }
+  return null;
+}
+
+/** The rule in a refusal from the database ("link_checkout" in its hint), or null. */
+export function linkRuleOfHint(hint: string | null | undefined): LinkRule | null {
+  if (hint === 'link_checkout') return 'checkout';
+  if (hint === 'link_shortener') return 'shortener';
+  if (hint === 'link_invalid') return 'invalid';
+  return null;
+}
+
 /** "https://www.youtube.com/watch?v=x" → "youtube.com". */
 export function linkHost(url: string) {
   try {
