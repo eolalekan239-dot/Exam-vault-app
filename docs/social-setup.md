@@ -144,6 +144,12 @@ run only the new file, the same way.
    description are now checked too, and existing links with such a link in either are hidden for
    an admin to remove. It also takes `goo.gl` off the shortener list, because Google Maps share
    links use it. It needs file 10 first.
+12. [`20261223120000_profile_link_rules.sql`](../supabase/migrations/20261223120000_profile_link_rules.sql):
+   the same rules for **campus profiles**: the name, About you, school name, faculty, department
+   and level. A new profile is checked whole; a change is checked only in the text that changed,
+   so a profile saved before the file runs can still change its photo or level. Those older
+   profiles aren't changed; the app asks the student to take an old link out the next time they
+   edit their profile. It needs file 11 first.
 
 **Tables from an older setup.** If the project already has a table with one of these names
 that came from another setup (in the SchoolVault project: `profiles`, `posts` and `chat_messages`,

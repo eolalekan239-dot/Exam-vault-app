@@ -4,9 +4,9 @@
  * they're offline or signed out.
  */
 import { readCache, writeCache } from '@/services/social/cache';
-import { requireSupabase, run, SocialError } from '@/services/social/client';
+import { refuseLink, requireSupabase, run, SocialError } from '@/services/social/client';
 import type { AuthorSummary, ProfileDraft, SocialProfile } from '@/services/social/types';
-import { normalizeUsername, usernameProblem } from '@/services/social/validate';
+import { contentLinkRule, normalizeUsername, usernameProblem } from '@/services/social/validate';
 
 const PROFILE_COLUMNS = 'id, username, display_name, bio, role, school_id, school_name, faculty, department, level, avatar_url, created_at, updated_at';
 export const AUTHOR_COLUMNS = 'id, username, display_name, avatar_url, school_name';
@@ -50,6 +50,10 @@ export async function saveMyProfile(userId: string, draft: ProfileDraft): Promis
     level: draft.level?.trim() || null,
     avatar_url: draft.avatar_url || null,
   };
+  // The same link rules as posts, checked on what's saved. The database checks only the text that
+  // changed, so an older profile can still be updated; here the student is asked to take an
+  // older link out too.
+  refuseLink(contentLinkRule(null, fields.display_name, fields.bio, fields.school_name, fields.faculty, fields.department, fields.level), 'profile');
   const sb = requireSupabase();
   // Update first; a student without a profile yet gets one inserted. (An upsert would also try
   // to rewrite the id, which students may not change.)
