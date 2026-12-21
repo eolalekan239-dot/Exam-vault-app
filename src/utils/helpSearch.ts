@@ -144,7 +144,8 @@ const APP_QUESTION =
  * so the assistant is only given guides when the student asks about the app.
  */
 export function helpForQuestion(question: string, max = 3, min = 6): HelpHit[] {
-  if (!APP_QUESTION.test(question)) return [];
+  // Phone keyboards often type a curly apostrophe: "can’t" is "can't".
+  if (!APP_QUESTION.test(question.replace(/[‘’]/g, "'"))) return [];
   const words = queryWords(question).filter((w) => !ASK_STOP.has(w));
   if (!words.length) return [];
   const needed = words.length <= 2 ? words.length : words.length - 1;

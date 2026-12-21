@@ -4,7 +4,7 @@ import { View } from 'react-native';
 
 import { Reveal } from '@/components/motion';
 import { Screen, StackHeader } from '@/components/screen';
-import { ErrorNote, LinkCard, OfflineNote, SocialGate } from '@/components/social';
+import { ErrorNote, LinkCard, LinkRuleNote, OfflineNote, SocialGate } from '@/components/social';
 import { AppText } from '@/components/text';
 import { Chip, GhostButton, PrimaryButton, SectionHeader, TextField } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
@@ -12,7 +12,7 @@ import { getInstitution } from '@/data/institutions';
 import { toSocialError } from '@/services/social/client';
 import { addLink } from '@/services/social/directory';
 import { LINK_CATEGORIES, type LinkCategory } from '@/services/social/types';
-import { isVideoLink, LINK_RULE_MESSAGE, linkRuleOf, normalizeLink } from '@/services/social/validate';
+import { isVideoLink, linkRuleOf, normalizeLink, textLinkRule } from '@/services/social/validate';
 import { useSocial } from '@/store/social-store';
 import { createStyles, useColors } from '@/theme';
 import { haptic } from '@/utils/haptics';
@@ -48,7 +48,10 @@ function AddLinkForm() {
   const link = typed ? normalizeLink(typed) : null;
   // Payment, checkout and shortened links: said as soon as the address is typed, not on Save.
   const rule = link ? linkRuleOf(link) : null;
-  const canSave = social.online && !!link && !rule && title.trim().length >= 3 && !saving;
+  // And web addresses written in the title or description.
+  const titleRule = textLinkRule(title);
+  const descriptionRule = textLinkRule(description);
+  const canSave = social.online && !!link && !rule && !titleRule && !descriptionRule && title.trim().length >= 3 && !saving;
 
   const save = () => {
     if (!link) return;
@@ -90,12 +93,9 @@ function AddLinkForm() {
             That isn&apos;t a web link. Links start with http:// or https://.
           </AppText>
         ) : null}
-        {rule ? (
-          <AppText variant="small" color={colors.danger}>
-            {LINK_RULE_MESSAGE[rule]}
-          </AppText>
-        ) : null}
+        <LinkRuleNote rule={rule} place="links" />
         <TextField value={title} onChangeText={setTitle} placeholder="Title (e.g. MTH 101 limits explained)" maxLength={140} />
+        <LinkRuleNote rule={titleRule} place="links" />
         {link && !rule ? <LinkCard url={link} title={title || null} accent={moduleAccent.directory} /> : null}
       </Reveal>
 
@@ -112,6 +112,7 @@ function AddLinkForm() {
         <SectionHeader title="Details" />
         <TextField value={courseCode} onChangeText={setCourseCode} placeholder="Course code (optional, e.g. CSC 201)" autoCapitalize="characters" maxLength={20} />
         <TextField value={description} onChangeText={setDescription} placeholder="What's in it? Use #tags to help others find it." multiline maxLength={500} inputStyle={styles.description} />
+        <LinkRuleNote rule={descriptionRule} place="links" />
         <View style={styles.chips}>
           <Chip accent={moduleAccent.directory} label={schoolName ? `Only ${schoolName}` : 'My school'} icon="school" selected={forSchool && !!schoolId} onPress={() => schoolId && setForSchool(true)} />
           <Chip accent={moduleAccent.directory} label="All schools" icon="globe" selected={!forSchool || !schoolId} onPress={() => setForSchool(false)} />
@@ -124,7 +125,7 @@ function AddLinkForm() {
         <PrimaryButton label="Add to directory" icon="plus" loading={saving} disabled={!canSave} onPress={save} />
         <GhostButton label="Cancel" onPress={() => router.back()} />
         <AppText variant="small">
-          Only web links (http or https) are saved, and no payment, checkout or shortened links. Videos stay on YouTube, Drive or wherever they&apos;re hosted, so nobody downloads them until they choose to.
+          Only web links (http or https) are saved, and no payment, checkout or shortened links, in the address or written in the title or description. Videos stay on YouTube, Drive or wherever they&apos;re hosted, so nobody downloads them until they choose to.
         </AppText>
         <AppText variant="small">
           Your link shows as soon as you add it. If 3 students report it, it&apos;s hidden until an admin checks it, and you get a notification either way.

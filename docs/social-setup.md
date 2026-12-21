@@ -133,6 +133,17 @@ run only the new file, the same way.
    a notification and **Review links** in Settings: **Keep it** shows the link again and clears
    its reports, **Remove** deletes it, and the student is told either way. Links already in the
    directory that break a rule are hidden when the file runs, for an admin to remove.
+11. [`20261222120000_post_and_chat_link_rules.sql`](../supabase/migrations/20261222120000_post_and_chat_link_rules.sql):
+   the same rules for **feed posts** (the text, the link and its title), **comments**, **chat
+   rooms** and **private chats**. Only web addresses are checked: account numbers, bank names,
+   prices, phone numbers, pickup spots, Google Maps (`maps.app.goo.gl`) and WhatsApp (`wa.me`)
+   links always pass, and so does a site's bare name ("I paid on paystack.com"). A page on a listed
+   site is refused whether or not it starts with `https://` ("paystack.com/pay/…",
+   "www.paystack.com"). Posts and messages sent before the file runs aren't changed, and likes,
+   comments and read receipts on them still work. In **Links & directories** the title and
+   description are now checked too, and existing links with such a link in either are hidden for
+   an admin to remove. It also takes `goo.gl` off the shortener list, because Google Maps share
+   links use it. It needs file 10 first.
 
 **Tables from an older setup.** If the project already has a table with one of these names
 that came from another setup (in the SchoolVault project: `profiles`, `posts` and `chat_messages`,
@@ -314,6 +325,9 @@ campus-files**.
 
 - Any post, comment, chat message or link that **3 different students** report is hidden
   automatically. Each report is in the `reports` table (who, what, why).
+- Payment, checkout and shortened links are refused in posts, comments, rooms, private chats and
+  Links (files 10 and 11). The sites are in the `link_rules` table: see
+  [Links](supabase-deploy.md#links) to add one.
 - Links have their own screen: **Settings → Review links** (admins only, from file 10) lists
   hidden and reported links with **Keep it** and **Remove**.
 - To bring back a post, comment or message, open its table (`posts`, `post_comments` or

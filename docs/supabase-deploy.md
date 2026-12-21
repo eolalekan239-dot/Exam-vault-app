@@ -132,8 +132,13 @@ that students report are posted in the same room with `tag = 'map'`, and their d
 ## Links
 
 `20261221120000_link_safety.sql` keeps payment, checkout and shortened links out of **Links &
-directories**: the app refuses them as the student types, and the database refuses them again on
-save. Links still show as soon as they're added; nothing waits for approval. A link that 3 students
+directories**, and `20261222120000_post_and_chat_link_rules.sql` keeps them out of feed posts,
+comments, chat rooms and private chats too. The app refuses them as the student types, and the
+database refuses them again on save. Only web addresses are checked, so account numbers, prices,
+phone numbers and pickup spots always pass, and so do Google Maps and WhatsApp links. Posts and
+messages sent before the second file runs are left as they are.
+
+Links still show as soon as they're added; nothing waits for approval. A link that 3 students
 report is hidden, the student who shared it is told, and admins get a notification. Open
 **Settings → Review links** in the app (as an admin, see above) to keep it or remove it.
 
@@ -144,7 +149,8 @@ insert into public.link_rules (host, kind) values ('example.com', 'checkout');
 ```
 
 Use `'shortener'` for a link shortener. Add the same site to `LINK_RULE_HOSTS` in
-`src/services/social/validate.ts`, so the app warns before saving.
+`src/services/social/validate.ts`, so the app warns before sending. The database checks new posts,
+comments, messages and links, and edits to them.
 
 ## From a computer instead
 

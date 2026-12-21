@@ -7,11 +7,11 @@
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 
 import { readCache, writeCache } from '@/services/social/cache';
-import { requireSupabase, run, SocialError } from '@/services/social/client';
+import { refuseLink, requireSupabase, run, SocialError } from '@/services/social/client';
 import { AUTHOR_COLUMNS } from '@/services/social/profiles';
 import { AREA_INFO, type ReportArea, type SuggestionTag } from '@/services/social/suggestions';
 import type { AuthorSummary, ChatMessage, ChatRoom } from '@/services/social/types';
-import { normalizeLink } from '@/services/social/validate';
+import { contentLinkRule, normalizeLink } from '@/services/social/validate';
 
 export const MESSAGE_PAGE = 40;
 
@@ -111,6 +111,8 @@ export async function sendMessage(roomId: string, body: string, link?: string, t
     linkUrl = normalizeLink(link);
     if (!linkUrl) throw new SocialError('invalid', 'Links must be web addresses starting with http:// or https://.');
   }
+  // No payment, checkout or shortened links (the database checks too).
+  refuseLink(contentLinkRule(linkUrl, text), 'posts');
   const sb = requireSupabase();
   const insert = (message: string, withArea: boolean) =>
     run<ChatMessage>(

@@ -192,6 +192,7 @@ export function Composer({
   placeholder = 'Message',
   sending,
   disabled,
+  sendDisabled,
   attachDisabled = disabled,
   maxLength = 1000,
   style,
@@ -211,6 +212,8 @@ export function Composer({
   placeholder?: string;
   sending?: boolean;
   disabled?: boolean;
+  /** Keeps the field editable but the send button off, e.g. while a link in it can't be sent. */
+  sendDisabled?: boolean;
   /** The "+" button's own switch; it follows `disabled` unless set (shares can queue offline). */
   attachDisabled?: boolean;
   maxLength?: number;
@@ -220,7 +223,7 @@ export function Composer({
   const { color } = useTokens();
   const styles = useStyles();
   const [focused, setFocused] = useState(false);
-  const ready = value.trim().length > 0 && !sending && !disabled;
+  const ready = value.trim().length > 0 && !sending && !disabled && !sendDisabled;
   return (
     <View style={[styles.composer, style]}>
       {onMic ? (

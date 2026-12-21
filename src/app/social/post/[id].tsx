@@ -6,7 +6,7 @@ import { Icon } from '@/components/icon';
 import { Reveal } from '@/components/motion';
 import { PressableScale } from '@/components/pressable-scale';
 import { Screen, StackHeader } from '@/components/screen';
-import { CampusPostCard, ErrorNote, MenuSheet, OfflineNote, openProfile, ReportSheet, SocialGate, UserAvatar, when, type MenuItem } from '@/components/social';
+import { CampusPostCard, ErrorNote, LinkRuleNote, MenuSheet, OfflineNote, openProfile, ReportSheet, SocialGate, UserAvatar, when, type MenuItem } from '@/components/social';
 import { AppText } from '@/components/text';
 import { EmptyState, IconButton, SectionHeader, TextField } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
@@ -14,6 +14,7 @@ import { toSocialError } from '@/services/social/client';
 import { block } from '@/services/social/moderation';
 import { addComment, announcePost, deleteComment, deletePost, fetchComments, loadPost, onPostChange, setLiked, threadComments, withLike } from '@/services/social/posts';
 import type { FeedPost, PostComment, ReportTarget } from '@/services/social/types';
+import { textLinkRule } from '@/services/social/validate';
 import { useSocial } from '@/store/social-store';
 import { createStyles, useColors, useTokens } from '@/theme';
 import { confirmAction } from '@/utils/confirm';
@@ -53,6 +54,8 @@ function PostView({ id }: { id: string }) {
   const [reporting, setReporting] = useState<Target | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [reload, setReload] = useState(0);
+  // A payment, checkout or shortened link in the comment: said as it's typed.
+  const linkRule = textLinkRule(text);
 
   useEffect(() => {
     let alive = true;
@@ -99,7 +102,7 @@ function PostView({ id }: { id: string }) {
   };
 
   const send = () => {
-    if (!post || !text.trim()) return;
+    if (!post || !text.trim() || linkRule) return;
     setSending(true);
     setError(null);
     const parentId = replyTo ? replyTo.id : null;
@@ -231,8 +234,9 @@ function PostView({ id }: { id: string }) {
             style={styles.flex}
             editable={!offline}
           />
-          <IconButton icon="send" label={replyTo ? 'Send reply' : 'Send comment'} onPress={send} disabled={!text.trim() || sending || !social.online} color={FEED.fg} size={44} />
+          <IconButton icon="send" label={replyTo ? 'Send reply' : 'Send comment'} onPress={send} disabled={!text.trim() || sending || !social.online || !!linkRule} color={FEED.fg} size={44} />
         </View>
+        <LinkRuleNote rule={linkRule} place="posts" />
         {error ? <ErrorNote message={error} /> : null}
       </Reveal>
 

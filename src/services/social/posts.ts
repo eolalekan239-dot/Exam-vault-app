@@ -5,11 +5,11 @@
  * phone, so the feed still shows offline.
  */
 import { readCache, writeCache } from '@/services/social/cache';
-import { requireSupabase, run, SocialError } from '@/services/social/client';
+import { refuseLink, requireSupabase, run, SocialError } from '@/services/social/client';
 import { STORAGE_BUCKET } from '@/services/social/config';
 import { AUTHOR_COLUMNS } from '@/services/social/profiles';
 import type { FeedPost, PostComment, Scope, Topic } from '@/services/social/types';
-import { extractTags, normalizeLink, searchTerm } from '@/services/social/validate';
+import { contentLinkRule, extractTags, normalizeLink, searchTerm, textLinkRule } from '@/services/social/validate';
 
 export const FEED_PAGE = 20;
 
@@ -128,13 +128,16 @@ export async function createPost(input: NewPost): Promise<FeedPost> {
     link = normalizeLink(input.link);
     if (!link) throw new SocialError('invalid', 'Links must be web addresses starting with http:// or https://.');
   }
+  const linkTitle = link ? input.linkTitle?.trim().slice(0, 200) || null : null;
+  // No payment, checkout or shortened links, in the link box or the text (the database checks too).
+  refuseLink(contentLinkRule(link, body, linkTitle), 'posts');
   const sb = requireSupabase();
   const row = {
     body,
     topic: input.topic,
     tags: extractTags(body, input.tags ?? []),
     link_url: link,
-    link_title: link ? input.linkTitle?.trim().slice(0, 200) || null : null,
+    link_title: linkTitle,
     media_url: input.image?.url ?? null,
     media_type: input.image ? ('image' as const) : null,
     media_width: input.image?.width ? Math.round(input.image.width) : null,
@@ -198,6 +201,7 @@ export async function addComment(postId: string, body: string, parentId?: string
   const text = body.trim();
   if (!text) throw new SocialError('invalid', 'Write a comment first.');
   if (text.length > 1000) throw new SocialError('invalid', 'Keep comments under 1,000 characters.');
+  refuseLink(textLinkRule(text), 'posts');
   const sb = requireSupabase();
   return run<PostComment>(
     sb.from('post_comments').insert({ post_id: postId, body: text, parent_id: parentId ?? null }).select(COMMENT_COLUMNS).single(),
