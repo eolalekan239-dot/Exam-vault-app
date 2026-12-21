@@ -25,7 +25,9 @@
  * older than one the database already has, since running it would put older definitions back,
  * or the history names a file that isn't in supabase/migrations. `verify` exits 1 unless every
  * file's objects exist and every file is in the history. `payments` exits 1 when a rule on the older
- * payment tables would refuse what the payment functions write.
+ * payment tables would refuse what the payment functions write. It also lists, without failing,
+ * the older policies on those tables with what each allows, and any view or owner's-rights
+ * function that would let students read other people's payments, passes or codes.
  */
 import { appendFileSync, readdirSync, readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -269,12 +271,22 @@ const HISTORY = `select version from supabase_migrations.schema_migrations order
 
 // The payment tables your project had before 20261216120000_applicant_workspace.sql. The
 // migration keeps them and adds columns; these checks catch older rules that would refuse
-// what the payment functions write.
+// what the payment functions write, and anything that would show a student other people's rows.
 const PAY_TABLES = ['payment_transactions', 'access_codes', 'user_entitlements'];
+// What the payment functions write: paystack-init (pending, init_failed, and Paystack's own
+// failed, abandoned or reversed), sv_fulfill_payment (success, amount_mismatch,
+// paid_unknown_product, and new codes as unused) and redeem_access_code (redeemed).
 const PAY_STATUSES = {
-  payment_transactions: ['pending', 'init_failed', 'amount_mismatch', 'paid_unknown_product', 'success'],
+  payment_transactions: ['pending', 'init_failed', 'failed', 'abandoned', 'reversed', 'success', 'amount_mismatch', 'paid_unknown_product'],
   access_codes: ['unused', 'redeemed'],
 };
+// The owner-only (restrictive) policy each table gets from 20261224120000_payment_status_and_isolation.sql.
+const PAY_OWNER_ONLY = {
+  payment_transactions: 'sv: only your own payments',
+  user_entitlements: 'sv: only your own passes',
+  access_codes: 'sv: only codes you bought or redeemed',
+};
+const STUDENT_ROLES = ['public', 'anon', 'authenticated'];
 const PAY_UUIDS = {
   user_entitlements: ['user_id'],
   payment_transactions: ['user_id'],
@@ -290,10 +302,44 @@ const PAY_CHECKS = `select c.relname as tbl, k.conname as name, pg_catalog.pg_ge
   from pg_catalog.pg_constraint k join pg_catalog.pg_class c on c.oid = k.conrelid
   join pg_catalog.pg_namespace n on n.oid = c.relnamespace
   where n.nspname = 'public' and c.relname in (${PAY_IN}) and k.contype = 'c'`;
-const PAY_POLICIES = `select c.relname as tbl, p.polname as name
+const PAY_POLICIES = `select c.relname as tbl, p.polname as name, p.polpermissive as permissive,
+    case p.polcmd when 'r' then 'select' when 'a' then 'insert' when 'w' then 'update' when 'd' then 'delete' else 'all' end as cmd,
+    array(select case when r.id = 0 then 'public' else coalesce(ro.rolname, r.id::text) end
+      from unnest(p.polroles) as r(id) left join pg_catalog.pg_roles ro on ro.oid = r.id order by 1) as roles,
+    pg_catalog.pg_get_expr(p.polqual, p.polrelid) as using_expr,
+    pg_catalog.pg_get_expr(p.polwithcheck, p.polrelid) as check_expr
   from pg_catalog.pg_policy p join pg_catalog.pg_class c on c.oid = p.polrelid
   join pg_catalog.pg_namespace n on n.oid = c.relnamespace
   where n.nspname = 'public' and c.relname in (${PAY_IN})`;
+// Views (also through other views) and materialized views over the payment tables that students
+// can read. A view runs with its owner's rights unless security_invoker is on, and that skips the
+// tables' policies; a materialized view has none.
+const PAY_VIEWS = `with recursive reads (id) as (
+    select c.oid from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public' and c.relname in (${PAY_IN})
+    union
+    select rw.ev_class from reads
+      join pg_catalog.pg_depend d on d.refobjid = reads.id and d.refclassid = 'pg_catalog.pg_class'::regclass
+        and d.classid = 'pg_catalog.pg_rewrite'::regclass
+      join pg_catalog.pg_rewrite rw on rw.oid = d.objid
+      where rw.ev_class <> reads.id)
+  select n.nspname as sch, c.relname as name, c.relkind::text as kind, coalesce(c.reloptions, '{}') as options
+  from reads join pg_catalog.pg_class c on c.oid = reads.id join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+  where c.relkind in ('v', 'm') and exists (select 1 from pg_catalog.pg_roles r
+    where r.rolname in ('anon', 'authenticated') and pg_catalog.has_any_column_privilege(r.oid, c.oid, 'select'))`;
+// Functions that run with their owner's rights (which skips the policies), mention a payment
+// table, and that students can call.
+const PAY_DEFINERS = `select n.nspname as sch, p.proname as name,
+    pg_catalog.format('%I.%I(%s)', n.nspname, p.proname, pg_catalog.pg_get_function_identity_arguments(p.oid)) as sig
+  from pg_catalog.pg_proc p join pg_catalog.pg_namespace n on n.oid = p.pronamespace
+  where p.prosecdef and p.prokind = 'f' and n.nspname not in ('pg_catalog', 'information_schema')
+    and p.prorettype <> 'pg_catalog.trigger'::regtype
+    and p.prosrc ~* '\\m(${PAY_TABLES.join('|')})\\M'
+    and not exists (select 1 from pg_catalog.pg_depend d where d.classid = 'pg_catalog.pg_proc'::regclass
+      and d.objid = p.oid and d.deptype = 'e')
+    and exists (select 1 from pg_catalog.pg_roles r where r.rolname in ('anon', 'authenticated')
+      and pg_catalog.has_function_privilege(r.oid, p.oid, 'execute')
+      and pg_catalog.has_schema_privilege(r.oid, n.oid, 'usage'))`;
 
 function argValue(flag) {
   const i = process.argv.indexOf(flag);
@@ -392,18 +438,37 @@ function missingList(files, limit = 12) {
   return out.join('\n');
 }
 
-async function payments() {
+const yes = (v) => v === true || v === 't';
+
+/** A policy as one line: what it allows, for whom, and when. */
+function describePolicy(p) {
+  const parts = [`${yes(p.permissive) ? 'permissive' : 'restrictive'}, ${p.cmd} for ${p.roles.join(', ') || 'nobody'}`];
+  if (p.using_expr) parts.push(`using ${p.using_expr}`);
+  if (p.check_expr) parts.push(`with check ${p.check_expr}`);
+  return parts.join(', ');
+}
+
+/**
+ * Checks the payment tables. With `files` (from inspect()), each finding also says which file
+ * still to run deals with it.
+ */
+async function payments(files = null) {
   const warnings = [];
   const columns = await query(PAY_COLUMNS);
   if (columns.length === 0) return { warnings, notes: [] };
   const checks = await query(PAY_CHECKS);
   const policies = await query(PAY_POLICIES);
-  const ours = new Set(
-    loadFiles()
-      .flatMap((f) => statements(f.sql).flatMap(actions))
-      .filter(([action, o]) => action === 'create' && o.kind === 'policy')
-      .map(([, o]) => `${o.table}|${o.name}`),
-  );
+  const created = loadFiles()
+    .flatMap((f) => statements(f.sql).flatMap(actions))
+    .filter(([action]) => action === 'create')
+    .map(([, o]) => o);
+  const ours = new Set(created.filter((o) => o.kind === 'policy').map((o) => `${o.table}|${o.name}`));
+  const ourFunctions = new Set(created.filter((o) => o.kind === 'function').map((o) => `${o.schema}.${o.name}`));
+  /** The file still to run that creates this object, if any. */
+  const pendingFile = (obj) => files?.find((f) => !f.applied && f.expect.some((o) => keyOf(o) === keyOf(obj)))?.file;
+  const ownerOnlyFile = (tbl) => pendingFile({ kind: 'policy', schema: 'public', table: tbl, name: PAY_OWNER_ONLY[tbl] });
+  const notes = [];
+
   for (const [tbl, needed] of Object.entries(PAY_STATUSES)) {
     const status = columns.find((c) => c.tbl === tbl && c.col === 'status');
     if (!status) continue;
@@ -412,8 +477,18 @@ async function payments() {
       if (lacking.length) warnings.push(`${tbl}.status is the type ${status.type}, which has no ${lacking.join(', ')}; the payment functions write those.`);
     }
     for (const check of checks.filter((k) => k.tbl === tbl && /\bstatus\b/.test(k.def))) {
+      // Only a rule that lists the statuses it allows can be read this way; any other kind is
+      // named for a person to check.
+      if (!/\bstatus\s*(=\s*ANY\b|=\s*'|IN\s*\()/i.test(check.def)) {
+        notes.push(`${tbl} has the check ${check.name} (${check.def}): make sure it allows ${needed.join(', ')}, which the payment functions write.`);
+        continue;
+      }
       const lacking = needed.filter((v) => !check.def.includes(`'${v}'`));
-      if (lacking.length) warnings.push(`${tbl} has the check ${check.name} (${check.def}), which refuses ${lacking.join(', ')}; the payment functions write those.`);
+      if (!lacking.length) continue;
+      const fix = pendingFile({ kind: 'constraint', schema: 'public', table: tbl, name: check.name });
+      warnings.push(
+        `${tbl} has the check ${check.name} (${check.def}), which refuses ${lacking.join(', ')}; the payment functions write those.${fix ? ` \`${fix}\`, still to run, replaces it.` : ''}`,
+      );
     }
   }
   for (const [tbl, cols] of Object.entries(PAY_UUIDS)) {
@@ -422,13 +497,44 @@ async function payments() {
       if (c && c.type !== 'uuid') warnings.push(`${tbl}.${col} is ${c.type}, not uuid; the migration compares it with the signed-in student's id.`);
     }
   }
-  const others = policies.filter((p) => !ours.has(`${p.tbl}|${p.name}`));
-  const notes = others.map((p) => `${p.tbl} has the policy "${p.name}" from before; it still applies alongside the new ones, so check it doesn't let students read other people's rows.`);
+
+  for (const p of policies.filter((x) => !ours.has(`${x.tbl}|${x.name}`))) {
+    const ownerOnly = PAY_OWNER_ONLY[p.tbl];
+    const lets = yes(p.permissive) && p.roles.some((r) => STUDENT_ROLES.includes(r));
+    const fix = ownerOnlyFile(p.tbl);
+    let tail;
+    if (policies.some((x) => x.tbl === p.tbl && x.name === ownerOnly)) tail = `the owner-only policy "${ownerOnly}" still limits it to each student's own rows.`;
+    else if (fix) tail = lets ? `\`${fix}\`, still to run, removes it and adds an owner-only policy.` : `\`${fix}\`, still to run, adds an owner-only policy that limits it to each student's own rows.`;
+    else tail = "it applies alongside the app's own policies, so check it doesn't let students read other people's rows.";
+    notes.push(`${p.tbl} has the policy "${p.name}" from before (${describePolicy(p)}); ${tail}`);
+  }
+  const isolation = ownerOnlyFile('payment_transactions');
+  const fixed = isolation ? ` \`${isolation}\`, still to run, fixes this.` : '';
+  // These two only add notes: if either can't run, say so rather than stop the deploy.
+  const unchecked = (what) => (error) => {
+    notes.push(`Couldn't check ${what}: ${error instanceof Error ? error.message.slice(0, 200) : String(error)}`);
+    return [];
+  };
+  for (const v of await query(PAY_VIEWS).catch(unchecked('the views over the payment tables'))) {
+    const invoker = (v.options ?? []).some((o) => /^security_invoker=(true|on|yes|1)$/i.test(o));
+    if (v.kind === 'v' && invoker) continue;
+    notes.push(
+      v.kind === 'm'
+        ? `⚠️ The materialized view ${v.sch}.${v.name} copies rows from the payment tables and students can read it; it has no policies, so they see everyone's rows.${fixed}`
+        : `⚠️ The view ${v.sch}.${v.name} reads the payment tables with its owner's rights and students can read it, so it skips the policies.${fixed}`,
+    );
+  }
+  const definers = await query(PAY_DEFINERS).catch(unchecked('the functions that read the payment tables'));
+  for (const fn of definers.filter((f) => !ourFunctions.has(`${f.sch}.${f.name}`))) {
+    notes.push(
+      `The function ${fn.sig} runs with its owner's rights, reads a payment table and students can call it: check it only returns or changes the caller's own rows, or take that right away (\`revoke execute on function ${fn.sig} from public, anon, authenticated\`).`,
+    );
+  }
   return { warnings, notes };
 }
 
-async function paymentReport() {
-  const pay = await payments();
+async function paymentReport(files = null) {
+  const pay = await payments(files);
   const lines = [...pay.warnings.map((w) => `- ⚠️ ${w}`), ...pay.notes.map((n) => `- ${n}`)];
   if (lines.length) summary(`### Payment tables from before\n\n${lines.join('\n')}`);
   output('payments_ok', pay.warnings.length === 0 ? 'true' : 'false');
@@ -456,7 +562,7 @@ async function status() {
   const missing = missingList(files.filter((f) => !f.applied || (f.recorded && !f.complete)));
   if (missing) summary(`Objects not found:\n\n${missing}`);
 
-  await paymentReport();
+  await paymentReport(files);
   output('repair', repair.join(' '));
   output('pending', pending.join(' '));
 
