@@ -97,16 +97,16 @@ export const LINK_RULE_MESSAGE: Record<LinkRule, string> = {
   invalid: "That web address can't be checked. Copy it from your browser's address bar.",
 };
 
-/** Where a link was refused: Links & directories, a public post or room chat, or a private chat. */
-export type LinkPlace = 'links' | 'posts' | 'chat';
+/** Where a link was refused: Links & directories, a public post or room chat, a private chat, or a profile. */
+export type LinkPlace = 'links' | 'posts' | 'chat' | 'profile';
 
 /** Why something can't be shared, in the words students see where they're writing it. */
 export function linkRuleMessage(rule: LinkRule, place: LinkPlace): string {
   if (place === 'links') return LINK_RULE_MESSAGE[rule];
   if (rule === 'checkout') {
-    return place === 'chat'
-      ? "Payment and checkout links can't be sent. Account numbers, prices and pickup spots are fine."
-      : "Payment and checkout links can't be posted. To buy or sell, agree on payment in a private chat.";
+    if (place === 'chat') return "Payment and checkout links can't be sent. Account numbers, prices and pickup spots are fine.";
+    if (place === 'profile') return "Payment and checkout links can't go in your profile. To buy or sell, agree on payment in a private chat.";
+    return "Payment and checkout links can't be posted. To buy or sell, agree on payment in a private chat.";
   }
   return LINK_RULE_MESSAGE[rule];
 }
@@ -203,12 +203,14 @@ export function contentLinkRule(link: string | null | undefined, ...texts: (stri
 
 /**
  * The rule and where it was broken, from a refusal by the database: "link_checkout" in its hint
- * for Links & directories, "message_link_checkout" for posts, comments and chats. Null otherwise.
+ * for Links & directories, "message_link_checkout" for posts, comments and chats,
+ * "profile_link_checkout" for a profile. Null otherwise.
  */
-export function linkRuleOfHint(hint: string | null | undefined): { rule: LinkRule; place: 'links' | 'posts' } | null {
-  const match = /^(message_)?link_(checkout|shortener|invalid)$/.exec(hint ?? '');
+export function linkRuleOfHint(hint: string | null | undefined): { rule: LinkRule; place: Exclude<LinkPlace, 'chat'> } | null {
+  const match = /^(message_|profile_)?link_(checkout|shortener|invalid)$/.exec(hint ?? '');
   if (!match) return null;
-  return { rule: match[2] as LinkRule, place: match[1] ? 'posts' : 'links' };
+  const place = match[1] === 'message_' ? 'posts' : match[1] === 'profile_' ? 'profile' : 'links';
+  return { rule: match[2] as LinkRule, place };
 }
 
 /** "https://www.youtube.com/watch?v=x" → "youtube.com". */

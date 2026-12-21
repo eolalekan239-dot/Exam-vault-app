@@ -7,7 +7,7 @@ import { Icon } from '@/components/icon';
 import { Reveal } from '@/components/motion';
 import { PressableScale } from '@/components/pressable-scale';
 import { Screen, StackHeader } from '@/components/screen';
-import { ErrorNote, MenuSheet, OfflineNote, SocialGate, UserAvatar, type MenuItem } from '@/components/social';
+import { ErrorNote, LinkRuleNote, MenuSheet, OfflineNote, SocialGate, UserAvatar, type MenuItem } from '@/components/social';
 import { AppText } from '@/components/text';
 import { Chip, GhostButton, PrimaryButton, SectionHeader, TextField } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
@@ -16,7 +16,7 @@ import { SocialError, toSocialError } from '@/services/social/client';
 import { pickImage, removeOwnFile, uploadAvatar } from '@/services/social/media';
 import { checkUsername, saveMyProfile, type UsernameCheck } from '@/services/social/profiles';
 import type { ProfileDraft, SocialProfile, SocialRole } from '@/services/social/types';
-import { normalizeUsername, suggestUsername, usernameProblem } from '@/services/social/validate';
+import { normalizeUsername, suggestUsername, textLinkRule, usernameProblem } from '@/services/social/validate';
 import { useStore } from '@/store/app-store';
 import { useSocial } from '@/store/social-store';
 import { createStyles, useColors, useTokens } from '@/theme';
@@ -159,7 +159,28 @@ function ProfileForm({ existing }: { existing: SocialProfile | null }) {
     ...(draft.avatar_url ? [{ label: 'Remove photo', icon: 'trash' as const, tone: 'danger' as const, onPress: () => patch({ avatar_url: null }) }] : []),
   ];
   const usernameBlocked = ['checking', 'problem', 'taken', 'reserved', 'invalid'].includes(nameStatus.kind);
-  const canSave = social.online && !!draft.display_name.trim() && !usernameBlocked && photo.status !== 'uploading';
+  // Payment, checkout and shortened links can't go in a profile (as in posts). Each field says so
+  // under it, and the Save button says which one to fix.
+  const nameRule = textLinkRule(draft.display_name);
+  const bioRule = textLinkRule(draft.bio);
+  const schoolRule = textLinkRule(draft.school_name);
+  const facultyRule = textLinkRule(draft.faculty);
+  const departmentRule = textLinkRule(draft.department);
+  const levelRule = textLinkRule(draft.level);
+  const linkField = nameRule
+    ? 'your name'
+    : bioRule
+      ? 'About you'
+      : schoolRule
+        ? 'your school name'
+        : facultyRule
+          ? 'your faculty'
+          : departmentRule
+            ? 'your department'
+            : levelRule
+              ? 'your level'
+              : null;
+  const canSave = social.online && !!draft.display_name.trim() && !usernameBlocked && photo.status !== 'uploading' && !linkField;
   const statusColor =
     nameStatus.kind === 'ok' || nameStatus.kind === 'yours' ? colors.success : nameStatus.kind === 'checking' || nameStatus.kind === 'idle' || nameStatus.kind === 'offline' ? colors.textMuted : colors.danger;
 
@@ -197,6 +218,7 @@ function ProfileForm({ existing }: { existing: SocialProfile | null }) {
       <Reveal index={1} style={styles.group}>
         <SectionHeader title="Name" />
         <TextField icon="person" value={draft.display_name} onChangeText={(v) => patch({ display_name: v })} placeholder="Your name" maxLength={60} autoCapitalize="words" textContentType="name" />
+        <LinkRuleNote rule={nameRule} place="profile" />
         <TextField
           value={draft.username}
           onChangeText={(v) => patch({ username: normalizeUsername(v) })}
@@ -237,6 +259,7 @@ function ProfileForm({ existing }: { existing: SocialProfile | null }) {
         <AppText variant="small" style={styles.counter}>
           {draft.bio.length}/300
         </AppText>
+        <LinkRuleNote rule={bioRule} place="profile" />
         <View style={styles.chips}>
           {(['student', 'lecturer'] as SocialRole[]).map((role) => (
             <Chip accent={moduleAccent.feed} key={role} label={role === 'student' ? 'Student' : 'Lecturer'} selected={draft.role === role} onPress={() => patch({ role })} />
@@ -255,6 +278,7 @@ function ProfileForm({ existing }: { existing: SocialProfile | null }) {
             <AppText variant="small">Used for My School posts and your school&apos;s chat room.</AppText>
           </View>
         </View>
+        <LinkRuleNote rule={schoolRule} place="profile" />
         <View style={styles.chips}>
           {localSchool && localSchool.id !== draft.school_id ? (
             <Chip accent={moduleAccent.feed} label={`Use ${localSchool.acronym}`} icon="school" onPress={() => patch({ school_id: localSchool.id, school_name: localSchool.name })} />
@@ -263,7 +287,9 @@ function ProfileForm({ existing }: { existing: SocialProfile | null }) {
           <Chip accent={moduleAccent.feed} label="Change school in Settings" icon="settings" onPress={() => router.push('/settings')} />
         </View>
         <TextField icon="building" value={draft.faculty ?? ''} onChangeText={(v) => patch({ faculty: v })} placeholder="Faculty or school (e.g. Faculty of Science)" maxLength={100} />
+        <LinkRuleNote rule={facultyRule} place="profile" />
         <TextField icon="graduation" value={draft.department ?? ''} onChangeText={(v) => patch({ department: v })} placeholder="Department (e.g. Computer Science)" maxLength={100} />
+        <LinkRuleNote rule={departmentRule} place="profile" />
         {levels.length ? (
           <View style={styles.chips}>
             {levels.map((l) => (
@@ -273,10 +299,16 @@ function ProfileForm({ existing }: { existing: SocialProfile | null }) {
         ) : (
           <TextField icon="layers" value={draft.level ?? ''} onChangeText={(v) => patch({ level: v })} placeholder="Level (e.g. 200, ND II, SS3)" maxLength={20} />
         )}
+        <LinkRuleNote rule={levelRule} place="profile" />
       </Reveal>
 
       <Reveal index={4} style={styles.group}>
         {error ? <ErrorNote message={error} /> : null}
+        {linkField ? (
+          <AppText variant="small" color={colors.danger} style={styles.center}>
+            Take the link out of {linkField} to save.
+          </AppText>
+        ) : null}
         <PrimaryButton label={existing ? 'Save profile' : 'Create profile'} icon="check" loading={saving} disabled={!canSave} onPress={save} />
         <GhostButton label="Cancel" onPress={() => router.back()} />
       </Reveal>
