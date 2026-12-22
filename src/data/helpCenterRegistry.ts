@@ -143,7 +143,32 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
     relatedScreenRoute: '/social/account',
     relatedScreenLabel: 'Open Campus account',
-    related: ['login-help', 'campus-profile', 'campus-social'],
+    related: ['login-help', 'campus-profile', 'campus-social', 'delete-campus-account'],
+  },
+  {
+    id: 'delete-campus-account',
+    title: 'Delete your campus account',
+    role: 'universal',
+    category: 'getting-started',
+    keywords: ['delete account', 'remove account', 'close account', 'deactivate', 'delete my data', 'erase', 'leave', 'passes after deleting', 'codes after deleting', 'payment records', "can't delete account", 'account could not be deleted'],
+    summary: 'Deleting your campus account removes your profile and everything you posted, and ends your passes. Codes you bought keep working, and records of your payments are kept.',
+    steps: [
+      "Bought codes for students? First open Settings, then Passes & access codes, then My purchased codes, and copy any you haven't handed out. You can't see them after deleting.",
+      'Open Settings and tap Campus account.',
+      'Tap Delete campus account, under Sign out.',
+      'Read the message, then tap Delete account.',
+      'The app signs you out. Your notes, timetable and other study data on this phone stay.',
+    ],
+    notes: [
+      'Deleted for good: your profile, posts, comments, messages, links and uploaded files.',
+      "Your passes end with the account, and a new account can't get them back.",
+      "Codes you bought keep working for whoever has them, including the ones you haven't handed out.",
+      'Records of your payments are kept for receipts and refunds, no longer linked to an account.',
+      'Saw "Your account could not be deleted. Try again."? Check your connection and try again. If it keeps happening, tap Contact support at the bottom of the Help Center.',
+    ],
+    relatedScreenRoute: '/social/account',
+    relatedScreenLabel: 'Open Campus account',
+    related: ['campus-account', 'bulk-codes', 'contact-support'],
   },
   {
     id: 'campus-profile',
@@ -296,10 +321,11 @@ export const HELP_ARTICLES: HelpArticle[] = [
     notes: [
       'Each code gives one student the Complete Applicant Pass for a year from the day they redeem it.',
       'Codes are single-use: keep unused ones private until you hand them out.',
+      "Deleting your campus account doesn't cancel your codes, but you can't see them after: copy unused ones first.",
     ],
     relatedScreenRoute: '/billing/codes',
     relatedScreenLabel: 'Open My purchased codes',
-    related: ['redeem-code', 'buy-pass'],
+    related: ['redeem-code', 'buy-pass', 'delete-campus-account'],
   },
 
   /* ------------------------------------------------------------ applicant */

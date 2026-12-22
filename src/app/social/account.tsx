@@ -522,7 +522,7 @@ function SignedIn() {
   const remove = async () => {
     const ok = await confirmAction(
       'Delete your campus account?',
-      'Your profile, posts, comments, messages, links and uploaded files are deleted for good. Your study data on this phone stays.',
+      "Your profile, posts, comments, messages, links and uploaded files are deleted for good, and your passes end. Codes you bought keep working, but you won't see them again, so copy any you haven't handed out. Records of your payments are kept for receipts and refunds. Your study data on this phone stays.",
       'Delete account',
     );
     if (!ok || !social.userId) return;
