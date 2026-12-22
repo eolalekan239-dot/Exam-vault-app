@@ -84,6 +84,12 @@ It stops before changing anything in two cases:
   tables.
 - A view over these tables that students can read runs with the reader's rights.
 
+`20261225120000_keep_payments_on_account_delete.sql` makes deleting an account keep its payment
+records, with the student removed (`ON DELETE SET NULL`). An older `ON DELETE CASCADE` link
+deleted them with the account, and the delete failed for a student who had bought bulk codes,
+since each code points at its payment. The new link has its own name,
+`payment_transactions_user_fkey`, so the workflow sees the file still to run until it has run.
+
 Before it deploys the functions, the workflow checks again that no rule on those tables refuses
 what the functions write. The summary of the migrations step, written before anything runs, lists
 each older policy with what it allowed, so there's a record of what the file removes. It also

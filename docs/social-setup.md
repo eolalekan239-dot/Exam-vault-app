@@ -159,6 +159,14 @@ run only the new file, the same way.
    owner-only policy, older policies that let everyone, anon or authenticated users in are
    removed, and students can only read the tables. A view over them that students can read runs
    with the reader's rights. It needs file 7 first.
+14. [`20261225120000_keep_payments_on_account_delete.sql`](../supabase/migrations/20261225120000_keep_payments_on_account_delete.sql):
+   deleting an account keeps its payment records. `payment_transactions.user_id` gets one link to
+   `auth.users`, `ON DELETE SET NULL` (`payment_transactions_user_fkey`), in place of any other.
+   An older setup's `ON DELETE CASCADE` link deleted a student's payments with their account,
+   and **Delete campus account** failed for a student who had bought codes in bulk, because each
+   code points at its payment. Columns that deleting an account empties allow null, so the delete
+   can't fail on them. Passes still end with the account; codes the student bought keep working.
+   It needs file 13 first.
 
 **Tables from an older setup.** If the project already has a table with one of these names
 that came from another setup (in the SchoolVault project: `profiles`, `posts` and `chat_messages`,
