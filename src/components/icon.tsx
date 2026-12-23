@@ -43,9 +43,11 @@ import DoorOpenGlyph from 'lucide-react-native/icons/door-open';
 import DownloadGlyph from 'lucide-react-native/icons/download';
 import EllipsisGlyph from 'lucide-react-native/icons/ellipsis';
 import EllipsisVerticalGlyph from 'lucide-react-native/icons/ellipsis-vertical';
+import EraserGlyph from 'lucide-react-native/icons/eraser';
 import ExternalLinkGlyph from 'lucide-react-native/icons/external-link';
 import EyeGlyph from 'lucide-react-native/icons/eye';
 import EyeOffGlyph from 'lucide-react-native/icons/eye-off';
+import FileDownGlyph from 'lucide-react-native/icons/file-down';
 import FileGlyph from 'lucide-react-native/icons/file';
 import FileTextGlyph from 'lucide-react-native/icons/file-text';
 import FilesGlyph from 'lucide-react-native/icons/files';
@@ -58,6 +60,7 @@ import GlobeGlyph from 'lucide-react-native/icons/globe';
 import GraduationCapGlyph from 'lucide-react-native/icons/graduation-cap';
 import HashGlyph from 'lucide-react-native/icons/hash';
 import HeartGlyph from 'lucide-react-native/icons/heart';
+import HistoryGlyph from 'lucide-react-native/icons/history';
 import HospitalGlyph from 'lucide-react-native/icons/hospital';
 import HouseGlyph from 'lucide-react-native/icons/house';
 import ImageGlyph from 'lucide-react-native/icons/image';
@@ -101,6 +104,7 @@ import PencilGlyph from 'lucide-react-native/icons/pencil';
 import PlayGlyph from 'lucide-react-native/icons/play';
 import PlusGlyph from 'lucide-react-native/icons/plus';
 import PresentationGlyph from 'lucide-react-native/icons/presentation';
+import PrinterGlyph from 'lucide-react-native/icons/printer';
 import QrCodeGlyph from 'lucide-react-native/icons/qr-code';
 import QuoteGlyph from 'lucide-react-native/icons/quote';
 import RectangleEllipsisGlyph from 'lucide-react-native/icons/rectangle-ellipsis';
@@ -318,6 +322,10 @@ const ICONS = {
   paths: WaypointsGlyph,
   noPath: RouteOffGlyph,
   flagged: ShieldAlertGlyph,
+  print: PrinterGlyph,
+  history: HistoryGlyph,
+  eraser: EraserGlyph,
+  fileDown: FileDownGlyph,
 } satisfies Record<string, Entry>;
 
 export type IconName = keyof typeof ICONS;

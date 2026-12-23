@@ -1,17 +1,20 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, Linking, ScrollView, Share, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { BackHandler, Linking, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
 import { revealEntering } from '@/components/motion';
+import { ActivityBar, FindBar, PdfOnPageBanner, PdfReadySheet } from '@/components/portal-browser/browser-bars';
+import { BrowserMenu } from '@/components/portal-browser/browser-menu';
 import { PortalView, type PortalNavState, type PortalViewHandle } from '@/components/portal-view';
 import { PressableScale } from '@/components/pressable-scale';
 import { AppText } from '@/components/text';
 import { Chip, GhostButton, PrimaryButton, IconButton } from '@/components/ui';
 import { Motion, Radius, Spacing } from '@/constants/theme';
 import { getInstitution, schoolForUrl, type Institution } from '@/data/institutions';
+import { usePortalBrowser } from '@/hooks/use-portal-browser';
 import { allowedHostsFor, buildFillScript, describeAutofill, isAllowedUrl, parseAutofillMessage } from '@/services/autofill';
 import { buildSyncScript, describeSync, hasSyncData, mergeSnapshot, parseSyncMessage } from '@/services/portalSync';
 import { portalPagesFor, workspaceOf } from '@/services/roles';
@@ -76,6 +79,10 @@ function titleOf(run: Run, school: Institution | undefined, fallback?: string) {
  * guessed address doesn't exist it moves on to the next one by itself, ending at a search
  * of the school's site, and the student can save the right page so it opens directly
  * next time. SchoolVault pages get the same bar for the website's main sections.
+ *
+ * The ⋮ menu has Chrome's tools: Bookmark, Find in page, Print or save as PDF, Share, Desktop
+ * site, Downloads, Bookmarks, History, Copy link, Open in browser and Clear browsing data. A
+ * page's own Print button and file links (course forms, receipts, result slips) work too.
  */
 export default function PortalScreen() {
   const colors = useColors();
@@ -112,6 +119,7 @@ export default function PortalScreen() {
   const [hint, setHint] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
   const [trackWidth, setTrackWidth] = useState(0);
+  const [menu, setMenu] = useState(false);
   /** The run on screen. Events from a web view that has just been replaced are ignored. */
   const live = useRef(run);
   /** Pages shown so far in this run: only the very first can be skipped as "not found". */
@@ -205,6 +213,9 @@ export default function PortalScreen() {
     begin(urlRun(url, run.attempt + 1), label);
   };
   const openInBrowser = () => Linking.openURL(nav.url).catch(() => {});
+  /** A bookmark or a page from History, in a fresh web view. */
+  const openUrl = (url: string, title: string) => begin(urlRun(url, run.attempt + 1), title);
+  const browser = usePortalBrowser({ view, nav, reloadFresh: tryAgain, toast: setToast });
 
   const onNavState = useCallback(
     (state: PortalNavState) => {
@@ -223,6 +234,7 @@ export default function PortalScreen() {
     if (live.current !== run) return;
     pages.current += 1;
     setOpening(false);
+    browser.onPageReady();
     const portalPage = run.action === 'login' || run.action === 'courseReg' || run.action === 'results' || SIGN_IN_PAGE.test(navUrl.current);
     if (data.autofill.enabled && login && portalPage) runAutofill(false);
     if (syncMode) runSync(false);
@@ -258,7 +270,10 @@ export default function PortalScreen() {
   };
 
   const onPageMessage = (message: string) => {
-    if (live.current !== run || !school) return;
+    if (live.current !== run) return;
+    // Print, downloads and find in page work on every site, not only a school's own.
+    if (browser.onMessage(message)) return;
+    if (!school) return;
     const fill = parseAutofillMessage(message);
     if (fill) {
       if (fill.status === 'submitted') submittedOn.current.add(hostOf(navUrl.current));
@@ -339,7 +354,8 @@ export default function PortalScreen() {
     candidate.kind === 'search'
       ? `Searching ${school?.baseDomain || 'the web'}…`
       : `${slow ? 'Still opening' : candidate.kind === 'guess' ? 'Trying' : 'Opening'} ${tryingHost}…`;
-  const showHint = hint && !opening && error === null && !!school && !!run.action && (candidate.kind === 'guess' || candidate.kind === 'search');
+  const showHint =
+    hint && !opening && error === null && !browser.activity && !!school && !!run.action && (candidate.kind === 'guess' || candidate.kind === 'search');
 
   /** Keeps the chip that is on at the start in view when the bar opens. */
   const revealChip = (selected: boolean) => (x: number) => {
@@ -372,10 +388,20 @@ export default function PortalScreen() {
             </AppText>
           </View>
         </View>
-        <IconButton icon="share" label="Share link" size={36} onPress={() => Share.share({ message: nav.url, url: nav.url }).catch(() => {})} />
+        <IconButton
+          icon="moreVertical"
+          label="Browser menu: bookmark, find in page, print, share, desktop site, downloads and more"
+          size={36}
+          onPress={() => {
+            haptic.tap();
+            setMenu(true);
+          }}
+        />
       </View>
 
-      {school || onWebsite ? (
+      {browser.find.open ? (
+        <FindBar find={browser.find} onChange={browser.setFindQuery} onNext={browser.findNext} onPrev={browser.findPrev} onClose={browser.closeFind} />
+      ) : school || onWebsite ? (
         <ScrollView
           ref={bar}
           horizontal
@@ -445,6 +471,8 @@ export default function PortalScreen() {
             onError={onError}
             onHttpError={onHttpError}
             onPageMessage={onPageMessage}
+            desktop={browser.desktop}
+            onFileRequest={browser.onFileRequest}
           />
         )}
 
@@ -499,7 +527,7 @@ export default function PortalScreen() {
         ) : null}
 
         {login && onSchoolSite && error === null && !opening ? (
-          <Animated.View entering={FadeIn.duration(Motion.base)} style={[styles.fillPill, showHint && styles.fillPillRaised]}>
+          <Animated.View entering={FadeIn.duration(Motion.base)} style={[styles.fillPill, (showHint || !!browser.activity) && styles.fillPillRaised]}>
             <PressableScale
               onPress={() => {
                 haptic.tap();
@@ -529,8 +557,20 @@ export default function PortalScreen() {
           </View>
         ) : null}
 
+        {browser.pdfOnPage && !syncMode && error === null && !opening ? (
+          <PdfOnPageBanner onSave={browser.savePdfOnPage} onBrowser={openInBrowser} onDismiss={browser.dismissPdfOnPage} />
+        ) : null}
+
+        {browser.activity ? (
+          <ActivityBar activity={browser.activity} onDismiss={browser.dismissActivity} onBrowser={browser.openExternal} toast={setToast} />
+        ) : null}
+
         {toast ? (
-          <Animated.View entering={FadeIn.duration(Motion.fast)} exiting={FadeOut.duration(Motion.base)} style={styles.toast} pointerEvents="none">
+          <Animated.View
+            entering={FadeIn.duration(Motion.fast)}
+            exiting={FadeOut.duration(Motion.base)}
+            style={[styles.toast, !!browser.activity && styles.toastRaised]}
+            pointerEvents="none">
             <AppText variant="smallStrong" color={colors.text} style={styles.center}>
               {toast}
             </AppText>
@@ -578,6 +618,9 @@ export default function PortalScreen() {
         />
         <IconButton icon="openExternal" label="Open in browser" onPress={openInBrowser} />
       </View>
+
+      <BrowserMenu visible={menu} onClose={() => setMenu(false)} browser={browser} nav={nav} onOpenUrl={openUrl} toast={setToast} />
+      <PdfReadySheet file={browser.ready} onClose={browser.closeReady} toast={setToast} />
     </View>
   );
 }
@@ -656,6 +699,7 @@ const useStyles = createStyles((c, scheme) => ({
     backgroundColor: c.surfaceRaised,
     ...softShadow(scheme),
   },
+  toastRaised: { bottom: Spacing.xl * 3 + 72 },
   fillPill: { position: 'absolute', right: Spacing.md, bottom: Spacing.md },
   fillPillRaised: { bottom: Spacing.md + 76 },
   fillPillInner: {
