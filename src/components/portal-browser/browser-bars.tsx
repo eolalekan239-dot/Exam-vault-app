@@ -162,6 +162,26 @@ export function PdfOnPageBanner({ onSave, onBrowser, onDismiss }: { onSave: () =
   );
 }
 
+/** A pop-up the page tried to open by itself was blocked: open it once, or always allow this site's pop-ups. */
+export function PopupBlockedBanner({ canOpen, onOpen, onAllow, onDismiss }: { canOpen: boolean; onOpen: () => void; onAllow: () => void; onDismiss: () => void }) {
+  const { color } = useTokens();
+  const styles = useStyles();
+  const level = useMotion();
+  return (
+    <Animated.View entering={fadeIn(level)} exiting={fadeOut(level)} style={styles.banner}>
+      <IconTile icon="layers" accent="amber" size={36} />
+      <AppText variant="small" color={color.text} style={styles.flex}>
+        Pop-up blocked
+      </AppText>
+      {canOpen ? <Button label="Open" variant="secondary" compact onPress={onOpen} /> : null}
+      <Button label="Always allow" compact onPress={onAllow} />
+      <PressableScale onPress={onDismiss} accessibilityRole="button" accessibilityLabel="Hide this" hitSlop={10}>
+        <Icon name="close" size={14} color={color.textMuted} />
+      </PressableScale>
+    </Animated.View>
+  );
+}
+
 /** After Print: the PDF is saved; print it, share or save a copy, or open it. */
 export function PdfReadySheet({ file, onClose, toast }: { file: ReadyPdf | null; onClose: () => void; toast: (message: string) => void }) {
   const { color } = useTokens();

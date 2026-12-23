@@ -1,27 +1,32 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, Linking, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { Alert, BackHandler, Linking, Platform, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
 import { revealEntering } from '@/components/motion';
-import { ActivityBar, FindBar, PdfOnPageBanner, PdfReadySheet } from '@/components/portal-browser/browser-bars';
+import { ActivityBar, FindBar, PdfOnPageBanner, PdfReadySheet, PopupBlockedBanner } from '@/components/portal-browser/browser-bars';
 import { BrowserMenu } from '@/components/portal-browser/browser-menu';
+import { ReaderSheet, TabsSheet, type BrowserTab } from '@/components/portal-browser/browser-sheets';
 import { PortalView, type PortalNavState, type PortalViewHandle } from '@/components/portal-view';
 import { PressableScale } from '@/components/pressable-scale';
+import { ShareSheetProvider, useShareSheet } from '@/components/share/share-sheet';
 import { AppText } from '@/components/text';
 import { Chip, GhostButton, PrimaryButton, IconButton } from '@/components/ui';
 import { Motion, Radius, Spacing } from '@/constants/theme';
 import { getInstitution, schoolForUrl, type Institution } from '@/data/institutions';
-import { usePortalBrowser } from '@/hooks/use-portal-browser';
+import { usePortalBrowser, type ReadyPdf } from '@/hooks/use-portal-browser';
 import { allowedHostsFor, buildFillScript, describeAutofill, isAllowedUrl, parseAutofillMessage } from '@/services/autofill';
 import { buildSyncScript, describeSync, hasSyncData, mergeSnapshot, parseSyncMessage } from '@/services/portalSync';
+import { clearPortalCookies } from '@/services/portalBrowser';
 import { portalPagesFor, workspaceOf } from '@/services/roles';
+import { SUGGESTIONS_ROOM_HREF } from '@/services/social/suggestions';
 import { getLogin, type PortalLogin } from '@/services/vault';
 import { useStore } from '@/store/app-store';
 import { haptic } from '@/utils/haptics';
 import { describeLoadError, hostOf, isOfflineError } from '@/utils/portal';
+import { siteRulesScript } from '@/utils/portalBridge';
 import {
   ACTION_INFO,
   isPortalAction,
@@ -49,6 +54,8 @@ const TOAST_MS = 2600;
 const SYNC_WINDOW_MS = 15_000;
 /** Pages that look like a sign-in page get the saved login even outside Login, Course reg and Results. */
 const SIGN_IN_PAGE = /log-?in|sign-?in|auth|account/i;
+/** The most tabs open at once: one web view runs at a time, so each is light. */
+const MAX_TABS = 5;
 
 /**
  * One go at showing a page: the links to try in order and which one is open. A school
@@ -72,6 +79,28 @@ function titleOf(run: Run, school: Institution | undefined, fallback?: string) {
 }
 
 /**
+ * A tab: the page it shows and how it was opened. Only the tab on screen has a web view; the
+ * others reopen their page when switched to (a portal may ask to sign in again if its session
+ * ended). A private tab keeps no history or cache, and auto-fill and Sync wait for a tap.
+ */
+type Tab = BrowserTab & { run: Run };
+
+let tabSeq = 0;
+const newTabId = () => {
+  tabSeq += 1;
+  return `tab-${Date.now().toString(36)}-${tabSeq}`;
+};
+
+/** The share sheet opens from this screen, so on iPhone it shows over the browser. */
+export default function PortalRoute() {
+  return (
+    <ShareSheetProvider>
+      <PortalScreen />
+    </ShareSheetProvider>
+  );
+}
+
+/**
  * In-app browser for school portals and SchoolVault pages.
  *
  * For a school it opens the page the student asked for (login, course registration,
@@ -80,11 +109,13 @@ function titleOf(run: Run, school: Institution | undefined, fallback?: string) {
  * of the school's site, and the student can save the right page so it opens directly
  * next time. SchoolVault pages get the same bar for the website's main sections.
  *
- * The ⋮ menu has Chrome's tools: Bookmark, Find in page, Print or save as PDF, Share, Desktop
- * site, Downloads, Bookmarks, History, Copy link, Open in browser and Clear browsing data. A
- * page's own Print button and file links (course forms, receipts, result slips) work too.
+ * The ⋮ menu has Chrome's tools: Back, Forward, Bookmark, Download, Page info and Reload across
+ * the top, then tabs and a private tab, History, Downloads, Bookmarks, Share, Find in page,
+ * Translate, Reading mode, Desktop site, Print, Add to School Hub, Site settings, Open in
+ * browser, Clear browsing data and Help & feedback. A page's own Print button and file links
+ * (course forms, receipts, result slips) work too.
  */
-export default function PortalScreen() {
+function PortalScreen() {
   const colors = useColors();
   const styles = useStyles();
   const motion = useMotion();
@@ -120,6 +151,11 @@ export default function PortalScreen() {
   const [toast, setToast] = useState<string | null>(null);
   const [trackWidth, setTrackWidth] = useState(0);
   const [menu, setMenu] = useState(false);
+  const [tabsOpen, setTabsOpen] = useState(false);
+  const [tabs, setTabs] = useState<Tab[]>(() => [{ id: newTabId(), url: candidate.url, title: titleOf(run, school, params.title), private: false, run }]);
+  const [tabId, setTabId] = useState(() => tabs[0].id);
+  const isPrivate = tabs.find((tab) => tab.id === tabId)?.private ?? false;
+  const shareSheet = useShareSheet();
   /** The run on screen. Events from a web view that has just been replaced are ignored. */
   const live = useRef(run);
   /** Pages shown so far in this run: only the very first can be skipped as "not found". */
@@ -215,7 +251,94 @@ export default function PortalScreen() {
   const openInBrowser = () => Linking.openURL(nav.url).catch(() => {});
   /** A bookmark or a page from History, in a fresh web view. */
   const openUrl = (url: string, title: string) => begin(urlRun(url, run.attempt + 1), title);
-  const browser = usePortalBrowser({ view, nav, reloadFresh: tryAgain, toast: setToast });
+  const sharePdf = useCallback(
+    (file: ReadyPdf) => shareSheet.open({ pdf: { uri: file.uri, name: file.name, bytes: file.size }, title: file.name.replace(/\.pdf$/i, ''), pages: file.pages }),
+    [shareSheet],
+  );
+  const browser = usePortalBrowser({ view, nav, reloadFresh: tryAgain, toast: setToast, isPrivate, onSharePdf: sharePdf });
+
+  /* Tabs: up to five, one web view at a time. */
+  const tabStart = (): Run => (school ? schoolRun(school, 'website', data.portalLinks, run.attempt + 1) : urlRun(params.url || SITE_URL, run.attempt + 1));
+  /** The tab on screen, as it is now, to come back to. */
+  const snapshot = (list: Tab[]) =>
+    list.map((tab) =>
+      tab.id === tabId
+        ? {
+            ...tab,
+            url: /^https?:/i.test(nav.url) ? nav.url : tab.url,
+            title: nav.title || tab.title,
+            run: { ...run, candidates: run.candidates.map((c, i) => (i === run.index && /^https?:/i.test(nav.url) ? { ...c, url: nav.url } : c)) },
+          }
+        : tab,
+    );
+  const showTab = (tab: Tab) => {
+    setTabId(tab.id);
+    begin({ ...tab.run, attempt: run.attempt + 1 }, tab.title);
+  };
+  const openTab = (privateTab: boolean) => {
+    if (tabs.length >= MAX_TABS) {
+      setToast(`${MAX_TABS} tabs is the most. Close one first.`);
+      return;
+    }
+    haptic.select();
+    const start = tabStart();
+    const tab: Tab = { id: newTabId(), url: start.candidates[0].url, title: titleOf(start, school), private: privateTab, run: start };
+    setTabs((list) => [...snapshot(list), tab]);
+    setTabsOpen(false);
+    showTab(tab);
+    if (privateTab) setToast('Private tab: nothing is kept in History or the cache.');
+  };
+  const pickTab = (id: string) => {
+    setTabsOpen(false);
+    if (id === tabId) return;
+    const target = tabs.find((tab) => tab.id === id);
+    if (!target) return;
+    haptic.select();
+    setTabs((list) => snapshot(list));
+    showTab(target);
+  };
+  const closeTab = (id: string) => {
+    if (tabs.length <= 1) return;
+    haptic.tap();
+    const closing = tabs.find((tab) => tab.id === id);
+    const rest = snapshot(tabs).filter((tab) => tab.id !== id);
+    setTabs(rest);
+    if (id === tabId) {
+      const at = Math.max(0, tabs.findIndex((tab) => tab.id === id) - 1);
+      showTab(rest[Math.min(at, rest.length - 1)]);
+    }
+    const lastPrivate = !!closing?.private && !rest.some((tab) => tab.private);
+    if (lastPrivate) browser.endPrivateSession();
+    // Android keeps one set of sign-ins for every tab: when the last private tab closes, offer to sign out.
+    if (lastPrivate && Platform.OS === 'android') {
+      Alert.alert(
+        'Sign out of sites?',
+        "On Android, sites you signed in to in a private tab stay signed in for SchoolVault's browser. Sign out now to remove those sign-ins (this signs you out of every site in the browser).",
+        [
+          { text: 'Stay signed in', style: 'cancel' },
+          {
+            text: 'Sign out',
+            style: 'destructive',
+            onPress: () =>
+              void clearPortalCookies().then(() => {
+                view.current?.clearWebData({ siteData: false, cache: true, history: false });
+                setToast("Signed out of every site in SchoolVault's browser.");
+              }),
+          },
+        ],
+      );
+    }
+  };
+  const tabsMenu = {
+    count: tabs.length,
+    max: MAX_TABS,
+    onNewTab: () => openTab(false),
+    onNewPrivateTab: () => openTab(true),
+    onShowTabs: () => setTabsOpen(true),
+  };
+  const shownTabs: BrowserTab[] = snapshot(tabs).map(({ id, url, title, private: p }) => ({ id, url, title, private: p }));
+  const siteScript = useMemo(() => siteRulesScript(browser.data.sites), [browser.data.sites]);
+  const rules = browser.rules;
 
   const onNavState = useCallback(
     (state: PortalNavState) => {
@@ -236,8 +359,8 @@ export default function PortalScreen() {
     setOpening(false);
     browser.onPageReady();
     const portalPage = run.action === 'login' || run.action === 'courseReg' || run.action === 'results' || SIGN_IN_PAGE.test(navUrl.current);
-    if (data.autofill.enabled && login && portalPage) runAutofill(false);
-    if (syncMode) runSync(false);
+    if (!isPrivate && data.autofill.enabled && login && portalPage) runAutofill(false);
+    if (syncMode && !isPrivate) runSync(false);
   };
 
   /** Types the saved login into the page. Automatic runs may press Sign in once, if the student allows it. */
@@ -382,15 +505,16 @@ export default function PortalScreen() {
             {nav.title}
           </AppText>
           <View style={styles.host}>
+            {isPrivate ? <Icon name="incognito" size={12} color={colors.textMuted} /> : null}
             <Icon name={secure ? 'lock' : 'info'} size={10} color={secure ? colors.success : colors.textMuted} />
             <AppText variant="small" numberOfLines={1} style={styles.hostText}>
-              {host}
+              {isPrivate ? `Private · ${host}` : host}
             </AppText>
           </View>
         </View>
         <IconButton
           icon="moreVertical"
-          label="Browser menu: bookmark, find in page, print, share, desktop site, downloads and more"
+          label="Browser menu: tabs, bookmarks, downloads, page info, translate and more"
           size={36}
           onPress={() => {
             haptic.tap();
@@ -473,6 +597,11 @@ export default function PortalScreen() {
             onPageMessage={onPageMessage}
             desktop={browser.desktop}
             onFileRequest={browser.onFileRequest}
+            privateMode={isPrivate}
+            siteScript={siteScript}
+            geolocation={rules.location === 'allow'}
+            mediaCapture={rules.camera === 'allow' ? 'grantIfSameHostElsePrompt' : rules.camera === 'block' ? 'deny' : 'prompt'}
+            popups={rules.popups === 'allow'}
           />
         )}
 
@@ -559,6 +688,13 @@ export default function PortalScreen() {
 
         {browser.pdfOnPage && !syncMode && error === null && !opening ? (
           <PdfOnPageBanner onSave={browser.savePdfOnPage} onBrowser={openInBrowser} onDismiss={browser.dismissPdfOnPage} />
+        ) : browser.blockedPopup && !syncMode && error === null && !opening ? (
+          <PopupBlockedBanner
+            canOpen={!!browser.blockedPopup.url}
+            onOpen={browser.openBlockedPopup}
+            onAllow={() => void browser.allowPopups()}
+            onDismiss={browser.dismissBlockedPopup}
+          />
         ) : null}
 
         {browser.activity ? (
@@ -598,7 +734,7 @@ export default function PortalScreen() {
             icon={isSaved ? 'bookmarkFill' : 'bookmark'}
             label={isSaved ? 'Remove saved page' : 'Save this page for next time'}
             color={isSaved ? colors.accent : undefined}
-            disabled={!canSave && !isSaved}
+            disabled={(!canSave && !isSaved) || isPrivate}
             onPress={toggleSave}
           />
         ) : null}
@@ -606,7 +742,7 @@ export default function PortalScreen() {
           <IconButton
             icon="sync"
             label={`Sync your ${school.acronym} portal data from this page`}
-            disabled={!onSchoolSite || error !== null}
+            disabled={!onSchoolSite || error !== null || isPrivate}
             onPress={() => runSync(true)}
           />
         ) : null}
@@ -616,16 +752,69 @@ export default function PortalScreen() {
           color={data.dataSaver ? colors.success : colors.textMuted}
           onPress={toggleDataSaver}
         />
-        <IconButton icon="openExternal" label="Open in browser" onPress={openInBrowser} />
+        {Platform.OS !== 'web' ? (
+          <PressableScale
+            onPress={() => {
+              haptic.tap();
+              setTabsOpen(true);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={`${tabs.length} ${tabs.length === 1 ? 'tab' : 'tabs'} open${isPrivate ? ', this one private' : ''}. Show tabs`}
+            hitSlop={6}
+            style={styles.tabsButton}>
+            <View style={[styles.tabsCount, isPrivate && styles.tabsCountPrivate]}>
+              <AppText variant="smallStrong" color={isPrivate ? colors.white : colors.text} style={styles.tabsNumber}>
+                {tabs.length}
+              </AppText>
+            </View>
+          </PressableScale>
+        ) : (
+          <IconButton icon="openExternal" label="Open in browser" onPress={openInBrowser} />
+        )}
       </View>
 
-      <BrowserMenu visible={menu} onClose={() => setMenu(false)} browser={browser} nav={nav} onOpenUrl={openUrl} toast={setToast} />
+      <BrowserMenu
+        visible={menu}
+        onClose={() => setMenu(false)}
+        browser={browser}
+        nav={nav}
+        school={school ?? null}
+        onOpenUrl={openUrl}
+        toast={setToast}
+        tabs={tabsMenu}
+        onBack={() => view.current?.goBack()}
+        onForward={() => view.current?.goForward()}
+        onReload={() => {
+          if (error !== null) {
+            tryAgain();
+            return;
+          }
+          setProgress(0.05);
+          view.current?.reload();
+        }}
+        dataSaver={data.dataSaver}
+        onToggleDataSaver={toggleDataSaver}
+        onHelp={() => router.push(SUGGESTIONS_ROOM_HREF)}
+        onSharePdf={sharePdf}
+      />
+      <TabsSheet
+        visible={tabsOpen}
+        tabs={shownTabs}
+        currentId={tabId}
+        max={MAX_TABS}
+        onClose={() => setTabsOpen(false)}
+        onPick={pickTab}
+        onCloseTab={closeTab}
+        onNewTab={() => openTab(false)}
+        onNewPrivateTab={() => openTab(true)}
+      />
+      <ReaderSheet reader={browser.reader} school={school ?? null} onClose={browser.closeReader} toast={setToast} />
       <PdfReadySheet file={browser.ready} onClose={browser.closeReady} toast={setToast} />
     </View>
   );
 }
 
-const useStyles = createStyles((c, scheme) => ({
+const useStyles = createStyles((c, scheme, { accents }) => ({
   flex: { flex: 1, backgroundColor: c.background },
   flexText: { flex: 1 },
   top: {
@@ -724,6 +913,10 @@ const useStyles = createStyles((c, scheme) => ({
     backgroundColor: c.surfaceRaised,
     ...softShadow(scheme),
   },
+  tabsButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  tabsCount: { minWidth: 24, height: 24, paddingHorizontal: space.xs, alignItems: 'center', justifyContent: 'center', borderRadius: 7, backgroundColor: c.surfaceRaised },
+  tabsCountPrivate: { backgroundColor: accents.violet.solid },
+  tabsNumber: { fontSize: t.caption.fontSize, lineHeight: t.caption.lineHeight },
   toolbar: {
     flexDirection: 'row',
     alignItems: 'center',

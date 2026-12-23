@@ -29,6 +29,11 @@ type Props = {
   onPageMessage?: (message: string) => void;
   desktop?: boolean;
   onFileRequest?: (url: string) => void;
+  privateMode?: boolean;
+  siteScript?: string;
+  geolocation?: boolean;
+  mediaCapture?: 'prompt' | 'grantIfSameHostElsePrompt' | 'deny';
+  popups?: boolean;
 };
 
 /**

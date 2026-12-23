@@ -41,8 +41,24 @@ export const DESKTOP_USER_AGENT =
 /** Page width the desktop site is laid out at, before it's zoomed to fit the screen. */
 export const DESKTOP_WIDTH = 1024;
 
-/** Why a file was asked for: a plain download, a PDF to print, or a PDF on the page to keep. */
-export type FilePurpose = 'download' | 'print' | 'save';
+/** Why a file was asked for: a plain download, a PDF to print, a PDF on the page to keep, or one to send. */
+export type FilePurpose = 'download' | 'print' | 'save' | 'share';
+
+/** What a site may do: ask first, always, or never. File uploads and pop-ups have no Ask. */
+export type SiteRule = 'ask' | 'allow' | 'block';
+export type SiteRules = { camera: SiteRule; location: SiteRule; files: 'allow' | 'block'; popups: 'allow' | 'block' };
+
+/**
+ * Every site starts like this: camera and location ask first, file uploads work, and pop-ups a
+ * site opens by itself are blocked (pop-ups from a tap, like a receipt, still open).
+ */
+export const DEFAULT_SITE_RULES: SiteRules = { camera: 'ask', location: 'ask', files: 'allow', popups: 'block' };
+
+/** Reading mode: one heading, paragraph, list item or quote of a page's text. */
+export type ReaderBlock = { k: 'h' | 'p' | 'li' | 'q'; x: string };
+
+/** Reading mode keeps at most this much of a page's text. */
+export const MAX_READER_CHARS = 200_000;
 
 export type BrowserMessage =
   /** Once per page: the web view's own user agent, sent with the app's fallback downloads. */
@@ -65,11 +81,37 @@ export type BrowserMessage =
   /** Find in page: how many matches, and which one is highlighted (-1 for none). */
   | { t: 'find'; count: number; index: number }
   /** The page's own storage and cookies are cleared. */
-  | { t: 'cleared' };
+  | { t: 'cleared' }
+  /** The page asked for the camera or location on a site set to Ask: the app asks the student. */
+  | { t: 'perm'; id: string; kind: 'camera' | 'location' }
+  /** The page tried something its site's settings block. */
+  | { t: 'perm-blocked'; kind: 'camera' | 'location' | 'files' }
+  /** A pop-up the page tried to open by itself (not from a tap), blocked. */
+  | { t: 'popup-blocked'; url: string }
+  /** Reading mode: the page's title and its readable text. */
+  | { t: 'reader'; title: string; url: string; blocks: ReaderBlock[] };
 
 const str = (value: unknown, max: number) => (typeof value === 'string' ? value.slice(0, max) : '');
 const int = (value: unknown) => (typeof value === 'number' && Number.isInteger(value) ? value : -1);
-const purposeOf = (value: unknown): FilePurpose => (value === 'print' || value === 'save' ? value : 'download');
+const purposeOf = (value: unknown): FilePurpose => (value === 'print' || value === 'save' || value === 'share' ? value : 'download');
+const READER_KINDS = new Set(['h', 'p', 'li', 'q']);
+
+function readerBlocks(value: unknown): ReaderBlock[] {
+  if (!Array.isArray(value)) return [];
+  const out: ReaderBlock[] = [];
+  let total = 0;
+  for (const item of value) {
+    if (out.length >= 4000 || total >= MAX_READER_CHARS) break;
+    if (!item || typeof item !== 'object') continue;
+    const block = item as Record<string, unknown>;
+    const k = block.k;
+    const x = str(block.x, 4000).trim();
+    if (!x || typeof k !== 'string' || !READER_KINDS.has(k)) continue;
+    out.push({ k: k as ReaderBlock['k'], x });
+    total += x.length;
+  }
+  return out;
+}
 
 /**
  * Reads one bridge message, or null if it isn't one. Pages can post anything, so every field
@@ -123,6 +165,14 @@ export function parseBrowserMessage(raw: string): BrowserMessage | null {
     }
     case 'cleared':
       return { t: 'cleared' };
+    case 'perm':
+      return id && (m.kind === 'camera' || m.kind === 'location') ? { t: 'perm', id, kind: m.kind } : null;
+    case 'perm-blocked':
+      return m.kind === 'camera' || m.kind === 'location' || m.kind === 'files' ? { t: 'perm-blocked', kind: m.kind } : null;
+    case 'popup-blocked':
+      return { t: 'popup-blocked', url: webOnly(str(m.url, 4000)) };
+    case 'reader':
+      return { t: 'reader', title: str(m.title, 200), url: webOnly(str(m.url, 4000)), blocks: readerBlocks(m.blocks) };
     default:
       return null;
   }
@@ -215,7 +265,7 @@ export const BRIDGE_JS = String.raw`(function () {
   var recent = {};
   function grab(url, name, purpose) {
     url = String(url || '');
-    purpose = purpose === 'print' || purpose === 'save' ? purpose : 'download';
+    purpose = purpose === 'print' || purpose === 'save' || purpose === 'share' ? purpose : 'download';
     if (!url) return;
     var now = Date.now();
     // A tap the bridge caught can also reach the app as a page load: one download, not two.
@@ -640,6 +690,161 @@ export const CLEAR_SITE_DATA_JS = String.raw`(function () {
   Promise.all(jobs.map(function (j) { return j.catch(function () {}); })).then(function () {
     try { if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(P + JSON.stringify({ t: 'cleared' })); } catch (e) {}
   });
+})();
+true;`;
+
+/* ------------------------------------------------------------------ site settings */
+
+/**
+ * Site settings, in every page before its own scripts: the camera and microphone, location, file
+ * uploads and pop-ups follow what the student chose for the site. `map` holds the sites with their
+ * own settings (keyed like `siteOf`, so a school's other addresses share them); every other site
+ * gets the defaults. When the camera or location is set to Ask, the page waits while the app asks
+ * the student, and carries on with their answer. On Android the web view itself also refuses
+ * location unless the site is allowed (see PortalView), so a page can't get round the check.
+ */
+export function siteRulesScript(map: Record<string, SiteRules>) {
+  return String.raw`(function () {
+  if (window.__svSiteRules) return;
+  var P = ${jsString(BROWSER_MESSAGE)}, MAP = ${JSON.stringify(map)}, DEF = ${JSON.stringify(DEFAULT_SITE_RULES)};
+  function post(m) { try { if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(P + JSON.stringify(m)); } catch (e) {} }
+  function own(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+  var host = String(location.hostname || '').toLowerCase(), best = '';
+  for (var s in MAP) if (own(MAP, s) && (host === s || host.slice(-(s.length + 1)) === '.' + s) && s.length > best.length) best = s;
+  window.__svSiteRules = best ? MAP[best] : DEF;
+  function rule(k) { var r = window.__svSiteRules || DEF; return r[k] || DEF[k]; }
+  var waiting = {}, seq = 0;
+  function ask(kind, go, stop) { seq += 1; var id = 'p' + Date.now().toString(36) + seq; waiting[id] = { go: go, stop: stop }; post({ t: 'perm', id: id, kind: kind }); }
+  window.__svPermission = function (id, ok) { var w = waiting[id]; if (!w) return; delete waiting[id]; try { (ok ? w.go : w.stop)(); } catch (e) {} };
+  function denied() { try { return new DOMException('Permission denied', 'NotAllowedError'); } catch (e) { var x = new Error('Permission denied'); x.name = 'NotAllowedError'; return x; } }
+  /* Camera and microphone. */
+  try {
+    var md = navigator.mediaDevices;
+    if (md && md.getUserMedia) {
+      var gum = md.getUserMedia.bind(md);
+      md.getUserMedia = function (c) {
+        var r = rule('camera');
+        if (r === 'allow') return gum(c);
+        if (r === 'block') { post({ t: 'perm-blocked', kind: 'camera' }); return Promise.reject(denied()); }
+        return new Promise(function (ok, fail) { ask('camera', function () { gum(c).then(ok, fail); }, function () { fail(denied()); }); });
+      };
+    }
+  } catch (e) {}
+  /* Location. */
+  try {
+    var geo = navigator.geolocation;
+    if (geo && geo.getCurrentPosition) {
+      var get = geo.getCurrentPosition.bind(geo), watch = geo.watchPosition.bind(geo), clear = geo.clearWatch.bind(geo);
+      var NO = { code: 1, message: 'User denied Geolocation', PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 };
+      var refuse = function (err) { if (typeof err === 'function') setTimeout(function () { try { err(NO); } catch (e) {} }, 0); };
+      var pending = {}, next = 900000;
+      geo.getCurrentPosition = function (ok, err, o) {
+        var r = rule('location');
+        if (r === 'allow') return get(ok, err, o);
+        if (r === 'block') { post({ t: 'perm-blocked', kind: 'location' }); return refuse(err); }
+        ask('location', function () { get(ok, err, o); }, function () { refuse(err); });
+      };
+      geo.watchPosition = function (ok, err, o) {
+        var r = rule('location');
+        if (r === 'allow') return watch(ok, err, o);
+        next += 1;
+        var id = next;
+        if (r === 'block') { post({ t: 'perm-blocked', kind: 'location' }); refuse(err); return id; }
+        pending[id] = -1;
+        ask('location', function () { if (pending[id] === -1) pending[id] = watch(ok, err, o); }, function () { delete pending[id]; refuse(err); });
+        return id;
+      };
+      geo.clearWatch = function (id) {
+        if (own(pending, id)) { var real = pending[id]; delete pending[id]; if (real !== -1) clear(real); return; }
+        clear(id);
+      };
+    }
+  } catch (e) {}
+  /* File uploads. */
+  try {
+    document.addEventListener('click', function (e) {
+      if (rule('files') !== 'block') return;
+      var el = e.target, input = el && el.closest ? el.closest('input[type="file"]') : null;
+      if (!input) return;
+      e.preventDefault();
+      e.stopPropagation();
+      post({ t: 'perm-blocked', kind: 'files' });
+    }, true);
+  } catch (e) {}
+  /* Pop-ups the page opens by itself. One a tap opened (a receipt, a course form) opens as before. */
+  try {
+    var tapped = 0, mark = function () { tapped = Date.now(); };
+    ['pointerdown', 'touchstart', 'mousedown', 'keydown', 'click', 'submit'].forEach(function (n) { document.addEventListener(n, mark, true); });
+    var open = window.open;
+    window.open = function (u) {
+      if (rule('popups') === 'block' && Date.now() - tapped > 1500) {
+        var href = '';
+        try { href = u ? new URL(String(u), location.href).href : ''; } catch (e) {}
+        post({ t: 'popup-blocked', url: /^https?:/i.test(href) ? href : '' });
+        return null;
+      }
+      return open.apply(window, arguments);
+    };
+  } catch (e) {}
+})();
+true;`;
+}
+
+/** New settings for the page on screen, at once (pages opened later read them from `siteRulesScript`). */
+export function siteRulesUpdateScript(rules: SiteRules) {
+  return `(function(){window.__svSiteRules=${JSON.stringify(rules)};})();true;`;
+}
+
+/** The student's answer to a page waiting for the camera or location. */
+export function permissionAnswerScript(id: string, allow: boolean) {
+  return `(function(){if(window.__svPermission)window.__svPermission(${jsString(id)},${allow ? 'true' : 'false'});})();true;`;
+}
+
+/** Opens an address in the page on screen (a pop-up the student chose to open after all). */
+export function goToScript(url: string) {
+  return `(function(){var u=${jsString(url)};if(/^https?:/i.test(u))location.href=u;})();true;`;
+}
+
+/* ------------------------------------------------------------------ reading mode */
+
+/**
+ * Reading mode: the page's title and readable text (the article, not menus and forms), sent to
+ * the app in blocks. Read inside the page, so it works on pages behind a sign-in and nothing
+ * leaves the phone.
+ */
+export const READER_JS = String.raw`(function () {
+  var P = ${jsString(BROWSER_MESSAGE)}, MAX = ${MAX_READER_CHARS};
+  function post(m) { try { if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(P + JSON.stringify(m)); } catch (e) {} }
+  var blocks = [], total = 0, seen = {};
+  try {
+    var SKIP = /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|SVG|CANVAS|NAV|HEADER|FOOTER|ASIDE|FORM|BUTTON|SELECT|OPTION|TEXTAREA|INPUT|IFRAME|OBJECT|EMBED|VIDEO|AUDIO|IMG|PICTURE|MAP)$/;
+    var BOX = /^(DIV|SECTION|ARTICLE|MAIN|TABLE|TBODY|THEAD|TFOOT|UL|OL|DL|SPAN|CENTER|FIGURE|DETAILS|FONT|B|STRONG|EM|I|A|SMALL|LABEL)$/;
+    var clean = function (s) { return String(s || '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, ''); };
+    var text = function (el) { return el.innerText || el.textContent || ''; };
+    var hidden = function (el) { try { var cs = getComputedStyle(el); return cs.display === 'none' || cs.visibility === 'hidden'; } catch (e) { return false; } };
+    var add = function (k, x) { x = clean(x); if (!x || total > MAX || seen[k + x]) return; seen[k + x] = 1; blocks.push({ k: k, x: x.slice(0, 4000) }); total += x.length; };
+    var walk = function (el) {
+      for (var c = el.firstElementChild; c && total <= MAX; c = c.nextElementSibling) {
+        var tag = c.tagName, role = c.getAttribute ? c.getAttribute('role') : '';
+        if (SKIP.test(tag) || role === 'navigation' || role === 'banner' || (c.getAttribute && c.getAttribute('aria-hidden') === 'true') || hidden(c)) continue;
+        if (/^H[1-6]$/.test(tag)) add('h', text(c));
+        else if (tag === 'P' || tag === 'PRE' || tag === 'DT' || tag === 'DD' || tag === 'FIGCAPTION' || tag === 'CAPTION' || tag === 'ADDRESS') add('p', text(c));
+        else if (tag === 'LI') add('li', text(c));
+        else if (tag === 'BLOCKQUOTE') add('q', text(c));
+        else if (tag === 'TR') add('p', Array.prototype.map.call(c.children, function (cell) { return clean(text(cell)); }).filter(Boolean).join(' · '));
+        else if (BOX.test(tag)) {
+          var own = '';
+          for (var n = c.firstChild; n; n = n.nextSibling) if (n.nodeType === 3) own += n.nodeValue;
+          if (clean(own).length > 40) add('p', text(c));
+          else walk(c);
+        }
+      }
+    };
+    var main = document.querySelector('article, main, [role="main"], #content, .content, #main, .main-content, .entry-content, .post-content');
+    if (main) walk(main);
+    if (total < 200 && document.body) walk(document.body);
+  } catch (e) {}
+  post({ t: 'reader', title: String(document.title || '').replace(/\s+/g, ' ').slice(0, 200), url: location.href, blocks: blocks });
 })();
 true;`;
 

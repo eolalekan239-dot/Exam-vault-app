@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
 import { AmbientRipples, Reveal } from '@/components/motion';
+import { HubShortcuts } from '@/components/portal-browser/hub-shortcuts';
 import { PressableScale } from '@/components/pressable-scale';
 import { SchoolQuickActions, SchoolRow } from '@/components/school';
 import { PhotoCreditButton, PhotoIcon, PhotoPill, PhotoShade, PhotoText, SchoolBadge, SchoolPhotoImage, useCardPhoto } from '@/components/school-photo';
@@ -249,6 +250,7 @@ export default function SchoolHubScreen() {
           onPress={() => openPortal(Website.browse, 'SchoolVault')}
         />
         <DataSaverRow value={data.dataSaver} onChange={(value) => dispatch({ type: 'dataSaver', value })} />
+        <HubShortcuts />
       </Reveal>
       <Reveal index={3} style={styles.directoryTitle}>
         <AppText variant="heading">All schools</AppText>

@@ -1,6 +1,7 @@
 /**
  * The portal browser's tools for the portal screen: Print and Save as PDF, file downloads,
- * Find in page, Desktop site, bookmarks, history and Clear browsing data.
+ * Find in page, Desktop site, bookmarks, history, Clear browsing data, site settings (camera,
+ * location, file uploads, pop-ups) and reading mode.
  *
  * The page's bridge (src/utils/portalBridge.ts) posts files and page copies here in pieces;
  * they are put back together and saved to Downloads (src/services/portalBrowser.ts). When the
@@ -9,7 +10,7 @@
  */
 import * as Clipboard from 'expo-clipboard';
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { Linking, Platform, Share } from 'react-native';
+import { Alert, Linking, Platform, Share } from 'react-native';
 
 import type { PortalNavState, PortalViewHandle } from '@/components/portal-view';
 import {
@@ -19,21 +20,28 @@ import {
   downloadWithSession,
   isDesktopSite,
   PortalFileError,
+  hasOwnSiteRules,
   recordVisit,
+  resetSiteRules,
   savePrintedPage,
   saveFile,
   setDesktopSite,
+  setSiteRule,
+  siteRulesFor,
   usePortalBrowserData,
   type FileProblem,
   type SavedFile,
+  type SiteRuleKind,
 } from '@/services/portalBrowser';
 import { useTokens } from '@/theme';
 import { tint } from '@/theme/tokens';
 import { haptic } from '@/utils/haptics';
+import { hostOf } from '@/utils/portal';
 import {
   BROWSER_MESSAGE,
   CLEAR_SITE_DATA_JS,
   decodeDataUrl,
+  goToScript,
   fileNameFromUrl,
   findScript,
   grabFileScript,
@@ -42,11 +50,16 @@ import {
   MAX_PRINT_CHARS,
   nameWithExtension,
   parseBrowserMessage,
+  permissionAnswerScript,
   PRINT_PAGE_JS,
+  READER_JS,
   siteOf,
+  siteRulesUpdateScript,
   type BrowserMessage,
   type FilePurpose,
   type FindStep,
+  type ReaderBlock,
+  type SiteRules,
 } from '@/utils/portalBridge';
 
 /** A file the app asked the page for should start within this, or the app fetches it itself. */
@@ -62,6 +75,10 @@ const SAVED_MS = 9000;
 const PROBLEM_MS = 15_000;
 /** Clearing waits this long at most for the page to clear its own storage. */
 const CLEAR_WAIT_MS = 1500;
+/** Reading mode waits this long for the page's text. */
+const READER_WAIT_MS = 3000;
+/** Android turns location on in the web view first, then the page asks again. */
+const LOCATION_ON_MS = 400;
 
 export type BrowserActivity =
   | { kind: 'working'; label: string; progress?: number }
@@ -74,6 +91,15 @@ export type ReadyPdf = SavedFile & { pages?: number };
 export type FindState = { open: boolean; query: string; count: number; index: number };
 
 export type ClearChoice = { siteData: boolean; cache: boolean; history: boolean };
+
+/** Reading mode: the page's text, or that there's none to show. */
+export type ReaderState =
+  | { status: 'loading'; url: string }
+  | { status: 'ready'; url: string; title: string; blocks: ReaderBlock[] }
+  | { status: 'empty'; url: string; title: string };
+
+/** Print a page: to the printer sheet, saved in Downloads, or sent to chats or the Feed. */
+export type PagePurpose = 'print' | 'save' | 'share';
 
 type FilePiece = Extract<BrowserMessage, { t: 'file' }>;
 type PrintPiece = Extract<BrowserMessage, { t: 'print' }>;
@@ -113,20 +139,45 @@ type Options = {
   reloadFresh: () => void;
   /** A short note at the bottom of the screen. */
   toast: (message: string) => void;
+  /** A private tab: no history, and site settings answered here aren't kept. */
+  isPrivate?: boolean;
+  /** Sends a PDF to chats or the Feed (the share sheet). */
+  onSharePdf?: (file: ReadyPdf) => void;
 };
 
-export function usePortalBrowser({ view, nav, reloadFresh, toast }: Options) {
+const KINDS: Record<'camera' | 'location' | 'files', string> = { camera: 'The camera', location: 'Location', files: 'File uploads' };
+
+export function usePortalBrowser({ view, nav, reloadFresh, toast, isPrivate = false, onSharePdf }: Options) {
   const data = usePortalBrowserData();
   const { accents, color } = useTokens();
   const [activity, setActivity] = useState<BrowserActivity | null>(null);
   const [ready, setReady] = useState<ReadyPdf | null>(null);
   const [pdfOnPage, setPdfOnPage] = useState<{ key: number; url: string } | null>(null);
   const [find, setFind] = useState<FindState>(CLOSED_FIND);
+  const [reader, setReader] = useState<ReaderState | null>(null);
+  const [blockedPopup, setBlockedPopup] = useState<{ url: string; pageUrl: string } | null>(null);
+  /** In a private tab, the camera or location allowed for a site until the tab closes (never kept). */
+  const [allowedHere, setAllowedHere] = useState<Record<string, true>>({});
 
   const navRef = useRef(nav);
   useEffect(() => {
     navRef.current = nav;
   }, [nav]);
+  const shareRef = useRef(onSharePdf);
+  useEffect(() => {
+    shareRef.current = onSharePdf;
+  }, [onSharePdf]);
+  const privateRef = useRef(isPrivate);
+  useEffect(() => {
+    privateRef.current = isPrivate;
+  }, [isPrivate]);
+  /** What the next page PDF is for: ⋮ → Download saves it, Share sends it; the page's own Print button prints. */
+  const printPurpose = useRef<{ purpose: PagePurpose; at: number }>({ purpose: 'print', at: 0 });
+  const readerWait = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** One camera or location question at a time. */
+  const asking = useRef(false);
+  /** Blocked camera, location and upload notes already shown on this page. */
+  const blockedNotes = useRef(new Set<string>());
   /** The web view's own user agent (from the page), sent with the app's own downloads. */
   const userAgent = useRef<string | undefined>(undefined);
   const transfers = useRef(new Map<string, Transfer>());
@@ -142,6 +193,7 @@ export function usePortalBrowser({ view, nav, reloadFresh, toast }: Options) {
     return () => {
       for (const timer of pending.values()) clearTimeout(timer);
       if (printWait.current) clearTimeout(printWait.current);
+      if (readerWait.current) clearTimeout(readerWait.current);
     };
   }, []);
 
@@ -163,12 +215,37 @@ export function usePortalBrowser({ view, nav, reloadFresh, toast }: Options) {
   if (nav.url !== pageUrl) {
     setPageUrl(nav.url);
     if (find.open && find.count) setFind({ ...find, count: 0, index: -1 });
+    if (blockedPopup && blockedPopup.pageUrl !== nav.url) setBlockedPopup(null);
   }
-
-  // Recent pages, once each has loaded.
   useEffect(() => {
-    if (!nav.loading && /^https?:/i.test(nav.url)) void recordVisit(nav.url, nav.title);
-  }, [nav.url, nav.loading, nav.title]);
+    blockedNotes.current.clear();
+  }, [pageUrl]);
+
+  // Recent pages, once each has loaded. A private tab keeps no history.
+  useEffect(() => {
+    if (!isPrivate && !nav.loading && /^https?:/i.test(nav.url)) void recordVisit(nav.url, nav.title);
+  }, [isPrivate, nav.url, nav.loading, nav.title]);
+
+  /* Site settings: what this site may do. */
+  const site = siteOf(nav.url);
+  const stored = siteRulesFor(nav.url, data.sites);
+  // An Allow given in a private tab counts in private tabs only, until the last one closes.
+  const rules: SiteRules = useMemo(
+    () => ({
+      ...stored,
+      ...(isPrivate && allowedHere[`${site}:camera`] ? { camera: 'allow' as const } : null),
+      ...(isPrivate && allowedHere[`${site}:location`] ? { location: 'allow' as const } : null),
+    }),
+    [stored, allowedHere, site, isPrivate],
+  );
+  const rulesKey = `${site}|${rules.camera}|${rules.location}|${rules.files}|${rules.popups}`;
+  // The page on screen follows a change at once (pages opened later read them as they load).
+  const lastRules = useRef(rulesKey);
+  useEffect(() => {
+    if (lastRules.current === rulesKey) return;
+    lastRules.current = rulesKey;
+    view.current?.inject(siteRulesUpdateScript(rules));
+  }, [rules, rulesKey, view]);
 
   const fail = useCallback((message: string, browserUrl?: string) => {
     haptic.error();
@@ -177,9 +254,20 @@ export function usePortalBrowser({ view, nav, reloadFresh, toast }: Options) {
 
   const done = useCallback((file: ReadyPdf, purpose: FilePurpose) => {
     haptic.success();
-    if (purpose === 'print' && file.mime === 'application/pdf') {
+    // A page PDF goes where ⋮ asked for it (Download, Share), or to Print (the page's own button).
+    let use: FilePurpose = purpose;
+    if (purpose === 'print') {
+      const asked = printPurpose.current;
+      use = Date.now() - asked.at < 120_000 ? asked.purpose : 'print';
+      printPurpose.current = { purpose: 'print', at: 0 };
+    }
+    const pdf = file.mime === 'application/pdf';
+    if (use === 'print' && pdf) {
       setActivity(null);
       setReady(file);
+    } else if (use === 'share' && pdf && shareRef.current) {
+      setActivity(null);
+      shareRef.current(file);
     } else setActivity({ kind: 'saved', file });
   }, []);
 
@@ -192,6 +280,48 @@ export function usePortalBrowser({ view, nav, reloadFresh, toast }: Options) {
         .catch((e: unknown) => fail(problemMessage(e instanceof PortalFileError ? e.problem : 'failed', purpose), url));
     },
     [done, fail],
+  );
+
+  /** A page asked for the camera or location on a site set to Ask: the student decides. */
+  const askPermission = useCallback(
+    (id: string, kind: 'camera' | 'location') => {
+      const url = navRef.current.url;
+      const answer = (allow: boolean) => view.current?.inject(permissionAnswerScript(id, allow));
+      const key = `${siteOf(url)}:${kind}`;
+      const now = privateRef.current && allowedHere[key] ? 'allow' : siteRulesFor(url)[kind];
+      if (now !== 'ask' || asking.current) {
+        answer(now === 'allow');
+        return;
+      }
+      asking.current = true;
+      const name = siteOf(url) || hostOf(url) || 'This site';
+      const what = kind === 'camera' ? 'use your camera and microphone' : 'know where you are';
+      const why = kind === 'camera' ? 'For a passport photo or an online exam, for example.' : 'For attendance or a campus map, for example.';
+      const settle = () => {
+        asking.current = false;
+      };
+      const allow = () => {
+        settle();
+        haptic.select();
+        const go = () => setTimeout(() => answer(true), Platform.OS === 'android' && kind === 'location' ? LOCATION_ON_MS : 0);
+        if (privateRef.current) {
+          setAllowedHere((a) => ({ ...a, [key]: true }));
+          go();
+        } else void setSiteRule(url, kind, 'allow').then(go);
+      };
+      const buttons = privateRef.current
+        ? [
+            { text: 'Not now', style: 'cancel' as const, onPress: () => (settle(), answer(false)) },
+            { text: 'Allow', onPress: allow },
+          ]
+        : [
+            { text: 'Block', style: 'destructive' as const, onPress: () => (settle(), void setSiteRule(url, kind, 'block'), answer(false)) },
+            { text: 'Not now', style: 'cancel' as const, onPress: () => (settle(), answer(false)) },
+            { text: 'Allow', onPress: allow },
+          ];
+      Alert.alert(`${name} wants to ${what}`, why, buttons, { cancelable: true, onDismiss: () => (settle(), answer(false)) });
+    },
+    [allowedHere, view],
   );
 
   const stopWaiting = (url: string) => {
@@ -317,10 +447,31 @@ export function usePortalBrowser({ view, nav, reloadFresh, toast }: Options) {
         case 'cleared':
           clearedWait.current?.();
           break;
+        case 'perm':
+          askPermission(m.id, m.kind);
+          break;
+        case 'perm-blocked': {
+          const note = `${m.kind}`;
+          if (blockedNotes.current.has(note)) break;
+          blockedNotes.current.add(note);
+          toast(`${KINDS[m.kind]} is blocked for ${siteOf(navRef.current.url) || 'this site'}. Change it in ⋮ → Site settings.`);
+          break;
+        }
+        case 'popup-blocked':
+          setBlockedPopup({ url: m.url, pageUrl: navRef.current.url });
+          break;
+        case 'reader': {
+          if (readerWait.current) clearTimeout(readerWait.current);
+          readerWait.current = null;
+          const url = m.url || navRef.current.url;
+          const title = m.title || navRef.current.title;
+          setReader((r) => (r ? (m.blocks.length ? { status: 'ready', url, title, blocks: m.blocks } : { status: 'empty', url, title }) : r));
+          break;
+        }
       }
       return true;
     },
-    [fail, fetchItself, takePiece],
+    [askPermission, fail, fetchItself, takePiece, toast],
   );
 
   /** A file the web view handed over: an iPhone download, an Android PDF, a blob: or data: page. */
@@ -358,9 +509,10 @@ export function usePortalBrowser({ view, nav, reloadFresh, toast }: Options) {
     [done, fail, fetchItself, view],
   );
 
-  /** ⋮ → Print or save as PDF. */
-  const printPage = useCallback(() => {
+  /** ⋮ → Print or save as PDF (print), the top row's Download (save), or Share as PDF (share). */
+  const printPage = useCallback((purpose: PagePurpose = 'print') => {
     const url = navRef.current.url;
+    printPurpose.current = { purpose, at: Date.now() };
     setActivity({ kind: 'working', label: 'Making your PDF…' });
     stopPrintWait();
     printWait.current = setTimeout(() => {
@@ -457,6 +609,58 @@ export function usePortalBrowser({ view, nav, reloadFresh, toast }: Options) {
     [reloadFresh, toast, view],
   );
 
+  /* Site settings, from ⋮ → Site settings. A private tab changes them only until it closes. */
+  const setRule = useCallback(
+    async <K extends SiteRuleKind>(kind: K, value: SiteRules[K]) => {
+      const url = navRef.current.url;
+      if (!/^https?:/i.test(url)) return;
+      haptic.select();
+      await setSiteRule(url, kind, value);
+    },
+    [],
+  );
+  /** The last private tab closed: what was allowed in private tabs is forgotten. */
+  const endPrivateSession = useCallback(() => setAllowedHere({}), []);
+  const resetRules = useCallback(async () => {
+    const url = navRef.current.url;
+    setAllowedHere({});
+    await resetSiteRules(url);
+    haptic.success();
+    toast(`Site settings reset for ${siteOf(url) || 'this site'}.`);
+  }, [toast]);
+
+  /* Pop-ups the page opened by itself. */
+  const openBlockedPopup = useCallback(() => {
+    const target = blockedPopup?.url;
+    setBlockedPopup(null);
+    if (target) view.current?.inject(goToScript(target));
+  }, [blockedPopup, view]);
+  const allowPopups = useCallback(async () => {
+    const target = blockedPopup?.url;
+    setBlockedPopup(null);
+    await setSiteRule(navRef.current.url, 'popups', 'allow');
+    haptic.success();
+    if (target) view.current?.inject(goToScript(target));
+    else toast('Pop-ups allowed for this site. Tap the button on the page again.');
+  }, [blockedPopup, toast, view]);
+
+  /* Reading mode: the page's text in a clean sheet, read inside the page. */
+  const openReader = useCallback(() => {
+    const url = navRef.current.url;
+    setReader({ status: 'loading', url });
+    if (readerWait.current) clearTimeout(readerWait.current);
+    readerWait.current = setTimeout(() => {
+      readerWait.current = null;
+      setReader((r) => (r?.status === 'loading' ? { status: 'empty', url: r.url, title: navRef.current.title } : r));
+    }, READER_WAIT_MS);
+    view.current?.inject(READER_JS);
+  }, [view]);
+  const closeReader = useCallback(() => {
+    if (readerWait.current) clearTimeout(readerWait.current);
+    readerWait.current = null;
+    setReader(null);
+  }, []);
+
   const bookmark = bookmarkFor(nav.url, data.bookmarks);
 
   return {
@@ -485,6 +689,19 @@ export function usePortalBrowser({ view, nav, reloadFresh, toast }: Options) {
     copyLink,
     openExternal,
     clearData,
+    isPrivate,
+    endPrivateSession,
+    rules,
+    ownRules: hasOwnSiteRules(nav.url, data.sites),
+    setRule,
+    resetRules,
+    blockedPopup: blockedPopup && blockedPopup.pageUrl === nav.url ? blockedPopup : null,
+    openBlockedPopup,
+    allowPopups,
+    dismissBlockedPopup: () => setBlockedPopup(null),
+    reader,
+    openReader,
+    closeReader,
   };
 }
 

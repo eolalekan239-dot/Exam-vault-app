@@ -43,6 +43,19 @@ type Props = {
    * view can't show them), or a `blob:` or `data:` file the page opened.
    */
   onFileRequest?: (url: string) => void;
+  /**
+   * A private tab: nothing is cached or kept for forms. On iPhone it also gets its own cookies,
+   * gone when the tab closes. Android has one cookie store for the whole app (see portal.tsx).
+   */
+  privateMode?: boolean;
+  /** The site settings script (camera, location, file uploads, pop-ups), run before the page's own. */
+  siteScript?: string;
+  /** Android: whether the page may get the phone's location (the site is set to Allow). */
+  geolocation?: boolean;
+  /** iPhone: the camera and microphone, as the site's settings say. */
+  mediaCapture?: 'prompt' | 'grantIfSameHostElsePrompt' | 'deny';
+  /** Pop-ups the page opens by itself (not from a tap) are allowed. */
+  popups?: boolean;
 };
 
 /** Hides images, video and background pictures to save mobile data on heavy school sites. */
@@ -84,7 +97,25 @@ const READY_JS = `(function(){function send(){try{if(!/^https?:/.test(location.p
 
 /** The in-app browser page itself (iOS and Android). */
 export const PortalView = forwardRef<PortalViewHandle, Props>(function PortalView(
-  { url, dataSaver, onProgress, onNavState, onReady, onNotFound, onLoadEnd, onError, onHttpError, onPageMessage, desktop = false, onFileRequest },
+  {
+    url,
+    dataSaver,
+    onProgress,
+    onNavState,
+    onReady,
+    onNotFound,
+    onLoadEnd,
+    onError,
+    onHttpError,
+    onPageMessage,
+    desktop = false,
+    onFileRequest,
+    privateMode = false,
+    siteScript = '',
+    geolocation = false,
+    mediaCapture = 'prompt',
+    popups = false,
+  },
   ref,
 ) {
   const styles = useStyles();
@@ -114,8 +145,9 @@ export const PortalView = forwardRef<PortalViewHandle, Props>(function PortalVie
 
   // The browser tools go in before the page's own scripts, and again when it has loaded in case
   // Android attached the first copy too late (the second copy does nothing if the first worked).
-  const beforeLoad = READY_JS + BRIDGE_JS + (desktop ? DESKTOP_VIEWPORT_JS : '');
-  const afterLoad = (dataSaver ? DATA_SAVER_JS : '') + BRIDGE_JS + (desktop ? DESKTOP_VIEWPORT_JS : '');
+  // Site settings go first, so the page's own scripts only ever see the checked camera and location.
+  const beforeLoad = siteScript + READY_JS + BRIDGE_JS + (desktop ? DESKTOP_VIEWPORT_JS : '');
+  const afterLoad = (dataSaver ? DATA_SAVER_JS : '') + siteScript + BRIDGE_JS + (desktop ? DESKTOP_VIEWPORT_JS : '');
 
   return (
     <WebView<object>
@@ -125,14 +157,21 @@ export const PortalView = forwardRef<PortalViewHandle, Props>(function PortalVie
       originWhitelist={['*']}
       javaScriptEnabled
       // Keep students signed in: cookies and site storage persist between visits and are
-      // shared with the rest of the app's web pages.
-      sharedCookiesEnabled
+      // shared with the rest of the app's web pages. A private tab on iPhone starts with none.
+      sharedCookiesEnabled={!privateMode}
       thirdPartyCookiesEnabled
       domStorageEnabled
       // Pages, scripts and pictures load from the phone's cache when the site allows it,
       // while every page still checks the school's server for new results and notices.
-      cacheEnabled
-      cacheMode="LOAD_DEFAULT"
+      // A private tab keeps nothing: on iPhone everything of it is gone when it closes.
+      cacheEnabled={!privateMode}
+      cacheMode={privateMode ? 'LOAD_NO_CACHE' : 'LOAD_DEFAULT'}
+      incognito={privateMode && Platform.OS === 'ios'}
+      saveFormDataDisabled={privateMode}
+      // Site settings (⋮ → Site settings): location on Android, the camera on iPhone, pop-ups.
+      geolocationEnabled={geolocation}
+      mediaCapturePermissionGrantType={mediaCapture}
+      javaScriptCanOpenWindowsAutomatically={popups}
       // Android: draw with the GPU so scrolling stays smooth on heavy pages.
       androidLayerType="hardware"
       allowsBackForwardNavigationGestures

@@ -22,10 +22,13 @@ import {
   fileNameFromDisposition,
   fileNameFromUrl,
   isFileUrl,
+  DEFAULT_SITE_RULES,
   MAX_FILE_BYTES,
   mimeForName,
   nameWithExtension,
   siteOf,
+  type SiteRule,
+  type SiteRules,
 } from '@/utils/portalBridge';
 
 const KEYS = {
@@ -33,19 +36,28 @@ const KEYS = {
   history: 'schoolvault:portal-browser:history:v1',
   files: 'schoolvault:portal-browser:downloads:v1',
   desktop: 'schoolvault:portal-browser:desktop-sites:v1',
+  sites: 'schoolvault:portal-browser:sites:v1',
 } as const;
 
 const MAX_BOOKMARKS = 100;
 const MAX_HISTORY = 200;
 const MAX_FILES = 300;
 const MAX_DESKTOP_SITES = 200;
+const MAX_SITE_SETTINGS = 200;
 /** Saved files live here, inside the app, until the student deletes them. */
 const FOLDER = 'portal-downloads';
 
 /** Names a bookmark can take with one tap. */
 export const QUICK_BOOKMARK_NAMES = ['Course reg', 'Results', 'Hostel', 'School fees', 'Timetable'] as const;
 
-export type Bookmark = { id: string; title: string; url: string; addedAt: number };
+export type Bookmark = {
+  id: string;
+  title: string;
+  url: string;
+  addedAt: number;
+  /** Shown as a shortcut on School Hub (⋮ → Add to School Hub). */
+  hub?: boolean;
+};
 export type Visit = { id: string; title: string; url: string; at: number };
 export type SavedFile = {
   id: string;
@@ -59,9 +71,17 @@ export type SavedFile = {
   savedAt: number;
 };
 
-type BrowserData = { loaded: boolean; bookmarks: Bookmark[]; history: Visit[]; files: SavedFile[]; desktop: string[] };
+type BrowserData = {
+  loaded: boolean;
+  bookmarks: Bookmark[];
+  history: Visit[];
+  files: SavedFile[];
+  desktop: string[];
+  /** Sites with their own settings (camera, location, files, pop-ups), keyed like `siteOf`. */
+  sites: Record<string, SiteRules>;
+};
 
-let data: BrowserData = { loaded: false, bookmarks: [], history: [], files: [], desktop: [] };
+let data: BrowserData = { loaded: false, bookmarks: [], history: [], files: [], desktop: [], sites: {} };
 const listeners = new Set<() => void>();
 let loading: Promise<void> | null = null;
 
@@ -73,6 +93,37 @@ function update(next: Partial<BrowserData>) {
 const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 const text = (value: unknown, max: number) => (typeof value === 'string' ? value.slice(0, max) : '');
 const time = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
+
+const RULES = new Set<string>(['ask', 'allow', 'block']);
+const ON_OFF = new Set<string>(['allow', 'block']);
+
+function rulesOf(value: unknown): SiteRules | null {
+  if (!value || typeof value !== 'object') return null;
+  const r = value as Record<string, unknown>;
+  const pick = <T extends string>(v: unknown, allowed: Set<string>, fallback: T): T => (typeof v === 'string' && allowed.has(v) ? (v as T) : fallback);
+  return {
+    camera: pick(r.camera, RULES, DEFAULT_SITE_RULES.camera),
+    location: pick(r.location, RULES, DEFAULT_SITE_RULES.location),
+    files: pick(r.files, ON_OFF, DEFAULT_SITE_RULES.files),
+    popups: pick(r.popups, ON_OFF, DEFAULT_SITE_RULES.popups),
+  };
+}
+
+async function readSites(): Promise<Record<string, SiteRules>> {
+  try {
+    const raw = await AsyncStorage.getItem(KEYS.sites);
+    const parsed: unknown = raw ? JSON.parse(raw) : {};
+    const out: Record<string, SiteRules> = {};
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return out;
+    for (const [site, value] of Object.entries(parsed as Record<string, unknown>).slice(0, MAX_SITE_SETTINGS)) {
+      const rules = rulesOf(value);
+      if (rules && site.length < 120 && /^[a-z0-9.-]+$/.test(site)) out[site] = rules;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
 
 async function readList(key: string): Promise<Record<string, unknown>[]> {
   try {
@@ -99,7 +150,7 @@ function fileExists(uri: string) {
 /** Reads everything once; every change waits for this, so nothing stored is overwritten by an empty list. */
 export function loadPortalBrowser() {
   loading ??= (async () => {
-    const [bookmarks, history, files, desktop] = await Promise.all([
+    const [bookmarks, history, files, desktop, sites] = await Promise.all([
       readList(KEYS.bookmarks),
       readList(KEYS.history),
       Platform.OS === 'web' ? Promise.resolve([]) : readList(KEYS.files),
@@ -109,6 +160,7 @@ export function loadPortalBrowser() {
           return Array.isArray(parsed) ? parsed.filter((site): site is string => typeof site === 'string' && site.length < 120) : [];
         })
         .catch(() => [] as string[]),
+      readSites(),
     ]);
     const kept = files
       .map((f) => ({
@@ -124,13 +176,14 @@ export function loadPortalBrowser() {
     update({
       loaded: true,
       bookmarks: bookmarks
-        .map((b) => ({ id: text(b.id, 40), title: text(b.title, 140), url: text(b.url, 4000), addedAt: time(b.addedAt) }))
+        .map((b) => ({ id: text(b.id, 40), title: text(b.title, 140), url: text(b.url, 4000), addedAt: time(b.addedAt), ...(b.hub === true ? { hub: true } : {}) }))
         .filter((b) => b.id && /^https?:\/\//i.test(b.url)),
       history: history
         .map((v) => ({ id: text(v.id, 40), title: text(v.title, 140), url: text(v.url, 4000), at: time(v.at) }))
         .filter((v) => v.id && /^https?:\/\//i.test(v.url)),
       files: kept,
       desktop,
+      sites,
     });
     if (kept.length !== files.length) save(KEYS.files, kept);
   })();
@@ -183,6 +236,40 @@ export async function removeBookmark(id: string) {
   save(KEYS.bookmarks, bookmarks);
 }
 
+/** Renames a bookmark and sets whether it shows on School Hub. */
+export async function editBookmark(id: string, change: { title?: string; hub?: boolean }) {
+  await ready();
+  const bookmarks = data.bookmarks.map((b) => {
+    if (b.id !== id) return b;
+    const title = change.title === undefined ? b.title : change.title.trim().slice(0, 80) || b.title;
+    const hub = change.hub === undefined ? b.hub : change.hub;
+    const { hub: _old, ...rest } = b;
+    return hub ? { ...rest, title, hub: true } : { ...rest, title };
+  });
+  update({ bookmarks });
+  save(KEYS.bookmarks, bookmarks);
+}
+
+/**
+ * ⋮ → Add to School Hub: bookmarks the page (if it isn't yet) and shows it as a shortcut on
+ * School Hub. Returns null for pages that can't be bookmarked.
+ */
+export async function addToSchoolHub(url: string, title: string): Promise<Bookmark | null> {
+  const clean = cleanBrowsingUrl(url);
+  if (!clean) return null;
+  await ready();
+  const existing = bookmarkFor(clean);
+  const saved = existing ?? (await saveBookmark(clean, title));
+  if (!saved) return null;
+  await editBookmark(saved.id, { hub: true });
+  return data.bookmarks.find((b) => b.id === saved.id) ?? null;
+}
+
+/** The School Hub shortcuts, newest first. */
+export function hubShortcuts(list: Bookmark[] = data.bookmarks) {
+  return list.filter((b) => b.hub);
+}
+
 /* ------------------------------------------------------------------ history */
 
 /** Adds a page to recent pages (the newest first, each address once). */
@@ -227,6 +314,48 @@ export async function setDesktopSite(url: string, on: boolean) {
   update({ desktop });
   save(KEYS.desktop, desktop);
 }
+
+/* ------------------------------------------------------------------ site settings */
+
+/** What this site may do. A school's other addresses share its settings. */
+export function siteRulesFor(url: string, map: Record<string, SiteRules> = data.sites): SiteRules {
+  const site = siteOf(url);
+  return (site && map[site]) || DEFAULT_SITE_RULES;
+}
+
+/** Whether this site has settings of its own (not the defaults). */
+export function hasOwnSiteRules(url: string, map: Record<string, SiteRules> = data.sites) {
+  const site = siteOf(url);
+  return !!site && !!map[site];
+}
+
+export type SiteRuleKind = keyof SiteRules;
+
+/** Changes one setting for this site. Returns the site's new settings. */
+export async function setSiteRule<K extends SiteRuleKind>(url: string, kind: K, value: SiteRules[K]): Promise<SiteRules> {
+  const site = siteOf(url);
+  if (!site) return DEFAULT_SITE_RULES;
+  await ready();
+  const rules: SiteRules = { ...siteRulesFor(url), [kind]: value };
+  const same = (Object.keys(DEFAULT_SITE_RULES) as SiteRuleKind[]).every((k) => rules[k] === DEFAULT_SITE_RULES[k]);
+  const rest = Object.fromEntries(Object.entries(data.sites).filter(([s]) => s !== site));
+  const sites = same ? rest : Object.fromEntries([[site, rules] as const, ...Object.entries(rest)].slice(0, MAX_SITE_SETTINGS));
+  update({ sites });
+  save(KEYS.sites, sites);
+  return rules;
+}
+
+/** Puts every setting for this site back to the defaults. */
+export async function resetSiteRules(url: string) {
+  const site = siteOf(url);
+  if (!site) return;
+  await ready();
+  const sites = Object.fromEntries(Object.entries(data.sites).filter(([s]) => s !== site));
+  update({ sites });
+  save(KEYS.sites, sites);
+}
+
+export type { SiteRule, SiteRules };
 
 /* ------------------------------------------------------------------ saved files */
 
