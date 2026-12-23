@@ -17,7 +17,7 @@ import { Chip, GhostButton, PrimaryButton, IconButton } from '@/components/ui';
 import { Motion, Radius, Spacing } from '@/constants/theme';
 import { getInstitution, schoolForUrl, type Institution } from '@/data/institutions';
 import { usePortalBrowser, type ReadyPdf } from '@/hooks/use-portal-browser';
-import { allowedHostsFor, buildFillScript, describeAutofill, isAllowedUrl, parseAutofillMessage } from '@/services/autofill';
+import { allowedHostsFor, buildFillScript, describeAutofill, isAllowedUrl, LOGIN_FIELDS_JS, parseAutofillMessage, parseLoginFieldsMessage } from '@/services/autofill';
 import { buildSyncScript, describeSync, hasSyncData, mergeSnapshot, parseSyncMessage } from '@/services/portalSync';
 import { clearPortalCookies } from '@/services/portalBrowser';
 import { portalPagesFor, workspaceOf } from '@/services/roles';
@@ -182,6 +182,17 @@ function PortalScreen() {
   const submittedOn = useRef(new Set<string>());
   /** Whether the last auto-fill was the student's tap (they hear every result) or automatic (only successes). */
   const fillByTap = useRef(false);
+  /**
+   * The page on screen has sign-in boxes that are showing and still empty (its watcher says so).
+   * Auto-Fill shows only then, and hides as soon as it's used or the boxes are filled.
+   */
+  const [loginOpen, setLoginOpen] = useState(false);
+  const [fieldsUrl, setFieldsUrl] = useState(nav.url);
+  if (fieldsUrl !== nav.url) {
+    // A new address: its boxes are unknown until its watcher answers.
+    setFieldsUrl(nav.url);
+    setLoginOpen(false);
+  }
   const syncMode = params.sync === '1' && !!school;
   /** Set while a sync the student asked for is waiting for the page's answer. */
   const syncArmed = useRef(false);
@@ -360,6 +371,8 @@ function PortalScreen() {
     browser.onPageReady();
     const portalPage = run.action === 'login' || run.action === 'courseReg' || run.action === 'results' || SIGN_IN_PAGE.test(navUrl.current);
     if (!isPrivate && data.autofill.enabled && login && portalPage) runAutofill(false);
+    // After any automatic fill, so boxes it just filled don't flash the button.
+    if (login && isAllowedUrl(navUrl.current, hosts)) view.current?.inject(LOGIN_FIELDS_JS);
     if (syncMode && !isPrivate) runSync(false);
   };
 
@@ -397,8 +410,14 @@ function PortalScreen() {
     // Print, downloads and find in page work on every site, not only a school's own.
     if (browser.onMessage(message)) return;
     if (!school) return;
+    const fields = parseLoginFieldsMessage(message);
+    if (fields !== null) {
+      setLoginOpen(fields && isAllowedUrl(navUrl.current, hosts));
+      return;
+    }
     const fill = parseAutofillMessage(message);
     if (fill) {
+      if (fill.status === 'filled' || fill.status === 'submitted') setLoginOpen(false);
       if (fill.status === 'submitted') submittedOn.current.add(hostOf(navUrl.current));
       const note = describeAutofill(fill, school.acronym);
       if (note && (fillByTap.current || fill.status === 'submitted' || fill.status === 'filled')) setToast(note);
@@ -469,6 +488,11 @@ function PortalScreen() {
 
   const secure = nav.url.startsWith('https://');
   const onSchoolSite = !!school && isAllowedUrl(nav.url, hosts);
+  // Pages that change without loading (and the end of each load) get the sign-in box watcher too.
+  useEffect(() => {
+    if (!login || !onSchoolSite || nav.loading) return;
+    view.current?.inject(LOGIN_FIELDS_JS);
+  }, [login, onSchoolSite, nav.url, nav.loading]);
   const host = hostOf(nav.url);
   const tryingHost = hostOf(candidate.url);
   const onWebsite = !school && (isWebsiteUrl(candidate.url) || isWebsiteUrl(nav.url));
@@ -655,11 +679,16 @@ function PortalScreen() {
           </Animated.View>
         ) : null}
 
-        {login && onSchoolSite && error === null && !opening ? (
-          <Animated.View entering={FadeIn.duration(Motion.base)} style={[styles.fillPill, (showHint || !!browser.activity) && styles.fillPillRaised]}>
+        {login && onSchoolSite && loginOpen && error === null && !opening ? (
+          <Animated.View
+            entering={FadeIn.duration(Motion.base)}
+            exiting={FadeOut.duration(Motion.fast)}
+            style={[styles.fillPill, (showHint || !!browser.activity) && styles.fillPillRaised]}>
             <PressableScale
               onPress={() => {
                 haptic.tap();
+                // Used: it goes at once, and comes back only for boxes that are still or newly empty (FUL's password step).
+                setLoginOpen(false);
                 runAutofill(true);
               }}
               accessibilityLabel={`Auto-fill your saved ${school?.acronym ?? ''} login on this page`}

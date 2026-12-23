@@ -74,7 +74,7 @@ export function FindBar({
   );
 }
 
-/** Downloading, saved (Open, Share) or a problem (with the phone's browser as the way out). */
+/** Downloading, saved (Open, Share), a note, or a problem (with the phone's browser as the way out and the phone's own reason). */
 export function ActivityBar({
   activity,
   onDismiss,
@@ -124,11 +124,18 @@ export function ActivityBar({
         </>
       ) : (
         <>
-          <IconTile icon="info" accent="coral" size={36} />
-          <AppText variant="small" color={color.text} style={styles.flex} accessibilityLiveRegion="polite">
-            {activity.message}
-          </AppText>
-          {activity.browserUrl ? (
+          <IconTile icon="info" accent={activity.kind === 'note' ? 'blue' : 'coral'} size={36} />
+          <View style={styles.flex} accessibilityLiveRegion="polite">
+            <AppText variant="small" color={color.text}>
+              {activity.message}
+            </AppText>
+            {activity.detail ? (
+              <AppText variant="caption" color={color.textMuted}>
+                {`Reason: ${activity.detail}`}
+              </AppText>
+            ) : null}
+          </View>
+          {activity.kind === 'failed' && activity.browserUrl ? (
             <Button label="Browser" icon="openExternal" compact variant="secondary" onPress={() => onBrowser(activity.browserUrl as string)} />
           ) : null}
         </>

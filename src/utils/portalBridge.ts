@@ -25,8 +25,12 @@ export const BROWSER_MESSAGE = 'examvault:browser:';
 /** The largest file a page can hand over (25 MB). Bigger ones open in the phone's browser. */
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
 
-/** The largest page copy sent for printing, in characters (pictures included). */
-export const MAX_PRINT_CHARS = 20 * 1024 * 1024;
+/**
+ * The largest page copy sent for printing, in characters (pictures included). A bigger copy is
+ * sent again without its pictures inside (the PDF loads them from the site), so a long page with
+ * big photos can't run a phone out of memory on its way to the PDF maker.
+ */
+export const MAX_PRINT_CHARS = 12 * 1024 * 1024;
 
 /** Characters per message: big files arrive in pieces, so the page and the app stay responsive. */
 export const CHUNK_CHARS = 256 * 1024;
@@ -344,15 +348,40 @@ export const BRIDGE_JS = String.raw`(function () {
     } catch (e) {}
     return '';
   }
+  /* Web addresses in a copy point at the page's own site, so the copy finds its pictures and styles. */
+  var URL_ATTR = { src: 1, href: 1, poster: 1, background: 1, data: 1, 'xlink:href': 1 };
+  function absCss(text, base) {
+    return String(text || '').replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/g, function (m, q, u) {
+      u = u.trim();
+      if (!u || u.charAt(0) === '#' || /^(data|blob|about):/i.test(u)) return m;
+      var a = abs(u, base);
+      return a ? 'url("' + a + '")' : m;
+    }).replace(/@import\s+(['"])([^'"]+)\1/g, function (m, q, u) {
+      var a = abs(u, base);
+      return a ? '@import url("' + a + '")' : m;
+    });
+  }
   function cssText(sheet, href) {
     var rules = sheet.cssRules, parts = [];
     for (var r = 0; r < rules.length; r++) parts.push(rules[r].cssText);
-    return parts.join('\n').replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/g, function (m, q, u) {
-      return /^(data|blob):/i.test(u) || u.charAt(0) === '#' ? m : 'url("' + abs(u, href) + '")';
-    });
+    return absCss(parts.join('\n'), href);
   }
-  function snapshot(doc, depth) {
-    var live = doc.documentElement, root = live.cloneNode(true), i, j;
+  /* The portal's own Print buttons and links: kept on screen, left off the PDF. */
+  function printControl(el) {
+    try {
+      var tag = el.tagName, type = (el.getAttribute('type') || '').toLowerCase(), field = tag === 'INPUT';
+      if (field ? !/^(button|submit|image|reset)$/.test(type) : !(tag === 'BUTTON' || tag === 'A' || el.getAttribute('role') === 'button' || el.hasAttribute('onclick'))) return false;
+      var text = String((field ? el.getAttribute('value') || el.getAttribute('alt') : el.textContent) || '').replace(/\s+/g, ' ').trim();
+      if (text.length > 40) return false;
+      var words = text + ' ' + (el.getAttribute('title') || '') + ' ' + (el.getAttribute('aria-label') || '');
+      var code = (el.getAttribute('onclick') || '') + ' ' + (tag === 'A' ? el.getAttribute('href') || '' : '');
+      var names = (el.id || '') + ' ' + String(el.getAttribute('class') || '').replace(/\b(d-print-\w+|visible-print\S*|hidden-print)\b/g, '');
+      return /(^|[^a-z])print/i.test(words) || /print\s*\(/i.test(code) || /(^|[\s_-])print|print(_|-|btn|button|er\b)/i.test(names) ||
+        /[\s"'_-]print(er)?[\s"'_-]/i.test(String(el.innerHTML || '').slice(0, 400));
+    } catch (e) { return false; }
+  }
+  function snapshot(doc, depth, inline) {
+    var live = doc.documentElement, root = live.cloneNode(true), base = doc.baseURI || location.href, i, j;
     function both(sel) { return [live.querySelectorAll(sel), root.querySelectorAll(sel)]; }
     var f = both('input,textarea,select');
     for (i = 0; i < f[0].length && i < f[1].length; i++) {
@@ -377,12 +406,13 @@ export const BRIDGE_JS = String.raw`(function () {
         cv[1][i].parentNode.replaceChild(img, cv[1][i]);
       } catch (e) {}
     }
+    // Pictures go inside the copy (the PDF maker can't use the portal's sign-in), up to about 6 MB.
     var im = both('img'), inlined = 0;
     for (i = 0; i < im[0].length && i < im[1].length; i++) {
       var o = im[0][i], cl = im[1][i], at = o.currentSrc || o.src || '';
       cl.removeAttribute('loading');
       if (at) { cl.setAttribute('src', at); cl.removeAttribute('srcset'); }
-      if (inlined > 8e6 || !o.complete || !o.naturalWidth || /^data:/i.test(at) || o.naturalWidth * o.naturalHeight > 4e6) continue;
+      if (!inline || inlined > 6e6 || !o.complete || !o.naturalWidth || /^data:/i.test(at) || o.naturalWidth * o.naturalHeight > 4e6) continue;
       try {
         var c = doc.createElement('canvas');
         c.width = o.naturalWidth;
@@ -398,42 +428,72 @@ export const BRIDGE_JS = String.raw`(function () {
       try {
         var inner = fr[0][i].contentDocument;
         if (depth < 2 && inner && inner.documentElement && !fr[0][i].hasAttribute('data-sv-frame')) {
-          fr[1][i].setAttribute('srcdoc', snapshot(inner, depth + 1));
+          fr[1][i].setAttribute('srcdoc', snapshot(inner, depth + 1, inline));
           fr[1][i].removeAttribute('src');
         }
       } catch (e) {}
     }
+    // The page's own style blocks, as the browser holds them (rules added by scripts included).
+    var sty = both('style');
+    for (i = 0; i < sty[0].length && i < sty[1].length; i++) {
+      var css = null;
+      try { if (sty[0][i].sheet) css = cssText(sty[0][i].sheet, base); } catch (e) { css = null; }
+      if (!css) css = absCss(sty[1][i].textContent, base);
+      sty[1][i].textContent = css;
+    }
+    // Style sheets it may read go inside the copy; others (another site's) stay as links. @media print is kept.
     var sheets = doc.styleSheets, links = root.querySelectorAll('link[href]');
     for (i = 0; i < links.length; i++) {
-      var l = links[i], rel = (l.getAttribute('rel') || '').toLowerCase(), href = abs(l.getAttribute('href'), doc.baseURI);
+      var l = links[i], rel = (l.getAttribute('rel') || '').toLowerCase(), href = abs(l.getAttribute('href'), base);
       if (!/\bstylesheet\b/.test(rel)) { if (/\b(preload|prefetch|modulepreload|manifest)\b/.test(rel) && l.parentNode) l.parentNode.removeChild(l); continue; }
       var text = null;
       for (j = 0; j < sheets.length; j++) { if (sheets[j].href === href) { try { text = cssText(sheets[j], href); } catch (e) { text = null; } break; } }
-      if (text === null) { l.setAttribute('href', href); continue; }
+      if (text === null) { if (href) l.setAttribute('href', href); continue; }
       var st = doc.createElement('style');
       if (l.getAttribute('media')) st.setAttribute('media', l.getAttribute('media'));
       st.textContent = text;
       if (l.parentNode) l.parentNode.replaceChild(st, l);
     }
+    // A <picture>'s other sources would replace the photo copied above.
+    var pics = root.querySelectorAll('picture > source');
+    for (i = 0; i < pics.length; i++) if (pics[i].parentNode) pics[i].parentNode.removeChild(pics[i]);
+    // A refresh would load another page into the PDF maker, and the page's security rules would block the copy's own styles and pictures.
+    var metas = root.querySelectorAll('meta[http-equiv]');
+    for (i = 0; i < metas.length; i++) if (/refresh|content-security-policy/i.test(metas[i].getAttribute('http-equiv') || '') && metas[i].parentNode) metas[i].parentNode.removeChild(metas[i]);
+    var ctl = root.querySelectorAll('button,a,input,[role=button],[onclick]');
+    for (i = 0; i < ctl.length; i++) if (printControl(ctl[i])) { try { ctl[i].classList.add('__sv-noprint'); } catch (e) {} }
     var marks = root.querySelectorAll('mark.__svf');
     for (i = 0; i < marks.length; i++) marks[i].parentNode.replaceChild(doc.createTextNode(marks[i].textContent), marks[i]);
     var gone = root.querySelectorAll('script,noscript,template,base,[data-sv-frame],#__sv-ds,#__svf-style,#__sv-vp');
     for (i = 0; i < gone.length; i++) if (gone[i].parentNode) gone[i].parentNode.removeChild(gone[i]);
     var all = root.querySelectorAll('*');
     for (i = 0; i < all.length; i++) {
-      var attrs = all[i].attributes;
-      for (j = attrs.length - 1; j >= 0; j--) { var nm = attrs[j].name; if (nm.length > 2 && nm.charAt(0) === 'o' && nm.charAt(1) === 'n') all[i].removeAttribute(nm); }
+      var el = all[i], attrs = el.attributes;
+      for (j = attrs.length - 1; j >= 0; j--) {
+        var nm = attrs[j].name.toLowerCase(), val = attrs[j].value;
+        if (nm.length > 2 && nm.charAt(0) === 'o' && nm.charAt(1) === 'n') { el.removeAttribute(attrs[j].name); continue; }
+        if (nm === 'style') { if (/url\(/i.test(val)) attrs[j].value = absCss(val, base); continue; }
+        if (!URL_ATTR[nm]) continue;
+        var v = val.trim();
+        if (!v || v.charAt(0) === '#' || /^(data|blob|javascript|mailto|tel|about):/i.test(v)) continue;
+        var a = abs(v, base);
+        if (a && a !== val) attrs[j].value = a;
+      }
     }
     var head = root.querySelector('head');
     if (!head) { head = doc.createElement('head'); root.insertBefore(head, root.firstChild); }
-    var base = doc.createElement('base');
-    base.setAttribute('href', doc.baseURI || location.href);
-    head.insertBefore(base, head.firstChild);
+    var bs = doc.createElement('base');
+    bs.setAttribute('href', base);
+    head.insertBefore(bs, head.firstChild);
     var cs = doc.createElement('meta');
     cs.setAttribute('charset', 'utf-8');
     head.insertBefore(cs, head.firstChild);
+    try {
+      var ad = doc.adoptedStyleSheets || [];
+      for (i = 0; i < ad.length; i++) { var sx = doc.createElement('style'); sx.textContent = cssText(ad[i], base); head.appendChild(sx); }
+    } catch (e) {}
     var exact = doc.createElement('style');
-    exact.textContent = '*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}';
+    exact.textContent = '*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}@media print{.__sv-noprint{display:none!important}}';
     head.appendChild(exact);
     return '<!DOCTYPE html>' + root.outerHTML;
   }
@@ -445,7 +505,9 @@ export const BRIDGE_JS = String.raw`(function () {
     try {
       var pdf = pdfOf(doc);
       if (pdf) { grab(pdf, String(doc.title || document.title || 'document').slice(0, 80) + '.pdf', 'print'); return; }
-      var html = snapshot(doc, 0);
+      var html = snapshot(doc, 0, true);
+      // Too big with its pictures inside: they stay as web addresses, and the PDF loads them itself.
+      if (html.length > PRINT_MAX) html = snapshot(doc, 0, false);
       if (html.length > PRINT_MAX) throw new Error('too-big');
       send('print', uid(), html, { title: String(doc.title || document.title || '').slice(0, 160), url: web(doc.URL) ? doc.URL : location.href });
     } catch (e) { post({ t: 'print-fail', reason: String((e && e.message) || e).slice(0, 120) }); }

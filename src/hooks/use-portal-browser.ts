@@ -20,7 +20,9 @@ import {
   downloadWithSession,
   isDesktopSite,
   PortalFileError,
+  PrintError,
   hasOwnSiteRules,
+  printOnPhone,
   recordVisit,
   resetSiteRules,
   savePrintedPage,
@@ -83,7 +85,16 @@ const LOCATION_ON_MS = 400;
 export type BrowserActivity =
   | { kind: 'working'; label: string; progress?: number }
   | { kind: 'saved'; file: SavedFile }
-  | { kind: 'failed'; message: string; browserUrl?: string };
+  /** `detail` is the phone's own reason, shown small under the message. */
+  | { kind: 'failed'; message: string; browserUrl?: string; detail?: string }
+  /** Something to know, not a problem: the phone's print screen opened instead of a PDF. */
+  | { kind: 'note'; message: string; detail?: string };
+
+/** Shown when a page PDF couldn't be made here and the phone's own print screen opened instead. */
+const PRINT_SCREEN_NOTE =
+  Platform.OS === 'android'
+    ? "SchoolVault couldn't make this PDF itself, so your phone's print screen opened. Pick Save as PDF at the top, then tap the PDF button to keep it."
+    : "SchoolVault couldn't make this PDF itself, so the print screen opened. Print from there, or use its Share button to save a PDF.";
 
 /** A PDF made or saved for printing, shown with Print, Share and Open. */
 export type ReadyPdf = SavedFile & { pages?: number };
@@ -200,7 +211,7 @@ export function usePortalBrowser({ view, nav, reloadFresh, toast, isPrivate = fa
   // "Saved" and problems go away by themselves; a download that stops moving becomes a problem.
   useEffect(() => {
     if (!activity) return;
-    const ms = activity.kind === 'saved' ? SAVED_MS : activity.kind === 'failed' ? PROBLEM_MS : STALLED_MS;
+    const ms = activity.kind === 'saved' ? SAVED_MS : activity.kind === 'failed' || activity.kind === 'note' ? PROBLEM_MS : STALLED_MS;
     const timer = setTimeout(() => {
       if (activity.kind === 'working') {
         transfers.current.clear();
@@ -247,9 +258,9 @@ export function usePortalBrowser({ view, nav, reloadFresh, toast, isPrivate = fa
     view.current?.inject(siteRulesUpdateScript(rules));
   }, [rules, rulesKey, view]);
 
-  const fail = useCallback((message: string, browserUrl?: string) => {
+  const fail = useCallback((message: string, browserUrl?: string, detail?: string) => {
     haptic.error();
-    setActivity({ kind: 'failed', message, browserUrl: browserUrl && /^https?:/i.test(browserUrl) ? browserUrl : undefined });
+    setActivity({ kind: 'failed', message, browserUrl: browserUrl && /^https?:/i.test(browserUrl) ? browserUrl : undefined, detail });
   }, []);
 
   const done = useCallback((file: ReadyPdf, purpose: FilePurpose) => {
@@ -324,6 +335,36 @@ export function usePortalBrowser({ view, nav, reloadFresh, toast, isPrivate = fa
     [allowedHere, view],
   );
 
+  /**
+   * Turns a page copy into a PDF. If that fails, the real reason is logged and shown, and the
+   * phone's own print screen opens with the same copy (on Android it offers Save as PDF).
+   */
+  const makePagePdf = useCallback(
+    (html: string, title: string, from: string) => {
+      setActivity({ kind: 'working', label: 'Making your PDF…' });
+      savePrintedPage({ html, title, from })
+        .then((file) => done(file, 'print'))
+        .catch((e: unknown) => {
+          const first = e instanceof PrintError ? e : new PrintError('render', e);
+          console.warn(`[SchoolVault] The page PDF failed (${first.stage}): ${first.detail}`);
+          printPurpose.current = { purpose: 'print', at: 0 };
+          setActivity({ kind: 'working', label: "Opening your phone's print screen…" });
+          printOnPhone(html)
+            .then((outcome) => setActivity(outcome === 'opened' ? { kind: 'note', message: PRINT_SCREEN_NOTE, detail: first.detail } : null))
+            .catch((e2: unknown) => {
+              const second = e2 instanceof PrintError ? e2 : new PrintError('print-screen', e2);
+              console.warn(`[SchoolVault] The print screen didn't open: ${second.detail}`);
+              fail(
+                "The PDF wasn't made. Try again, or open the page in your browser and print from there.",
+                navRef.current.url,
+                second.detail === first.detail ? first.detail : `${first.detail} · ${second.detail}`,
+              );
+            });
+        });
+    },
+    [done, fail],
+  );
+
   const stopWaiting = (url: string) => {
     const timer = waits.current.get(url);
     if (timer) clearTimeout(timer);
@@ -344,10 +385,7 @@ export function usePortalBrowser({ view, nav, reloadFresh, toast, isPrivate = fa
           fail('This page is too big to turn into a PDF here. Open it in your browser and print from there.', navRef.current.url);
           return;
         }
-        setActivity({ kind: 'working', label: 'Making your PDF…' });
-        savePrintedPage({ html: all, title: first.title || navRef.current.title, from: first.url || navRef.current.url })
-          .then((file) => done(file, 'print'))
-          .catch(() => fail("The PDF wasn't made. Try again, or open the page in your browser and print from there.", navRef.current.url));
+        makePagePdf(all, first.title || navRef.current.title, first.url || navRef.current.url);
         return;
       }
       const purpose = first.purpose ?? 'download';
@@ -356,7 +394,7 @@ export function usePortalBrowser({ view, nav, reloadFresh, toast, isPrivate = fa
         .then((file) => done(file, purpose))
         .catch(() => fail("The file didn't save on this phone. Check that it has free space, then try again."));
     },
-    [done, fail],
+    [done, fail, makePagePdf],
   );
 
   const takePiece = useCallback(
@@ -435,7 +473,14 @@ export function usePortalBrowser({ view, nav, reloadFresh, toast, isPrivate = fa
           break;
         case 'print-fail':
           stopPrintWait();
-          fail("This page can't be turned into a PDF here. Open it in your browser and print from there.", navRef.current.url);
+          // The reason comes from the page, so it's logged, not shown (a page could word it to mislead).
+          if (m.reason) console.warn(`[SchoolVault] The page couldn't be copied for printing: ${m.reason}`);
+          fail(
+            m.reason === 'too-big'
+              ? 'This page is too big to turn into a PDF here. Open it in your browser and print from there.'
+              : "This page can't be turned into a PDF here. Open it in your browser and print from there.",
+            navRef.current.url,
+          );
           break;
         case 'pdf-found':
           // iPhones show PDFs inside pages; Android's web view shows nothing, so it gets a banner.

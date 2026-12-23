@@ -66,20 +66,10 @@ export function buildFillScript(options: {
 }
 
 /**
- * Plain ES5 so it runs on old Android web views. Kept as one string: it runs in the page,
- * not in the app.
+ * Plain ES5 helpers both page scripts share: whether a box is on screen, and what a box is for
+ * (matric, registration, username, email, phone…).
  */
-const FILL_BODY = `
-function post(m){try{window.ReactNativeWebView&&window.ReactNativeWebView.postMessage(C.prefix+JSON.stringify(m));}catch(e){}}
-function hostOk(){
-  if(location.protocol!=='https:')return false;
-  var h=location.hostname.toLowerCase();
-  for(var i=0;i<C.hosts.length;i++){var a=C.hosts[i];
-    if(a.exact?h===a.host:(h===a.host||h.slice(-(a.host.length+1))==='.'+a.host))return true;}
-  return false;
-}
-if(!hostOk()){post({status:'blocked'});return;}
-function visible(el){
+const FIELD_HELPERS = `function visible(el){
   if(!el||el.disabled||el.readOnly)return false;
   var r=el.getBoundingClientRect();var s=window.getComputedStyle(el);
   return r.width>0&&r.height>0&&s.visibility!=='hidden'&&s.display!=='none'&&s.opacity!=='0';
@@ -97,7 +87,23 @@ var USER_WORDS=/matric|reg(istration)?[\\s._-]*(no|num)|regno|jamb|student[\\s._
 var NOT_USER=/search|captcha|otp|token|verif|security[\\s._-]*code|pin\\b|amount|newsletter|subscribe/;
 function userScore(el){var d=describe(el);if(NOT_USER.test(d))return -10;return USER_WORDS.test(d)?5:0;}
 function textLike(el){var t=(el.getAttribute('type')||'text').toLowerCase();return t==='text'||t==='email'||t==='tel'||t==='number'||t==='';}
-function setValue(el,value){
+`;
+
+/**
+ * Plain ES5 so it runs on old Android web views. Kept as one string: it runs in the page,
+ * not in the app.
+ */
+const FILL_BODY = `
+function post(m){try{window.ReactNativeWebView&&window.ReactNativeWebView.postMessage(C.prefix+JSON.stringify(m));}catch(e){}}
+function hostOk(){
+  if(location.protocol!=='https:')return false;
+  var h=location.hostname.toLowerCase();
+  for(var i=0;i<C.hosts.length;i++){var a=C.hosts[i];
+    if(a.exact?h===a.host:(h===a.host||h.slice(-(a.host.length+1))==='.'+a.host))return true;}
+  return false;
+}
+if(!hostOk()){post({status:'blocked'});return;}
+${FIELD_HELPERS}function setValue(el,value){
   try{el.focus();}catch(e){}
   var proto=el instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;
   var d=Object.getOwnPropertyDescriptor(proto,'value');
@@ -178,6 +184,65 @@ try{
   },500);
 }catch(e){post({status:'error'});C=null;}
 `;
+
+/** Messages from the sign-in box watcher start with this. */
+export const LOGIN_FIELDS_MESSAGE = 'examvault:login-fields:';
+
+/**
+ * Watches the page for sign-in boxes that are on screen and still empty: a password box, or a
+ * matric/registration/username box (an email or phone box only when its form also has a password
+ * box). It posts only whether there are any, never what's typed, each time that changes, so
+ * Auto-Fill shows only where it can help: FUL's two-step sign-in shows it for the matric box, then
+ * again when the password box appears. Running it again on the same page reports straight away.
+ */
+export const LOGIN_FIELDS_JS = `(function(){
+var P=${JSON.stringify(LOGIN_FIELDS_MESSAGE)};
+if(window.__svLoginFields){window.__svLoginFields(true);return;}
+${FIELD_HELPERS}
+var STRONG=/matric|jamb|reg(istration)?[\\s._-]*(no|num)|regno|user[\\s._-]*(name|id)|username|login|portal[\\s._-]*id|student[\\s._-]*(id|no|number)|staff[\\s._-]*id|admission|app(lication)?[\\s._-]*(no|num|id)/;
+function hasPassword(form){try{return !!(form&&form.querySelector('input[type=password]'));}catch(e){return false;}}
+function openFields(){
+  var inputs=document.querySelectorAll('input'),keys=[];
+  for(var i=0;i<inputs.length;i++){var el=inputs[i];
+    if(el.value||!visible(el))continue;
+    if((el.getAttribute('type')||'').toLowerCase()==='password'){if(!/confirm|repeat|retype|new/.test(describe(el)))keys.push('p'+i);continue;}
+    if(!textLike(el))continue;
+    var d=describe(el);
+    if(NOT_USER.test(d)||!USER_WORDS.test(d))continue;
+    if(STRONG.test(d)||hasPassword(el.form))keys.push('u'+i);
+  }
+  return keys.join(',');
+}
+var last=null,timer=null;
+function report(force){
+  var now='';try{now=openFields();}catch(e){}
+  if(!force&&now===last)return;
+  last=now;
+  try{window.ReactNativeWebView&&window.ReactNativeWebView.postMessage(P+JSON.stringify({open:!!now}));}catch(e){}
+}
+function soon(){if(timer)return;timer=setTimeout(function(){timer=null;report(false);},350);}
+window.__svLoginFields=report;
+function start(){
+  report(true);
+  try{new MutationObserver(soon).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style','hidden','type','disabled','readonly']});}catch(e){}
+  document.addEventListener('input',soon,true);
+  document.addEventListener('change',soon,true);
+  document.addEventListener('transitionend',soon,true);
+  var n=0,tick=setInterval(function(){n++;soon();if(n>=10)clearInterval(tick);},1000);
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+})();true;`;
+
+/** Whether the page has empty sign-in boxes on screen, or null if the message isn't the watcher's. */
+export function parseLoginFieldsMessage(message: string): boolean | null {
+  if (!message.startsWith(LOGIN_FIELDS_MESSAGE)) return null;
+  try {
+    const value = JSON.parse(message.slice(LOGIN_FIELDS_MESSAGE.length)) as { open?: unknown };
+    return typeof value?.open === 'boolean' ? value.open : null;
+  } catch {
+    return null;
+  }
+}
 
 export function parseAutofillMessage(message: string): AutofillResult | null {
   if (!message.startsWith(AUTOFILL_MESSAGE)) return null;
