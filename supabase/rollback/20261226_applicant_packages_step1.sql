@@ -2,16 +2,20 @@
 -- then 20261226120000_applicant_orders_and_packs.sql), back to how the database was after 20261225.
 --
 -- For an emergency only, before anything has been sold or requested with Step 1. It checks first
--- and stops, changing nothing, if any order went to payment, any pack or pack code exists, any
--- payment names one of the new products, or any verification request or ad exists: those are
--- students' and advertisers' purchases and must be refunded or moved by hand first.
+-- and stops, changing nothing, if any order went to payment, any pack or pack code (reserved
+-- for a student or not) exists, any payment names one of the new products, or any
+-- verification request or ad exists: those are students' and advertisers' purchases and must be
+-- refunded or moved by hand first. It also stops if any past paper was verified or any question
+-- was marked as checked, because undoing would lose that work: export those rows first.
 -- How to run: Supabase → SQL Editor, paste this whole file, press Run. It runs as one transaction:
 -- if any part fails, nothing changes.
 --
 -- What it puts back:
--- * sv_fulfill_payment() and redeem_access_code() exactly as 20261216 wrote them.
+-- * sv_fulfill_payment(), redeem_access_code(text), applicant_pack(), applicant_explanations() and
+--   fill_applicant_explanation() exactly as 20261216 wrote them, with the same rights.
 -- * sv_products without the new rows and plan columns; access_codes without purchase_config and
---   order_id; and without the new tables, functions, triggers and policies.
+--   order_id; applicant_questions without verified_at; and without the new tables (applicant_papers
+--   among them), functions, triggers and policies.
 -- * The deploy history forgets the two files, so the Supabase deploy workflow runs them again later.
 -- What it leaves:
 -- * Old passes, codes, payments and products: never touched by Step 1 or by this file.
@@ -30,6 +34,8 @@ declare
   v_payments bigint := 0;
   v_verifications bigint := 0;
   v_ads bigint := 0;
+  v_papers bigint := 0;
+  v_checked bigint := 0;
 begin
   if to_regclass('public.applicant_orders') is not null then
     select count(*) into v_orders from public.applicant_orders where status <> 'draft';
@@ -40,6 +46,13 @@ begin
   if exists (select 1 from information_schema.columns
               where table_schema = 'public' and table_name = 'access_codes' and column_name = 'purchase_config') then
     execute 'select count(*) from public.access_codes where purchase_config is not null or order_id is not null' into v_codes;
+  end if;
+  if to_regclass('public.applicant_papers') is not null then
+    select count(*) into v_papers from public.applicant_papers;
+  end if;
+  if exists (select 1 from information_schema.columns
+              where table_schema = 'public' and table_name = 'applicant_questions' and column_name = 'verified_at') then
+    execute 'select count(*) from public.applicant_questions where verified_at is not null' into v_checked;
   end if;
   select count(*) into v_payments from public.payment_transactions p
    where coalesce(to_jsonb(p) ->> 'product_key', p.entitlement_key) in ('applicant_complete', 'exam_package_jamb', 'exam_package_waec', 'exam_package_neco', 'exam_package_post_utme', 'exam_package_ijmb', 'exam_package_jupeb', 'exam_package_direct_entry', 'verified_user', 'verified_institution');
@@ -54,6 +67,10 @@ begin
       v_orders, v_packs, v_codes, v_payments, v_verifications, v_ads
       using hint = 'Those are purchases and requests: refund or move them first, then run this again.';
   end if;
+  if v_papers + v_checked > 0 then
+    raise exception 'Not undone, nothing changed: % verified past papers and % checked questions would be lost.', v_papers, v_checked
+      using hint = 'Export applicant_papers and the checked questions (verified_at) first, delete them, then run this again.';
+  end if;
 end $$;
 
 -- 1. Verified accounts and ads (the second file). The read receipts stay.
@@ -61,9 +78,11 @@ drop table if exists public.sponsored_ads;
 drop function if exists public.sponsored_ads_link_rules();
 drop function if exists public.review_sponsored_ad(uuid, boolean, text);
 drop table if exists public.account_verifications;
+drop function if exists public.account_verifications_dates();
 drop function if exists public.verification_tier(uuid);
 
--- 2. The payment and code functions as 20261216 wrote them.
+-- 2. The payment, code and bank-read functions as 20261216 wrote them. redeem_access_code took
+-- a second argument in Step 1, so the old one is made again and given its rights again.
 create or replace function public.sv_fulfill_payment(p_reference text, p_amount_kobo bigint, p_currency text, p_gateway jsonb)
 returns jsonb
 language plpgsql
@@ -157,6 +176,7 @@ begin
 end
 $$;
 
+drop function if exists public.redeem_access_code(text, jsonb);
 create or replace function public.redeem_access_code(p_code text)
 returns jsonb
 language plpgsql
@@ -221,8 +241,122 @@ begin
   return jsonb_build_object('ok', true, 'entitlement_key', v_row.entitlement_key, 'expires_at', v_until, 'code', v_code);
 end
 $$;
+revoke execute on function public.redeem_access_code(text) from public, anon;
+grant execute on function public.redeem_access_code(text) to authenticated;
 
--- 3. Codes that carry a pack.
+create or replace function public.applicant_pack(
+  p_exam text,
+  p_subject text,
+  p_year integer default null,
+  p_topic text default null,
+  p_count integer default 10,
+  p_free boolean default false
+)
+returns table (
+  question_hash text, exam_type text, subject text, year integer, topic text, question_text text,
+  option_a text, option_b text, option_c text, option_d text, option_e text, correct_option text,
+  explanation text, has_explanation boolean, passage text, image_url text, is_ai_generated boolean, source text
+)
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  v_user uuid := auth.uid();
+  v_paid boolean;
+  v_limit integer;
+  v_topic text := nullif(btrim(coalesce(p_topic, '')), '');
+begin
+  if v_user is null then
+    raise exception 'Sign in to use the question bank' using errcode = '42501';
+  end if;
+  v_paid := public.sv_entitled(v_user, 'aloc_full_access');
+  if not v_paid and not coalesce(p_free, false) then
+    raise exception 'This needs the Exam & CBT Pack' using errcode = '42501';
+  end if;
+  v_limit := least(greatest(coalesce(p_count, 10), 1), case when v_paid then 100 else 10 end);
+  if v_topic is not null then
+    v_topic := '%' || replace(replace(replace(v_topic, '\', '\\'), '%', '\%'), '_', '\_') || '%';
+  end if;
+  return query
+    select q.question_hash, q.exam_type, q.subject, q.year, q.topic, q.question_text,
+           q.option_a, q.option_b, q.option_c, q.option_d, q.option_e, q.correct_option,
+           case when v_paid then q.explanation end, q.explanation is not null,
+           q.passage, q.image_url, q.is_ai_generated, q.source
+      from public.applicant_questions q
+     where not q.hidden
+       and q.exam_type = upper(btrim(p_exam))
+       and q.subject = lower(btrim(p_subject))
+       and (p_year is null or q.year = p_year)
+       and (v_topic is null or q.topic ilike v_topic)
+     order by random()
+     limit v_limit;
+end
+$$;
+
+create or replace function public.applicant_explanations(p_hashes text[])
+returns table (question_hash text, explanation text)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.sv_entitled(auth.uid(), 'aloc_full_access') then
+    return;
+  end if;
+  return query
+    select q.question_hash, q.explanation
+      from public.applicant_questions q
+     where q.question_hash = any ((coalesce(p_hashes, '{}'::text[]))[1:100])
+       and q.explanation is not null
+       and not q.hidden;
+end
+$$;
+
+create or replace function public.fill_applicant_explanation(p_hash text, p_explanation text)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_user uuid := auth.uid();
+  v_today date := (now() at time zone 'utc')::date;
+  v_text text := btrim(coalesce(p_explanation, ''));
+begin
+  if v_user is null or char_length(v_text) < 20 or char_length(v_text) > 4000 then
+    return false;
+  end if;
+  if not exists (select 1 from public.applicant_questions q where q.question_hash = p_hash and q.explanation is null and not q.hidden) then
+    return false;
+  end if;
+  if not public.sv_entitled(v_user, 'aloc_full_access') and not exists (
+    select 1 from public.applicant_daily_usage u
+     where u.user_id = v_user and u.usage_date = v_today and p_hash = any (u.free_drill_hashes[1:2])
+  ) then
+    return false;
+  end if;
+  insert into public.applicant_daily_usage (user_id, usage_date) values (v_user, v_today)
+  on conflict (user_id, usage_date) do nothing;
+  update public.applicant_daily_usage u
+     set explanations_written = u.explanations_written + 1
+   where u.user_id = v_user and u.usage_date = v_today and u.explanations_written < 200;
+  if not found then
+    return false;
+  end if;
+  update public.applicant_questions q
+     set explanation = v_text, explanation_by = v_user
+   where q.question_hash = p_hash and q.explanation is null and not q.hidden;
+  return found;
+end
+$$;
+
+
+-- 3. Codes that carry a pack, and reserving them.
+drop function if exists public.my_reserved_codes();
+drop function if exists public.reserve_access_code(uuid, uuid);
 drop trigger if exists access_codes_keep_snapshot on public.access_codes;
 drop function if exists public.access_codes_keep_snapshot();
 alter table public.access_codes drop constraint if exists access_codes_order_fkey;
@@ -239,7 +373,12 @@ drop function if exists public.sv_fulfill_order(uuid, bigint);
 drop function if exists public.sv_open_order(uuid, text, text, integer, jsonb, text, text);
 drop function if exists public.sv_add_pack_scope(uuid, jsonb);
 drop function if exists public.sv_purchase_snapshot(text, jsonb);
+drop function if exists public.sv_scope_snapshot(jsonb, jsonb);
+drop function if exists public.sv_package_terms(text);
 drop function if exists public.sv_quote(text, integer);
+drop function if exists public.sv_pack_question(text, boolean, timestamptz);
+drop function if exists public.sv_paper_fill_done(text, text, integer, uuid, integer, text);
+drop function if exists public.sv_paper_fill_claim(text, text, integer, integer);
 drop table if exists public.applicant_pack_scope;
 drop table if exists public.applicant_pack_entitlements;
 drop function if exists public.applicant_pack_entitlements_guard();
@@ -248,7 +387,10 @@ drop function if exists public.applicant_orders_guard();
 
 -- 5. Prices and plans.
 drop table if exists public.sv_legacy_pass_features;
+drop table if exists public.applicant_papers;
 drop table if exists public.applicant_package_exams;
+drop function if exists public.applicant_package_exams_guard();
+alter table public.applicant_questions drop column if exists verified_at;
 drop table if exists public.sv_bulk_tiers;
 delete from public.sv_products where product_key in ('applicant_complete', 'exam_package_jamb', 'exam_package_waec', 'exam_package_neco', 'exam_package_post_utme', 'exam_package_ijmb', 'exam_package_jupeb', 'exam_package_direct_entry', 'verified_user', 'verified_institution');
 alter table public.sv_products drop constraint if exists sv_products_new_plans_off_sale;

@@ -17,24 +17,39 @@
 --          (jamb, waec, neco, post_utme, ijmb, jupeb, direct_entry)
 --        verified_user              Verified User                ₦30,000
 --        verified_institution       Verified Institution         ₦50,000
+--      A package lasts 365 days from the day it starts. None of them includes offline packs.
 --    * sv_bulk_tiers: money off each code when codes are bought together. 1–9 codes: none,
 --      10–19: ₦100, 20–49: ₦200, 50 or more: ₦250 (the floor: ₦2,250 and ₦900 a code).
 --    * applicant_package_exams: which exams a package can cover, how many subjects each takes, and
---      which are "not available yet" (IJMB, JUPEB and Direct Entry: no dated past questions).
+--      which are "not available yet": IJMB, JUPEB and Direct Entry (no dated past questions), and
+--      Post-UTME until its past papers are verified. An exam can only be switched on once at least
+--      one of its papers is in applicant_papers.
+--    * applicant_papers: the past papers (exam, subject and year) checked to be real and dated, by
+--      the server against ALOC's catalogue or by an admin. Only these years can be chosen. Each
+--      paper also has a lease, so the shared bank is filled from ALOC once, by one request at a
+--      time, and then reused by every student.
 --    * sv_quote(product, quantity): the price, worked out here and never sent by the app.
 -- 2. applicant_orders: one row per purchase, a pack for yourself or codes to share. It keeps the
 --    payment reference, the price in kobo, where it was made, the student's idempotency key and
 --    a status that only moves along the order's path (draft → pending_payment → paid →
 --    fulfilment_pending → active, and payment_failed, fulfilment_failed, partially_fulfilled,
---    refunded, cancelled). From pending_payment on, what was bought (purchase_config: exams,
---    subjects, years, and the package's terms) and its price can't change.
+--    refunded, cancelled). From pending_payment on, what was bought (purchase_config) and its
+--    price can't change. A pack order keeps the exams, subjects and years chosen with the
+--    package's terms; a codes order keeps only the package and its terms, because each student
+--    who redeems one of its codes chooses their own exams, subjects and years.
 -- 3. applicant_pack_entitlements and applicant_pack_scope: one pack per paid order or redeemed
 --    code, with the exams, subjects and years it covers. Packs stack: a second purchase adds a
 --    pack and never changes one already there. Each pack ends on its own date, set when it starts
 --    and separate from how many years were chosen. A refund ends only the refunded order's pack.
--- 4. access_codes: purchase_config and order_id. Codes bought together carry the same snapshot and
---    stay shareable (issued_to_user_id empty) until one student claims each one, once.
--- 5. Old passes and codes stay exactly as they are (see "Old passes" below).
+-- 4. access_codes: purchase_config and order_id. A code names nobody (issued_to_user_id empty), so
+--    any one student can redeem it, unless its buyer reserves it for one student
+--    (reserve_access_code). One student claims each code, once, and chooses its exams, subjects
+--    and verified years as they redeem it; that choice is then kept on the code and on their pack.
+-- 5. Reading the bank: applicant_pack, applicant_explanations and fill_applicant_explanation check
+--    every request against the student's packs. The exam, subject and year must be ones an active
+--    pack of theirs covers, and a pack is only served questions checked against ALOC (or approved
+--    lecturer and admin questions). Old passes and the free drill work as before.
+-- 6. Old passes and codes stay exactly as they are (see "Old passes" below).
 --
 -- Old passes (user_entitlements) and the codes sold before this file are left as they are: no row
 -- is copied, converted or ended here. sv_legacy_pass_features says what each old pass unlocks, so
@@ -136,7 +151,8 @@ insert into public.sv_bulk_tiers (min_quantity, discount_kobo) values
 on conflict (min_quantity) do nothing;
 
 -- The exams a package can cover. bank_exam_type is the exam's name in applicant_questions (empty:
--- no question bank). Course and track rules, and which years are real, are checked in Step 2.
+-- no question bank). Which years are real is applicant_papers (below); course and track rules
+-- are checked in Step 2.
 create table if not exists public.applicant_package_exams (
   exam text primary key check (exam in ('JAMB', 'WAEC', 'NECO', 'POST_UTME', 'IJMB', 'JUPEB', 'DIRECT_ENTRY')),
   title text not null check (char_length(title) between 1 and 40),
@@ -159,11 +175,129 @@ values
   ('JAMB', 'JAMB/UTME', 'JAMB', true, null, 4, 4, array['english'], 'jamb_course', 1),
   ('WAEC', 'WAEC', 'WAEC', true, null, 1, 9, '{}', 'track', 2),
   ('NECO', 'NECO', 'NECO', true, null, 1, 9, '{}', 'track', 3),
-  ('POST_UTME', 'Post-UTME', 'POST_UTME', true, null, 1, 4, '{}', 'any', 4),
+  ('POST_UTME', 'Post-UTME', 'POST_UTME', false, 'Not available yet: Post-UTME past papers haven''t been verified.', 1, 4, '{}', 'any', 4),
   ('IJMB', 'IJMB', 'IJMB', false, 'Not available yet: there are no dated IJMB past questions.', 1, 3, '{}', 'any', 5),
   ('JUPEB', 'JUPEB', 'JUPEB', false, 'Not available yet: there are no dated JUPEB past questions.', 1, 3, '{}', 'any', 6),
   ('DIRECT_ENTRY', 'Direct Entry', null, false, 'Not available yet: there are no Direct Entry past questions.', 1, 3, '{}', 'any', 7)
 on conflict (exam) do nothing;
+
+-- The past papers (exam, subject and year) checked to be real and dated: by the server against
+-- ALOC's catalogue (verified_by aloc, with how many questions ALOC lists for it) or by an admin.
+-- A package can only be bought or redeemed for these. Nothing is added here: the bank's rows
+-- haven't been checked yet. To stop selling a paper, set withdrawn_at; packs already bought keep it.
+-- The fill columns let one request at a time copy a paper from ALOC into the shared bank
+-- (sv_paper_fill_claim and sv_paper_fill_done); every student then reads the bank's copy.
+create table if not exists public.applicant_papers (
+  exam_type text not null check (exam_type in ('JAMB', 'WAEC', 'NECO', 'POST_UTME', 'IJMB', 'JUPEB')),
+  subject text not null check (subject ~ '^[a-z0-9][a-z0-9-]{1,39}$'),
+  year integer not null check (year between 1978 and 2100),
+  verified_by text not null check (verified_by in ('aloc', 'admin')),
+  provider_questions integer check (provider_questions >= 0),
+  note text check (char_length(note) <= 200),
+  verified_at timestamptz not null default now(),
+  withdrawn_at timestamptz,
+  bank_questions integer not null default 0 check (bank_questions >= 0),
+  filled_at timestamptz,
+  fill_lease_id uuid,
+  fill_lease_until timestamptz,
+  fill_attempts integer not null default 0 check (fill_attempts >= 0),
+  fill_error text check (char_length(fill_error) <= 500),
+  primary key (exam_type, subject, year),
+  constraint applicant_papers_lease check ((fill_lease_id is null) = (fill_lease_until is null))
+);
+
+-- An exam goes on sale (available) only once at least one of its papers is verified.
+create or replace function public.applicant_package_exams_guard()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.available and not old.available and not exists (
+    select 1 from public.applicant_papers p
+     where p.exam_type = new.bank_exam_type and p.withdrawn_at is null
+  ) then
+    raise exception 'Verify at least one % past paper (applicant_papers) before making % available.', new.title, new.title
+      using errcode = 'P0001';
+  end if;
+  return new;
+end
+$$;
+
+drop trigger if exists applicant_package_exams_guard on public.applicant_package_exams;
+create trigger applicant_package_exams_guard
+  before update of available on public.applicant_package_exams
+  for each row execute function public.applicant_package_exams_guard();
+
+-- Takes the lease to copy one paper from ALOC into the bank (Step 2's server fetch). claimed: go
+-- ahead, then report with sv_paper_fill_done and the lease id. filled: the bank has it already.
+-- busy: another request is copying it (try again after retry_after seconds). unverified: not a
+-- verified paper, so nothing is fetched.
+create or replace function public.sv_paper_fill_claim(p_exam text, p_subject text, p_year integer, p_lease_seconds integer default 120)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_paper public.applicant_papers%rowtype;
+  v_lease uuid := gen_random_uuid();
+  v_seconds integer := least(greatest(coalesce(p_lease_seconds, 120), 10), 900);
+begin
+  update public.applicant_papers p
+     set fill_lease_id = v_lease,
+         fill_lease_until = now() + make_interval(secs => v_seconds),
+         fill_attempts = p.fill_attempts + 1
+   where p.exam_type = upper(btrim(p_exam)) and p.subject = lower(btrim(p_subject)) and p.year = p_year
+     and p.withdrawn_at is null and p.filled_at is null
+     and (p.fill_lease_until is null or p.fill_lease_until <= now())
+  returning * into v_paper;
+  if found then
+    return jsonb_build_object('ok', true, 'state', 'claimed', 'lease_id', v_lease, 'lease_until', v_paper.fill_lease_until);
+  end if;
+  select * into v_paper from public.applicant_papers p
+   where p.exam_type = upper(btrim(p_exam)) and p.subject = lower(btrim(p_subject)) and p.year = p_year;
+  if not found or v_paper.withdrawn_at is not null then
+    return jsonb_build_object('ok', false, 'state', 'unverified');
+  end if;
+  if v_paper.filled_at is not null then
+    return jsonb_build_object('ok', true, 'state', 'filled', 'bank_questions', v_paper.bank_questions);
+  end if;
+  return jsonb_build_object('ok', false, 'state', 'busy',
+    'retry_after', greatest(ceil(extract(epoch from v_paper.fill_lease_until - now()))::integer, 1));
+end
+$$;
+
+-- Ends a lease: filled (with how many of the paper's questions the bank now holds) or, with an
+-- error, open again for the next request. Refused when the lease ran out and someone else took it.
+create or replace function public.sv_paper_fill_done(
+  p_exam text,
+  p_subject text,
+  p_year integer,
+  p_lease_id uuid,
+  p_bank_questions integer,
+  p_error text default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update public.applicant_papers p
+     set filled_at = case when p_error is null then now() end,
+         bank_questions = greatest(coalesce(p_bank_questions, p.bank_questions), 0),
+         fill_error = left(p_error, 500),
+         fill_lease_id = null,
+         fill_lease_until = null
+   where p.exam_type = upper(btrim(p_exam)) and p.subject = lower(btrim(p_subject)) and p.year = p_year
+     and p.fill_lease_id = p_lease_id;
+  if not found then
+    return jsonb_build_object('ok', false, 'reason', 'lease_lost');
+  end if;
+  return jsonb_build_object('ok', true, 'state', case when p_error is null then 'filled' else 'open' end);
+end
+$$;
 
 -- What each old pass unlocks. Read when checking a student's access; nothing here changes a pass.
 create table if not exists public.sv_legacy_pass_features (
@@ -228,15 +362,9 @@ begin
 end
 $$;
 
--- What a purchase covers, checked and written out the same way every time: the package's terms
--- (title, exams, years per subject, what it unlocks, how long it lasts) and the exams, subjects
--- and years chosen, sorted. This is the snapshot an order and its codes keep.
--- Checked here: the package covers the exam and the exam is available; the number of subjects;
--- required subjects (Use of English for JAMB); 1 to the package's most years per subject; years
--- from 1978 to this year, no repeats; a course for JAMB and a track for WAEC and NECO.
--- Checked in Step 2: that the course fits the subjects, the subjects fit the track, and each year
--- has real past questions. Refusals are raised with a hint naming the reason.
-create or replace function public.sv_purchase_snapshot(p_product_key text, p_config jsonb)
+-- A package's terms as they are now: its key, title, exams, most years per subject, what it
+-- unlocks and how many days it lasts. An order keeps them as they were when it was paid for.
+create or replace function public.sv_package_terms(p_product_key text)
 returns jsonb
 language plpgsql
 stable
@@ -244,7 +372,42 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_product public.sv_products%rowtype;
+  v public.sv_products%rowtype;
+begin
+  select * into v from public.sv_products p where p.product_key = p_product_key;
+  if not found or v.product_type <> 'applicant_package' then
+    raise exception 'That isn''t a question package.' using errcode = 'P0001', hint = 'unknown_package';
+  end if;
+  return jsonb_build_object(
+    'key', v.product_key,
+    'title', v.title,
+    'exam_types', to_jsonb(v.exam_types),
+    'max_years_per_subject', v.max_years_per_subject,
+    'features', to_jsonb(v.features),
+    'validity_days', v.validity_days
+  );
+end
+$$;
+
+-- What a pack covers, checked and written out the same way every time: a package's terms and
+-- the exams, subjects and years chosen, sorted. This is the snapshot a pack order, a redeemed
+-- code and the pack keep.
+-- Checked here: the package covers the exam and the exam is available; the number of subjects;
+-- required subjects (Use of English for JAMB); 1 to the package's most years per subject; years
+-- from 1978 to this year, no repeats, and each one a verified paper (applicant_papers); a course
+-- for JAMB and a track for WAEC and NECO.
+-- Checked in Step 2: that the course fits the subjects and the subjects fit the track.
+-- Refusals are raised with a hint naming the reason.
+create or replace function public.sv_scope_snapshot(p_terms jsonb, p_config jsonb)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_exam_types text[];
+  v_max_years integer;
   v_rule public.applicant_package_exams%rowtype;
   v_entry jsonb;
   v_subject jsonb;
@@ -262,10 +425,12 @@ declare
   v_exams jsonb := '[]'::jsonb;
   v_this_year integer := extract(year from now())::integer;
 begin
-  select * into v_product from public.sv_products p where p.product_key = p_product_key;
-  if not found or v_product.product_type <> 'applicant_package' then
+  if jsonb_typeof(p_terms) is distinct from 'object' or jsonb_typeof(p_terms -> 'exam_types') is distinct from 'array'
+     or jsonb_typeof(p_terms -> 'max_years_per_subject') is distinct from 'number' then
     raise exception 'That isn''t a question package.' using errcode = 'P0001', hint = 'unknown_package';
   end if;
+  v_exam_types := array(select jsonb_array_elements_text(p_terms -> 'exam_types'));
+  v_max_years := (p_terms ->> 'max_years_per_subject')::integer;
   -- Each shape is checked before its length is read: a length of something that isn't a list is
   -- an error, and Postgres doesn't promise to stop at the first true part of an "or".
   if jsonb_typeof(p_config) is distinct from 'object' or jsonb_typeof(p_config -> 'exams') is distinct from 'array' then
@@ -274,13 +439,13 @@ begin
   if jsonb_array_length(p_config -> 'exams') = 0 then
     raise exception 'Choose at least one exam.' using errcode = 'P0001', hint = 'no_exams';
   end if;
-  if cardinality(v_product.exam_types) = 1 and jsonb_array_length(p_config -> 'exams') <> 1 then
+  if cardinality(v_exam_types) = 1 and jsonb_array_length(p_config -> 'exams') <> 1 then
     raise exception 'This package covers one exam.' using errcode = 'P0001', hint = 'one_exam_only';
   end if;
 
   for v_entry in select value from jsonb_array_elements(p_config -> 'exams') loop
     v_exam := upper(coalesce(v_entry ->> 'exam', ''));
-    if not (v_exam = any (v_product.exam_types)) then
+    if not (v_exam = any (v_exam_types)) then
       raise exception 'This package doesn''t cover %.', coalesce(nullif(v_entry ->> 'exam', ''), 'that exam')
         using errcode = 'P0001', hint = 'exam_not_in_package';
     end if;
@@ -317,8 +482,8 @@ begin
       if v_count = 0 then
         raise exception 'Choose at least one year for each subject.' using errcode = 'P0001', hint = 'no_years';
       end if;
-      if v_count > v_product.max_years_per_subject then
-        raise exception 'Choose up to % years for each subject.', v_product.max_years_per_subject
+      if v_count > v_max_years then
+        raise exception 'Choose up to % years for each subject.', v_max_years
           using errcode = 'P0001', hint = 'too_many_years';
       end if;
       v_years := '{}';
@@ -335,6 +500,17 @@ begin
         end if;
         v_years := v_years || v_year::integer;
       end loop;
+      -- Only papers checked to be real and dated.
+      select min(y) into v_year
+        from unnest(v_years) y
+       where not exists (
+         select 1 from public.applicant_papers p
+          where p.exam_type = v_rule.bank_exam_type and p.subject = v_slug and p.year = y and p.withdrawn_at is null
+       );
+      if v_year is not null then
+        raise exception '% % % isn''t a verified past paper yet. Choose one of the verified years.', v_rule.title, v_slug, v_year
+          using errcode = 'P0001', hint = 'year_not_verified';
+      end if;
       v_subjects := v_subjects || jsonb_build_array(jsonb_build_object(
         'subject', v_slug,
         'years', (select jsonb_agg(y order by y) from unnest(v_years) y)
@@ -368,14 +544,7 @@ begin
 
   return jsonb_build_object(
     'v', 1,
-    'product', jsonb_build_object(
-      'key', v_product.product_key,
-      'title', v_product.title,
-      'exam_types', to_jsonb(v_product.exam_types),
-      'max_years_per_subject', v_product.max_years_per_subject,
-      'features', to_jsonb(v_product.features),
-      'validity_days', v_product.validity_days
-    ),
+    'product', p_terms,
     'exams', (
       select jsonb_agg(e order by x.sort, e ->> 'exam')
         from jsonb_array_elements(v_exams) e
@@ -383,6 +552,17 @@ begin
     )
   );
 end
+$$;
+
+-- The snapshot for a package bought today: its terms as they are now, and the choice.
+create or replace function public.sv_purchase_snapshot(p_product_key text, p_config jsonb)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select public.sv_scope_snapshot(public.sv_package_terms(p_product_key), p_config)
 $$;
 
 -- ---------------------------------------------------------------------------------------------
@@ -649,7 +829,8 @@ alter table public.access_codes add column if not exists order_id uuid;
 -- Live projects already have these two; a fresh install gets them here.
 alter table public.access_codes add column if not exists batch_label text;
 alter table public.access_codes add column if not exists issued_to_user_id uuid references auth.users (id) on delete set null;
--- Codes bought together are for anyone the buyer gives them to, so nobody is named on them.
+-- Codes bought together are for anyone the buyer gives them to, so nobody is named on them,
+-- unless the buyer reserves one for a student (reserve_access_code): then only they can redeem it.
 alter table public.access_codes alter column issued_to_user_id drop not null;
 create index if not exists access_codes_order on public.access_codes (order_id) where order_id is not null;
 
@@ -662,22 +843,27 @@ begin
   end if;
 end $$;
 
--- A code that carries a pack keeps it: what it unlocks is fixed when the code is made.
+-- A package code keeps the package it was bought as. Its exams, subjects and years
+-- (purchase_config) are written once, by redeem_access_code as one student claims it, and never
+-- change after that. Older codes never get one.
 create or replace function public.access_codes_keep_snapshot()
 returns trigger
 language plpgsql
 set search_path = ''
 as $$
 begin
-  if old.purchase_config is null and new.purchase_config is not null then
-    raise exception 'A code''s pack is set when the code is made.' using errcode = 'P0001';
-  end if;
-  if old.purchase_config is not null and (
-       new.purchase_config, new.order_id, new.entitlement_key, new.product_type, new.code, new.transaction_reference
+  if (old.order_id is not null or old.purchase_config is not null or old.product_type = 'applicant_package') and (
+       new.order_id, new.entitlement_key, new.product_type, new.code, new.transaction_reference
      ) is distinct from (
-       old.purchase_config, old.order_id, old.entitlement_key, old.product_type, old.code, old.transaction_reference
+       old.order_id, old.entitlement_key, old.product_type, old.code, old.transaction_reference
      ) then
-    raise exception 'A code keeps the pack it was bought with.' using errcode = 'P0001';
+    raise exception 'A code keeps the package it was bought with.' using errcode = 'P0001';
+  end if;
+  if new.purchase_config is distinct from old.purchase_config and not (
+       old.purchase_config is null and old.product_type = 'applicant_package'
+       and lower(coalesce(old.status, '')) = 'unused' and new.status = 'redeemed' and new.redeemed_by_user_id is not null
+     ) then
+    raise exception 'A code''s exams, subjects and years are chosen once, by the student who redeems it.' using errcode = 'P0001';
   end if;
   return new;
 end
@@ -689,12 +875,81 @@ create trigger access_codes_keep_snapshot
   on public.access_codes
   for each row execute function public.access_codes_keep_snapshot();
 
+-- The buyer of an unused code reserves it for one student (p_student), or frees it again (null),
+-- so nobody else can redeem it. Only codes the signed-in student bought; one update that only
+-- matches while the code is unused, so a reservation and a redemption at the same moment can't
+-- both happen.
+create or replace function public.reserve_access_code(p_code_id uuid, p_student uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_user uuid := auth.uid();
+  v_row public.access_codes%rowtype;
+begin
+  if v_user is null then
+    return jsonb_build_object('ok', false, 'reason', 'signed_out');
+  end if;
+  if p_student is not null and not exists (select 1 from auth.users u where u.id = p_student) then
+    return jsonb_build_object('ok', false, 'reason', 'no_student');
+  end if;
+  update public.access_codes c
+     set issued_to_user_id = p_student
+   where c.id = p_code_id
+     and c.created_by_user_id::text = v_user::text
+     and c.product_type = 'applicant_package'
+     and lower(coalesce(c.status, '')) = 'unused'
+     and (c.expires_at is null or c.expires_at > now())
+  returning * into v_row;
+  if found then
+    return jsonb_build_object('ok', true, 'code_id', v_row.id, 'issued_to_user_id', v_row.issued_to_user_id);
+  end if;
+  select * into v_row from public.access_codes c where c.id = p_code_id and c.created_by_user_id::text = v_user::text;
+  if not found then
+    return jsonb_build_object('ok', false, 'reason', 'not_found');
+  end if;
+  -- Old codes work as they always did: nobody reserves them.
+  if v_row.product_type is distinct from 'applicant_package' then
+    return jsonb_build_object('ok', false, 'reason', 'not_a_package_code');
+  end if;
+  if lower(coalesce(v_row.status, '')) <> 'unused' then
+    return jsonb_build_object('ok', false, 'reason', 'already_used');
+  end if;
+  return jsonb_build_object('ok', false, 'reason', 'expired');
+end
+$$;
+
+-- Unused codes a buyer reserved for the signed-in student, newest first: they can redeem these.
+create or replace function public.my_reserved_codes()
+returns table (code_id uuid, code text, product_key text, title text, batch_label text, expires_at timestamptz, reserved_by uuid)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select c.id, c.code, c.entitlement_key,
+         coalesce(o.purchase_config #>> '{product,title}', p.title, c.entitlement_key),
+         c.batch_label, c.expires_at, c.created_by_user_id::text::uuid
+    from public.access_codes c
+    left join public.applicant_orders o on o.id = c.order_id
+    left join public.sv_products p on p.product_key = c.entitlement_key
+   where auth.uid() is not null
+     and c.issued_to_user_id::text = auth.uid()::text
+     and lower(coalesce(c.status, '')) = 'unused'
+     and (c.expires_at is null or c.expires_at > now())
+   order by c.created_at desc
+   limit 100
+$$;
+
 -- ---------------------------------------------------------------------------------------------
 -- 5. Opening, fulfilling and refunding an order (service role: the payment Edge Functions)
 
 -- Opens an order and its pending payment row in one go, at the price worked out here. The same
 -- student and idempotency key return the same order (a retry never makes a second payment); the
--- same key with a different request is refused.
+-- same key with a different request is refused. A pack order needs the exams, subjects and years
+-- (p_config); a codes order takes none, since each student chooses their own as they redeem.
 create or replace function public.sv_open_order(
   p_user uuid,
   p_product_key text,
@@ -741,8 +996,12 @@ begin
   if p_kind = 'pack' and coalesce(p_quantity, 1) <> 1 then
     return jsonb_build_object('ok', false, 'reason', 'bad_quantity', 'max_quantity', 1);
   end if;
+  if p_kind = 'codes' and p_config is not null and jsonb_typeof(p_config) <> 'null' and p_config <> '{}'::jsonb then
+    return jsonb_build_object('ok', false, 'reason', 'scope_chosen_at_redemption');
+  end if;
   v_qty := case when p_kind = 'pack' then 1 else coalesce(p_quantity, 0) end;
-  v_hash := md5(jsonb_build_object('product_key', p_product_key, 'kind', p_kind, 'quantity', v_qty, 'config', p_config)::text);
+  v_hash := md5(jsonb_build_object('product_key', p_product_key, 'kind', p_kind, 'quantity', v_qty,
+    'config', case when p_kind = 'pack' then p_config end)::text);
 
   -- One request per key at a time; a repeat gets the order the first one made.
   perform pg_advisory_xact_lock(hashtext('sv_order:' || p_user::text || ':' || p_idempotency_key));
@@ -772,7 +1031,8 @@ begin
   end if;
 
   begin
-    v_snapshot := public.sv_purchase_snapshot(p_product_key, p_config);
+    v_snapshot := case when p_kind = 'pack' then public.sv_purchase_snapshot(p_product_key, p_config)
+                       else jsonb_build_object('v', 1, 'product', public.sv_package_terms(p_product_key)) end;
   exception when sqlstate 'P0001' then
     get stacked diagnostics v_message = message_text, v_hint = pg_exception_hint;
     return jsonb_build_object('ok', false, 'reason', coalesce(nullif(v_hint, ''), 'bad_config'), 'message', v_message);
@@ -810,7 +1070,9 @@ $$;
 -- Gives a paid order what it bought, exactly once however often it's asked: the buyer's pack, or
 -- the codes (only the ones still missing, so a retry after a failure never makes extra). A pack
 -- then waits in fulfilment_pending until its question sets are ready (Step 2); codes are active
--- as soon as they exist. Called by sv_fulfill_payment once Paystack confirms the amount.
+-- as soon as they exist. A code carries the package (its order keeps the terms) and nobody's
+-- choice yet: purchase_config is filled in by the student who redeems it. Called by
+-- sv_fulfill_payment once Paystack confirms the amount.
 create or replace function public.sv_fulfill_order(p_order uuid, p_paid_kobo bigint)
 returns jsonb
 language plpgsql
@@ -879,7 +1141,7 @@ begin
              purchase_config, order_id, batch_label)
           values
             (public.sv_new_access_code(), 'unused', v_order.product_key, 'applicant_package', v_order.payment_reference,
-             v_order.user_id, v_snapshot, v_order.id, v_label);
+             v_order.user_id, null, v_order.id, v_label);
           v_made := v_made + 1;
           exit;
         exception when unique_violation then
@@ -1157,12 +1419,19 @@ $$;
 -- ---------------------------------------------------------------------------------------------
 -- 6. Claiming a code: one student, once
 
--- Redeems an SV-XXXX-XXXX code for the signed-in student. The code is claimed by one update that
--- only matches while it is unused, so when two students try the same code at once, one gets it
--- and the other is told it's been used. A code that carries a pack adds that pack (stacking with
--- any others); an older code grants or extends its pass as before. After ten wrong tries in an
--- hour the student has to wait.
-create or replace function public.redeem_access_code(p_code text)
+-- Redeems an SV-XXXX-XXXX code for the signed-in student.
+-- * A package code: the student chooses the exams, subjects and verified years (p_config, the
+--   same shape as a pack order's) within the package's terms as they were paid for. Without a
+--   choice nothing is claimed: the answer is choose_scope, with the package and its exams. The
+--   choice is checked, then the code is claimed and the choice written onto it in one update, and
+--   the pack starts: 365 days (the package's validity) from now.
+-- * An older code grants or extends its pass as before; p_config is ignored.
+-- The claim is one update that only matches while the code is unused, unexpired, and reserved for
+-- nobody or for this student, so when two students try the same code at once, one gets it and the
+-- other is told it's been used. After ten failed tries in an hour the student has to wait.
+-- The old one-argument version is replaced: redeem_access_code(p_code) still works.
+drop function if exists public.redeem_access_code(text);
+create or replace function public.redeem_access_code(p_code text, p_config jsonb default null)
 returns jsonb
 language plpgsql
 security definer
@@ -1173,12 +1442,16 @@ declare
   v_clean text := upper(regexp_replace(coalesce(p_code, ''), '[^A-Za-z0-9]', '', 'g'));
   v_code text;
   v_row public.access_codes%rowtype;
-  v_exists boolean;
+  v_id uuid;
   v_fails integer;
+  v_reason text;
   v_days integer;
   v_until timestamptz;
   v_pack uuid;
+  v_terms jsonb;
   v_snapshot jsonb;
+  v_hint text;
+  v_message text;
 begin
   if v_user is null then
     return jsonb_build_object('ok', false, 'reason', 'signed_out');
@@ -1195,54 +1468,115 @@ begin
   end if;
   v_code := 'SV-' || substr(v_clean, 3, 4) || '-' || substr(v_clean, 7, 4);
 
-  update public.access_codes c
-     set status = 'redeemed', redeemed_by_user_id = v_user, redeemed_at = now()
-   where upper(c.code) = v_code and lower(c.status) = 'unused' and (c.expires_at is null or c.expires_at > now())
-  returning * into v_row;
+  select * into v_row from public.access_codes c where upper(c.code) = v_code limit 1;
   if not found then
-    select * into v_row from public.access_codes c where upper(c.code) = v_code limit 1;
-    v_exists := found;
     insert into public.access_code_attempts (user_id, ok) values (v_user, false);
-    if not v_exists then
-      return jsonb_build_object('ok', false, 'reason', 'not_found');
-    end if;
-    if v_row.redeemed_by_user_id::text = v_user::text then
-      return jsonb_build_object('ok', false, 'reason', 'already_yours', 'entitlement_key', v_row.entitlement_key,
-        'kind', case when v_row.purchase_config is null then 'pass' else 'pack' end);
-    end if;
-    if v_row.expires_at is not null and v_row.expires_at <= now() then
-      return jsonb_build_object('ok', false, 'reason', 'expired');
-    end if;
-    return jsonb_build_object('ok', false, 'reason', 'already_used');
+    return jsonb_build_object('ok', false, 'reason', 'not_found');
   end if;
+  v_id := v_row.id;
 
-  insert into public.access_code_attempts (user_id, ok) values (v_user, true);
+  -- Read again after a claim that matched nothing: someone may have just taken or reserved it.
+  <<claim>>
+  for i in 1 .. 2 loop
+    if i = 2 then
+      select * into v_row from public.access_codes c where c.id = v_id;
+    end if;
+    v_reason := case
+      when v_row.redeemed_by_user_id::text = v_user::text then 'already_yours'
+      when lower(coalesce(v_row.status, '')) <> 'unused' then 'already_used'
+      when v_row.expires_at is not null and v_row.expires_at <= now() then 'expired'
+      when v_row.issued_to_user_id is not null and v_row.issued_to_user_id::text <> v_user::text then 'reserved_for_someone_else'
+    end;
+    if v_reason is not null then
+      insert into public.access_code_attempts (user_id, ok) values (v_user, false);
+      return jsonb_build_object('ok', false, 'reason', v_reason)
+        || case when v_reason = 'already_yours' then jsonb_build_object(
+             'entitlement_key', v_row.entitlement_key,
+             'kind', case when v_row.product_type = 'applicant_package' then 'pack' else 'pass' end)
+           else '{}'::jsonb end;
+    end if;
+    exit claim when i = 2;
 
-  if v_row.purchase_config is not null then
-    v_snapshot := v_row.purchase_config;
-    v_days := nullif(v_snapshot #>> '{product,validity_days}', '')::integer;
-    v_until := case when v_days is null then null else now() + make_interval(days => v_days) end;
-    insert into public.applicant_pack_entitlements
-      (user_id, product_key, source, order_id, access_code_id, purchase_config, features, starts_at, expires_at)
-    values
-      (v_user, coalesce(v_snapshot #>> '{product,key}', v_row.entitlement_key), 'code', v_row.order_id, v_row.id, v_snapshot,
-       array(select jsonb_array_elements_text(v_snapshot #> '{product,features}')), now(), v_until)
-    returning id into v_pack;
-    perform public.sv_add_pack_scope(v_pack, v_snapshot);
-    return jsonb_build_object('ok', true, 'kind', 'pack', 'entitlement_key', v_row.entitlement_key,
-      'pack_id', v_pack, 'expires_at', v_until, 'code', v_code);
-  end if;
+    if v_row.product_type = 'applicant_package' then
+      -- The package's terms as they were paid for (the order keeps them); a code made by hand
+      -- without an order uses the package as it is now.
+      select o.purchase_config -> 'product' into v_terms from public.applicant_orders o where o.id = v_row.order_id;
+      if v_terms is null then
+        begin
+          v_terms := public.sv_package_terms(v_row.entitlement_key);
+        exception when sqlstate 'P0001' then
+          return jsonb_build_object('ok', false, 'reason', 'unknown_package');
+        end;
+      end if;
+      if p_config is null or jsonb_typeof(p_config) = 'null' or p_config = '{}'::jsonb then
+        return jsonb_build_object(
+          'ok', false, 'reason', 'choose_scope', 'code', v_code, 'product', v_terms,
+          'reserved_for_you', v_row.issued_to_user_id is not null,
+          'exams', coalesce((
+            select jsonb_agg(jsonb_build_object(
+                     'exam', x.exam, 'title', x.title, 'bank_exam_type', x.bank_exam_type, 'available', x.available,
+                     'unavailable_reason', x.unavailable_reason, 'min_subjects', x.min_subjects,
+                     'max_subjects', x.max_subjects, 'required_subjects', to_jsonb(x.required_subjects),
+                     'subject_rule', x.subject_rule) order by x.sort)
+              from public.applicant_package_exams x
+             where x.exam in (select jsonb_array_elements_text(v_terms -> 'exam_types'))
+          ), '[]'::jsonb)
+        );
+      end if;
+      begin
+        v_snapshot := public.sv_scope_snapshot(v_terms, p_config);
+      exception when sqlstate 'P0001' then
+        get stacked diagnostics v_message = message_text, v_hint = pg_exception_hint;
+        return jsonb_build_object('ok', false, 'reason', coalesce(nullif(v_hint, ''), 'bad_config'), 'message', v_message);
+      end;
+      update public.access_codes c
+         set status = 'redeemed', redeemed_by_user_id = v_user, redeemed_at = now(), purchase_config = v_snapshot
+       where c.id = v_id
+         and lower(coalesce(c.status, '')) = 'unused'
+         and (c.expires_at is null or c.expires_at > now())
+         and (c.issued_to_user_id is null or c.issued_to_user_id::text = v_user::text)
+      returning * into v_row;
+      continue claim when not found;
 
-  select p.validity_days into v_days
-    from public.sv_products p
-   where p.entitlement_key = v_row.entitlement_key and p.quantity = 1
-   order by p.active desc, p.sort
-   limit 1;
-  if not found then
-    v_days := 365;
-  end if;
-  v_until := public.sv_grant_entitlement(v_user, v_row.entitlement_key, v_days, 'code', v_code);
-  return jsonb_build_object('ok', true, 'kind', 'pass', 'entitlement_key', v_row.entitlement_key, 'expires_at', v_until, 'code', v_code);
+      insert into public.access_code_attempts (user_id, ok) values (v_user, true);
+      v_days := nullif(v_snapshot #>> '{product,validity_days}', '')::integer;
+      v_until := case when v_days is null then null else now() + make_interval(days => v_days) end;
+      insert into public.applicant_pack_entitlements
+        (user_id, product_key, source, order_id, access_code_id, purchase_config, features, starts_at, expires_at)
+      values
+        (v_user, coalesce(v_snapshot #>> '{product,key}', v_row.entitlement_key), 'code', v_row.order_id, v_row.id, v_snapshot,
+         array(select jsonb_array_elements_text(v_snapshot #> '{product,features}')), now(), v_until)
+      returning id into v_pack;
+      perform public.sv_add_pack_scope(v_pack, v_snapshot);
+      return jsonb_build_object('ok', true, 'kind', 'pack', 'entitlement_key', v_row.entitlement_key,
+        'pack_id', v_pack, 'expires_at', v_until, 'code', v_code, 'scope', v_snapshot -> 'exams');
+    end if;
+
+    -- An older code: its pass, as before.
+    update public.access_codes c
+       set status = 'redeemed', redeemed_by_user_id = v_user, redeemed_at = now()
+     where c.id = v_id
+       and lower(coalesce(c.status, '')) = 'unused'
+       and (c.expires_at is null or c.expires_at > now())
+       and (c.issued_to_user_id is null or c.issued_to_user_id::text = v_user::text)
+    returning * into v_row;
+    continue claim when not found;
+
+    insert into public.access_code_attempts (user_id, ok) values (v_user, true);
+    select p.validity_days into v_days
+      from public.sv_products p
+     where p.entitlement_key = v_row.entitlement_key and p.quantity = 1
+     order by p.active desc, p.sort
+     limit 1;
+    if not found then
+      v_days := 365;
+    end if;
+    v_until := public.sv_grant_entitlement(v_user, v_row.entitlement_key, v_days, 'code', v_code);
+    return jsonb_build_object('ok', true, 'kind', 'pass', 'entitlement_key', v_row.entitlement_key, 'expires_at', v_until, 'code', v_code);
+  end loop;
+  -- Not reached: the second pass always returns or finds a reason.
+  insert into public.access_code_attempts (user_id, ok) values (v_user, false);
+  return jsonb_build_object('ok', false, 'reason', 'already_used');
 end
 $$;
 
@@ -1330,7 +1664,180 @@ as $$
 $$;
 
 -- ---------------------------------------------------------------------------------------------
--- 8. Who reads what
+-- 8. Reading the bank on a pack
+
+-- When a question was checked against ALOC by the server (Step 2's fill), or by an admin.
+-- Questions a student's phone added (bank_applicant_questions) have none. A pack is only served
+-- checked questions, approved lecturer questions (added only from approved submissions) and
+-- admin imports; old passes and the free drill read the whole bank as before.
+alter table public.applicant_questions add column if not exists verified_at timestamptz;
+
+create or replace function public.sv_pack_question(p_source text, p_ai boolean, p_verified_at timestamptz)
+returns boolean
+language sql
+immutable
+set search_path = ''
+as $$
+  select not coalesce(p_ai, true) and (p_source in ('lecturer', 'import') or p_verified_at is not null)
+$$;
+
+-- A random pack from the bank. Replaces 20261216's, with packs added:
+-- * an old pass holder gets as many as asked (up to 100) with their explanations, as before;
+-- * a student whose packs cover this exam and subject gets up to 100 from the years their packs
+--   cover (only the year asked, if it is one of them), checked questions only, with explanations
+--   where a pack includes them; a year none of their packs covers is refused;
+-- * anyone else, a free drill's ten without explanations (claim_free_drill gives the first two).
+create or replace function public.applicant_pack(
+  p_exam text,
+  p_subject text,
+  p_year integer default null,
+  p_topic text default null,
+  p_count integer default 10,
+  p_free boolean default false
+)
+returns table (
+  question_hash text, exam_type text, subject text, year integer, topic text, question_text text,
+  option_a text, option_b text, option_c text, option_d text, option_e text, correct_option text,
+  explanation text, has_explanation boolean, passage text, image_url text, is_ai_generated boolean, source text
+)
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  v_user uuid := auth.uid();
+  v_exam text := upper(btrim(p_exam));
+  v_subject text := lower(btrim(p_subject));
+  v_legacy boolean;
+  v_years integer[] := '{}';
+  v_explained integer[] := '{}';
+  v_pack boolean;
+  v_limit integer;
+  v_topic text := nullif(btrim(coalesce(p_topic, '')), '');
+begin
+  if v_user is null then
+    raise exception 'Sign in to use the question bank' using errcode = '42501';
+  end if;
+  v_legacy := public.sv_entitled(v_user, 'aloc_full_access');
+  if not v_legacy then
+    v_years := coalesce(public.sv_owned_years(v_user, v_exam, v_subject, 'questions'), '{}');
+    if p_year is not null then
+      v_years := case when p_year = any (v_years) then array[p_year] else '{}'::integer[] end;
+    end if;
+    v_explained := array(
+      select y from unnest(coalesce(public.sv_owned_years(v_user, v_exam, v_subject, 'explanations'), '{}')) y
+       where y = any (v_years)
+    );
+  end if;
+  v_pack := not v_legacy and cardinality(v_years) > 0;
+  if not v_legacy and not v_pack and not coalesce(p_free, false) then
+    raise exception 'This needs the Exam & CBT Pack' using errcode = '42501';
+  end if;
+  v_limit := least(greatest(coalesce(p_count, 10), 1), case when v_legacy or v_pack then 100 else 10 end);
+  if v_topic is not null then
+    v_topic := '%' || replace(replace(replace(v_topic, '\', '\\'), '%', '\%'), '_', '\_') || '%';
+  end if;
+  return query
+    select q.question_hash, q.exam_type, q.subject, q.year, q.topic, q.question_text,
+           q.option_a, q.option_b, q.option_c, q.option_d, q.option_e, q.correct_option,
+           case when v_legacy or (v_pack and q.year = any (v_explained)) then q.explanation end, q.explanation is not null,
+           q.passage, q.image_url, q.is_ai_generated, q.source
+      from public.applicant_questions q
+     where not q.hidden
+       and q.exam_type = v_exam
+       and q.subject = v_subject
+       and (p_year is null or q.year = p_year)
+       and (v_topic is null or q.topic ilike v_topic)
+       and (not v_pack or (q.year = any (v_years) and public.sv_pack_question(q.source, q.is_ai_generated, q.verified_at)))
+     order by random()
+     limit v_limit;
+end
+$$;
+
+-- Worked explanations for questions already on screen: a drill started before the pass or pack
+-- was bought, or a Mistake Vault retake. Replaces 20261216's, with packs added: an old pass
+-- holder gets any; a pack holder only those of checked questions in an exam, subject and year one
+-- of their packs covers with explanations. Up to 100 at a time; nothing without either.
+create or replace function public.applicant_explanations(p_hashes text[])
+returns table (question_hash text, explanation text)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_user uuid := auth.uid();
+  v_legacy boolean;
+begin
+  if v_user is null then
+    return;
+  end if;
+  v_legacy := public.sv_entitled(v_user, 'aloc_full_access');
+  return query
+    select q.question_hash, q.explanation
+      from public.applicant_questions q
+     where q.question_hash = any ((coalesce(p_hashes, '{}'::text[]))[1:100])
+       and q.explanation is not null
+       and not q.hidden
+       and (v_legacy or (
+         q.year is not null
+         and public.sv_pack_question(q.source, q.is_ai_generated, q.verified_at)
+         and public.sv_has_feature(v_user, 'explanations', q.exam_type, q.subject, q.year)
+       ));
+end
+$$;
+
+-- Saves a worked explanation SchoolVault AI wrote for a question that had none, so other
+-- students get it too. Replaces 20261216's, with packs added: an old pass holder can add them, a
+-- pack holder for checked questions their packs cover with explanations, and anyone else only for
+-- the first two questions of today's free drill. Up to 200 a day; an explanation already there is
+-- never replaced.
+create or replace function public.fill_applicant_explanation(p_hash text, p_explanation text)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_user uuid := auth.uid();
+  v_today date := (now() at time zone 'utc')::date;
+  v_text text := btrim(coalesce(p_explanation, ''));
+begin
+  if v_user is null or char_length(v_text) < 20 or char_length(v_text) > 4000 then
+    return false;
+  end if;
+  if not exists (select 1 from public.applicant_questions q where q.question_hash = p_hash and q.explanation is null and not q.hidden) then
+    return false;
+  end if;
+  if not public.sv_entitled(v_user, 'aloc_full_access') and not exists (
+    select 1 from public.applicant_questions q
+     where q.question_hash = p_hash and q.year is not null
+       and public.sv_pack_question(q.source, q.is_ai_generated, q.verified_at)
+       and public.sv_has_feature(v_user, 'explanations', q.exam_type, q.subject, q.year)
+  ) and not exists (
+    select 1 from public.applicant_daily_usage u
+     where u.user_id = v_user and u.usage_date = v_today and p_hash = any (u.free_drill_hashes[1:2])
+  ) then
+    return false;
+  end if;
+  insert into public.applicant_daily_usage (user_id, usage_date) values (v_user, v_today)
+  on conflict (user_id, usage_date) do nothing;
+  update public.applicant_daily_usage u
+     set explanations_written = u.explanations_written + 1
+   where u.user_id = v_user and u.usage_date = v_today and u.explanations_written < 200;
+  if not found then
+    return false;
+  end if;
+  update public.applicant_questions q
+     set explanation = v_text, explanation_by = v_user
+   where q.question_hash = p_hash and q.explanation is null and not q.hidden;
+  return found;
+end
+$$;
+
+-- ---------------------------------------------------------------------------------------------
+-- 9. Who reads what
 
 alter table public.applicant_orders enable row level security;
 alter table public.applicant_pack_entitlements enable row level security;
@@ -1338,6 +1845,7 @@ alter table public.applicant_pack_scope enable row level security;
 alter table public.sv_bulk_tiers enable row level security;
 alter table public.applicant_package_exams enable row level security;
 alter table public.sv_legacy_pass_features enable row level security;
+alter table public.applicant_papers enable row level security;
 
 drop policy if exists "sv: students read their own orders" on public.applicant_orders;
 create policy "sv: students read their own orders"
@@ -1376,12 +1884,19 @@ create policy "sv: anyone reads the package exams"
 drop policy if exists "sv: anyone reads what old passes include" on public.sv_legacy_pass_features;
 create policy "sv: anyone reads what old passes include"
   on public.sv_legacy_pass_features for select to anon, authenticated using (true);
+drop policy if exists "sv: anyone reads the verified papers" on public.applicant_papers;
+create policy "sv: anyone reads the verified papers"
+  on public.applicant_papers for select to anon, authenticated using (withdrawn_at is null);
 
 -- Read only, from the app. Writes come from the functions here and the payment Edge Functions.
 revoke all on public.applicant_orders, public.applicant_pack_entitlements, public.applicant_pack_scope,
   public.sv_bulk_tiers, public.applicant_package_exams, public.sv_legacy_pass_features from public, anon, authenticated;
 grant select on public.applicant_orders, public.applicant_pack_entitlements, public.applicant_pack_scope to authenticated;
 grant select on public.sv_bulk_tiers, public.applicant_package_exams, public.sv_legacy_pass_features to anon, authenticated;
+-- Which papers can be chosen and how much of each the bank holds; not the fill leases.
+revoke all on public.applicant_papers from public, anon, authenticated;
+grant select (exam_type, subject, year, verified_by, provider_questions, note, verified_at, withdrawn_at, bank_questions, filled_at)
+  on public.applicant_papers to anon, authenticated;
 
 -- Live updates: a pack appears, and an order moves to Ready, as soon as it happens.
 do $$
@@ -1397,10 +1912,17 @@ begin
 end $$;
 
 -- Functions are callable by everyone unless taken away: the new ones are for the service role
--- (the payment Edge Functions) only, and redeem_access_code stays for signed-in students.
+-- (the payment Edge Functions) only. Signed-in students keep redeem_access_code and the bank
+-- reads, and get reserve_access_code and my_reserved_codes.
 revoke execute on function
   public.sv_quote(text, integer),
+  public.sv_package_terms(text),
+  public.sv_scope_snapshot(jsonb, jsonb),
   public.sv_purchase_snapshot(text, jsonb),
+  public.sv_paper_fill_claim(text, text, integer, integer),
+  public.sv_paper_fill_done(text, text, integer, uuid, integer, text),
+  public.applicant_package_exams_guard(),
+  public.sv_pack_question(text, boolean, timestamptz),
   public.sv_open_order(uuid, text, text, integer, jsonb, text, text),
   public.sv_fulfill_order(uuid, bigint),
   public.sv_order_fulfilment_result(uuid, text, text, interval),
@@ -1415,7 +1937,11 @@ revoke execute on function
 from public, anon, authenticated;
 grant execute on function
   public.sv_quote(text, integer),
+  public.sv_package_terms(text),
+  public.sv_scope_snapshot(jsonb, jsonb),
   public.sv_purchase_snapshot(text, jsonb),
+  public.sv_paper_fill_claim(text, text, integer, integer),
+  public.sv_paper_fill_done(text, text, integer, uuid, integer, text),
   public.sv_open_order(uuid, text, text, integer, jsonb, text, text),
   public.sv_fulfill_order(uuid, bigint),
   public.sv_order_fulfilment_result(uuid, text, text, interval),
@@ -1424,7 +1950,15 @@ grant execute on function
   public.sv_owned_years(uuid, text, text, text),
   public.sv_fulfill_payment(text, bigint, text, jsonb)
 to service_role;
-revoke execute on function public.redeem_access_code(text) from public, anon;
-grant execute on function public.redeem_access_code(text) to authenticated;
+revoke execute on function
+  public.redeem_access_code(text, jsonb),
+  public.reserve_access_code(uuid, uuid),
+  public.my_reserved_codes()
+from public, anon;
+grant execute on function
+  public.redeem_access_code(text, jsonb),
+  public.reserve_access_code(uuid, uuid),
+  public.my_reserved_codes()
+to authenticated;
 
 notify pgrst, 'reload schema';

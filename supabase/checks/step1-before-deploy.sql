@@ -14,7 +14,9 @@
 --   4 codes      access codes by status and kind; unused codes named for someone.
 --   5 payments   payments by status and product.
 --   6 bank       past questions in the shared bank by exam, subject and year (AI and hidden ones
---                left out): which years a package can honestly offer, Post-UTME included.
+--                left out): which years a package can honestly offer, Post-UTME included. Also
+--                where they came from: a pack serves only lecturer or import rows, and rows the
+--                server has checked (Step 2), never ones a student's phone added.
 --   7 messages   private messages' read_at column and live updates.
 
 select section, item, value
@@ -37,14 +39,16 @@ from (
   union all
   select 1, 'ready', 'Step 1 table names already taken',
          coalesce((select string_agg(n, ', ') from unnest(array['sv_bulk_tiers', 'applicant_package_exams', 'sv_legacy_pass_features',
-           'applicant_orders', 'applicant_pack_entitlements', 'applicant_pack_scope', 'account_verifications', 'sponsored_ads']) n
+           'applicant_orders', 'applicant_pack_entitlements', 'applicant_pack_scope', 'applicant_papers', 'account_verifications',
+           'sponsored_ads']) n
            where to_regclass('public.' || n) is not null), 'none')
   union all
   select 1, 'ready', 'Step 1 function names already taken',
          coalesce((select string_agg(distinct p.proname, ', ') from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
            where ns.nspname = 'public' and p.proname in ('sv_quote', 'sv_purchase_snapshot', 'sv_open_order', 'sv_fulfill_order',
              'sv_order_fulfilment_result', 'sv_refund_order', 'sv_add_pack_scope', 'sv_has_feature', 'sv_owned_years',
-             'verification_tier', 'review_sponsored_ad')), 'none')
+             'sv_package_terms', 'sv_scope_snapshot', 'sv_paper_fill_claim', 'sv_paper_fill_done', 'sv_pack_question',
+             'reserve_access_code', 'my_reserved_codes', 'verification_tier', 'review_sponsored_ad')), 'none')
   union all
   select 1, 'ready', 'access_codes columns',
          (select string_agg(column_name, ', ' order by ordinal_position) from information_schema.columns
@@ -123,6 +127,17 @@ from (
   from public.applicant_questions q
   where not coalesce(q.hidden, false) and not coalesce(q.is_ai_generated, false) and coalesce(q.source, '') <> 'ai'
   group by q.exam_type, q.subject
+  union all
+  select 6, 'bank', q.exam_type || ': where they came from',
+         string_agg(t.src || ' ' || t.n, ', ' order by t.src)
+  from (select q.exam_type, coalesce(q.source, 'unknown')
+                 || case when q.contributed_by is not null then ' (added from a phone)' else '' end as src,
+               count(*) n
+          from public.applicant_questions q
+         where not coalesce(q.hidden, false)
+         group by 1, 2) t
+  join (select distinct exam_type from public.applicant_questions) q using (exam_type)
+  group by q.exam_type
 
   -- 7. private messages
   union all

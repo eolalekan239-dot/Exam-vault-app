@@ -13,7 +13,9 @@
 -- * account_verifications: a Verified User (₦30,000) or Verified Institution (₦50,000) request
 --   and its review. The prices are the verified_user and verified_institution rows in
 --   sv_products, off sale. Nothing in the app asks for one yet; an admin approves one in the
---   Table Editor (status approved, approved_at, expires_at).
+--   Table Editor by setting status to approved. A verification lasts 365 days (the tier's
+--   validity_days) from that approval, whatever packages the account has: approved_at and
+--   expires_at are filled in as it is approved.
 -- * sponsored_ads: ads from verified accounts. Only an account with an approved, unexpired
 --   verification can add or edit one; owners write drafts and send them for review, and only an
 --   admin approves (review_sponsored_ad). Students see approved ads while they run. Links follow
@@ -70,7 +72,14 @@ create table if not exists public.account_verifications (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint account_verifications_institution_named check (tier <> 'institution' or display_name is not null),
-  constraint account_verifications_approved_dated check (status <> 'approved' or approved_at is not null)
+  constraint account_verifications_approved_dated check (
+    status <> 'approved' or (approved_at is not null and expires_at is not null and expires_at > approved_at)
+  )
+);
+-- The same rule on a project that ran an earlier copy of this file.
+alter table public.account_verifications drop constraint if exists account_verifications_approved_dated;
+alter table public.account_verifications add constraint account_verifications_approved_dated check (
+  status <> 'approved' or (approved_at is not null and expires_at is not null and expires_at > approved_at)
 );
 -- One open request or approval per account.
 create unique index if not exists account_verifications_one_open
@@ -80,6 +89,32 @@ drop trigger if exists account_verifications_updated_at on public.account_verifi
 create trigger account_verifications_updated_at
   before update on public.account_verifications
   for each row execute function public.set_updated_at();
+
+-- Approval dates the verification: it starts now and ends the tier's validity_days (365) later,
+-- separate from any package. Support can still move expires_at afterwards.
+create or replace function public.account_verifications_dates()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_days integer;
+begin
+  if new.status = 'approved' and (tg_op = 'INSERT' or old.status is distinct from 'approved') then
+    select p.validity_days into v_days from public.sv_products p where p.product_key = 'verified_' || new.tier;
+    new.approved_at := now();
+    new.expires_at := now() + make_interval(days => coalesce(v_days, 365));
+    new.reviewed_at := coalesce(new.reviewed_at, now());
+  end if;
+  return new;
+end
+$$;
+
+drop trigger if exists account_verifications_dates on public.account_verifications;
+create trigger account_verifications_dates
+  before insert or update of status on public.account_verifications
+  for each row execute function public.account_verifications_dates();
+revoke execute on function public.account_verifications_dates() from public, anon, authenticated;
 
 alter table public.account_verifications enable row level security;
 drop policy if exists "account_verifications: own and admins read" on public.account_verifications;

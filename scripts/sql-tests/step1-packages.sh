@@ -8,6 +8,11 @@
 #                   with old passes, codes and payments in them, then every migration. Checks that
 #                   the old rows are exactly as they were and still work.
 # The two new files run twice before the checks, and once more after them, in both databases.
+# Covered: prices and bulk tiers; who can call what; what a purchase covers (verified years only);
+# orders, idempotency and races; paying for a pack; codes that carry only the package; redeeming a
+# code with the student's own choice; reserving a code for one student; filling the bank from
+# ALOC one request at a time; reading the bank on a pack (exact exam, subject and year); refunds;
+# account deletion; read receipts; verified accounts (365 days from approval) and ads.
 # Connection: the usual PGHOST, PGPORT and PGUSER (a superuser). For example:
 #   PGHOST=/var/run/postgresql PGPORT=5432 PGUSER=postgres bash scripts/sql-tests/step1-packages.sh
 # Local test databases only: it drops and recreates the two databases named above.
@@ -44,6 +49,7 @@ R=55555555-5555-4555-8555-555555555555   # Ralph: taps twice, races for a code
 A=66666666-6666-4666-8666-666666666666   # Ada: an admin; redeems an old code
 P=77777777-7777-4777-8777-777777777777   # Precious: buys the old Exam & CBT Pack
 B=88888888-8888-4888-8888-888888888888   # Bola: buys the old Mistake Vault & DE pack
+N=99999999-9999-4999-8999-999999999999   # Nkem: Kemi reserves a code for her
 GW='{"status":"success"}'
 
 COMPLETE='{"exams":[
@@ -55,6 +61,14 @@ JAMB='{"exams":[{"exam":"JAMB","course":"law","subjects":[{"subject":"english","
   {"subject":"literature","years":[2021]},{"subject":"government","years":[2021]},{"subject":"crs","years":[2021]}]}]}'
 WAEC='{"exams":[{"exam":"WAEC","track":"arts","subjects":[{"subject":"literature","years":[2019,2020]}]}]}'
 NECO='{"exams":[{"exam":"NECO","track":"commercial","subjects":[{"subject":"economics","years":[2020,2021]}]}]}'
+# What Tolu chooses for the Complete code he redeems: his own choice, not the buyer's.
+TOLU_CODE='{"exams":[
+  {"exam":"JAMB","course":"medicine-and-surgery","subjects":[{"subject":"english","years":[2021]},{"subject":"biology","years":[2021]},
+    {"subject":"chemistry","years":[2021]},{"subject":"physics","years":[2019]}]},
+  {"exam":"NECO","track":"commercial","subjects":[{"subject":"economics","years":[2020,2021]}]}]}'
+WAEC4='{"exams":[{"exam":"WAEC","track":"science","subjects":[{"subject":"physics","years":[2018,2019,2020,2021]}]}]}'
+UNVERIFIED='{"exams":[{"exam":"JAMB","course":"law","subjects":[{"subject":"english","years":[2015]},{"subject":"literature","years":[2021]},
+  {"subject":"government","years":[2021]},{"subject":"crs","years":[2021]}]}]}'
 PUTME4='{"exams":[{"exam":"POST_UTME","subjects":[{"subject":"english","years":[2018,2019,2020,2021]}]}]}'
 PUTME5='{"exams":[{"exam":"POST_UTME","subjects":[{"subject":"english","years":[2017,2018,2019,2020,2021]}]}]}'
 
@@ -78,7 +92,8 @@ build() { # db, fresh|live
     if ! out=$(pg --single-transaction -f "$f" 2>&1); then bad "$DB: $(basename "$f") failed: $(printf '%s' "$out" | grep -m2 ERROR)"; return 1; fi
   done
   q "insert into auth.users (id, email) values ('$T', 'tolu@example.com'), ('$K', 'kemi@example.com'), ('$M', 'musa@example.com'),
-     ('$R', 'ralph@example.com'), ('$A', 'ada@example.com'), ('$P', 'precious@example.com'), ('$B', 'bola@example.com')" > /dev/null
+     ('$R', 'ralph@example.com'), ('$A', 'ada@example.com'), ('$P', 'precious@example.com'), ('$B', 'bola@example.com'),
+     ('$N', 'nkem@example.com')" > /dev/null
   echo "built $DB ($2) up to 20261225"
 }
 
@@ -134,6 +149,26 @@ exception when sqlstate 'P0001' then
   get stacked diagnostics h = pg_exception_hint;
   return h;
 end $$;
+-- The same for a package's terms, as an order keeps them.
+create or replace function sv_test.snapshot_hint_terms(p_terms jsonb, p_config jsonb) returns text language plpgsql as $$
+declare h text;
+begin
+  perform public.sv_scope_snapshot(p_terms, p_config);
+  return 'ok';
+exception when sqlstate 'P0001' then
+  get stacked diagnostics h = pg_exception_hint;
+  return h;
+end $$;
+-- The papers the tests choose from, as an admin would verify them (Post-UTME's come later).
+insert into public.applicant_papers (exam_type, subject, year, verified_by, provider_questions)
+select e, s, y, 'admin', 40 from (values
+  ('JAMB', 'english', 2018), ('JAMB', 'english', 2019), ('JAMB', 'english', 2020), ('JAMB', 'english', 2021), ('JAMB', 'english', 2022),
+  ('JAMB', 'biology', 2021), ('JAMB', 'chemistry', 2021), ('JAMB', 'physics', 2019), ('JAMB', 'literature', 2021),
+  ('JAMB', 'government', 2021), ('JAMB', 'crs', 2021), ('JAMB', 'history', 2021),
+  ('WAEC', 'physics', 2019), ('WAEC', 'physics', 2020), ('WAEC', 'physics', 2021), ('WAEC', 'chemistry', 2021),
+  ('WAEC', 'literature', 2019), ('WAEC', 'literature', 2020), ('NECO', 'economics', 2020), ('NECO', 'economics', 2021)
+) v (e, s, y)
+on conflict do nothing;
 SQL
 }
 
@@ -147,7 +182,9 @@ checks() {
   has "a new plan can't go on sale before Step 3" "$(q "update public.sv_products set active = true where product_key = 'applicant_complete'")" "sv_products_new_plans_off_sale"
   eq "visitors see only what's on sale" "$(anon "select count(*) from public.sv_products")" "7"
   eq "anyone reads the bulk discounts" "$(anon "select string_agg(min_quantity || ':' || discount_kobo, ' ' order by min_quantity) from public.sv_bulk_tiers")" "1:0 10:10000 20:20000 50:25000"
-  eq "IJMB, JUPEB and Direct Entry: not available yet" "$(anon "select string_agg(exam || ':' || available, ' ' order by sort) from public.applicant_package_exams")" "JAMB:true WAEC:true NECO:true POST_UTME:true IJMB:false JUPEB:false DIRECT_ENTRY:false"
+  eq "Post-UTME, IJMB, JUPEB and Direct Entry: not available yet" "$(anon "select string_agg(exam || ':' || available, ' ' order by sort) from public.applicant_package_exams")" "JAMB:true WAEC:true NECO:true POST_UTME:false IJMB:false JUPEB:false DIRECT_ENTRY:false"
+  has "Post-UTME says why" "$(anon "select unavailable_reason from public.applicant_package_exams where exam = 'POST_UTME'")" "haven't been verified"
+  has "Post-UTME can't be made available before one of its papers is verified" "$(q "update public.applicant_package_exams set available = true where exam = 'POST_UTME'")" "Verify at least one Post-UTME past paper"
   eq "what each old pass unlocks" "$(anon "select string_agg(entitlement_key || ':' || cardinality(features), ' ' order by entitlement_key) from public.sv_legacy_pass_features")" "aloc_full_access:5 applicant_all_access:7 mistake_de_bundle:2"
 
   section "bulk prices"
@@ -168,12 +205,20 @@ checks() {
   section "who can call what"
   local f
   for f in "sv_quote('applicant_complete', 1)" "sv_purchase_snapshot('applicant_complete', '{}')" \
+           "sv_package_terms('applicant_complete')" "sv_scope_snapshot('{}', '{}')" \
+           "sv_paper_fill_claim('JAMB', 'english', 2021)" "sv_paper_fill_done('JAMB', 'english', 2021, gen_random_uuid(), 1)" \
            "sv_open_order('$T', 'applicant_complete', 'pack', 1, '{}', 'abcdefgh', 'app')" "sv_fulfill_order(gen_random_uuid(), 1)" \
            "sv_order_fulfilment_result(gen_random_uuid(), 'ready')" "sv_refund_order('x', 1, 'r')" "sv_add_pack_scope(gen_random_uuid(), '{}')" \
            "sv_has_feature('$T', 'cbt')" "sv_owned_years('$T', 'JAMB', 'english')" "sv_fulfill_payment('x', 1, 'NGN', '{}')"; do
     has "students can't call ${f%%(*}" "$(as $T "select public.$f")" "permission denied"
   done
   has "visitors can't redeem codes" "$(anon "select public.redeem_access_code('SV-AAAA-BBBB')")" "permission denied"
+  has "visitors can't reserve codes" "$(anon "select public.reserve_access_code(gen_random_uuid(), null)")" "permission denied"
+  has "visitors have no reserved codes to read" "$(anon "select count(*) from public.my_reserved_codes()")" "permission denied"
+  eq "anyone reads which papers are verified" "$(anon "select count(*) from public.applicant_papers")" "20"
+  has "but not who is filling one" "$(anon "select fill_lease_id from public.applicant_papers")" "permission denied"
+  has "students can't verify papers" "$(as $T "insert into public.applicant_papers (exam_type, subject, year, verified_by) values ('JAMB', 'english', 2015, 'admin')")" "permission denied"
+  has "nor withdraw them" "$(as $T "update public.applicant_papers set withdrawn_at = now()")" "permission denied"
   has "visitors can't read orders" "$(anon "select count(*) from public.applicant_orders")" "permission denied"
   has "students can't write orders" "$(as $T "insert into public.applicant_orders (kind) values ('pack')")" "permission denied"
   has "students can't write packs" "$(as $T "insert into public.applicant_pack_entitlements (user_id) values ('$T')")" "permission denied"
@@ -183,9 +228,21 @@ checks() {
   section "what a purchase covers"
   hint() { q "select sv_test.snapshot_hint('$1', '$2'::jsonb)"; }
   eq "Complete: JAMB and WAEC, up to 3 years a subject" "$(hint applicant_complete "$COMPLETE")" "ok"
-  eq "Complete: 4 years refused" "$(hint applicant_complete "$PUTME4")" "too_many_years"
+  eq "Complete: 4 years refused" "$(hint applicant_complete "$WAEC4")" "too_many_years"
+  eq "only verified papers: JAMB English 2015 isn't one" "$(hint exam_package_jamb "$UNVERIFIED")" "year_not_verified"
+  has "and the refusal names it" "$(q "select public.sv_purchase_snapshot('exam_package_jamb', '$UNVERIFIED'::jsonb)")" "english 2015 isn't a verified past paper"
+  q "update public.applicant_papers set withdrawn_at = now() where exam_type = 'WAEC' and subject = 'literature' and year = 2019" > /dev/null
+  eq "a withdrawn paper can't be chosen" "$(hint exam_package_waec "$WAEC")" "year_not_verified"
+  q "update public.applicant_papers set withdrawn_at = null where exam_type = 'WAEC' and subject = 'literature' and year = 2019" > /dev/null
+  eq "Post-UTME isn't available yet" "$(hint exam_package_post_utme "$PUTME4")" "exam_not_available"
+  eq "nor in the Complete package" "$(hint applicant_complete '{"exams":[{"exam":"POST_UTME","subjects":[{"subject":"english","years":[2021]}]}]}')" "exam_not_available"
+  # Once Post-UTME papers are verified, it can be switched on (in this test database only).
+  q "insert into public.applicant_papers (exam_type, subject, year, verified_by, provider_questions)
+     select 'POST_UTME', 'english', y, 'aloc', 25 from generate_series(2017, 2021) y" > /dev/null
+  eq "with a verified paper, Post-UTME can be made available" "$(q "update public.applicant_package_exams set available = true where exam = 'POST_UTME' returning available")" "t"
   eq "Post-UTME package: 4 years accepted" "$(hint exam_package_post_utme "$PUTME4")" "ok"
   eq "Post-UTME package: 5 years refused" "$(hint exam_package_post_utme "$PUTME5")" "too_many_years"
+  q "update public.applicant_package_exams set available = false where exam = 'POST_UTME'" > /dev/null
   eq "an exam package covers one exam" "$(hint exam_package_jamb '{"exams":[{"exam":"JAMB","course":"law","subjects":[]},{"exam":"WAEC","subjects":[]}]}')" "one_exam_only"
   eq "the JAMB package doesn't cover WAEC" "$(hint exam_package_jamb "$WAEC")" "exam_not_in_package"
   eq "IJMB isn't available yet" "$(hint applicant_complete '{"exams":[{"exam":"IJMB","subjects":[{"subject":"physics","years":[2020]}]}]}')" "exam_not_available"
@@ -213,6 +270,7 @@ checks() {
   eq "an old product isn't a package" "$(hint applicant_all_access "$WAEC")" "unknown_package"
   eq "choices are kept sorted: exams, subjects, years" "$(q "select string_agg((e ->> 'exam') || ':' || (select string_agg((s ->> 'subject') || '=' || (s -> 'years')::text, ',') from jsonb_array_elements(e -> 'subjects') s), ' ') from jsonb_array_elements(public.sv_purchase_snapshot('applicant_complete', '$COMPLETE') -> 'exams') e")" "JAMB:biology=[2021],chemistry=[2021],english=[2020, 2021, 2022],physics=[2019] WAEC:chemistry=[2021],physics=[2019, 2020]"
   eq "with the package's terms as they were" "$(q "select (s #>> '{product,key}') || ' ' || (s #>> '{product,max_years_per_subject}') || ' ' || (s #>> '{product,validity_days}') || ' ' || jsonb_array_length(s #> '{product,features}') || ' ' || (s #>> '{exams,0,course}') || ' ' || (s #>> '{exams,1,track}') from (select public.sv_purchase_snapshot('applicant_complete', '$COMPLETE') s) x")" "applicant_complete 3 365 6 medicine-and-surgery science"
+  eq "the terms are checked, not just the choice" "$(q "select sv_test.snapshot_hint_terms('{\"key\":\"x\"}'::jsonb, '$COMPLETE'::jsonb)")" "unknown_package"
 
   section "orders"
   eq "nothing can be ordered before Step 3" "$(svc "select public.sv_open_order('$T', 'applicant_complete', 'pack', 1, '$COMPLETE'::jsonb, 'tolu-pay-0001', 'app') ->> 'reason'")" "not_on_sale"
@@ -230,13 +288,17 @@ checks() {
   eq "a pack is one at a time" "$(svc "select public.sv_open_order('$T', 'applicant_complete', 'pack', 2, '$COMPLETE'::jsonb, 'tolu-pay-0002', 'app') ->> 'reason'")" "bad_quantity"
   eq "a key must look like one" "$(svc "select public.sv_open_order('$T', 'applicant_complete', 'pack', 1, '$COMPLETE'::jsonb, 'short', 'app') ->> 'reason'")" "bad_idempotency_key"
   eq "an unknown student" "$(svc "select public.sv_open_order(gen_random_uuid(), 'applicant_complete', 'pack', 1, '$COMPLETE'::jsonb, 'nobody-0001', 'app') ->> 'reason'")" "no_user"
-  eq "a refused choice says why" "$(svc "select public.sv_open_order('$T', 'applicant_complete', 'pack', 1, '$PUTME4'::jsonb, 'tolu-pay-0003', 'app') ->> 'reason'")" "too_many_years"
+  eq "a refused choice says why" "$(svc "select public.sv_open_order('$T', 'applicant_complete', 'pack', 1, '$WAEC4'::jsonb, 'tolu-pay-0003', 'app') ->> 'reason'")" "too_many_years"
+  eq "a pack needs verified papers" "$(svc "select public.sv_open_order('$T', 'exam_package_jamb', 'pack', 1, '$UNVERIFIED'::jsonb, 'tolu-pay-0005', 'app') ->> 'reason'")" "year_not_verified"
   eq "verification can't be ordered here yet" "$(svc "select public.sv_open_order('$T', 'verified_user', 'pack', 1, '{}'::jsonb, 'tolu-pay-0004', 'app') ->> 'reason'")" "unknown_product"
   eq "a refused order leaves nothing behind" "$(q "select count(*) from public.applicant_orders where user_id = '$T'")" "1"
-  svc_r k25 "public.sv_open_order('$K', 'applicant_complete', 'codes', 25, '$COMPLETE'::jsonb, 'kemi-codes-0001', 'web')"
+  eq "codes carry only the package: a choice of exams is refused" "$(svc "select public.sv_open_order('$K', 'applicant_complete', 'codes', 25, '$COMPLETE'::jsonb, 'kemi-codes-0009', 'web') ->> 'reason'")" "scope_chosen_at_redemption"
+  svc_r k25 "public.sv_open_order('$K', 'applicant_complete', 'codes', 25, null, 'kemi-codes-0001', 'web')"
   eq "25 Complete codes: ₦2,300 each, ₦57,500" "$(r k25 unit_price_kobo)/$(r k25 discount_kobo)/$(r k25 total_kobo)" "230000/20000/5750000"
-  svc_r k10 "public.sv_open_order('$K', 'exam_package_jamb', 'codes', 10, '$JAMB'::jsonb, 'kemi-codes-0002', 'web')"
+  eq "the order keeps the package's terms and no exams" "$(q "select (purchase_config ? 'exams')::text || ' ' || (purchase_config #>> '{product,key}') || ' ' || (purchase_config #>> '{product,validity_days}') from public.applicant_orders where id = '$(r k25 order_id)'")" "false applicant_complete 365"
+  svc_r k10 "public.sv_open_order('$K', 'exam_package_jamb', 'codes', 10, '{}'::jsonb, 'kemi-codes-0002', 'web')"
   eq "10 JAMB codes: ₦1,050 each" "$(r k10 unit_price_kobo)/$(r k10 total_kobo)" "105000/1050000"
+  eq "asking again with no choice or an empty one is the same order" "$(svc "select public.sv_open_order('$K', 'exam_package_jamb', 'codes', 10, null, 'kemi-codes-0002', 'web') ->> 'already'")" "true"
   has "a paid-for choice can't change" "$(q "update public.applicant_orders set purchase_config = '{}' where id = '$OT'")" "can't change once it goes to payment"
   has "nor its price" "$(q "update public.applicant_orders set base_price_kobo = 100, unit_price_kobo = 100, total_kobo = 100 where id = '$OT'")" "can't change once it goes to payment"
   has "an order can't skip its payment" "$(q "update public.applicant_orders set status = 'active' where id = '$OT'")" "can't go from pending_payment to active"
@@ -302,41 +364,79 @@ checks() {
   REF_K=$(r k25 reference)
   svc_r k25f "public.sv_fulfill_payment('$REF_K', 5750000, 'NGN', '$GW'::jsonb)"
   eq "Kemi's 25 codes are made and her order is done" "$(r k25f status)/$(r k25f codes)" "active/25"
-  eq "each carries the order's choice and names nobody" "$(q "select count(*) || ' ' || count(*) filter (where c.status = 'unused' and c.issued_to_user_id is null and c.product_type = 'applicant_package' and c.entitlement_key = 'applicant_complete' and c.purchase_config = o.purchase_config and c.created_by_user_id = '$K' and c.transaction_reference = o.payment_reference and c.batch_label = 'Complete Applicant Package × 25') from public.access_codes c join public.applicant_orders o on o.id = c.order_id where o.payment_reference = '$REF_K'")" "25 25"
+  eq "each carries the package, nobody's choice yet, and names nobody" "$(q "select count(*) || ' ' || count(*) filter (where c.status = 'unused' and c.issued_to_user_id is null and c.product_type = 'applicant_package' and c.entitlement_key = 'applicant_complete' and c.purchase_config is null and c.created_by_user_id = '$K' and c.transaction_reference = o.payment_reference and c.batch_label = 'Complete Applicant Package × 25') from public.access_codes c join public.applicant_orders o on o.id = c.order_id where o.payment_reference = '$REF_K'")" "25 25"
   eq "a second report makes no more" "$(svc "select public.sv_fulfill_payment('$REF_K', 5750000, 'NGN', '$GW'::jsonb) ->> 'already'")/$(q "select count(*) from public.access_codes where transaction_reference = '$REF_K'")" "true/25"
   eq "Kemi sees the codes she bought" "$(as $K "select count(*) from public.access_codes where transaction_reference = '$REF_K'")" "25"
   eq "Musa doesn't" "$(as $M "select count(*) from public.access_codes where transaction_reference = '$REF_K'")" "0"
-  svc_r k5 "public.sv_open_order('$K', 'exam_package_neco', 'codes', 5, '$NECO'::jsonb, 'kemi-codes-0003', 'web')"
+  svc_r k5 "public.sv_open_order('$K', 'exam_package_neco', 'codes', 5, null, 'kemi-codes-0003', 'web')"
   OK5=$(r k5 order_id); REF5=$(r k5 reference)
   q "update public.applicant_orders set status = 'paid', paid_kobo = total_kobo where id = '$OK5';
-     insert into public.access_codes (code, status, entitlement_key, product_type, transaction_reference, created_by_user_id, purchase_config, order_id, batch_label)
-     select public.sv_new_access_code(), 'unused', 'exam_package_neco', 'applicant_package', '$REF5', '$K', purchase_config, id, 'NECO Exam Package × 5'
+     insert into public.access_codes (code, status, entitlement_key, product_type, transaction_reference, created_by_user_id, order_id, batch_label)
+     select public.sv_new_access_code(), 'unused', 'exam_package_neco', 'applicant_package', '$REF5', '$K', id, 'NECO Exam Package × 5'
        from public.applicant_orders, generate_series(1, 2) where id = '$OK5'" > /dev/null
   svc_r k5f "public.sv_fulfill_payment('$REF5', 575000, 'NGN', '$GW'::jsonb)"
   eq "a retry after 2 of 5 codes makes only the other 3" "$(r k5f codes_made)/$(r k5f codes)/$(q "select count(*) from public.access_codes where order_id = '$OK5'")" "3/5/5"
 
-  section "redeeming a code"
+  section "redeeming a code: the student chooses"
   CODE1=$(q "select code from public.access_codes where transaction_reference = '$REF_K' order by code limit 1")
   CODE2=$(q "select code from public.access_codes where transaction_reference = '$REF_K' order by code offset 1 limit 1")
   CODE3=$(q "select code from public.access_codes where transaction_reference = '$REF_K' order by code offset 2 limit 1")
-  as_r $T red1 "public.redeem_access_code(lower('$CODE1'))"
-  eq "Tolu redeems one of Kemi's codes" "$(r red1 ok)/$(r red1 kind)/$(r red1 entitlement_key)" "true/pack/applicant_complete"
+  as_r $T red0 "public.redeem_access_code(lower('$CODE1'))"
+  eq "without a choice, nothing is claimed: Tolu is asked to choose" "$(r red0 ok)/$(r red0 reason)/$(q "select status from public.access_codes where code = '$CODE1'")" "false/choose_scope/unused"
+  eq "he is shown the package Kemi paid for and its exams" "$(q "select (v #>> '{product,key}') || ' ' || (v #>> '{product,max_years_per_subject}') || ' ' || jsonb_array_length(v -> 'exams') || ' ' || (v #>> '{exams,0,exam}') || ' ' || (v #>> '{exams,3,available}') from sv_test.r where k = 'red0'")" "applicant_complete 3 7 JAMB false"
+  as_r $T bad1 "public.redeem_access_code('$CODE1', '$UNVERIFIED'::jsonb)"
+  eq "a year that isn't a verified paper is refused, and the code stays unused" "$(r bad1 reason)/$(q "select status from public.access_codes where code = '$CODE1'")" "year_not_verified/unused"
+  eq "so is more years than the package allows" "$(as $T "select public.redeem_access_code('$CODE1', '$WAEC4'::jsonb) ->> 'reason'")" "too_many_years"
+  as_r $T red1 "public.redeem_access_code(lower('$CODE1'), '$TOLU_CODE'::jsonb)"
+  eq "Tolu redeems one of Kemi's codes with his own choice" "$(r red1 ok)/$(r red1 kind)/$(r red1 entitlement_key)" "true/pack/applicant_complete"
   eq "his packs stack: now 2" "$(q "select count(*) from public.applicant_pack_entitlements where user_id = '$T' and status = 'active'")" "2"
   eq "the new pack points to the code and Kemi's order" "$(q "select source || ' ' || (access_code_id = (select id from public.access_codes where code = '$CODE1')) || ' ' || (order_id = '$(r k25 order_id)') || ' ' || round(extract(epoch from expires_at - starts_at) / 86400) from public.applicant_pack_entitlements where id = '$(r red1 pack_id)'")" "code true true 365"
+  eq "it covers what he chose: 6 exam-subject-years" "$(q "select string_agg(exam_type || ':' || subject || ':' || year, ' ' order by exam_type, subject, year) from public.applicant_pack_scope where entitlement_id = '$(r red1 pack_id)'")" "JAMB:biology:2021 JAMB:chemistry:2021 JAMB:english:2021 JAMB:physics:2019 NECO:economics:2020 NECO:economics:2021"
+  eq "the code keeps his choice, on Kemi's terms" "$(q "select (c.purchase_config = e.purchase_config)::text || ' ' || (c.purchase_config #>> '{product,key}') || ' ' || jsonb_array_length(c.purchase_config -> 'exams') from public.access_codes c join public.applicant_pack_entitlements e on e.access_code_id = c.id where c.code = '$CODE1'")" "true applicant_complete 2"
   eq "the code is his now" "$(q "select status || ' ' || (redeemed_by_user_id = '$T') from public.access_codes where code = '$CODE1'")" "redeemed true"
   eq "again: it's already his" "$(as $T "select public.redeem_access_code('$CODE1') ->> 'reason'")" "already_yours"
-  eq "someone else: already used" "$(as $M "select public.redeem_access_code('$CODE1') ->> 'reason'")" "already_used"
+  eq "someone else: already used" "$(as $M "select public.redeem_access_code('$CODE1', '$WAEC'::jsonb) ->> 'reason'")" "already_used"
   eq "Tolu now sees that code, Kemi still does" "$(as $T "select count(*) from public.access_codes where code = '$CODE1'")/$(as $K "select count(*) from public.access_codes where code = '$CODE1'")" "1/1"
-  ( as $R "insert into sv_test.r values ('claim-a', public.redeem_access_code('$CODE2')); select pg_sleep(1.5)" > /dev/null ) &
-  ( as $A "select pg_sleep(0.5); insert into sv_test.r values ('claim-b', public.redeem_access_code('$CODE2'))" > /dev/null ) &
+  ( as $R "insert into sv_test.r values ('claim-a', public.redeem_access_code('$CODE2', '$WAEC'::jsonb)); select pg_sleep(1.5)" > /dev/null ) &
+  ( as $A "select pg_sleep(0.5); insert into sv_test.r values ('claim-b', public.redeem_access_code('$CODE2', '$WAEC'::jsonb))" > /dev/null ) &
   wait
   eq "two students claim one code at once: one gets it" "$(r claim-a ok)/$(r claim-b reason)" "true/already_used"
   eq "one pack for that code" "$(q "select count(*) from public.applicant_pack_entitlements where access_code_id = (select id from public.access_codes where code = '$CODE2')")" "1"
   q "update public.access_codes set expires_at = now() - interval '1 day' where code = '$CODE3'" > /dev/null
   eq "an expired code" "$(as $M "select public.redeem_access_code('$CODE3') ->> 'reason'")" "expired"
-  has "a code keeps its pack" "$(q "update public.access_codes set purchase_config = '{}' where code = '$CODE1'")" "keeps the pack"
-  has "and its product" "$(q "update public.access_codes set entitlement_key = 'applicant_all_access' where code = '$CODE1'")" "keeps the pack"
+  has "a redeemed code keeps the choice made with it" "$(q "update public.access_codes set purchase_config = '{}' where code = '$CODE1'")" "chosen once"
+  has "and its package" "$(q "update public.access_codes set entitlement_key = 'applicant_all_access' where code = '$CODE1'")" "keeps the package"
+  has "nobody can fill in a choice for an unused code" "$(q "update public.access_codes set purchase_config = '{\"v\":1}' where code = '$CODE3'")" "chosen once"
   eq "a code can still be revoked" "$(q "update public.access_codes set status = 'revoked' where code = (select code from public.access_codes where order_id = '$OK5' order by code limit 1) returning status")" "revoked"
+
+  section "reserving a code for one student"
+  CODE4=$(q "select code from public.access_codes where transaction_reference = '$REF_K' order by code offset 3 limit 1"); ID4=$(q "select id from public.access_codes where code = '$CODE4'")
+  CODE5=$(q "select code from public.access_codes where transaction_reference = '$REF_K' order by code offset 4 limit 1"); ID5=$(q "select id from public.access_codes where code = '$CODE5'")
+  CODE6=$(q "select code from public.access_codes where transaction_reference = '$REF_K' order by code offset 5 limit 1"); ID6=$(q "select id from public.access_codes where code = '$CODE6'")
+  CODE7=$(q "select code from public.access_codes where transaction_reference = '$REF_K' order by code offset 6 limit 1"); ID7=$(q "select id from public.access_codes where code = '$CODE7'")
+  eq "only the buyer can reserve a code" "$(as $T "select public.reserve_access_code('$ID4', '$N') ->> 'reason'")" "not_found"
+  eq "for a student who exists" "$(as $K "select public.reserve_access_code('$ID4', gen_random_uuid()) ->> 'reason'")" "no_student"
+  eq "Kemi reserves one for Nkem" "$(as $K "select public.reserve_access_code('$ID4', '$N') ->> 'ok'")/$(q "select issued_to_user_id from public.access_codes where id = '$ID4'")" "true/$N"
+  eq "Nkem sees it among the codes reserved for her" "$(as $N "select count(*) || ' ' || min(product_key) || ' ' || min(title) || ' ' || bool_and(reserved_by = '$K') from public.my_reserved_codes()")" "1 applicant_complete Complete Applicant Package true"
+  eq "nobody else does" "$(as $R "select count(*) from public.my_reserved_codes()")" "0"
+  eq "nobody else can redeem it" "$(as $R "select public.redeem_access_code('$CODE4', '$WAEC'::jsonb) ->> 'reason'")/$(q "select status from public.access_codes where id = '$ID4'")" "reserved_for_someone_else/unused"
+  eq "not even to see what it is" "$(as $R "select public.redeem_access_code('$CODE4') ->> 'reason'")" "reserved_for_someone_else"
+  eq "Nkem is told it's for her" "$(as $N "select public.redeem_access_code('$CODE4') ->> 'reserved_for_you'")" "true"
+  as_r $N nk1 "public.redeem_access_code('$CODE4', '$WAEC'::jsonb)"
+  eq "and redeems it" "$(r nk1 ok)/$(r nk1 kind)/$(q "select redeemed_by_user_id from public.access_codes where id = '$ID4'")" "true/pack/$N"
+  eq "a redeemed code can't be reserved" "$(as $K "select public.reserve_access_code('$ID4', '$R') ->> 'reason'")" "already_used"
+  eq "an expired one neither" "$(as $K "select public.reserve_access_code((select id from public.access_codes where code = '$CODE3'), '$R') ->> 'reason'")" "expired"
+  as $K "select public.reserve_access_code('$ID5', '$N')" > /dev/null
+  eq "freed again, anyone can redeem it" "$(as $K "select coalesce(public.reserve_access_code('$ID5', null) ->> 'issued_to_user_id', 'nobody')")/$(as $R "select public.redeem_access_code('$CODE5', '$WAEC'::jsonb) ->> 'ok'")" "nobody/true"
+  ( as $K "insert into sv_test.r values ('rr-a', public.reserve_access_code('$ID6', '$N')); select pg_sleep(1.5)" > /dev/null ) &
+  ( as $R "select pg_sleep(0.5); insert into sv_test.r values ('rr-b', public.redeem_access_code('$CODE6', '$WAEC'::jsonb))" > /dev/null ) &
+  wait
+  eq "reserved while Ralph redeems it: the reservation wins, Ralph is refused" "$(r rr-a ok)/$(r rr-b reason)/$(q "select status from public.access_codes where id = '$ID6'")" "true/reserved_for_someone_else/unused"
+  ( as $R "insert into sv_test.r values ('rr2-a', public.redeem_access_code('$CODE7', '$WAEC'::jsonb)); select pg_sleep(1.5)" > /dev/null ) &
+  ( as $K "select pg_sleep(0.5); insert into sv_test.r values ('rr2-b', public.reserve_access_code('$ID7', '$N'))" > /dev/null ) &
+  wait
+  eq "redeemed while Kemi reserves it: the redemption wins, the reservation is refused" "$(r rr2-a ok)/$(r rr2-b reason)/$(q "select coalesce(issued_to_user_id::text, 'nobody') from public.access_codes where id = '$ID7'")" "true/already_used/nobody"
+  has "students can't reserve by writing to the table" "$(as $K "update public.access_codes set issued_to_user_id = '$N' where id = '$ID6'")" "permission denied"
 
   section "the old products still work as before"
   q "insert into public.payment_transactions (user_id, reference, amount_kobo, currency, status, product_type, entitlement_key, product_key, quantity, email) values
@@ -348,7 +448,10 @@ checks() {
   OLDC=$(q "select code from public.access_codes where transaction_reference = 'sv_oldbulk_0001' order by code limit 1")
   as_r $A old1 "public.redeem_access_code('$OLDC')"
   eq "an old code gives its pass" "$(r old1 ok)/$(r old1 kind)/$(r old1 entitlement_key)/$(q "select count(*) from public.user_entitlements where user_id = '$A' and entitlement_key = 'applicant_all_access'")" "true/pass/applicant_all_access/1"
-  has "an old code can't be given a pack later" "$(q "update public.access_codes set purchase_config = '{\"v\":1}' where code = '$OLDC'")" "set when the code is made"
+  eq "an old code can't be reserved" "$(as $A "select public.reserve_access_code((select id from public.access_codes where code = '$OLDC'), '$N') ->> 'reason'")" "not_a_package_code"
+  has "an old code can't be given a pack later" "$(q "update public.access_codes set purchase_config = '{\"v\":1}' where code = '$OLDC'")" "chosen once"
+  OLDC2=$(q "select code from public.access_codes where transaction_reference = 'sv_oldbulk_0001' order by code offset 1 limit 1")
+  eq "an old code ignores a choice and gives its pass" "$(as $R "select public.redeem_access_code('$OLDC2', '$WAEC'::jsonb) ->> 'kind'")/$(q "select (purchase_config is null)::text from public.access_codes where code = '$OLDC2'")" "pass/true"
   svc_r op "public.sv_fulfill_payment('sv_oldpass_0001', 200000, 'NGN', '$GW'::jsonb)"
   svc_r op2 "public.sv_fulfill_payment('sv_oldpass_0002', 130000, 'NGN', '$GW'::jsonb)"
   eq "old single purchases give their passes" "$(r op ok)/$(r op2 ok)/$(q "select string_agg(entitlement_key, ' ' order by entitlement_key) from public.user_entitlements where user_id in ('$P', '$B')")" "true/true/aloc_full_access mistake_de_bundle"
@@ -359,7 +462,8 @@ checks() {
   years() { svc "select coalesce(public.sv_owned_years('$1', '$2', '$3', '${4:-questions}')::text, 'every year')"; }
   eq "Tolu: JAMB English 2021" "$(feat $T questions JAMB english 2021)" "t"
   eq "Tolu: not JAMB English 2015" "$(feat $T questions JAMB english 2015)" "f"
-  eq "Tolu: no NECO" "$(feat $T questions NECO)" "f"
+  eq "Tolu: NECO Economics 2021, from the code he redeemed" "$(feat $T questions NECO economics 2021)" "t"
+  eq "Tolu: no NECO Physics" "$(feat $T questions NECO physics)" "f"
   eq "Tolu: Mistake Vault, CBT, UTME mock, Points calculator" "$(feat $T mistake_vault)$(feat $T cbt)$(feat $T utme_mock)$(feat $T aggregate_calculator)" "tttt"
   eq "Tolu: no offline packs (not in the Complete package)" "$(feat $T offline)" "f"
   eq "Tolu's JAMB English years" "$(years $T JAMB english)" "{2020,2021,2022}"
@@ -378,6 +482,64 @@ checks() {
   q "update public.user_entitlements set expires_at = now() - interval '1 minute' where user_id = '$P'" > /dev/null
   eq "so does an ended old pass" "$(feat $P cbt)" "f"
 
+  section "filling the bank from ALOC, one request at a time"
+  svc_r pf1 "public.sv_paper_fill_claim('JAMB', 'english', 2021)"
+  eq "the first request takes the lease" "$(r pf1 ok)/$(r pf1 state)" "true/claimed"
+  svc_r pf2 "public.sv_paper_fill_claim('jamb', ' English ', 2021)"
+  eq "the next one waits: someone is copying it" "$(r pf2 state)/$(q "select (v ->> 'retry_after')::integer between 1 and 120 from sv_test.r where k = 'pf2'")" "busy/t"
+  eq "a lease that isn't yours can't finish it" "$(svc "select public.sv_paper_fill_done('JAMB', 'english', 2021, gen_random_uuid(), 40) ->> 'reason'")" "lease_lost"
+  eq "the holder finishes it" "$(svc "select public.sv_paper_fill_done('JAMB', 'english', 2021, '$(r pf1 lease_id)', 40) ->> 'state'")" "filled"
+  eq "then every request reads the bank's copy" "$(svc "select public.sv_paper_fill_claim('JAMB', 'english', 2021) ->> 'state'")/$(anon "select bank_questions || ' ' || (filled_at is not null) from public.applicant_papers where exam_type = 'JAMB' and subject = 'english' and year = 2021")" "filled/40 true"
+  eq "a paper that isn't verified is never fetched" "$(svc "select public.sv_paper_fill_claim('JAMB', 'english', 2015) ->> 'state'")" "unverified"
+  svc_r pf3 "public.sv_paper_fill_claim('WAEC', 'physics', 2019)"
+  eq "a failed copy opens it again" "$(svc "select public.sv_paper_fill_done('WAEC', 'physics', 2019, '$(r pf3 lease_id)', 0, 'ALOC timed out') ->> 'state'")/$(svc "select public.sv_paper_fill_claim('WAEC', 'physics', 2019) ->> 'state'")/$(q "select fill_attempts || ' ' || fill_error from public.applicant_papers where exam_type = 'WAEC' and subject = 'physics' and year = 2019")" "open/claimed/2 ALOC timed out"
+  svc_r pf4 "public.sv_paper_fill_claim('NECO', 'economics', 2020, 10)"
+  q "update public.applicant_papers set fill_lease_until = now() - interval '1 second' where exam_type = 'NECO' and subject = 'economics' and year = 2020" > /dev/null
+  svc_r pf5 "public.sv_paper_fill_claim('NECO', 'economics', 2020)"
+  eq "a lease that ran out is taken over, and the old holder can't finish" "$(r pf5 state)/$(svc "select public.sv_paper_fill_done('NECO', 'economics', 2020, '$(r pf4 lease_id)', 9) ->> 'reason'")" "claimed/lease_lost"
+  ( svc "insert into sv_test.r values ('lc-a', public.sv_paper_fill_claim('JAMB', 'biology', 2021)); select pg_sleep(1.5)" > /dev/null ) &
+  ( svc "select pg_sleep(0.5); insert into sv_test.r values ('lc-b', public.sv_paper_fill_claim('JAMB', 'biology', 2021))" > /dev/null ) &
+  wait
+  eq "two requests at once: one copies, the other waits" "$(r lc-a state)/$(r lc-b state)" "claimed/busy"
+  q "update public.applicant_papers set withdrawn_at = now() where exam_type = 'JAMB' and subject = 'history' and year = 2021" > /dev/null
+  eq "a withdrawn paper is no longer fetched or listed" "$(svc "select public.sv_paper_fill_claim('JAMB', 'history', 2021) ->> 'state'")/$(anon "select count(*) from public.applicant_papers where subject = 'history'")" "unverified/0"
+
+  section "reading the bank on a pack: exact exam, subject and year"
+  # Checked rows (server or admin), one a student's phone added, an AI one, an approved lecturer's,
+  # and two from a year Tolu's packs don't cover.
+  q "insert into public.applicant_questions (exam_type, subject, year, question_hash, question_text, option_a, option_b, option_c, option_d,
+       correct_option, explanation, source, is_ai_generated, verified_at, contributed_by)
+     select 'JAMB', 'english', v.y, encode(sha256(convert_to(v.k, 'UTF8')), 'hex'), 'Question ' || v.k, 'A', 'B', 'C', 'D', 'a', v.ex, v.src, v.ai, v.ver, v.who
+       from (values
+         ('b-2021-v1', 2021, 'Worked answer one.', 'aloc', false, now(), null::uuid),
+         ('b-2021-v2', 2021, 'Worked answer two.', 'aloc', false, now(), null),
+         ('b-2021-v3', 2021, null, 'aloc', false, now(), null),
+         ('b-2021-u1', 2021, 'A phone wrote this.', 'aloc', false, null, '$K'),
+         ('b-2021-ai', 2021, 'An AI wrote this.', 'ai', true, null, '$K'),
+         ('b-2022-l1', 2022, 'A lecturer wrote this.', 'lecturer', false, null, null),
+         ('b-2015-v1', 2015, 'An older answer.', 'aloc', false, now(), null),
+         ('b-2015-v2', 2015, null, 'aloc', false, now(), null)
+       ) v (k, y, ex, src, ai, ver, who)" > /dev/null
+  hx() { q "select encode(sha256(convert_to('$1', 'UTF8')), 'hex')"; }
+  bank() { as "$1" "select count(*) || '/' || count(explanation) from public.applicant_pack($2)" 2>&1; }
+  eq "Tolu, JAMB English 2021 (a year he owns): the 3 checked questions, with their explanations" "$(bank $T "'JAMB', 'english', 2021, null, 50, false")" "3/2"
+  eq "Tolu, JAMB English, any year: only the years he owns (2020–2022), checked questions" "$(bank $T "'JAMB', 'english', null, null, 50, false")" "4/3"
+  has "Tolu, JAMB English 2015 (not his): refused" "$(bank $T "'JAMB', 'english', 2015, null, 50, false")" "This needs"
+  eq "but the free drill still works for it, without explanations" "$(bank $T "'JAMB', 'english', 2015, null, 50, true")" "2/0"
+  has "Kemi has no pack or pass: refused" "$(bank $K "'JAMB', 'english', 2021, null, 50, false")" "This needs"
+  eq "Kemi's free drill: the whole bank, no explanations, as before" "$(bank $K "'JAMB', 'english', 2021, null, 50, true")" "5/0"
+  eq "Ada's old pass: the whole bank with explanations, as before" "$(bank $A "'JAMB', 'english', 2021, null, 50, false")" "5/4"
+  has "Musa's ended WAEC pack serves nothing" "$(bank $M "'WAEC', 'literature', 2019, null, 50, false")" "This needs"
+  has "nobody signed in: refused" "$(anon "select count(*) from public.applicant_pack('JAMB', 'english', 2021, null, 50, false)")" "permission denied"
+  HV1=$(hx b-2021-v1); HU1=$(hx b-2021-u1); HAI=$(hx b-2021-ai); HL1=$(hx b-2022-l1); HO1=$(hx b-2015-v1); HV3=$(hx b-2021-v3); HO2=$(hx b-2015-v2)
+  expl() { as "$1" "select count(*) || ':' || coalesce(string_agg(explanation, '|' order by explanation), '') from public.applicant_explanations(array['$HV1', '$HU1', '$HAI', '$HL1', '$HO1'])"; }
+  eq "Tolu's explanations: only checked questions in years he owns" "$(expl $T)" "2:A lecturer wrote this.|Worked answer one."
+  eq "Ada's: all of them, as before" "$(expl $A)" "5:A lecturer wrote this.|A phone wrote this.|An AI wrote this.|An older answer.|Worked answer one."
+  eq "Kemi's: none" "$(expl $K)" "0:"
+  eq "Tolu can add an explanation to a checked question he owns" "$(as $T "select public.fill_applicant_explanation('$HV3', 'The answer is A because the sentence needs a plural verb.')")" "t"
+  eq "but not to a year he doesn't own" "$(as $T "select public.fill_applicant_explanation('$HO2', 'The answer is A because the sentence needs a plural verb.')")" "f"
+  eq "his 2021 read now has 3 explanations" "$(bank $T "'JAMB', 'english', 2021, null, 50, false")" "3/3"
+
   section "refunds"
   svc_r rf1 "public.sv_refund_order('$REF_T', null, 'rfnd_0001')"
   eq "a full refund of Tolu's order" "$(r rf1 full)/$(r rf1 packs_revoked)/$(q "select status from public.applicant_orders where id = '$OT'")" "true/1/refunded"
@@ -389,7 +551,7 @@ checks() {
   svc_r rf2 "public.sv_refund_order('$REF_K', 575000, 'rfnd_0002')"
   eq "a part refund (2½ codes' worth) revokes 3 unused codes" "$(r rf2 full)/$(r rf2 codes_revoked)/$(q "select status || ' ' || status_reason from public.applicant_orders where payment_reference = '$REF_K'")" "false/3/active partial_refund"
   svc_r rf3 "public.sv_refund_order('$REF_K', null, 'rfnd_0003')"
-  eq "the full refund revokes the rest; students keep the codes they redeemed" "$(r rf3 full)/$(r rf3 codes_revoked)/$(r rf3 codes_kept_by_students)" "true/20/2"
+  eq "the full refund revokes the rest; students keep the codes they redeemed" "$(r rf3 full)/$(r rf3 codes_revoked)/$(r rf3 codes_kept_by_students)" "true/17/5"
   eq "Tolu's pack from that code stays" "$(q "select status from public.applicant_pack_entitlements where id = '$(r red1 pack_id)'")" "active"
   eq "a refund needs its Paystack id" "$(svc "select public.sv_refund_order('$REF_K', 1, '') ->> 'reason'")" "no_refund_id"
   eq "an unknown payment" "$(svc "select public.sv_refund_order('sv_nope_0001', 1, 'rfnd_0004') ->> 'reason'")" "unknown_order"
@@ -408,8 +570,16 @@ checks() {
   eq "the unread index is there" "$(q "select count(*) from pg_indexes where indexname = 'direct_messages_unread_idx'")" "1"
 
   section "verified accounts and ads"
-  q "insert into public.account_verifications (user_id, tier, status, display_name, approved_at, expires_at) values ('$K', 'institution', 'approved', 'Kemi Tutors', now(), now() + interval '365 days')" > /dev/null
+  q "insert into public.account_verifications (user_id, tier, display_name) values ('$K', 'institution', 'Kemi Tutors')" > /dev/null
+  eq "a request waits for review" "$(as $K "select coalesce(public.verification_tier('$K'), 'none')")" "none"
+  eq "approving it dates it: 365 days from the approval" "$(q "update public.account_verifications set status = 'approved' where user_id = '$K' returning round(extract(epoch from expires_at - approved_at) / 86400) || ' ' || (approved_at > now() - interval '1 minute') || ' ' || (reviewed_at is not null)")" "365 true true"
+  eq "the dates don't depend on Kemi's packages or orders" "$(q "select count(*) filter (where user_id = '$K') > 0 from public.applicant_orders")/$(q "select (expires_at::date = (approved_at + interval '365 days')::date) from public.account_verifications where user_id = '$K'")" "t/t"
   eq "Kemi is a verified institution" "$(as $K "select public.verification_tier('$K')")" "institution"
+  has "an approval keeps its end date" "$(q "update public.account_verifications set expires_at = null where user_id = '$K'")" "account_verifications_approved_dated"
+  has "which comes after the approval" "$(q "update public.account_verifications set expires_at = approved_at - interval '1 day' where user_id = '$K'")" "account_verifications_approved_dated"
+  eq "support can move the end date" "$(q "update public.account_verifications set expires_at = approved_at + interval '400 days' where user_id = '$K' returning round(extract(epoch from expires_at - approved_at) / 86400)")" "400"
+  eq "an approval written in one go is dated the same way" "$(q "insert into public.account_verifications (user_id, tier, status) values ('$R', 'user', 'approved') returning round(extract(epoch from expires_at - approved_at) / 86400)")" "365"
+  q "delete from public.account_verifications where user_id = '$R'" > /dev/null
   has "a student who isn't verified can't add an ad" "$(as $M "insert into public.sponsored_ads (advertiser_name, title) values ('Musa', 'Lessons')")" "row-level security"
   eq "a verified account adds a draft" "$(as $K "insert into public.sponsored_ads (advertiser_name, title, body, link_url) values ('Kemi Tutors', 'JAMB lessons', 'Weekend classes in Ilorin', 'https://example.com/lessons') returning status")" "draft"
   AD=$(q "select id from public.sponsored_ads where owner_id = '$K'")
@@ -427,7 +597,8 @@ checks() {
   has "an approved ad can't be edited while it stays approved" "$(as $K "update public.sponsored_ads set title = 'New title' where id = '$AD'")" "row-level security"
   eq "an edit sends it back for review" "$(as $K "update public.sponsored_ads set title = 'New title', status = 'pending_review' where id = '$AD' returning status")" "pending_review"
   eq "and students stop seeing it" "$(as $M "select count(*) from public.sponsored_ads")" "0"
-  q "update public.account_verifications set expires_at = now() - interval '1 day' where user_id = '$K'" > /dev/null
+  q "update public.account_verifications set approved_at = now() - interval '366 days', expires_at = now() - interval '1 day' where user_id = '$K'" > /dev/null
+  eq "a verification approved 366 days ago has ended" "$(as $K "select coalesce(public.verification_tier('$K'), 'none')")" "none"
   has "an ended verification can't add ads" "$(as $K "insert into public.sponsored_ads (advertiser_name, title) values ('Kemi Tutors', 'More')")" "row-level security"
   eq "nor have one approved" "$(as $A "select public.review_sponsored_ad('$AD', true) ->> 'reason'")" "not_waiting_for_review"
   q "insert into public.account_verifications (user_id, tier) values ('$M', 'user')" > /dev/null
@@ -458,6 +629,7 @@ live_checks() {
   as_r $L6 oldlive "public.redeem_access_code('SV-OLDA-0001')"
   eq "an unused old code still gives its pass" "$(r oldlive ok)/$(r oldlive kind)/$(q "select count(*) from public.user_entitlements where user_id = '$L6' and entitlement_key = 'applicant_all_access'")" "true/pass/1"
   eq "a revoked old code stays revoked" "$(as $L6 "select public.redeem_access_code('SV-OLDC-0001') ->> 'reason'")" "already_used"
+  eq "an old code named for someone can only be redeemed by them" "$(as $L6 "select public.redeem_access_code('SV-OLDA-0002') ->> 'reason'")/$(as $L5 "select public.redeem_access_code('SV-OLDA-0002') ->> 'kind'")" "reserved_for_someone_else/pass"
   eq "each old buyer still sees only their own payments" "$(as $L1 "select string_agg(reference, ' ') from public.payment_transactions")" "OLD-REF-ALL"
 }
 
