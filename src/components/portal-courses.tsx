@@ -36,10 +36,10 @@ export function PortalCoursesCard() {
         <IconBadge name={snapshot ? 'registration' : 'sync'} size={44} />
         <View style={styles.flex}>
           <AppText variant="caption">{school.acronym} portal</AppText>
-          <AppText variant="bodyStrong" numberOfLines={1}>
+          <AppText variant="bodyStrong">
             {courses.length ? `${courses.length} registered courses${units ? ` · ${units} units` : ''}` : snapshot ? 'Profile synced' : 'Sync your registered courses'}
           </AppText>
-          <AppText variant="small" numberOfLines={1}>
+          <AppText variant="small">
             {snapshot ? `Synced ${whenSynced(snapshot.syncedAt)}` : 'Sign in once and your courses work offline here.'}
           </AppText>
         </View>

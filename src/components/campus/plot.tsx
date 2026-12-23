@@ -159,7 +159,7 @@ function PlotPin({ spot, at, width, selected, dim, onPress }: { spot: PlotSpot; 
         <Icon name={info.icon} size={selected ? 16 : 13} color={color.white} />
       </View>
       <View style={[styles.label, selected && styles.labelSelected]}>
-        <AppText variant={selected ? 'label' : 'caption'} color={color.text} numberOfLines={1}>
+        <AppText variant={selected ? 'label' : 'caption'} color={color.text}>
           {spot.name}
         </AppText>
       </View>

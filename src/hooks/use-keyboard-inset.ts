@@ -1,32 +1,29 @@
-import { useCallback, useEffect, useState, type ComponentRef, type RefObject } from 'react';
-import { Dimensions, Keyboard, LayoutAnimation, Platform, type KeyboardEvent, type View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Dimensions, Keyboard, LayoutAnimation, Platform, type KeyboardEvent } from 'react-native';
+import { useSafeAreaFrame } from 'react-native-safe-area-context';
 
 /**
- * Keeps a full-height chat screen clear of the keyboard, with its composer sitting right on top
- * of it. Pass the ref of the view that fills the screen, give that view `onLayout` and pad its
- * bottom by `inset`. While `open`, the composer keeps only its own padding: the keyboard also
- * covers the bottom safe area (the navigation bar or the home indicator).
+ * Keeps a chat screen's composer right on top of the keyboard, for a screen that fills the app
+ * down to its bottom edge, as the chat screens do. Pad the screen's bottom by `inset`. While
+ * `open`, the composer keeps only its own padding: the keyboard also covers the bottom safe area
+ * (the navigation bar or the home indicator).
  *
- * `inset` is how far the keyboard reaches into the view, measured on screen, not the keyboard's
- * height. Android apps on Expo SDK 58 are edge-to-edge, so the window normally stays full height
- * under the keyboard and the view needs the keyboard's full height, but some phones still shrink
- * the window to end at the keyboard, and then it needs nothing. Adding the keyboard's height on
- * top of a shrunk window, or the safe-area bottom inset while the keyboard is up (some phones
- * count the keyboard in it), is what lifted the composer halfway up the screen with a blank gap
- * under it. The web has no keyboard events, so there it stays 0.
+ * `inset` is how far the keyboard reaches into the app: from the keyboard's top edge (the keyboard
+ * event) to the app's bottom edge (react-native-safe-area-context's frame), both measured by the
+ * system in window coordinates. Android apps on Expo SDK 58 are edge-to-edge, so the app normally
+ * stays full height under the keyboard and needs the keyboard's full height. On a phone that still
+ * shrinks the window, the app's bottom edge moves up to the keyboard and it needs nothing, so the
+ * composer is never lifted twice.
+ *
+ * React Native's own view measuring isn't used: on Android it counts from below the status bar
+ * unless React Native was told the app is edge-to-edge, which Expo Go may not do, and that left
+ * the composer a status bar's height under the keyboard. The web has no keyboard events, so there
+ * `inset` stays 0.
  */
-export function useKeyboardInset(view: RefObject<ComponentRef<typeof View> | null>) {
-  // Where the keyboard starts and where the view ends, on screen. `keyboardTop` is null while
-  // the keyboard is down; `viewBottom` until the view has been measured.
+export function useKeyboardInset() {
+  const frame = useSafeAreaFrame();
+  // The keyboard's top edge in the window; null while the keyboard is down.
   const [keyboardTop, setKeyboardTop] = useState<number | null>(null);
-  const [viewBottom, setViewBottom] = useState<number | null>(null);
-
-  // A window that shrinks for the keyboard moves the view's bottom: measured again on every layout.
-  const measure = useCallback(() => {
-    view.current?.measureInWindow((_x, y, _width, height) => {
-      if (height > 0) setViewBottom(y + height);
-    });
-  }, [view]);
 
   useEffect(() => {
     const ios = Platform.OS === 'ios';
@@ -42,7 +39,6 @@ export function useKeyboardInset(view: RefObject<ComponentRef<typeof View> | nul
       const top = e.endCoordinates.screenY;
       // With a hardware keyboard, iOS can report one that sits below the screen: it covers nothing.
       setKeyboardTop(ios && top >= Dimensions.get('screen').height - 1 ? null : top);
-      measure();
     };
     const hidden = (e: KeyboardEvent) => {
       follow(e);
@@ -52,9 +48,12 @@ export function useKeyboardInset(view: RefObject<ComponentRef<typeof View> | nul
       ? [Keyboard.addListener('keyboardWillShow', shown), Keyboard.addListener('keyboardWillHide', hidden)]
       : [Keyboard.addListener('keyboardDidShow', shown), Keyboard.addListener('keyboardDidHide', hidden)];
     return () => subscriptions.forEach((s) => s.remove());
-  }, [measure]);
+  }, []);
 
   const open = keyboardTop !== null;
-  const inset = open && viewBottom !== null ? Math.max(0, Math.round(viewBottom - keyboardTop)) : 0;
-  return { onLayout: measure, inset, open };
+  // Until the frame is known (it starts empty on the web), the app is taken to reach the bottom of
+  // the screen, as an edge-to-edge app does.
+  const appBottom = frame.height > 0 ? frame.y + frame.height : Dimensions.get('screen').height;
+  const inset = open ? Math.max(0, Math.round(appBottom - keyboardTop)) : 0;
+  return { inset, open };
 }

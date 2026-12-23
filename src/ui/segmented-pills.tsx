@@ -54,7 +54,7 @@ export function SegmentedPills<T extends string>({
             accessibilityState={{ selected, checked: selected }}
             style={[styles.pill, selected ? styles.selected : styles.idle, selected && hue ? { backgroundColor: hue } : null, stretch && styles.stretch]}>
             {option.icon ? <Icon name={option.icon} size={15} color={fg} /> : null}
-            <AppText variant="label" color={fg} numberOfLines={1}>
+            <AppText variant="label" color={fg} style={styles.label}>
               {option.label}
             </AppText>
           </PressableScale>
@@ -67,7 +67,8 @@ export function SegmentedPills<T extends string>({
 const useStyles = createStyles((_c, _scheme, { color }) => ({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   pill: {
-    height: 38,
+    minHeight: 38,
+    paddingVertical: space.xs,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -80,4 +81,6 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
   selected: { backgroundColor: color.primary },
   // Pills that share the row are as wide as it allows, so they need less room either side.
   stretch: { flex: 1, paddingHorizontal: space.sm },
+  // Shown whole: a label too long for its pill wraps, centred, and the pill grows.
+  label: { flexShrink: 1, textAlign: 'center' },
 }));

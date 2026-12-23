@@ -118,7 +118,7 @@ function Splash({ ready }: { ready: boolean }) {
           <ScvLogo width={letters} active={visible} />
           {/* Under the letters, outside the layout, so the logo stays exactly where the phone's splash had it. */}
           <Animated.View style={[styles.name, { top: logo.height / 2 + logo.unit * 150 }, name]}>
-            <AppText style={styles.nameText} numberOfLines={1}>
+            <AppText style={styles.nameText}>
               SCHOOL VAULT
             </AppText>
           </Animated.View>
@@ -147,7 +147,7 @@ const useStyles = createStyles((c, _scheme, { color }) => ({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   name: { position: 'absolute', left: -40, right: -40, alignItems: 'center' },
   // Part of the logo lockup, so it keeps the phone's own font like the wordmark.
-  nameText: { fontSize: t.label.fontSize, lineHeight: t.label.lineHeight, fontWeight: '700', letterSpacing: 5, color: c.textSecondary },
+  nameText: { fontSize: t.label.fontSize, lineHeight: t.label.lineHeight, fontWeight: '700', letterSpacing: 5, color: c.textSecondary, textAlign: 'center' },
   status: { position: 'absolute', left: 0, right: 0, bottom: '11%', alignItems: 'center', gap: Spacing.sm, minHeight: 44 },
   track: { width: 120, height: 3, borderRadius: 2, backgroundColor: alpha(color.white, 0.1), overflow: 'hidden' },
   bar: { height: 3, borderRadius: 2, backgroundColor: color.accent },

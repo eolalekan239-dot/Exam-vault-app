@@ -72,7 +72,7 @@ export function Button({
       ]}>
       {loading ? <Shimmer strength={variant === 'primary' ? 0.28 : 0.1} /> : null}
       {icon ? <Icon name={icon} size={compact ? 16 : 18} color={look.fg} /> : null}
-      <AppText variant={compact ? 'label' : 'bodyStrong'} color={look.fg} numberOfLines={1}>
+      <AppText variant={compact ? 'label' : 'bodyStrong'} color={look.fg} style={styles.label}>
         {label}
       </AppText>
       {iconRight ? <Icon name={iconRight} size={compact ? 16 : 18} color={look.fg} /> : null}
@@ -232,8 +232,10 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
     gap: space.sm,
     overflow: 'hidden',
   },
-  regular: { height: size.button, paddingHorizontal: space.xl },
-  compact: { height: size.buttonSmall, paddingHorizontal: space.lg },
+  // At least this tall; a label too long for one line wraps, centred, and the button grows.
+  regular: { minHeight: size.button, paddingHorizontal: space.xl, paddingVertical: space.sm },
+  compact: { minHeight: size.buttonSmall, paddingHorizontal: space.lg, paddingVertical: space.xs },
+  label: { flexShrink: 1, textAlign: 'center' },
   tight: { paddingHorizontal: space.md },
   hug: { alignSelf: 'flex-start' },
   disabled: { opacity: 0.4 },

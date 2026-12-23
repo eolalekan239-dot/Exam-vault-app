@@ -51,10 +51,10 @@ export const SchoolRow = memo(function SchoolRow({
       style={[styles.row, mine && styles.rowMine]}>
       <IconBadge name={CATEGORY_ICON[school.category]} size={40} tone={mine ? 'accent' : 'muted'} />
       <View style={styles.rowText}>
-        <AppText variant="bodyStrong" numberOfLines={2}>
+        <AppText variant="bodyStrong">
           {school.name}
         </AppText>
-        <AppText variant="small" numberOfLines={1}>
+        <AppText variant="small">
           <AppText variant="smallStrong" color={colors.accent}>
             {school.acronym}
           </AppText>
@@ -118,7 +118,6 @@ export function SchoolQuickActions({
             <AppText
               variant="small"
               color={onPhoto ? ON_PHOTO.ink : colors.text}
-              numberOfLines={2}
               maxFontSizeMultiplier={1.3}
               style={styles.quickLabel}>
               {info.short}

@@ -50,7 +50,7 @@ export function RecordingBar({
             <View key={i} style={[styles.meterBar, { height: 4 + Math.round(level * 16 * (1 - Math.abs(i - 2) * 0.22)) }]} />
           ))}
         </View>
-        <AppText variant="small" numberOfLines={1} style={styles.flex} color={nearLimit ? colors.danger : colors.textSecondary}>
+        <AppText variant="small" style={styles.flex} color={nearLimit ? colors.danger : colors.textSecondary}>
           {nearLimit ? `Stops at ${voiceClock(maxSeconds)}` : label}
         </AppText>
       </View>

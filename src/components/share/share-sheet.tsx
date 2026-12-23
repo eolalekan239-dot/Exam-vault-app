@@ -348,10 +348,10 @@ function ShareSheet({ input, onClose }: { input: ShareInput; onClose: () => void
                     <IconTile icon="people" accent={moduleAccent.chat} size={36} />
                   )}
                   <View style={styles.flex}>
-                    <AppText variant="bodyStrong" numberOfLines={1}>
+                    <AppText variant="bodyStrong">
                       {option.name}
                     </AppText>
-                    <AppText variant="caption" color={color.textMuted} numberOfLines={1}>
+                    <AppText variant="caption" color={color.textMuted}>
                       {option.detail}
                     </AppText>
                   </View>

@@ -75,10 +75,10 @@ export default function SchoolSheet() {
           <IconBadge name={CATEGORY_ICON[school.category]} size={44} />
           <View style={styles.headText}>
             <AppText variant="caption">{kindOf(school)}</AppText>
-            <AppText variant="heading" numberOfLines={3}>
+            <AppText variant="heading">
               {school.name}
             </AppText>
-            <AppText variant="small" numberOfLines={2}>
+            <AppText variant="small">
               <AppText variant="smallStrong" color={DIRECTORY.fg}>
                 {school.acronym}
               </AppText>
@@ -230,10 +230,10 @@ function ActionRow({
         <Icon name={icon} size={18} color={DIRECTORY.fg} />
       </View>
       <View style={styles.rowText}>
-        <AppText variant="bodyStrong" numberOfLines={1}>
+        <AppText variant="bodyStrong">
           {title}
         </AppText>
-        <AppText variant="small" numberOfLines={1} ellipsizeMode="middle">
+        <AppText variant="small" ellipsizeMode="middle">
           {detail}
         </AppText>
       </View>

@@ -64,10 +64,10 @@ export default function SettingsScreen() {
           <View style={styles.profileHead}>
             <Avatar name={profile.name || 'You'} size={60} />
             <View style={styles.flex}>
-              <AppText variant="title" numberOfLines={1}>
+              <AppText variant="title">
                 {profile.name.trim() || 'Your profile'}
               </AppText>
-              <AppText variant="small" numberOfLines={1}>
+              <AppText variant="small">
                 {summary || 'Add your school and level'}
               </AppText>
             </View>

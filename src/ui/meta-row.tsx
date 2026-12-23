@@ -42,11 +42,11 @@ export function MetaRow({
     <>
       <View style={styles.iconCol}>{icon ? <Icon name={icon} size={20} color={iconColor} /> : null}</View>
       <View style={styles.text}>
-        <AppText variant="body" color={titleColor} numberOfLines={2}>
+        <AppText variant="body" color={titleColor}>
           {title}
         </AppText>
         {subtitle ? (
-          <AppText variant="caption" numberOfLines={2}>
+          <AppText variant="caption">
             {subtitle}
           </AppText>
         ) : null}

@@ -216,7 +216,7 @@ function PostView({ id }: { id: string }) {
         {replyTo ? (
           <View style={styles.replying}>
             <Icon name="quote" size={14} color={colors.electric} />
-            <AppText variant="small" style={styles.flex} numberOfLines={1}>
+            <AppText variant="small" style={styles.flex}>
               Replying to @{replyTo.author?.username ?? 'student'}
             </AppText>
             <PressableScale onPress={() => setReplyTo(null)} accessibilityLabel="Cancel reply" hitSlop={8}>
@@ -301,7 +301,7 @@ function CommentRow({
       <View style={styles.flex}>
         <View style={styles.bubble}>
           <PressableScale onPress={open} accessibilityLabel={`Open ${name}'s profile`}>
-            <AppText variant="smallStrong" numberOfLines={1}>
+            <AppText variant="smallStrong">
               {name}
               {comment.author ? <AppText variant="small"> @{comment.author.username}</AppText> : null}
             </AppText>

@@ -150,12 +150,12 @@ export function StackHeader({
       />
       <View style={styles.stackTitle}>
         {title ? (
-          <AppText variant="headline" numberOfLines={1} style={styles.centerText}>
+          <AppText variant="headline" style={styles.centerText}>
             {title}
           </AppText>
         ) : null}
         {subtitle ? (
-          <AppText variant="caption" numberOfLines={1} style={styles.centerText}>
+          <AppText variant="caption" style={styles.centerText}>
             {subtitle}
           </AppText>
         ) : null}

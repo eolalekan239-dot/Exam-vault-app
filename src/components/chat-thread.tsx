@@ -151,7 +151,7 @@ export function ChatThread({
           <View style={runEnd ? styles.runEnd : undefined}>
             {stamp ? <ChatTimestamp label={chatStamp(at)} /> : null}
             {showNames && !item.mine && runStart ? (
-              <AppText variant="caption" color={CHAT.fg} numberOfLines={1} style={styles.name}>
+              <AppText variant="caption" color={CHAT.fg} style={styles.name}>
                 {item.authorName}
               </AppText>
             ) : null}

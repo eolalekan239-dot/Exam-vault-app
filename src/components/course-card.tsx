@@ -84,7 +84,7 @@ function CarouselCard({ course, index, x }: { course: Course; index: number; x: 
         <LinearGradient colors={gradients.card} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
         <AmbientRipples size={200} color={colors.textSecondary} />
         <View style={styles.cardTop}>
-          <AppText variant="bodyStrong" numberOfLines={2} style={styles.cardTitle}>
+          <AppText variant="bodyStrong" style={styles.cardTitle}>
             {course.title.toUpperCase()}
           </AppText>
           <Icon name="chevronRight" size={16} color={colors.textSecondary} />
@@ -92,7 +92,7 @@ function CarouselCard({ course, index, x }: { course: Course; index: number; x: 
         <View style={styles.cardBottom}>
           <View style={{ flex: 1 }}>
             <AppText variant="caption">{course.code}</AppText>
-            <AppText variant="small" numberOfLines={1}>
+            <AppText variant="small">
               {course.department}
             </AppText>
           </View>
@@ -119,15 +119,15 @@ export function CourseRow({ course }: { course: Course }) {
       accessibilityLabel={`${course.code} ${course.title}`}
       style={styles.row}>
       <View style={styles.stamp}>
-        <AppText variant="caption" style={styles.stampText} numberOfLines={2}>
+        <AppText variant="caption" style={styles.stampText}>
           {course.code}
         </AppText>
       </View>
       <View style={styles.rowText}>
-        <AppText variant="bodyStrong" numberOfLines={1}>
+        <AppText variant="bodyStrong">
           {course.title}
         </AppText>
-        <AppText variant="small" numberOfLines={1}>
+        <AppText variant="small">
           {track?.short} · {levelLabel(course.level)} · {course.department}
         </AppText>
         <View style={styles.badges}>
@@ -147,7 +147,8 @@ const useStyles = createStyles((c, scheme) => ({
   carousel: { paddingHorizontal: Spacing.lg, gap: GAP },
   card: {
     width: CARD_W,
-    height: 132,
+    // At least this tall; a long course title shows whole and the card grows.
+    minHeight: 132,
     borderRadius: Radius.lg,
     padding: Spacing.lg,
     justifyContent: 'space-between',

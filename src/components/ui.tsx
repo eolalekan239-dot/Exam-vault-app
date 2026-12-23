@@ -102,11 +102,11 @@ export function ListRow({
       style={styles.row}>
       {icon ? <IconBadge name={icon} accent={accent} /> : null}
       <View style={styles.rowText}>
-        <AppText variant="bodyStrong" numberOfLines={1}>
+        <AppText variant="bodyStrong">
           {title}
         </AppText>
         {subtitle ? (
-          <AppText variant="small" numberOfLines={2}>
+          <AppText variant="small">
             {subtitle}
           </AppText>
         ) : null}
@@ -145,7 +145,7 @@ export function Tile({
       accessibilityState={{ selected }}
       style={[styles.tile, selected && styles.tileSelected, style]}>
       {accent ? <IconBadge name={icon} accent={accent} size={44} /> : <Icon name={icon} size={26} color={color.accent} />}
-      <AppText variant="smallStrong" style={styles.center} numberOfLines={1}>
+      <AppText variant="smallStrong" style={styles.center}>
         {label}
       </AppText>
     </PressableScale>
@@ -196,6 +196,7 @@ export function IconButton({
   disabled,
   color: tint,
   size = 40,
+  variant,
 }: {
   icon: IconName;
   onPress: () => void;
@@ -203,8 +204,10 @@ export function IconButton({
   disabled?: boolean;
   color?: string;
   size?: number;
+  /** `ghost`: just the icon, for a button inside a bar or card that is already a surface. */
+  variant?: 'surface' | 'ghost';
 }) {
-  return <KitIconButton icon={icon} onPress={onPress} label={label} disabled={disabled} color={tint} size={size} />;
+  return <KitIconButton icon={icon} onPress={onPress} label={label} disabled={disabled} color={tint} size={size} variant={variant} />;
 }
 
 export function Badge({ label, tone = 'accent' }: { label: string; tone?: 'accent' | 'success' | 'muted' | 'danger' }) {
@@ -294,6 +297,7 @@ export function TextField({
   right,
   ref,
   secureTextEntry,
+  bare = false,
   ...rest
 }: TextInputProps & {
   icon?: IconName;
@@ -302,6 +306,11 @@ export function TextField({
   /** Shown at the end of the field, like a clear button. */
   right?: ReactNode;
   ref?: Ref<TextInputInstance>;
+  /**
+   * No box of its own (no fill, shadow or focus border), for a field inside a bar that already
+   * is one, like a message bar. A see-through field that kept the shadow showed as a grey box on Android.
+   */
+  bare?: boolean;
 }) {
   const scheme = useScheme();
   const { color } = useTokens();
@@ -311,7 +320,7 @@ export function TextField({
   const [shown, setShown] = useState(false);
   const eye = secureTextEntry && right === undefined;
   return (
-    <View style={[styles.field, quietSurface(color, scheme, onCard), focused && styles.fieldFocused, style]}>
+    <View style={[styles.field, bare ? styles.fieldBare : [quietSurface(color, scheme, onCard), focused && styles.fieldFocused], style]}>
       {icon ? <Icon name={icon} size={18} color={focused ? color.accent : color.textMuted} /> : null}
       <TextInput
         ref={ref}
@@ -401,6 +410,7 @@ const useStyles = createStyles((_c, scheme, { color }) => ({
     borderColor: 'transparent',
   },
   fieldFocused: { borderColor: color.accent },
+  fieldBare: { borderWidth: 0 },
   // No browser focus outline: the field's own border takes the accent instead (the web draws one otherwise).
   input: { flex: 1, minWidth: 0, ...t.body, color: color.text, paddingVertical: (sizes.input - 3 - t.body.lineHeight) / 2, ...noFocusRing },
   eye: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },

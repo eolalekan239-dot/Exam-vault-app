@@ -1044,10 +1044,10 @@ function Head({ icon, tint, title, subtitle, onClose }: { icon: IconName; tint: 
         <Icon name={icon} size={20} color={tint} />
       </View>
       <View style={styles.flex}>
-        <AppText variant="headline" numberOfLines={2} accessibilityRole="header">
+        <AppText variant="headline" accessibilityRole="header">
           {title}
         </AppText>
-        <AppText variant="caption" color={color.textMuted} numberOfLines={1}>
+        <AppText variant="caption" color={color.textMuted}>
           {subtitle}
         </AppText>
       </View>

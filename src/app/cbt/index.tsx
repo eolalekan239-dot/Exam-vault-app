@@ -223,7 +223,7 @@ export default function CbtHubScreen() {
             <Reveal key={attempt.id} index={5 + i}>
               <Card style={styles.attempt}>
                 <View style={styles.row}>
-                  <AppText variant="bodyStrong" style={styles.flex} numberOfLines={1}>
+                  <AppText variant="bodyStrong" style={styles.flex}>
                     {attempt.title}
                   </AppText>
                   <AppText variant="smallStrong">

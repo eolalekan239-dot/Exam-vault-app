@@ -43,7 +43,7 @@ export function LecturerCardView({ card, footer }: { card: Partial<LecturerCard>
       <View style={styles.head}>
         <StatusPill label="Lecturer card" accent={ACCENT} icon="verified" />
         {footer ? (
-          <AppText variant="caption" color={color.textMuted} numberOfLines={1} style={styles.footer}>
+          <AppText variant="caption" color={color.textMuted} style={styles.footer}>
             {footer}
           </AppText>
         ) : null}

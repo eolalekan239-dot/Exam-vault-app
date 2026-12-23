@@ -178,7 +178,7 @@ export default function VaultScreen() {
                   accessibilityLabel={`Practise ${course.code} again`}
                   style={styles.historyRow}>
                   <View style={styles.historyHead}>
-                    <AppText variant="bodyStrong" numberOfLines={1} style={styles.flex}>
+                    <AppText variant="bodyStrong" style={styles.flex}>
                       {course.code} · {course.title}
                     </AppText>
                     <AppText variant="smallStrong">
@@ -222,10 +222,10 @@ function Stat({ icon, value, label }: { icon: 'quiz' | 'trophy' | 'bookmarkFill'
   return (
     <View style={styles.stat}>
       <Icon name={icon} size={16} color={colors.accent} />
-      <AppText variant="title" numberOfLines={1}>
+      <AppText variant="title">
         {value}
       </AppText>
-      <AppText variant="small" color={colors.textMuted} numberOfLines={1}>
+      <AppText variant="small" color={colors.textMuted}>
         {label}
       </AppText>
     </View>

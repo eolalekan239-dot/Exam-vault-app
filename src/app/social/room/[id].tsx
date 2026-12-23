@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -76,8 +76,7 @@ function RoomChat({ id, name }: { id: string; name: string }) {
   const CHAT = accents[moduleAccent.chat];
   const styles = useStyles();
   const insets = useSafeAreaInsets();
-  const keyboardView = useRef<ComponentRef<typeof View>>(null);
-  const keyboard = useKeyboardInset(keyboardView);
+  const keyboard = useKeyboardInset();
   const motion = useMotion();
   const social = useSocial();
   const me = social.userId!;
@@ -332,7 +331,7 @@ function RoomChat({ id, name }: { id: string; name: string }) {
   return (
     <Backdrop>
       {/* Padded by exactly as much as the keyboard covers, so the composer sits right on top of it. */}
-      <View ref={keyboardView} onLayout={keyboard.onLayout} style={[styles.flex, { paddingBottom: keyboard.inset }]}>
+      <View style={[styles.flex, { paddingBottom: keyboard.inset }]}>
         <View style={[styles.flex, { paddingTop: insets.top }]}>
           <View style={styles.top}>
             <IconButton
@@ -361,7 +360,7 @@ function RoomChat({ id, name }: { id: string; name: string }) {
                 {mine ? 'Your school' : 'Every school'} · {offline ? 'Offline, saved messages' : 'Live chat'}
               </AppText>
             </View>
-            <AppText variant="title" numberOfLines={1}>
+            <AppText variant="title">
               {name}
             </AppText>
           </View>
@@ -400,7 +399,7 @@ function RoomChat({ id, name }: { id: string; name: string }) {
               ) : topic ? (
                 <View style={styles.pinned}>
                   <Icon name="megaphone" size={18} color={CHAT.fg} />
-                  <AppText variant="caption" color={color.text} style={styles.flex} numberOfLines={3}>
+                  <AppText variant="caption" color={color.text} style={styles.flex}>
                     {topic}
                   </AppText>
                 </View>
@@ -418,7 +417,7 @@ function RoomChat({ id, name }: { id: string; name: string }) {
                         accessibilityLabel={`${who}${active ? ', active now' : ''}`}
                         style={styles.person}>
                         <Avatar name={who} url={author.avatar_url} size={44} ring={active} />
-                        <AppText variant="caption" numberOfLines={1} color={author.id === me ? CHAT.fg : color.textMuted} style={styles.personName}>
+                        <AppText variant="caption" color={author.id === me ? CHAT.fg : color.textMuted} style={styles.personName}>
                           {author.id === me ? 'You' : who.replace(/^@/, '').split(/\s+/)[0]}
                         </AppText>
                       </PressableScale>
@@ -488,7 +487,7 @@ function RoomChat({ id, name }: { id: string; name: string }) {
             {toast && status !== 'loading' ? (
               <Animated.View entering={fadeIn(motion)} exiting={fadeOut(motion)} style={styles.toast}>
                 <Avatar name={friendName(social.profile)} url={social.profile?.avatar_url} size={24} />
-                <AppText variant="caption" color={color.text} style={styles.flex} numberOfLines={1}>
+                <AppText variant="caption" color={color.text} style={styles.flex}>
                   You joined {name}
                 </AppText>
                 <PressableScale
@@ -614,7 +613,8 @@ const useStyles = createStyles((_c, scheme, { color }) => ({
   },
   people: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
   person: { width: 56, alignItems: 'center', gap: space.xs },
-  personName: { maxWidth: 56 },
+  // A first name longer than the cell wraps, centred, under the photo.
+  personName: { maxWidth: 56, textAlign: 'center' },
   banner: { paddingHorizontal: space.gutter, paddingBottom: space.sm },
   dock: {
     gap: space.sm,

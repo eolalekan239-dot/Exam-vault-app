@@ -331,12 +331,12 @@ export function CampusPostCard({
         <UserAvatar url={post.author_avatar_url} name={name} onPress={() => openProfile(post.author_id)} />
         <PressableScale onPress={() => openProfile(post.author_id)} accessibilityLabel={`Open ${name}'s profile`} style={styles.flex}>
           <View style={styles.nameRow}>
-            <AppText variant="bodyStrong" numberOfLines={1} style={styles.shrink}>
+            <AppText variant="bodyStrong" style={styles.shrink}>
               {name}
             </AppText>
             {post.author_role === 'lecturer' ? <Badge label="Lecturer" tone="muted" /> : null}
           </View>
-          <AppText variant="small" numberOfLines={1}>
+          <AppText variant="small">
             {meta}
           </AppText>
         </PressableScale>

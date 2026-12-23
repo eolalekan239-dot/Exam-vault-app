@@ -151,7 +151,7 @@ export default function CreatePostScreen() {
         {course ? (
           <Animated.View entering={FadeIn.duration(Motion.base)} style={styles.linked}>
             <Icon name="checkCircle" size={16} color={colors.success} />
-            <AppText variant="small" numberOfLines={1} style={styles.flex}>
+            <AppText variant="small" style={styles.flex}>
               Students can open {course.code} · {course.title}
             </AppText>
           </Animated.View>

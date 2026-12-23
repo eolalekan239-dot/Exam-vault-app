@@ -386,7 +386,7 @@ export default function PortalScreen() {
           {school ? (
             <>
               <View style={styles.switchLabel}>
-                <AppText variant="caption" numberOfLines={1}>
+                <AppText variant="caption">
                   {school.acronym}
                 </AppText>
               </View>
@@ -608,7 +608,7 @@ const useStyles = createStyles((c, scheme) => ({
   switchContent: { gap: Spacing.sm, paddingHorizontal: Spacing.md, paddingBottom: Spacing.sm, alignItems: 'center' },
   switchLabel: {
     paddingHorizontal: space.md,
-    height: 30,
+    minHeight: 30,
     justifyContent: 'center',
     borderRadius: Radius.sm,
     backgroundColor: c.accentSoft,

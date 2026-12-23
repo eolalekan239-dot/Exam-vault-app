@@ -272,7 +272,7 @@ function ProfileForm({ existing }: { existing: SocialProfile | null }) {
         <View style={styles.schoolRow}>
           <Icon name="school" size={18} color={FEED.fg} />
           <View style={styles.flex}>
-            <AppText variant="bodyStrong" numberOfLines={2}>
+            <AppText variant="bodyStrong">
               {draft.school_name || 'No school'}
             </AppText>
             <AppText variant="small">Used for My School posts and your school&apos;s chat room.</AppText>

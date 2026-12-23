@@ -79,7 +79,7 @@ function ChipContent({
   return (
     <>
       {icon ? <Icon name={icon} size={15} color={fg} /> : null}
-      <AppText variant="label" color={fg} numberOfLines={1} style={styles.label}>
+      <AppText variant="label" color={fg} style={styles.label}>
         {label}
       </AppText>
       {count !== undefined ? (
@@ -211,17 +211,18 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
   scroller: { flexGrow: 0 },
   bar: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: VERTICAL_SLOP },
   chip: {
-    height: size.chip,
+    minHeight: size.chip,
+    paddingVertical: space.xs,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,
     paddingHorizontal: space.md,
     borderRadius: radius.chip,
   },
-  // A chip in a wrap or a column is never wider than its row: a long label ends in … instead
-  // of running off the screen. (Not in ChipBar, whose row scrolls.)
+  // A chip in a wrap or a column is never wider than its row: a long label wraps onto a second
+  // line, centred, instead of running off the screen. (Not in ChipBar, whose row scrolls.)
   fit: { maxWidth: '100%' },
-  label: { flexShrink: 1 },
+  label: { flexShrink: 1, textAlign: 'center' },
   // A soft fill, no outline.
   chipIdle: { backgroundColor: color.fill },
   chipOnIndicator: { backgroundColor: 'transparent' },

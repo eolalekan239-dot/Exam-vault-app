@@ -229,7 +229,7 @@ function TrackStep({
               style={[styles.option, selected && styles.optionSelected]}>
               <View style={styles.flex}>
                 <AppText variant="bodyStrong">{t.name}</AppText>
-                <AppText variant="small" numberOfLines={2}>
+                <AppText variant="small">
                   {t.description}
                 </AppText>
               </View>
@@ -311,7 +311,7 @@ function SchoolStep({ draft, onChange, onNext }: { draft: Profile; onChange: (p:
               style={[styles.option, selected && styles.optionSelected]}>
               <View style={styles.flex}>
                 <AppText variant="bodyStrong">{s.acronym}</AppText>
-                <AppText variant="small" numberOfLines={2}>
+                <AppText variant="small">
                   {s.name} · {placeAfterName(s)}
                 </AppText>
               </View>

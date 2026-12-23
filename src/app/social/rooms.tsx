@@ -133,18 +133,18 @@ function RoomCard({ room, activity, now }: { room: ChatRoom; activity?: RoomActi
       <View style={styles.text}>
         <View style={styles.kicker}>
           <Icon name={kicker.icon} size={14} color={kicker.tint} />
-          <AppText variant="caption" color={kicker.tint} numberOfLines={1}>
+          <AppText variant="caption" color={kicker.tint}>
             {kicker.label}
           </AppText>
           {recent ? <StatusPill label="Active" tone="success" style={styles.live} /> : official ? <StatusPill label="Official" icon="verified" accent={moduleAccent.suggestions} style={styles.live} /> : null}
         </View>
-        <AppText variant="headline" numberOfLines={2}>
+        <AppText variant="headline">
           {room.name}
         </AppText>
         <AppText variant="caption" color={color.textMuted} numberOfLines={2}>
           {room.description}
         </AppText>
-        <AppText variant="caption" color={color.textFaint} numberOfLines={1}>
+        <AppText variant="caption" color={color.textFaint}>
           {summary}
         </AppText>
       </View>

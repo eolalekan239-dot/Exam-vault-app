@@ -253,7 +253,7 @@ function Editor({ existing, presetKind, presetPack }: { existing?: StoreItem; pr
                     style={[styles.pack, selected && styles.packSelected]}>
                     <Icon name={selected ? 'checkCircle' : 'quiz'} size={20} color={selected ? colors.accentFill : colors.textMuted} />
                     <View style={styles.flex}>
-                      <AppText variant="bodyStrong" numberOfLines={1}>
+                      <AppText variant="bodyStrong">
                         {p.title}
                       </AppText>
                       <AppText variant="small">

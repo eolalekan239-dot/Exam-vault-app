@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -60,8 +60,7 @@ function PrivateChat({ friendId, initialName }: { friendId: string; initialName?
   const { color } = useTokens();
   const styles = useStyles();
   const insets = useSafeAreaInsets();
-  const keyboardView = useRef<ComponentRef<typeof View>>(null);
-  const keyboard = useKeyboardInset(keyboardView);
+  const keyboard = useKeyboardInset();
   const social = useSocial();
   const me = social.userId!;
   const { refreshMessages, refreshUnread } = social;
@@ -305,7 +304,7 @@ function PrivateChat({ friendId, initialName }: { friendId: string; initialName?
   return (
     <Backdrop>
       {/* Padded by exactly as much as the keyboard covers, so the composer sits right on top of it. */}
-      <View ref={keyboardView} onLayout={keyboard.onLayout} style={[styles.flex, { paddingBottom: keyboard.inset }]}>
+      <View style={[styles.flex, { paddingBottom: keyboard.inset }]}>
         <View style={[styles.flex, { paddingTop: insets.top }]}>
           <View style={styles.header}>
             <IconButton icon="back" label="Back" variant="ghost" onPress={() => (router.canGoBack() ? router.back() : router.replace('/social/friends'))} />
@@ -314,11 +313,11 @@ function PrivateChat({ friendId, initialName }: { friendId: string; initialName?
               <View style={styles.whoText}>
                 <View style={styles.privacy}>
                   <Icon name="lock" size={12} color={color.textMuted} />
-                  <AppText variant="caption" color={color.textMuted} numberOfLines={1}>
+                  <AppText variant="caption" color={color.textMuted}>
                     Private{last ? ` · ${whenAgo(last.created_at)}` : ''}
                   </AppText>
                 </View>
-                <AppText variant="headline" numberOfLines={1}>
+                <AppText variant="headline">
                   {name}
                 </AppText>
               </View>

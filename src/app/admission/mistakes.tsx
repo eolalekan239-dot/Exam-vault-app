@@ -357,7 +357,7 @@ function MistakeCard({ mistake, onRemove }: { mistake: Mistake; onRemove: () => 
   return (
     <Card style={styles.card}>
       <View style={styles.head}>
-        <AppText variant="caption" color={color.textMuted} style={styles.flex} numberOfLines={1}>
+        <AppText variant="caption" color={color.textMuted} style={styles.flex}>
           {meta}
         </AppText>
         <IconButton icon="trash" label="Remove from the Mistake Vault" size={32} onPress={onRemove} />

@@ -157,7 +157,7 @@ function Composer() {
           autoFocus
         />
         <View style={styles.row}>
-          <AppText variant="small" style={styles.flex} numberOfLines={1}>
+          <AppText variant="small" style={styles.flex}>
             {tags.length ? tags.map((t) => `#${t}`).join('  ') : 'No tags yet'}
           </AppText>
           <AppText variant="small" color={body.length > 1900 ? colors.danger : colors.textMuted}>

@@ -40,7 +40,7 @@ export function MapStatusCard({ status, onPress, title = 'Campus map by students
     <View style={styles.status}>
       <View style={styles.row}>
         <Icon name="paths" size={18} color={MAP.fg} />
-        <AppText variant="label" style={styles.flex} numberOfLines={2}>
+        <AppText variant="label" style={styles.flex}>
           {title}
         </AppText>
         <StatusPill label={STATUS_WORDS[status.label]} tone={STATUS_TONE[status.label]} />
@@ -240,10 +240,10 @@ export function RequestRow({
           <Icon name={isPath ? 'paths' : 'pinAdd'} size={18} color={MAP.fg} />
         </View>
         <View style={styles.flex}>
-          <AppText variant="label" numberOfLines={2}>
+          <AppText variant="label">
             {request.name ? `${words.title}: ${request.name}` : words.title}
           </AppText>
-          <AppText variant="caption" color={color.textMuted} numberOfLines={1}>
+          <AppText variant="caption" color={color.textMuted}>
             {[meters != null ? `${formatDistance(meters)} away` : formatCoordinates(request.point), ago(request.createdAt)].filter(Boolean).join(' · ')}
           </AppText>
         </View>

@@ -162,7 +162,7 @@ function Result({
       <View style={styles.row}>
         <Badge label={subjectShort(q.subject)} />
         {q.year ? <Badge label={`${q.exam ? `${q.exam.replace('_', '-').toUpperCase()} ` : ''}${q.year}`} tone="muted" /> : null}
-        <AppText variant="small" numberOfLines={1} style={styles.flex}>
+        <AppText variant="small" style={styles.flex}>
           {q.topic ?? item.pack.title}
         </AppText>
         <IconButton

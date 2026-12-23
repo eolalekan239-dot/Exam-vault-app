@@ -1,6 +1,6 @@
 import { File } from 'expo-file-system';
 import { router, useIsFocused } from 'expo-router';
-import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Linking, ScrollView, View, type ScrollViewInstance } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -74,8 +74,7 @@ function Assistant() {
   const styles = useStyles();
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const keyboardView = useRef<ComponentRef<typeof View>>(null);
-  const keyboard = useKeyboardInset(keyboardView);
+  const keyboard = useKeyboardInset();
   const { data, dispatch } = useStore();
   const assistant = useAssistant();
   const doAction = useAppActions();
@@ -352,7 +351,7 @@ function Assistant() {
   return (
     <Backdrop>
       {/* Padded by exactly as much as the keyboard covers, so the composer sits right on top of it. */}
-      <View ref={keyboardView} onLayout={keyboard.onLayout} style={[styles.flex, { paddingBottom: keyboard.inset }]}>
+      <View style={[styles.flex, { paddingBottom: keyboard.inset }]}>
         <View style={[styles.flex, { paddingTop: insets.top }]}>
           <StackHeader
             title="SchoolVault AI"
@@ -452,7 +451,7 @@ function Assistant() {
               {focus && launch.focus ? (
                 <View style={styles.contextChip}>
                   <Icon name={focusSent ? 'checkCircle' : 'sparkles'} size={14} color={AI.fg} />
-                  <AppText variant="small" numberOfLines={1} style={styles.flex}>
+                  <AppText variant="small" style={styles.flex}>
                     {focusSent ? 'Talking about ' : 'About '}
                     <AppText variant="smallStrong">{focus.label}</AppText>
                   </AppText>
@@ -482,7 +481,7 @@ function Assistant() {
               {adder.busy && tray !== 'link' ? (
                 <View style={styles.waitRow}>
                   <ThinkingIndicator size={22} showLabel={false} />
-                  <AppText variant="small" numberOfLines={2} style={styles.flex}>
+                  <AppText variant="small" style={styles.flex}>
                     {adder.busy}
                   </AppText>
                 </View>
@@ -506,7 +505,7 @@ function Assistant() {
               {pendingReads.length ? (
                 <View style={styles.waitRow}>
                   <ThinkingIndicator size={22} showLabel={false} />
-                  <AppText variant="small" numberOfLines={2} style={styles.flex}>
+                  <AppText variant="small" style={styles.flex}>
                     {waitingText(pendingReads, data, reads)}
                   </AppText>
                 </View>
@@ -542,8 +541,10 @@ function Assistant() {
                     }}
                     size={44}
                     color={tray === 'none' ? AI.fg : colors.textMuted}
+                    variant="ghost"
                   />
                   <TextField
+                    bare
                     placeholder={attached.length ? 'Ask about what you attached…' : focus && !focusSent ? 'Ask about this…' : 'Ask, or tell me what to open…'}
                     value={input}
                     onChangeText={setInput}
@@ -553,9 +554,9 @@ function Assistant() {
                     accessibilityLabel="Message SchoolVault AI"
                   />
                   {assistant.busy ? (
-                    <IconButton icon="stop" label="Stop" onPress={assistant.stop} size={44} color={colors.danger} />
+                    <IconButton icon="stop" label="Stop" onPress={assistant.stop} size={44} color={colors.danger} variant="ghost" />
                   ) : !input.trim() && !attached.length && dictation.available ? (
-                    <IconButton icon="mic" label="Speak your question" onPress={dictation.start} size={44} color={AI.fg} />
+                    <IconButton icon="mic" label="Speak your question" onPress={dictation.start} size={44} color={AI.fg} variant="ghost" />
                   ) : (
                     <IconButton
                       icon="arrowUp"
@@ -564,6 +565,7 @@ function Assistant() {
                       size={44}
                       color={colors.accent}
                       disabled={(!input.trim() && !attached.length) || (attached.length > 0 && waiting)}
+                      variant="ghost"
                     />
                   )}
                 </View>
@@ -743,7 +745,7 @@ function Intro({
           {suggestions.map((s) => (
             <PressableScale key={s} highlight onPress={() => onAsk(s)} accessibilityLabel={s} style={styles.askCard}>
               <Icon name="sparkles" size={16} color={AI.fg} />
-              <AppText variant="label" numberOfLines={3}>
+              <AppText variant="label">
                 {s}
               </AppText>
             </PressableScale>
@@ -777,7 +779,7 @@ function QuickGrid({ quick, onRun }: { quick: AppChip[]; onRun: (chip: AppChip) 
               <View style={[styles.quickIcon, { backgroundColor: tint(chipAccent(chip.action), 0.2) }]}>
                 <Icon name={chipIcon(chip.action)} size={18} color={accents[chipAccent(chip.action)].fg} />
               </View>
-              <AppText variant="label" numberOfLines={3}>
+              <AppText variant="label">
                 {chip.label}
               </AppText>
             </PressableScale>
@@ -821,7 +823,7 @@ function UserBubble({
       {item.context || item.voice ? (
         <View style={styles.userMeta}>
           {item.voice ? <Icon name="mic" size={12} color={colors.textMuted} /> : null}
-          <AppText variant="caption" numberOfLines={1} style={styles.userContext}>
+          <AppText variant="caption" style={styles.userContext}>
             {[item.voice ? 'Spoken' : null, item.context].filter(Boolean).join(' · ')}
           </AppText>
         </View>
@@ -916,10 +918,10 @@ function AttachmentChip({ item, data, read, onPress, onRemove }: { item: Attachm
           </View>
         )}
         <View style={styles.attachText}>
-          <AppText variant="smallStrong" numberOfLines={1}>
+          <AppText variant="smallStrong">
             {title}
           </AppText>
-          <AppText variant="caption" numberOfLines={1} color={problem || gone ? colors.danger : undefined}>
+          <AppText variant="caption" color={problem || gone ? colors.danger : undefined}>
             {detail}
           </AppText>
         </View>
@@ -1023,10 +1025,10 @@ function SavedTray({
                 <Icon name="book" size={16} color={NOTEBOOK.fg} />
               </View>
               <View style={styles.flex}>
-                <AppText variant="smallStrong" numberOfLines={1}>
+                <AppText variant="smallStrong">
                   {n.title}
                 </AppText>
-                <AppText variant="caption" numberOfLines={1}>
+                <AppText variant="caption">
                   {contents}
                 </AppText>
               </View>
@@ -1054,7 +1056,7 @@ function SavedTray({
                 <Icon name={n.audio ? 'mic' : 'note'} size={16} color={NOTES.fg} />
               </View>
               <View style={styles.flex}>
-                <AppText variant="smallStrong" numberOfLines={1}>
+                <AppText variant="smallStrong">
                   {title}
                 </AppText>
                 <AppText variant="caption" numberOfLines={1}>
@@ -1143,7 +1145,7 @@ function ReplyBubble({
       {!live && reply.texts.length ? (
         <View style={styles.answerFoot}>
           {model ? (
-            <AppText variant="caption" numberOfLines={1} style={styles.flex}>
+            <AppText variant="caption" style={styles.flex}>
               {model}
             </AppText>
           ) : (
@@ -1183,7 +1185,7 @@ function ActionChip({ chip, ran, onPress }: { chip: AppChip; ran?: boolean; onPr
       <View style={[styles.chipIcon, { backgroundColor: ran ? tint(accent, 0.2) : hue.fg }]}>
         <Icon name={chipIcon(chip.action)} size={16} color={ran ? hue.fg : color.bg} />
       </View>
-      <AppText variant="smallStrong" numberOfLines={2} style={styles.flex}>
+      <AppText variant="smallStrong" style={styles.flex}>
         {chip.label}
       </AppText>
       <Icon name={ran ? 'checkCircle' : 'chevronRight'} size={16} color={ran ? colors.success : hue.fg} />
@@ -1202,7 +1204,7 @@ function ActionCard({ action, busy, onUndo, onOpen }: { action: AiAction; busy: 
           <AppText variant="smallStrong" style={action.undone ? styles.struck : null}>
             {action.title}
           </AppText>
-          <AppText variant="small" numberOfLines={3}>
+          <AppText variant="small">
             {action.undone ? `Undone · ${action.detail}` : action.detail}
           </AppText>
         </View>
@@ -1380,7 +1382,8 @@ const useStyles = createStyles((c, scheme) => ({
     backgroundColor: c.surface,
     ...softShadow(scheme),
   },
-  bareField: { flex: 1, borderWidth: 0, backgroundColor: 'transparent', minHeight: 44, paddingHorizontal: space.xs },
+  // The text sits straight on the bar's surface: the field draws no box of its own (`bare`).
+  bareField: { flex: 1, minHeight: 44, paddingHorizontal: space.xs },
   input: { maxHeight: 120, paddingVertical: (size.touch - t.body.lineHeight) / 2 },
   tray: {
     gap: Spacing.sm,

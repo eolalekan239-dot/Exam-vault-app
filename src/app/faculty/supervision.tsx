@@ -197,12 +197,12 @@ export default function SupervisionScreen() {
           return (
             <PressableScale key={s.id} onPress={() => setDraft({ ...s })} accessibilityRole="button" accessibilityLabel={`${s.name}, ${level}, ${STAGES[s.stage]}. Edit`} style={styles.item}>
               <View style={styles.row}>
-                <AppText variant="bodyStrong" style={styles.flex} numberOfLines={1}>
+                <AppText variant="bodyStrong" style={styles.flex}>
                   {s.name}
                 </AppText>
                 <StatusPill label={STAGES[s.stage]} accent={ACCENT} tone={s.stage === STAGES.length - 1 ? 'success' : undefined} />
               </View>
-              <AppText variant="caption" color={color.textMuted} numberOfLines={2}>
+              <AppText variant="caption" color={color.textMuted}>
                 {[level, s.topic].filter(Boolean).join(' · ')}
               </AppText>
               <View style={styles.track}>

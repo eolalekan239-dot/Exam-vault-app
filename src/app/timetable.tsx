@@ -171,7 +171,7 @@ function ClassCard({ entry, state, onShare, onDelete }: { entry: ClassEntry; sta
       </View>
       <View style={styles.classBody}>
         <View style={styles.classHead}>
-          <AppText variant="bodyStrong" color={now ? color.white : color.text} numberOfLines={1} style={styles.flex}>
+          <AppText variant="bodyStrong" color={now ? color.white : color.text} style={styles.flex}>
             {entry.code}
             {entry.title ? ` · ${entry.title}` : ''}
           </AppText>
@@ -190,7 +190,7 @@ function ClassCard({ entry, state, onShare, onDelete }: { entry: ClassEntry; sta
         {entry.venue ? (
           <View style={styles.meta}>
             <Icon name="location" size={14} color={soft} />
-            <AppText variant="small" color={soft} numberOfLines={1}>
+            <AppText variant="small" color={soft}>
               {entry.venue}
             </AppText>
           </View>
@@ -198,7 +198,7 @@ function ClassCard({ entry, state, onShare, onDelete }: { entry: ClassEntry; sta
         {entry.lecturer ? (
           <View style={styles.meta}>
             <Icon name="person" size={14} color={soft} />
-            <AppText variant="small" color={soft} numberOfLines={1}>
+            <AppText variant="small" color={soft}>
               {entry.lecturer}
             </AppText>
           </View>

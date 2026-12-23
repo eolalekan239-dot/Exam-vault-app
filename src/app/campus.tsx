@@ -1072,7 +1072,7 @@ function CampusMapScreen({ school }: { school: Institution }) {
                       ) : (
                         <PressableScale onPress={() => setSheetOpen(true)} accessibilityLabel="Show the list" style={styles.peek}>
                           <Icon name="map" size={18} color={MAP.fg} />
-                          <AppText variant="label" numberOfLines={1} style={styles.flex}>
+                          <AppText variant="label" style={styles.flex}>
                             {`${short} · ${destinations.length} ${destinations.length === 1 ? 'place' : 'places'}`}
                           </AppText>
                           <Icon name="chevronUp" size={18} color={color.textMuted} />

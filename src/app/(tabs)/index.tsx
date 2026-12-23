@@ -496,7 +496,7 @@ function ComingUp() {
           style={styles.event}>
           <View style={[styles.eventDot, { backgroundColor: accents[categoryAccent[KIND_CATEGORY[event.kind]]].fg }]} />
           <View style={styles.flex}>
-            <AppText variant="bodyStrong" numberOfLines={1}>
+            <AppText variant="bodyStrong">
               {event.title}
             </AppText>
             <AppText variant="small" color={color.textMuted} tabular>
@@ -525,7 +525,7 @@ function SchoolShortcuts({ school, saved }: { school: Institution; saved: SavedL
           <AppText variant="eyebrow" color={accents[moduleAccent.portal].fg}>
             {schoolWord(workspace)}
           </AppText>
-          <AppText variant="bodyStrong" numberOfLines={1}>
+          <AppText variant="bodyStrong">
             {school.name}
           </AppText>
         </View>

@@ -69,7 +69,7 @@ export default function PageScreen() {
           <View style={styles.hero}>
             <Avatar name={page.name} size={64} />
             <View style={styles.flex}>
-              <AppText variant="title" numberOfLines={2}>
+              <AppText variant="title">
                 {page.name}
               </AppText>
               <View style={styles.badges}>

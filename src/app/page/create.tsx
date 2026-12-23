@@ -92,7 +92,7 @@ export default function CreatePageScreen() {
         {linked ? (
           <Animated.View entering={FadeIn.duration(Motion.base)} style={styles.linked}>
             <Icon name="checkCircle" size={16} color={colors.success} />
-            <AppText variant="small" style={styles.flex} numberOfLines={1}>
+            <AppText variant="small" style={styles.flex}>
               Linked to {linked.code} · {linked.title}
             </AppText>
           </Animated.View>

@@ -106,7 +106,7 @@ function NoteCard({ note, now, index, onPress }: { note: Note; now: number; inde
       <PressableScale highlight onPress={onPress} accessibilityLabel={`${noteTitle(note)}. Open note`} style={styles.card}>
         <View style={styles.row}>
           {note.pinned ? <Icon name="bookmarkFill" size={14} color={colors.accent} /> : null}
-          <AppText variant="bodyStrong" numberOfLines={1} style={styles.flex}>
+          <AppText variant="bodyStrong" style={styles.flex}>
             {noteTitle(note)}
           </AppText>
           <AppText variant="small" color={colors.textMuted}>
