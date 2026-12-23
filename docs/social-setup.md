@@ -167,6 +167,29 @@ run only the new file, the same way.
    code points at its payment. Columns that deleting an account empties allow null, so the delete
    can't fail on them. Passes still end with the account; codes the student bought keep working.
    It needs file 13 first.
+15. [`20261226120000_applicant_orders_and_packs.sql`](../supabase/migrations/20261226120000_applicant_orders_and_packs.sql):
+   Step 1 of the applicant packages. It adds:
+   - prices: the Complete Applicant Package (₦2,500, up to 3 years a subject), one ₦1,150
+     package per exam (up to 4 years) and the two verification tiers, all off sale until Step 3;
+   - bulk discounts per code;
+   - `applicant_papers`, the verified past papers: only those years can be chosen, and an exam
+     opens only once it has one (Post-UTME, IJMB, JUPEB and Direct Entry start closed);
+   - orders that keep what was bought and its price;
+   - packs that stack, each with its own end date;
+   - codes that carry only the package: each student chooses their own exams, subjects and years
+     when they redeem one, and a buyer can reserve a code for one student;
+   - bank reads that serve a pack holder only their own exams, subjects and years.
+
+   Old passes, codes and payments aren't touched; `sv_legacy_pass_features` says what each old
+   pass unlocks. See [applicant-packages.md](applicant-packages.md). It needs file 14 first.
+16. [`20261226130000_read_receipts_and_sponsored_ads.sql`](../supabase/migrations/20261226130000_read_receipts_and_sponsored_ads.sql):
+   - makes sure private messages keep `read_at` and their live updates;
+   - adds `account_verifications` (Verified User and Verified Institution requests; an approval
+     lasts 365 days from the day it's approved);
+   - adds `sponsored_ads`: ads from verified accounts, approved by an admin, with the same link
+     rules as posts and chats.
+
+   It needs file 15 first.
 
 **Tables from an older setup.** If the project already has a table with one of these names
 that came from another setup (in the SchoolVault project: `profiles`, `posts` and `chat_messages`,

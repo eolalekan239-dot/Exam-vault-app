@@ -90,6 +90,15 @@ deleted them with the account, and the delete failed for a student who had bough
 since each code points at its payment. The new link has its own name,
 `payment_transactions_user_fkey`, so the workflow sees the file still to run until it has run.
 
+`20261226120000_applicant_orders_and_packs.sql` and `20261226130000_read_receipts_and_sponsored_ads.sql`
+are Step 1 of the applicant packages: prices, verified past papers, orders, packs that stack,
+codes that carry a package (each student chooses their exams when redeeming one), and tables for
+verified accounts and ads. The new packages go in switched off, so students see no change until
+Step 3. Old passes, codes and payments aren't touched. Before running them, run
+[`supabase/checks/step1-before-deploy.sql`](../supabase/checks/step1-before-deploy.sql) in the SQL
+Editor (it only reads). [docs/applicant-packages.md](applicant-packages.md) has the details, the
+old-pass mapping and how to undo them.
+
 Before it deploys the functions, the workflow checks again that no rule on those tables refuses
 what the functions write. The summary of the migrations step, written before anything runs, lists
 each older policy with what it allowed, so there's a record of what the file removes. It also
