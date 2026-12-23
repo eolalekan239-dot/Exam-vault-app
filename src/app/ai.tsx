@@ -1,7 +1,7 @@
 import { File } from 'expo-file-system';
 import { router, useIsFocused } from 'expo-router';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Linking, ScrollView, View, type ScrollViewInstance } from 'react-native';
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { Linking, ScrollView, View, type ScrollViewInstance } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -19,6 +19,7 @@ import { RecordingBar } from '@/components/voice';
 import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useAppActions } from '@/hooks/use-app-actions';
 import { useAssistant } from '@/hooks/use-assistant';
+import { useKeyboardInset } from '@/hooks/use-keyboard-inset';
 import { useNotebookAdder } from '@/hooks/use-notebook-adder';
 import { useVoiceRecorder, type VoiceClip } from '@/hooks/use-voice-recorder';
 import { chipAccent, chipFor, chipIcon, quickActions } from '@/services/ai/aiActionExecutor';
@@ -73,6 +74,8 @@ function Assistant() {
   const styles = useStyles();
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const keyboardView = useRef<ComponentRef<typeof View>>(null);
+  const keyboard = useKeyboardInset(keyboardView);
   const { data, dispatch } = useStore();
   const assistant = useAssistant();
   const doAction = useAppActions();
@@ -348,7 +351,8 @@ function Assistant() {
 
   return (
     <Backdrop>
-      <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={-insets.bottom} style={styles.flex}>
+      {/* Padded by exactly as much as the keyboard covers, so the composer sits right on top of it. */}
+      <View ref={keyboardView} onLayout={keyboard.onLayout} style={[styles.flex, { paddingBottom: keyboard.inset }]}>
         <View style={[styles.flex, { paddingTop: insets.top }]}>
           <StackHeader
             title="SchoolVault AI"
@@ -444,7 +448,7 @@ function Assistant() {
           </ScrollView>
 
           {assistant.setup && !showKey ? (
-            <View style={[styles.composer, { paddingBottom: Math.max(insets.bottom, Spacing.sm) }]}>
+            <View style={[styles.composer, { paddingBottom: keyboard.open ? Spacing.sm : Math.max(insets.bottom, Spacing.sm) }]}>
               {focus && launch.focus ? (
                 <View style={styles.contextChip}>
                   <Icon name={focusSent ? 'checkCircle' : 'sparkles'} size={14} color={AI.fg} />
@@ -567,7 +571,7 @@ function Assistant() {
             </View>
           ) : null}
         </View>
-      </KeyboardAvoidingView>
+      </View>
     </Backdrop>
   );
 }

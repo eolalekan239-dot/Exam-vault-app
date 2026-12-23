@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Linking, StyleSheet, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { Linking, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -10,6 +10,7 @@ import { Icon } from '@/components/icon';
 import { Backdrop, Screen, StackHeader } from '@/components/screen';
 import { AttachSheet } from '@/components/share/attach-sheet';
 import { useChatShares } from '@/components/share/use-chat-shares';
+import { useKeyboardInset } from '@/hooks/use-keyboard-inset';
 import { useNow } from '@/hooks/use-now';
 import { ErrorNote, LinkRuleNote, MenuSheet, OfflineNote, openProfile, ReportSheet, SocialGate, type MenuItem } from '@/components/social';
 import { AppText } from '@/components/text';
@@ -75,6 +76,8 @@ function RoomChat({ id, name }: { id: string; name: string }) {
   const CHAT = accents[moduleAccent.chat];
   const styles = useStyles();
   const insets = useSafeAreaInsets();
+  const keyboardView = useRef<ComponentRef<typeof View>>(null);
+  const keyboard = useKeyboardInset(keyboardView);
   const motion = useMotion();
   const social = useSocial();
   const me = social.userId!;
@@ -328,7 +331,8 @@ function RoomChat({ id, name }: { id: string; name: string }) {
 
   return (
     <Backdrop>
-      <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={-insets.bottom} style={styles.flex}>
+      {/* Padded by exactly as much as the keyboard covers, so the composer sits right on top of it. */}
+      <View ref={keyboardView} onLayout={keyboard.onLayout} style={[styles.flex, { paddingBottom: keyboard.inset }]}>
         <View style={[styles.flex, { paddingTop: insets.top }]}>
           <View style={styles.top}>
             <IconButton
@@ -480,7 +484,7 @@ function RoomChat({ id, name }: { id: string; name: string }) {
             showNames
           />
 
-          <View style={[styles.dock, { paddingBottom: Math.max(insets.bottom, space.sm) }]}>
+          <View style={[styles.dock, { paddingBottom: keyboard.open ? space.sm : Math.max(insets.bottom, space.sm) }]}>
             {toast && status !== 'loading' ? (
               <Animated.View entering={fadeIn(motion)} exiting={fadeOut(motion)} style={styles.toast}>
                 <Avatar name={friendName(social.profile)} url={social.profile?.avatar_url} size={24} />
@@ -575,7 +579,7 @@ function RoomChat({ id, name }: { id: string; name: string }) {
             />
           </View>
         </View>
-      </KeyboardAvoidingView>
+      </View>
       <MenuSheet visible={!!menu} title={menu?.title ?? ''} items={menu?.items ?? []} onClose={() => setMenu(null)} accent={moduleAccent.chat} />
       <ReportSheet target={reporting} onClose={() => setReporting(null)} />
       <AttachSheet visible={attaching} onClose={() => setAttaching(false)} to={target} />

@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { KeyboardAvoidingView, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChatThread, shareOfRow, withOutbox, type ThreadMessage } from '@/components/chat-thread';
@@ -13,6 +13,7 @@ import { ErrorNote, LinkRuleNote, MenuSheet, OfflineNote, openProfile, ReportShe
 import { AppText } from '@/components/text';
 import { TextField } from '@/components/ui';
 import { useFriendship } from '@/hooks/use-friendship';
+import { useKeyboardInset } from '@/hooks/use-keyboard-inset';
 import { toSocialError } from '@/services/social/client';
 import {
   checkDirectMessage,
@@ -59,6 +60,8 @@ function PrivateChat({ friendId, initialName }: { friendId: string; initialName?
   const { color } = useTokens();
   const styles = useStyles();
   const insets = useSafeAreaInsets();
+  const keyboardView = useRef<ComponentRef<typeof View>>(null);
+  const keyboard = useKeyboardInset(keyboardView);
   const social = useSocial();
   const me = social.userId!;
   const { refreshMessages, refreshUnread } = social;
@@ -301,7 +304,8 @@ function PrivateChat({ friendId, initialName }: { friendId: string; initialName?
 
   return (
     <Backdrop>
-      <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={-insets.bottom} style={styles.flex}>
+      {/* Padded by exactly as much as the keyboard covers, so the composer sits right on top of it. */}
+      <View ref={keyboardView} onLayout={keyboard.onLayout} style={[styles.flex, { paddingBottom: keyboard.inset }]}>
         <View style={[styles.flex, { paddingTop: insets.top }]}>
           <View style={styles.header}>
             <IconButton icon="back" label="Back" variant="ghost" onPress={() => (router.canGoBack() ? router.back() : router.replace('/social/friends'))} />
@@ -347,7 +351,7 @@ function PrivateChat({ friendId, initialName }: { friendId: string; initialName?
             }
           />
 
-          <View style={[styles.composer, { paddingBottom: Math.max(insets.bottom, space.sm) }]}>
+          <View style={[styles.composer, { paddingBottom: keyboard.open ? space.sm : Math.max(insets.bottom, space.sm) }]}>
             {error ? <ErrorNote message={error} /> : null}
             {friendship.error ? <ErrorNote message={friendship.error} /> : null}
             {canWrite ? (
@@ -396,7 +400,7 @@ function PrivateChat({ friendId, initialName }: { friendId: string; initialName?
             )}
           </View>
         </View>
-      </KeyboardAvoidingView>
+      </View>
       <MenuSheet visible={!!menu} title={menu?.title ?? ''} items={menu?.items ?? []} onClose={() => setMenu(null)} accent={moduleAccent.chat} />
       <ReportSheet target={reporting} onClose={() => setReporting(null)} />
       <AttachSheet visible={attaching} onClose={() => setAttaching(false)} to={target} />
