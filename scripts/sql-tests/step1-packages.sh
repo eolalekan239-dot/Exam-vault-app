@@ -633,6 +633,9 @@ live_checks() {
   eq "each old buyer still sees only their own payments" "$(as $L1 "select string_agg(reference, ' ') from public.payment_transactions")" "OLD-REF-ALL"
 }
 
+# step1-rollback.sh borrows the helpers above and stops here.
+if [ "${STEP1_HELPERS_ONLY:-0}" = 1 ]; then return 0; fi
+
 for mode in fresh live; do
   build "sv_step1_$mode" "$mode" || continue
   [ "$mode" = live ] && BEFORE=$(fingerprint)

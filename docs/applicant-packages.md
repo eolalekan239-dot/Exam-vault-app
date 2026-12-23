@@ -281,6 +281,12 @@ Both files run twice before the checks and once more after them. The checks cove
 - the old products;
 - verified accounts (365 days from approval) and ads.
 
+[`scripts/sql-tests/step1-rollback.sh`](../scripts/sql-tests/step1-rollback.sh) tests the undo in the
+same two kinds of database. It compares a schema dump from after 20261225 with one taken after
+Step 1 and the undo, rights included. Then it applies Step 1 again, and checks each case where
+the undo has to refuse.
+
 ```sh
 PGHOST=/var/run/postgresql PGPORT=5432 PGUSER=postgres bash scripts/sql-tests/step1-packages.sh
+PGHOST=/var/run/postgresql PGPORT=5432 PGUSER=postgres bash scripts/sql-tests/step1-rollback.sh
 ```
