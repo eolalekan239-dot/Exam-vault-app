@@ -87,24 +87,31 @@ function ThemedApp() {
       <MotionProvider level={resolveMotion(data.motion, systemReducedMotion)}>
         <ThemeProvider value={navigationTheme(scheme)}>
           <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-          <ShareSheetProvider>
-            <View style={styles.app}>
-              {/* While a live location is shared, its bar sits above every screen. */}
-              <LiveLocationBanner />
-              <View style={styles.app}>
-                <RootStack />
-              </View>
-            </View>
-            <ProfilePanelHost />
-            {/* The pass and access-code sheet any locked Applicant feature opens. */}
-            <UnlockFeatureHost />
-          </ShareSheetProvider>
-          <BackgroundServices />
+          {/* Screens are drawn only once the font is settled (see `useAppFonts`): text measured in
+              one font and drawn in another loses its last letters. The opening screen covers the wait. */}
+          {fontsReady ? (
+            <>
+              <ShareSheetProvider>
+                <View style={styles.app}>
+                  {/* While a live location is shared, its bar sits above every screen. */}
+                  <LiveLocationBanner />
+                  <View style={styles.app}>
+                    <RootStack />
+                  </View>
+                </View>
+                <ProfilePanelHost />
+                {/* The pass and access-code sheet any locked Applicant feature opens. */}
+                <UnlockFeatureHost />
+              </ShareSheetProvider>
+              {/* A tapped reminder opens its screen, so this waits for the screens to exist. */}
+              <BackgroundServices />
+            </>
+          ) : null}
           <EntitlementsSync />
           <ShareOutboxRunner />
           <LiveLocationRunner />
           <SchemeFade scheme={scheme} />
-          <SplashOverlay ready={ready && fontsReady} />
+          <SplashOverlay ready={ready && fontsReady} fonts={fontsReady} />
         </ThemeProvider>
       </MotionProvider>
     </SchemeProvider>

@@ -4,8 +4,8 @@
  * sender's face at the end of their run. Rooms also show the sender's name at the start of a
  * run. Older messages load when the student scrolls up. Used by rooms and private chats.
  */
-import { useMemo, type ReactNode } from 'react';
-import { FlatList, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { FlatList, Keyboard, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
 import { ShareCard } from '@/components/share/share-card';
@@ -114,6 +114,15 @@ export function ChatThread({
   const CHAT = accents[moduleAccent.chat];
   // The list is drawn upside down, so it opens at the newest message and grows upwards.
   const newestFirst = useMemo(() => [...messages].reverse(), [messages]);
+  const list = useRef<FlatList<ThreadMessage>>(null);
+
+  useEffect(() => {
+    // The keyboard makes the list shorter: show the newest message, right above the box being typed in.
+    const sub = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => {
+      list.current?.scrollToOffset({ offset: 0, animated: true });
+    });
+    return () => sub.remove();
+  }, []);
 
   if (loading) {
     return (
@@ -130,6 +139,7 @@ export function ChatThread({
 
   return (
     <FlatList
+      ref={list}
       data={newestFirst}
       inverted
       keyExtractor={(m) => m.id}
@@ -232,8 +242,10 @@ const styles = StyleSheet.create({
   tag: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, marginLeft: AVATAR + space.sm, marginTop: space.xxs, marginBottom: space.xxs, justifyContent: 'flex-start' },
   tagMine: { marginLeft: 0, justifyContent: 'flex-end' },
   older: { alignItems: 'center', paddingVertical: space.md },
-  // The list is upside down, so its empty state is turned back.
-  empty: { alignItems: 'center', gap: space.sm, paddingVertical: space.xxl, transform: [{ scaleY: -1 }] },
+  // The list is drawn upside down, and React Native turns its empty state back the right way up
+  // by itself: on Android by turning it both ways, on iPhone and the web only vertically. Turning
+  // it here as well left it mirrored on Android ("!olleh yaS").
+  empty: { alignItems: 'center', gap: space.sm, paddingVertical: space.xxl },
   center: { textAlign: 'center' },
   skeletons: { paddingHorizontal: space.gutter, paddingVertical: space.lg, gap: space.md, justifyContent: 'flex-end' },
   skeletonLine: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm },

@@ -25,6 +25,7 @@ import { EmptyState } from '@/components/ui';
 import { getInstitution, type Institution } from '@/data/institutions';
 import { useActiveSchool } from '@/hooks/use-active-school';
 import { useIsAppAdmin } from '@/hooks/use-app-admin';
+import { useKeyboardInset } from '@/hooks/use-keyboard-inset';
 import { useLiveLocation } from '@/hooks/use-live-location';
 import { usePathRecorder, type PathRecorder } from '@/hooks/use-path-recorder';
 import { useCampusData } from '@/services/campusData';
@@ -136,6 +137,8 @@ function Mapping({ school }: { school: Institution }) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
+  // A note typed in the panel (on a place's or path's accuracy) keeps the panel above the keyboard.
+  const keyboard = useKeyboardInset();
   const { data } = useStore();
   const social = useSocial();
   const admin = useIsAppAdmin();
@@ -961,11 +964,15 @@ function Mapping({ school }: { school: Institution }) {
             </View>
           </View>
         </View>
-        <View style={[styles.panelArea, { paddingLeft: insets.left + space.md, paddingRight: insets.right + space.md, paddingBottom: insets.bottom + space.md }]}>
+        <View
+          style={[
+            styles.panelArea,
+            { paddingLeft: insets.left + space.md, paddingRight: insets.right + space.md, paddingBottom: keyboard.open ? keyboard.inset + space.sm : insets.bottom + space.md },
+          ]}>
           <View style={styles.panelCard}>
             <OnCard>
               <ScrollView
-                style={{ maxHeight: Math.round(height * 0.48) }}
+                style={{ maxHeight: Math.round(keyboard.open ? Math.max(160, (height - keyboard.inset) * 0.55) : height * 0.48) }}
                 contentContainerStyle={styles.panel}
                 keyboardShouldPersistTaps="handled"
                 showsVerticalScrollIndicator={false}>

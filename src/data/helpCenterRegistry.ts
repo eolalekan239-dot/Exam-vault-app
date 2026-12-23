@@ -753,7 +753,10 @@ export const HELP_ARTICLES: HelpArticle[] = [
       'Messages arrive live. Share videos and big files as links.',
       'Long-press a message to report it or block the sender.',
     ],
-    notes: ['Payment, checkout and shortened links can’t be sent in rooms. Account numbers, prices and pickup spots are fine.'],
+    notes: [
+      'Payment, checkout and shortened links can’t be sent in rooms. Account numbers, prices and pickup spots are fine.',
+      'A room’s topic and the people talking fold away when you tap the message box. Tap the arrow at the top left of the room to show them again.',
+    ],
     relatedScreenRoute: '/social/rooms',
     relatedScreenLabel: 'Open chat rooms',
     related: ['report-bug', 'friends', 'link-rules'],
@@ -1217,6 +1220,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
     notes: [
       'Payment or account problems with personal details? Email support instead, so they stay private.',
+      'The guidelines fold away when you tap the message box, so the newest messages show above the keyboard. Tap the arrow at the top left of the room to show them again.',
       'Map requests from the campus map show here too, tagged Map request. Tap Open on the campus map under one to claim it and map it.',
     ],
     relatedScreenRoute: { pathname: '/social/room/[id]', params: { id: 'suggestions', name: 'Suggestions & App Reports' } },

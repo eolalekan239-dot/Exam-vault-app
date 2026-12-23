@@ -21,6 +21,7 @@ import { getInstitution, type Institution } from '@/data/institutions';
 import { useActiveSchool } from '@/hooks/use-active-school';
 import { useCampusAiSearch } from '@/hooks/use-campus-ai-search';
 import { useKeyboardHeight } from '@/hooks/use-keyboard-height';
+import { useKeyboardInset } from '@/hooks/use-keyboard-inset';
 import { useLiveLocation, type LocationAccess } from '@/hooks/use-live-location';
 import { useWalkRoute } from '@/hooks/use-walk-route';
 import { useWorkspace } from '@/hooks/use-workspace';
@@ -155,6 +156,7 @@ function CampusMapScreen({ school }: { school: Institution }) {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const keyboard = useKeyboardHeight();
+  const keyboardInset = useKeyboardInset();
   const { data, dispatch } = useStore();
   const shareSheet = useShareSheet();
   const pins = data.campusPins[school.id] ?? [];
@@ -836,6 +838,10 @@ function CampusMapScreen({ school }: { school: Institution }) {
       : { top: space.xs, right: 0, bottom: Math.max(0, wantBottom - boxBottom), left: 0 };
   const resultsTop = searchBottom + space.xs;
   const resultsMax = Math.max(140, bodyHeight - resultsTop - keyboard - space.sm);
+  // Typing in the place window (a note on the map's accuracy): it rises above the keyboard and stays
+  // clear of the search bar. The search at the top keeps it where it is.
+  const windowLifted = keyboardInset.open && !searching;
+  const windowMax = Math.round(windowLifted ? Math.max(160, Math.min(height * 0.5, height - keyboardInset.inset - topBottom - space.xl)) : height * 0.5);
   const markerCount = shownPins.length + categoryPlaces.length;
   const side = { paddingLeft: insets.left + space.md, paddingRight: insets.right + space.md };
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
@@ -955,14 +961,16 @@ function CampusMapScreen({ school }: { school: Institution }) {
         )}
 
         {fullScreen ? null : (
-          <View style={[styles.windowWrap, { left: insets.left + space.md, right: insets.right + space.md, bottom: insets.bottom + space.md }]} pointerEvents="box-none">
+          <View
+            style={[styles.windowWrap, { left: insets.left + space.md, right: insets.right + space.md, bottom: windowLifted ? keyboardInset.inset + space.sm : insets.bottom + space.md }]}
+            pointerEvents="box-none">
             {trip && !picking ? (
               // The place window, as the map was first built: it rises on a gentle spring when a place
               // is picked, and drops back down when it's closed or the map is tapped.
               <Animated.View key="place" entering={panelIn(motion)} exiting={panelOut(motion)} style={styles.window} onLayout={measureWindow}>
                 <OnCard>
                   <ScrollView
-                    style={{ maxHeight: Math.round(height * 0.5) }}
+                    style={{ maxHeight: windowMax }}
                     contentContainerStyle={styles.panel}
                     keyboardShouldPersistTaps="handled"
                     showsVerticalScrollIndicator={false}>

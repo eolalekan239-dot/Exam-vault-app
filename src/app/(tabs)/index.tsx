@@ -7,7 +7,7 @@ import { CourseCarousel, CourseRow } from '@/components/course-card';
 import { Icon, type IconName } from '@/components/icon';
 import { WelcomeCard } from '@/components/home/welcome-card';
 import { openArticle } from '@/components/news';
-import { Reveal } from '@/components/motion';
+import { FadeInView, Reveal } from '@/components/motion';
 import { QuestionOfTheDay } from '@/components/question-of-day';
 import { SchoolQuickActions } from '@/components/school';
 import { HubHero, ShortcutRows } from '@/components/workspace/hub';
@@ -25,7 +25,7 @@ import { readNewsCache, type NewsItem } from '@/services/newsSync';
 import { useStore } from '@/store/app-store';
 import type { Workspace } from '@/store/types';
 import { createStyles, useMotion, useTokens } from '@/theme';
-import { enterAnimation, fadeIn } from '@/theme/motion';
+import { enterAnimation } from '@/theme/motion';
 import { categoryAccent, moduleAccent, radius, size, space, type AccentName } from '@/theme/tokens';
 import { Button } from '@/ui/button';
 import { Card, PromoCard } from '@/ui/card';
@@ -44,7 +44,6 @@ import { CODE_PRICE_NAIRA, CODE_USES, Website } from '@/utils/website';
 
 export default function HomeScreen() {
   const styles = useStyles();
-  const level = useMotion();
   const { data } = useStore();
   const { workspace, can } = useWorkspace();
   const [picked, setSegment] = useState<'home' | 'questions'>('home');
@@ -79,13 +78,13 @@ export default function HomeScreen() {
         />
       ) : null}
       {segment === 'home' ? (
-        <Animated.View key="home" entering={fadeIn(level)} style={styles.section}>
+        <FadeInView key="home" style={styles.section}>
           <Overview />
-        </Animated.View>
+        </FadeInView>
       ) : (
-        <Animated.View key="questions" entering={fadeIn(level)} style={styles.section}>
+        <FadeInView key="questions" style={styles.section}>
           <QuestionsTab track={data.profile.track} />
-        </Animated.View>
+        </FadeInView>
       )}
     </Screen>
   );

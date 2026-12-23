@@ -195,6 +195,7 @@ export function Composer({
   sendDisabled,
   attachDisabled = disabled,
   maxLength = 1000,
+  onFocus,
   style,
 }: {
   value: string;
@@ -217,6 +218,8 @@ export function Composer({
   /** The "+" button's own switch; it follows `disabled` unless set (shares can queue offline). */
   attachDisabled?: boolean;
   maxLength?: number;
+  /** When the field is tapped, before the keyboard opens. */
+  onFocus?: () => void;
   style?: StyleProp<ViewStyle>;
 }) {
   const scheme = useScheme();
@@ -254,7 +257,10 @@ export function Composer({
           maxLength={maxLength}
           editable={!disabled}
           accessibilityLabel={placeholder}
-          onFocus={() => setFocused(true)}
+          onFocus={() => {
+            setFocused(true);
+            onFocus?.();
+          }}
           onBlur={() => setFocused(false)}
           style={styles.input}
         />
