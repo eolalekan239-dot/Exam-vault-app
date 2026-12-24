@@ -7,6 +7,7 @@ import { useNow } from '@/hooks/use-now';
 import { Reveal } from '@/components/motion';
 import { Screen, StackHeader } from '@/components/screen';
 import { ErrorNote, OfflineNote, SocialGate, whenAgo } from '@/components/social';
+import { withStudyMode } from '@/components/study-mode';
 import { AppText } from '@/components/text';
 import { getInstitution } from '@/data/institutions';
 import { friendName } from '@/services/social/friends';
@@ -23,7 +24,7 @@ import { PressableScale } from '@/ui/pressable-scale';
 import { SkeletonList } from '@/ui/skeleton';
 
 /** Topic chat rooms for every school, with the student's own school room first. */
-export default function RoomsScreen() {
+function RoomsScreen() {
   return (
     <Screen header={<StackHeader title="Chat rooms" ai={false} />}>
       <SocialGate>
@@ -178,3 +179,5 @@ const useStyles = createStyles((_c, scheme, { color }) => ({
   live: { marginLeft: 'auto' },
   emptyFaces: { width: 68, height: 68, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: color.cardHigh },
 }));
+
+export default withStudyMode(RoomsScreen, 'rooms');

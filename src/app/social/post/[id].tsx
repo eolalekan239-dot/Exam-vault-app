@@ -7,6 +7,7 @@ import { Reveal } from '@/components/motion';
 import { PressableScale } from '@/components/pressable-scale';
 import { Screen, StackHeader } from '@/components/screen';
 import { CampusPostCard, ErrorNote, LinkRuleNote, MenuSheet, OfflineNote, openProfile, ReportSheet, SocialGate, UserAvatar, when, type MenuItem } from '@/components/social';
+import { withStudyMode } from '@/components/study-mode';
 import { AppText } from '@/components/text';
 import { EmptyState, IconButton, SectionHeader, TextField } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
@@ -23,7 +24,7 @@ import { PageSkeleton } from '@/ui/skeleton';
 import { moduleAccent, softShadow, space } from '@/theme/tokens';
 
 /** One post with its comments and replies: like, comment, reply, report, block, save and delete. */
-export default function PostScreen() {
+function PostScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   return (
     <Screen header={<StackHeader title="Post" ai={false} />}>
@@ -373,3 +374,5 @@ const useStyles = createStyles((c, scheme) => ({
   },
   commentActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.lg, paddingHorizontal: Spacing.sm, paddingTop: space.xs },
 }));
+
+export default withStudyMode(PostScreen, 'post');

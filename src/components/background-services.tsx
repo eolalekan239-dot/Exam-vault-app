@@ -22,6 +22,9 @@ function open(target: NotificationRoute) {
     case 'feed-news':
       router.navigate({ pathname: '/feed', params: { tab: 'news' } });
       break;
+    case 'study-mode':
+      router.push('/study-mode');
+      break;
     case 'article':
       router.push({ pathname: '/article', params: { school: target.school, id: target.id } });
       break;

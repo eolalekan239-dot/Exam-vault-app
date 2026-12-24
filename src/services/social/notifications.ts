@@ -27,10 +27,15 @@ export async function loadNotifications(): Promise<{ items: AppNotification[]; o
   }
 }
 
-/** How many notifications are unread (for the bell's badge). */
-export async function countUnread(): Promise<number> {
+/**
+ * How many notifications are unread (for the bell's badge). `skip` leaves out kinds that wait,
+ * as campus social ones do in Study Mode.
+ */
+export async function countUnread(skip: readonly string[] = []): Promise<number> {
   const sb = requireSupabase();
-  const { count, error } = await sb.from('notifications').select('id', { count: 'exact', head: true }).is('read_at', null);
+  let query = sb.from('notifications').select('id', { count: 'exact', head: true }).is('read_at', null);
+  if (skip.length) query = query.not('type', 'in', `(${skip.join(',')})`);
+  const { count, error } = await query;
   if (error) throw error;
   return count ?? 0;
 }

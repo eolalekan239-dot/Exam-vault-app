@@ -13,11 +13,14 @@ import { EmptyState, GhostButton, IconButton, ListRow, SectionHeader } from '@/c
 import { Radius, Spacing } from '@/constants/theme';
 import { toSocialError } from '@/services/social/client';
 import { clearNotifications, loadNotifications, markAllRead, markRead, notificationText } from '@/services/social/notifications';
+import { useStudyMode } from '@/services/studyMode';
 import type { AppNotification, NotificationKind } from '@/services/social/types';
 import { useSocial } from '@/store/social-store';
 import { createStyles, useColors } from '@/theme';
 import { confirmAction } from '@/utils/confirm';
 import { PageSkeleton } from '@/ui/skeleton';
+import { StatusBanner } from '@/ui/status-banner';
+import { isSocialNotificationKind } from '@/utils/studyMode';
 import { moduleAccent, softShadow, space } from '@/theme/tokens';
 
 /** The small icon on each alert's avatar, and its colour. */
@@ -35,9 +38,14 @@ const KIND_ICON: Record<NotificationKind, { icon: IconName; tint: 'notification'
   link_review: { icon: 'shieldCheck', tint: 'electric' },
 };
 
-/** In-app notifications: likes, comments, replies, friend requests and messages, live over Supabase Realtime. */
+/**
+ * In-app notifications: likes, comments, replies, friend requests and messages, live over Supabase
+ * Realtime. In Study Mode only account and link notices show; the campus social ones are kept
+ * and show again when it ends or during a break.
+ */
 export default function NotificationsScreen() {
   const social = useSocial();
+  const study = useStudyMode();
   return (
     <Screen
       header={
@@ -45,7 +53,7 @@ export default function NotificationsScreen() {
           title="Notifications"
           ai={false}
           right={
-            social.unread > 0 && social.online ? (
+            social.unread > 0 && social.online && !study.locked ? (
               <IconButton
                 icon="check"
                 label="Mark all as read"
@@ -77,6 +85,7 @@ function NotificationList() {
   const styles = useStyles();
   const colors = useColors();
   const social = useSocial();
+  const { locked } = useStudyMode();
   const [items, setItems] = useState<AppNotification[] | null>(null);
   const [offline, setOffline] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -130,18 +139,35 @@ function NotificationList() {
 
   if (!items && !error) return <PageSkeleton label="Loading notifications…" />;
 
+  // In Study Mode the campus social ones wait (they aren't deleted or marked read).
+  const shown = locked ? (items?.filter((item) => !isSocialNotificationKind(item.type)) ?? null) : items;
+  const waiting = locked && items ? items.length - (shown?.length ?? 0) : 0;
+
   return (
     <>
       {offline ? <OfflineNote /> : null}
       {error ? <ErrorNote message={error} onRetry={() => setReload((n) => n + 1)} /> : null}
-      {items && items.length === 0 ? (
+      {locked ? (
+        <StatusBanner
+          accent={moduleAccent.focus}
+          icon="target"
+          label="Study Mode is on"
+          detail={
+            waiting
+              ? `${waiting} ${waiting === 1 ? 'notification' : 'notifications'} about likes, comments, messages or friend requests ${waiting === 1 ? 'is' : 'are'} kept for later. They show when Study Mode ends or during a break.`
+              : 'Notifications about likes, comments, messages and friend requests are kept for later. Account notices still show here.'
+          }
+          onPress={() => router.push('/study-mode')}
+        />
+      ) : null}
+      {shown && shown.length === 0 && !locked ? (
         <EmptyState
           icon="bell"
           title="Nothing yet"
           body="When students like, comment on or reply to your posts, add you as a friend or message you, it shows up here and on the bell."
         />
       ) : null}
-      {items?.map((item, i) => {
+      {shown?.map((item, i) => {
         const unread = !item.read_at;
         const name = item.actor?.display_name || item.actor?.username || 'SchoolVault';
         const kind = KIND_ICON[item.type] ?? KIND_ICON.system;
@@ -170,7 +196,7 @@ function NotificationList() {
           </Reveal>
         );
       })}
-      {items && items.length > 0 ? <GhostButton label="Clear all" icon="trash" onPress={clear} /> : null}
+      {items && items.length > 0 && !locked ? <GhostButton label="Clear all" icon="trash" onPress={clear} /> : null}
     </>
   );
 }

@@ -58,6 +58,8 @@ export type SocialErrorKind =
   | 'not_allowed'
   | 'invalid'
   | 'rate_limited'
+  /** Study Mode is on: the server holds posts, comments, likes, chats and friend requests until a break or its end. */
+  | 'study_mode'
   | 'too_big'
   | 'upload'
   | 'unknown';
@@ -83,6 +85,9 @@ export function refuseLink(rule: LinkRule | null, place: LinkPlace): void {
 }
 
 type PgError = { code?: string; message?: string; details?: string; hint?: string; status?: number };
+
+export const STUDY_MODE_MESSAGE =
+  'Study Mode is on, so posts, comments, likes, chats and friend requests are paused. Take a 5- or 10-minute break, or end Study Mode, and try again.';
 
 export const NOT_READY_MESSAGE = 'Campus social is still being set up. Everything else in SchoolVault works as usual. Try again a little later.';
 
@@ -111,6 +116,9 @@ export function toSocialError(error: unknown, fallback = 'Something went wrong. 
   }
   const refused = e.code === 'P0001' ? linkRuleOfHint(e.hint) : null;
   if (refused) return new SocialError('invalid', linkRuleMessage(refused.rule, refused.place), undefined, refused.rule);
+  if (e.code === 'P0001' && e.hint === 'study_mode') {
+    return new SocialError('study_mode', STUDY_MODE_MESSAGE);
+  }
   if (e.code === 'P0001' && (e.hint === 'rate_limited' || /going a little fast/i.test(message))) {
     return new SocialError('rate_limited', 'You are going a little fast. Wait a moment and try again.');
   }

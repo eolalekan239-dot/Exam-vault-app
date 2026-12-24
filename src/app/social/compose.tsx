@@ -9,6 +9,7 @@ import { ProgressBar, Reveal } from '@/components/motion';
 import { PressableScale } from '@/components/pressable-scale';
 import { Screen, StackHeader } from '@/components/screen';
 import { ErrorNote, LinkCard, LinkRuleNote, OfflineNote, SocialGate } from '@/components/social';
+import { withStudyMode } from '@/components/study-mode';
 import { AppText } from '@/components/text';
 import { Chip, GhostButton, IconBadge, PrimaryButton, SectionHeader, TextField } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
@@ -23,7 +24,7 @@ import { haptic } from '@/utils/haptics';
 import { alpha, moduleAccent, space } from '@/theme/tokens';
 
 /** Share a post with your school or every school: text, tags, a link, one photo and one small file. */
-export default function ComposeScreen() {
+function ComposeScreen() {
   return (
     <Screen header={<StackHeader title="New post" backIcon="close" ai={false} />}>
       <SocialGate>
@@ -277,3 +278,5 @@ const useStyles = createStyles((c, scheme, { color }) => ({
   },
   progressCard: { gap: Spacing.sm, padding: Spacing.lg },
 }));
+
+export default withStudyMode(ComposeScreen, 'compose');

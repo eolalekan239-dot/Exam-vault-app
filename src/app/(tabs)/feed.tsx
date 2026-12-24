@@ -12,6 +12,7 @@ import { openArticle, SchoolNews } from '@/components/news';
 import { Avatar, PostCard } from '@/components/post-card';
 import { PressableScale } from '@/components/pressable-scale';
 import { AppHeader, Screen } from '@/components/screen';
+import { StudyModePaused } from '@/components/study-mode';
 import { Segmented } from '@/components/segmented';
 import { AppText } from '@/components/text';
 import { Badge, Card, EmptyState, GhostButton, PrimaryButton, IconBadge, ListRow, SectionHeader } from '@/components/ui';
@@ -21,6 +22,7 @@ import { useActiveSchool } from '@/hooks/use-active-school';
 import { useCampusFeed } from '@/hooks/use-campus-feed';
 import { useSchoolNews } from '@/hooks/use-school-news';
 import { SOCIAL_CONFIGURED } from '@/services/social/config';
+import { useStudyMode } from '@/services/studyMode';
 import { useStore } from '@/store/app-store';
 import { useSocial } from '@/store/social-store';
 import type { Page } from '@/store/types';
@@ -51,7 +53,10 @@ export default function FeedScreen() {
   const colors = useColors();
   const initial = params.tag ? 'campus' : (SEGMENTS.find((s) => s === params.tab) ?? FIRST);
   const [segment, setSegment] = useState<Segment>(initial);
-  const campus = useCampusFeed(segment === 'campus');
+  // Study Mode pauses the Campus part (posts from students); News, For you and Pages stay open.
+  const study = useStudyMode();
+  const paused = study.locked;
+  const campus = useCampusFeed(segment === 'campus' && study.ready && !paused);
   // "My pages" in My Vault, news alerts and tags on campus posts open this tab on their part.
   const [tabParam, setTabParam] = useState(params.tab);
   const [tagParam, setTagParam] = useState<string | undefined>(undefined);
@@ -92,7 +97,7 @@ export default function FeedScreen() {
         refreshControl={
           segment === 'news' ? (
             <RefreshControl refreshing={news.refreshing} onRefresh={news.refresh} tintColor={FEED.fg} colors={[colors.accentFill]} progressBackgroundColor={colors.surface} />
-          ) : segment === 'campus' && campus.canLoad ? (
+          ) : segment === 'campus' && campus.canLoad && !paused ? (
             <RefreshControl refreshing={campus.refreshing} onRefresh={campus.refresh} tintColor={colors.electric} colors={[colors.electric]} progressBackgroundColor={colors.surface} />
           ) : undefined
         }>
@@ -115,7 +120,17 @@ export default function FeedScreen() {
           />
         </Reveal>
 
-        {segment === 'campus' ? (
+        {segment === 'campus' && paused ? (
+          <Animated.View key="campus-paused" entering={FadeIn.duration(Motion.base)} style={styles.section}>
+            <StudyModePaused area="feed">
+              {/* One per line, like the break buttons above, so the labels never wrap on a narrow phone. */}
+              <View style={styles.pausedLinks}>
+                <GhostButton label="School news" icon="news" onPress={() => setSegment('news')} />
+                <GhostButton label="Study links" icon="link" onPress={() => router.push('/social/links')} />
+              </View>
+            </StudyModePaused>
+          </Animated.View>
+        ) : segment === 'campus' ? (
           <Animated.View key="campus" entering={FadeIn.duration(Motion.base)} style={styles.section}>
             <CampusFeed feed={campus} />
           </Animated.View>
@@ -182,7 +197,7 @@ export default function FeedScreen() {
           </Animated.View>
         )}
       </Screen>
-      {segment === 'campus' ? <CampusComposeButton /> : <ComposeButton hasPage={data.pages.length > 0} />}
+      {segment === 'campus' ? paused ? null : <CampusComposeButton /> : <ComposeButton hasPage={data.pages.length > 0} />}
     </View>
   );
 }
@@ -320,6 +335,7 @@ const useStyles = createStyles((c, scheme) => ({
   section: { gap: Spacing.lg },
   promptHead: { flexDirection: 'row', gap: Spacing.md, alignItems: 'flex-start', marginBottom: Spacing.sm },
   buttons: { flexDirection: 'row', gap: Spacing.md },
+  pausedLinks: { gap: Spacing.sm },
   pageRow: {
     flexDirection: 'row',
     alignItems: 'center',

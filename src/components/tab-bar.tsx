@@ -8,6 +8,7 @@ import type { IconName } from '@/components/icon';
 import { AppText } from '@/components/text';
 import { screenLabel } from '@/services/ai/context';
 import { WORKSPACE_INFO, workspaceOf } from '@/services/roles';
+import { useStudyMode } from '@/services/studyMode';
 import { makeId, useStore } from '@/store/app-store';
 import { useSocial } from '@/store/social-store';
 import { createStyles, useTokens } from '@/theme';
@@ -54,6 +55,8 @@ export function TabBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
   const workspace = workspaceOf(data.profile);
   const hub = workspace && workspace !== 'undergraduate' ? WORKSPACE_INFO[workspace] : null;
   const { unread } = useSocial();
+  // In Study Mode the Feed's count waits: it's about likes, comments and messages.
+  const { locked } = useStudyMode();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
@@ -67,7 +70,7 @@ export function TabBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
       label: tab?.label ?? route.name,
       icon: tab?.icon ?? 'home',
       accent: tab?.accent,
-      badge: route.name === 'feed' && unread > 0 ? unread : undefined,
+      badge: route.name === 'feed' && unread > 0 && !locked ? unread : undefined,
     };
   });
 

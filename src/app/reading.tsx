@@ -25,7 +25,7 @@ import { haptic } from '@/utils/haptics';
 import { myCourseCodes } from '@/utils/my-courses';
 import { focusMinutes, hoursMinutes, minutesOn, readingDays, readingTitle, totalSeconds, weekTotals } from '@/utils/reading';
 import { formatTime } from '@/utils/time';
-import { space, type as t } from '@/theme/tokens';
+import { moduleAccent, space, type as t } from '@/theme/tokens';
 
 const FOCUS = [25, 30, 45, 50, 60, 90, 120];
 const RESTS = [5, 10, 15, 20, 30];
@@ -287,6 +287,14 @@ export default function ReadingScreen() {
           </View>
         </Card>
       </Reveal>
+
+      <ListRow
+        icon="target"
+        accent={moduleAccent.focus}
+        title="Study Mode"
+        subtitle="Pause the feed, chats and friend requests while you read"
+        onPress={() => router.push('/study-mode')}
+      />
 
       <ListRow
         icon="clock"

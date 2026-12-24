@@ -12,6 +12,7 @@ import type { ChatTurn } from '@/services/ai/transcript';
 import type { AppChip, Attachment, ChatItem } from '@/services/ai/types';
 import { saveOutput, titleFrom } from '@/services/notebook/outputs';
 import { deleteQuestions } from '@/services/questionBank';
+import { studyModeNow } from '@/services/studyMode';
 import { makeId, reduceAppData, useStore } from '@/store/app-store';
 import type { AppData } from '@/store/types';
 import { haptic } from '@/utils/haptics';
@@ -149,7 +150,7 @@ export function useAssistant() {
     const sent = itemsRef.current;
     const untold = new Set(sent.filter((i) => i.type === 'action' && i.action.undone && !i.action.undoTold).map((i) => i.id));
     const tapped = new Set(sent.filter((i) => i.type === 'app' && i.tapped).map((i) => i.id));
-    let context = contextMessage(dataRef.current, new Date(), screen);
+    let context = contextMessage(dataRef.current, new Date(), screen, studyModeNow());
     if (untold.size) {
       const what = sent.flatMap((i) => (untold.has(i.id) && i.type === 'action' ? [`${i.action.title} (${i.action.detail})`] : []));
       context += `\n- Since the last message the student pressed Undo on: ${what.join('; ')}`;

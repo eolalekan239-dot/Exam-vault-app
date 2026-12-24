@@ -6,6 +6,7 @@ import { GroupedList, openChat, PersonRow } from '@/components/friends';
 import { Reveal } from '@/components/motion';
 import { Screen, StackHeader } from '@/components/screen';
 import { ErrorNote, MenuSheet, OfflineNote, openProfile, SocialGate, when, whenAgo, type MenuItem } from '@/components/social';
+import { withStudyMode } from '@/components/study-mode';
 import { AppText } from '@/components/text';
 import { EmptyState } from '@/components/ui';
 import { NOT_READY_MESSAGE, toSocialError } from '@/services/social/client';
@@ -25,7 +26,7 @@ import { haptic } from '@/utils/haptics';
 type Tab = 'chats' | 'friends' | 'requests';
 
 /** Private chats, friends (with a search to find more students) and friend requests. */
-export default function FriendsScreen() {
+function FriendsScreen() {
   const { tab } = useLocalSearchParams<{ tab?: string }>();
   const first: Tab = tab === 'friends' || tab === 'requests' ? tab : 'chats';
   return (
@@ -491,3 +492,5 @@ const styles = StyleSheet.create({
   pair: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   section: { marginBottom: space.sm, marginTop: space.xs },
 });
+
+export default withStudyMode(FriendsScreen, 'friends');

@@ -43,6 +43,7 @@ export const APP_SCREENS = [
   'timetable',
   'cgpa',
   'reading_timer',
+  'study_mode',
   'campus_map',
   'map_your_campus',
   'storefront',

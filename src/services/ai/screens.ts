@@ -37,6 +37,7 @@ export const SCREENS: Record<AppScreen, ScreenInfo> = {
   timetable: { title: 'Timetable', icon: 'clock', route: '/timetable' },
   cgpa: { title: 'CGPA calculator', icon: 'calculator', route: '/cgpa' },
   reading_timer: { title: 'Reading timer', icon: 'timer', route: '/reading' },
+  study_mode: { title: 'Study Mode', icon: 'target', route: '/study-mode' },
   campus_map: { title: 'Campus map', icon: 'map', route: '/campus' },
   map_your_campus: { title: 'Map your campus', icon: 'paths', route: '/map-your-campus' },
   storefront: { title: 'Course storefront', icon: 'store', route: '/storefront' },

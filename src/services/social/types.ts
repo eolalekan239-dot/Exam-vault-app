@@ -2,6 +2,15 @@
 
 export type SocialRole = 'student' | 'lecturer';
 
+/** The optional relationship status in "About you". Never required; left blank by default. */
+export const RELATIONSHIP_STATUSES = [
+  { value: 'single', label: 'Single' },
+  { value: 'in_relationship', label: 'In a relationship' },
+  { value: 'prefer_not_to_say', label: 'Prefer not to say' },
+] as const;
+
+export type RelationshipStatus = (typeof RELATIONSHIP_STATUSES)[number]['value'];
+
 export type SocialProfile = {
   id: string;
   username: string;
@@ -14,6 +23,11 @@ export type SocialProfile = {
   department: string | null;
   level: string | null;
   avatar_url: string | null;
+  /**
+   * Optional, from "About you". Absent on profiles saved before it existed, or while the server
+   * doesn't have the column yet. Shown to other students only as Single or In a relationship.
+   */
+  relationship_status?: RelationshipStatus | null;
   created_at?: string;
   updated_at?: string;
 };

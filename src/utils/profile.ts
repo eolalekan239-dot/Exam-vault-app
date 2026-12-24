@@ -11,3 +11,22 @@ export function levelText(level: string | undefined) {
   if (!level) return '';
   return /^\d+$/.test(level) ? `${level} Level` : level;
 }
+
+const RELATIONSHIP_LABEL: Record<string, string> = {
+  single: 'Single',
+  in_relationship: 'In a relationship',
+  prefer_not_to_say: 'Prefer not to say',
+};
+
+/** "single" → "Single"; blank, or anything unknown, → ''. */
+export function relationshipLabel(status: string | null | undefined) {
+  return (status && RELATIONSHIP_LABEL[status]) || '';
+}
+
+/**
+ * What other students see on a profile: Single or In a relationship. Prefer not to say and a
+ * blank status show nothing.
+ */
+export function publicRelationshipLabel(status: string | null | undefined) {
+  return status === 'single' || status === 'in_relationship' ? RELATIONSHIP_LABEL[status]! : '';
+}

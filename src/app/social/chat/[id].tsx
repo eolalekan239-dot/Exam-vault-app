@@ -10,6 +10,7 @@ import { Backdrop, Screen, StackHeader } from '@/components/screen';
 import { AttachSheet } from '@/components/share/attach-sheet';
 import { useChatShares } from '@/components/share/use-chat-shares';
 import { ErrorNote, LinkRuleNote, MenuSheet, OfflineNote, openProfile, ReportSheet, SocialGate, whenAgo, type MenuItem } from '@/components/social';
+import { withStudyMode } from '@/components/study-mode';
 import { AppText } from '@/components/text';
 import { TextField } from '@/components/ui';
 import { useFriendship } from '@/hooks/use-friendship';
@@ -41,7 +42,7 @@ import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 
 /** A private chat between two friends: only the two of them can read it. */
-export default function PrivateChatScreen() {
+function PrivateChatScreen() {
   const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
   const social = useSocial();
   if (!social.configured || !social.userId || !social.profile) {
@@ -434,3 +435,5 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
   linkRow: { gap: space.xs },
   locked: { gap: space.sm, paddingVertical: space.xs },
 }));
+
+export default withStudyMode(PrivateChatScreen, 'chats');

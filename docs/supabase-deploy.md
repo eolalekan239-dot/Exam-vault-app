@@ -99,6 +99,12 @@ Step 3. Old passes, codes and payments aren't touched. Before running them, run
 Editor (it only reads). [docs/applicant-packages.md](applicant-packages.md) has the details, the
 old-pass mapping and how to undo them.
 
+`20261227120000_study_mode.sql` keeps each student's Study Mode with their account and has the
+server refuse their campus posts, comments, likes, chats and friend requests while it's on (not
+on a 5- or 10-minute break). It deletes nothing. `20261227130000_relationship_status.sql` adds an
+optional relationship status to profiles; existing profiles start empty. Neither touches the
+payment tables or the applicant packages.
+
 Before it deploys the functions, the workflow checks again that no rule on those tables refuses
 what the functions write. The summary of the migrations step, written before anything runs, lists
 each older policy with what it allowed, so there's a record of what the file removes. It also

@@ -15,6 +15,7 @@ import { Platform, ScrollView, Share, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { ShareCard } from '@/components/share/share-card';
+import { StudyBreakButtons } from '@/components/study-mode';
 import { AppText } from '@/components/text';
 import { TextField } from '@/components/ui';
 import { getInstitution } from '@/data/institutions';
@@ -27,6 +28,7 @@ import { SHARE_LOOK } from '@/services/share/actions';
 import { saveShare, targetKey, uploadSharedPdf, type LocalPdf, type ShareTarget } from '@/services/share/api';
 import { draftPreview, newShareId, shareLink, shareText, toShare, type ShareDraft, type ShareType } from '@/services/share/model';
 import { enqueueShare } from '@/services/share/outbox';
+import { useStudyMode } from '@/services/studyMode';
 import { useSocial } from '@/store/social-store';
 import { createStyles, useTokens } from '@/theme';
 import { moduleAccent, radius, space } from '@/theme/tokens';
@@ -108,6 +110,11 @@ function ShareSheet({ input, onClose }: { input: ShareInput; onClose: () => void
   const look = SHARE_LOOK[draft.type];
   const hue = accents[look.accent];
   const chatHue = accents[moduleAccent.chat];
+  // Study Mode pauses chats and the feed; other apps stay open. A live location still goes to
+  // chats, so a friend can follow the walk.
+  const study = useStudyMode();
+  const chatsPaused = study.locked && draft.type !== 'live_location';
+  const feedPaused = study.locked;
 
   const to = input.to;
   const toKey = to ? targetKey(to) : null;
@@ -167,12 +174,13 @@ function ShareSheet({ input, onClose }: { input: ShareInput; onClose: () => void
 
   const typed = query.trim().toLowerCase();
   const shown = (options ?? []).filter((o) => !typed || o.name.toLowerCase().includes(typed) || o.detail.toLowerCase().includes(typed));
-  const chosen = (options ?? []).filter((o) => picked.has(targetKey(o.target)));
-  const count = chosen.length + (toFeed ? 1 : 0);
+  const chosen = chatsPaused ? [] : (options ?? []).filter((o) => picked.has(targetKey(o.target)));
+  const feedOn = toFeed && !feedPaused;
+  const count = chosen.length + (feedOn ? 1 : 0);
   // A payment, checkout or shortened link in the message goes nowhere; said as it's typed, in
   // the words for a public room or the feed when it goes to one, else for a private chat.
   const captionRule = textLinkRule(caption);
-  const captionPlace = toFeed || chosen.some((o) => o.target.kind === 'room') ? 'posts' : 'chat';
+  const captionPlace = feedOn || chosen.some((o) => o.target.kind === 'room') ? 'posts' : 'chat';
   const canSend = ready && count > 0 && !busy && !done && !captionRule;
 
   const toggle = (option: ChatOption) => {
@@ -198,11 +206,11 @@ function ShareSheet({ input, onClose }: { input: ShareInput; onClose: () => void
         const uploaded = await uploadSharedPdf(userId, id, input.pdf);
         final = pdfDraft({ ...input, pdf: { ...input.pdf, bytes: uploaded.bytes } }, uploaded.url, uploaded.expiresAt);
       }
-      const targets: ShareTarget[] = [...chosen.map((o) => o.target), ...(toFeed ? [{ kind: 'feed' as const, topic: TOPIC[final.type] }] : [])];
-      const share = toShare(final, id, userId, toFeed ? 'feed' : 'chat');
+      const targets: ShareTarget[] = [...chosen.map((o) => o.target), ...(feedOn ? [{ kind: 'feed' as const, topic: TOPIC[final.type] }] : [])];
+      const share = toShare(final, id, userId, feedOn ? 'feed' : 'chat');
       await enqueueShare({ userId, share, targets, caption });
       haptic.success();
-      const where = [chosen.length ? `${chosen.length === 1 ? chosen[0]!.name : `${chosen.length} chats`}` : null, toFeed ? 'the feed' : null].filter(Boolean).join(' and ');
+      const where = [chosen.length ? `${chosen.length === 1 ? chosen[0]!.name : `${chosen.length} chats`}` : null, feedOn ? 'the feed' : null].filter(Boolean).join(' and ');
       setDone(social.online ? `Sending to ${where}.` : `Saved on your phone. It goes to ${where} when you’re back online.`);
       setTimeout(onClose, social.online ? 900 : 1800);
     } catch (error) {
@@ -282,9 +290,9 @@ function ShareSheet({ input, onClose }: { input: ShareInput; onClose: () => void
               </AppText>
             </View>
           ) : null}
-          {ready ? (
+          {ready && !chatsPaused ? (
             <Button
-              label={count ? `Send${count > 1 ? ` to ${count}` : ''}` : 'Pick a chat or the feed'}
+              label={count ? `Send${count > 1 ? ` to ${count}` : ''}` : feedPaused ? 'Pick a chat' : 'Pick a chat or the feed'}
               icon="send"
               onPress={send}
               loading={busy === 'send'}
@@ -297,7 +305,7 @@ function ShareSheet({ input, onClose }: { input: ShareInput; onClose: () => void
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         <ShareCard preview={draftPreview(draft)} still />
 
-        {ready ? (
+        {ready && !chatsPaused ? (
           <TextField
             value={caption}
             onChangeText={setCaption}
@@ -308,7 +316,7 @@ function ShareSheet({ input, onClose }: { input: ShareInput; onClose: () => void
             accessibilityLabel="Message to send with it"
           />
         ) : null}
-        {ready && captionRule ? (
+        {ready && !chatsPaused && captionRule ? (
           <AppText variant="caption" color={color.danger} accessibilityLiveRegion="polite">
             {linkRuleMessage(captionRule, captionPlace)}
           </AppText>
@@ -321,6 +329,11 @@ function ShareSheet({ input, onClose }: { input: ShareInput; onClose: () => void
           <View style={styles.gate}>
             <Note text="Sign in to campus social to send this to friends, rooms or the feed." />
             <Button label="Sign in" icon="login" variant="secondary" compact onPress={signIn} />
+          </View>
+        ) : chatsPaused ? (
+          <View style={styles.gate}>
+            <Note text="Study Mode is on, so sending to chats and the feed is paused. Take a break to send it now, or share it to other apps below." />
+            <StudyBreakButtons compact />
           </View>
         ) : social.server === 'not_ready' ? (
           <Note text={NOT_READY_MESSAGE} />
@@ -362,7 +375,12 @@ function ShareSheet({ input, onClose }: { input: ShareInput; onClose: () => void
           </>
         )}
 
-        {ready ? (
+        {ready && feedPaused && !chatsPaused ? (
+          <>
+            <Section title="Social Feed" icon="feed" fg={accents[moduleAccent.feed].fg} />
+            <Note text="Posting on the feed is paused while Study Mode is on. Your live location still goes to the chats you pick." />
+          </>
+        ) : ready && !feedPaused ? (
           <>
             <Section title="Social Feed" icon="feed" fg={accents[moduleAccent.feed].fg} />
             <PressableScale
