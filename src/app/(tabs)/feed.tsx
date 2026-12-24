@@ -224,10 +224,10 @@ function MyPages({ pages, postCount }: { pages: Page[]; postCount: (id: string) 
             <PressableScale highlight onPress={() => openPage(page.id)} accessibilityLabel={`Open ${page.name}`} style={styles.pageRow}>
               <Avatar name={page.name} size={44} />
               <View style={styles.flex}>
-                <AppText variant="bodyStrong" numberOfLines={1}>
+                <AppText variant="bodyStrong">
                   {page.name}
                 </AppText>
-                <AppText variant="small" numberOfLines={1}>
+                <AppText variant="small">
                   {PAGE_KIND_LABEL[page.kind]}
                   {page.courseCode ? ` · ${page.courseCode}` : ''} · Code {page.inviteCode}
                 </AppText>

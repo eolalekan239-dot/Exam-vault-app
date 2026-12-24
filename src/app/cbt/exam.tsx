@@ -625,7 +625,7 @@ function Tool({ icon, label, onPress, active }: { icon: IconName; label: string;
       accessibilityState={{ selected: active }}
       style={styles.tool}>
       <Icon name={icon} size={20} color={active ? colors.danger : colors.text} />
-      <AppText variant="caption" color={active ? colors.danger : colors.textSecondary} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+      <AppText variant="caption" color={active ? colors.danger : colors.textSecondary} style={styles.toolLabel}>
         {label}
       </AppText>
     </PressableScale>
@@ -718,6 +718,8 @@ const useStyles = createStyles((c, scheme, { color }) => ({
     ...softShadow(scheme),
   },
   tool: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: space.xxs, minHeight: size.touch },
+  // Full size and whole: a label too long for its tool wraps, centred.
+  toolLabel: { textAlign: 'center' },
   sheetMetrics: { marginBottom: space.sm },
   resultCard: { gap: space.lg },
   resultTop: { flexDirection: 'row', alignItems: 'center', gap: space.lg },

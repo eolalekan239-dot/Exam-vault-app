@@ -306,10 +306,10 @@ function Panel({
       <View style={styles.head}>
         <IconTile icon={live ? 'location' : 'pin'} accent="green" size={44} />
         <View style={styles.flex}>
-          <AppText variant="headline" numberOfLines={1} accessibilityRole="header">
+          <AppText variant="headline" accessibilityRole="header">
             {title}
           </AppText>
-          <AppText variant="small" color={statusColor} tabular numberOfLines={2} accessibilityLiveRegion="polite">
+          <AppText variant="small" color={statusColor} tabular accessibilityLiveRegion="polite">
             {status.text}
           </AppText>
         </View>

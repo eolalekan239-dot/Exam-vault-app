@@ -101,13 +101,13 @@ export function DirectionsCard({
           <Icon name={info.icon} size={20} color={color.white} />
         </View>
         <View style={styles.flex}>
-          <AppText variant="headline" numberOfLines={2}>
+          <AppText variant="headline">
             {destination.name}
           </AppText>
           <View style={styles.tags}>
             {destination.community?.verified && !destination.community.needsReview ? <Icon name="verified" size={14} color={color.success} /> : null}
             {destination.community?.needsReview ? <Icon name="flagged" size={14} color={color.warning} /> : null}
-            <AppText variant="caption" color={color.textMuted} numberOfLines={1} style={styles.flex}>
+            <AppText variant="caption" color={color.textMuted} style={styles.flex}>
               {sourceText(destination)}
             </AppText>
           </View>
@@ -344,19 +344,19 @@ export function DirectionsBar({
           <View style={styles.tags}>
             <StatusPill label={info.one} tone="neutral" dot={false} />
             {route && fix && !arrived ? (
-              <AppText variant="caption" color={color.textMuted} numberOfLines={1}>
+              <AppText variant="caption" color={color.textMuted}>
                 {route.source === 'community' ? 'Student-mapped paths' : 'OpenStreetMap paths'}
               </AppText>
             ) : null}
           </View>
-          <AppText variant="label" numberOfLines={1}>
+          <AppText variant="label">
             {destination.name}
           </AppText>
-          <AppText variant="caption" color={arrived ? color.success : noPath ? color.warning : MAP.fg} tabular numberOfLines={1}>
+          <AppText variant="caption" color={arrived ? color.success : noPath ? color.warning : MAP.fg} tabular>
             {status}
           </AppText>
           {next ? (
-            <AppText variant="caption" color={color.textMuted} numberOfLines={1}>
+            <AppText variant="caption" color={color.textMuted}>
               {next.turn === 'arrive' ? `Arrive in ${formatDistance(progress?.toNext ?? 0)}` : `In ${formatDistance(progress?.toNext ?? 0)}: ${stepText(next)}`}
             </AppText>
           ) : null}

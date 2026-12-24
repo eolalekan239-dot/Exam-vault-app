@@ -258,7 +258,7 @@ function SheetBody({
               <View style={styles.head}>
                 <View style={styles.flex}>
                   {title ? (
-                    <AppText variant="headline" accessibilityRole="header" numberOfLines={2}>
+                    <AppText variant="headline" accessibilityRole="header">
                       {title}
                     </AppText>
                   ) : null}

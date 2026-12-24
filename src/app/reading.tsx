@@ -127,7 +127,7 @@ export default function ReadingScreen() {
               <AppText variant="display" style={styles.digits} accessibilityLabel={`${Math.ceil(status.remaining / 60)} minutes left`}>
                 {clock(Math.ceil(status.remaining))}
               </AppText>
-              <AppText variant="small" numberOfLines={1} style={styles.ringLabel}>
+              <AppText variant="small" style={styles.ringLabel}>
                 {!running ? 'Paused' : status.kind === 'break' ? 'Rest your eyes' : readingTitle(active) || 'Reading'}
               </AppText>
             </ScoreRing>

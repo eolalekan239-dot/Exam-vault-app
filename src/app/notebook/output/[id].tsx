@@ -108,7 +108,7 @@ function OutputReader({ output }: { output: NotebookOutput }) {
                 accessibilityLabel={`${title}. Open source`}
                 style={styles.sourceLink}>
                 <Icon name="book" size={14} color={accents[moduleAccent.notebook].fg} />
-                <AppText variant="small" color={colors.text} style={styles.flex} numberOfLines={1}>
+                <AppText variant="small" color={colors.text} style={styles.flex}>
                   {title}
                 </AppText>
                 <Icon name="chevronRight" size={12} color={colors.textMuted} />

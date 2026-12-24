@@ -32,7 +32,7 @@ export function MetricGrid({ items, columns = 3, style }: { items: Metric[]; col
           accessible
           accessibilityLabel={`${m.label}: ${m.value}${m.unit ? ` ${m.unit}` : ''}`}>
           <View style={styles.valueRow}>
-            <AppText variant="title" tabular color={m.tone ? color[m.tone] : color.text} numberOfLines={1} adjustsFontSizeToFit>
+            <AppText variant="title" tabular color={m.tone ? color[m.tone] : color.text} style={styles.value}>
               {m.value}
             </AppText>
             {m.unit ? (
@@ -41,7 +41,7 @@ export function MetricGrid({ items, columns = 3, style }: { items: Metric[]; col
               </AppText>
             ) : null}
           </View>
-          <AppText variant="caption" color={color.textMuted} numberOfLines={1}>
+          <AppText variant="caption" color={color.textMuted}>
             {m.label}
           </AppText>
         </View>
@@ -224,6 +224,7 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
   cell: { paddingRight: space.sm, gap: space.xxs },
   valueRow: { flexDirection: 'row', alignItems: 'baseline', gap: space.xxs },
   unit: { fontWeight: '500' },
+  value: { flexShrink: 1 },
   chartRow: { flexDirection: 'row', gap: space.sm },
   yAxis: { justifyContent: 'space-between', alignItems: 'flex-end', paddingVertical: 0 },
   xAxis: { flexDirection: 'row', justifyContent: 'space-between', marginTop: space.xs },

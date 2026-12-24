@@ -97,7 +97,7 @@ export default function PapersScreen() {
             </AppText>
           </View>
           <View style={styles.flex}>
-            <AppText variant="bodyStrong" numberOfLines={1}>
+            <AppText variant="bodyStrong">
               {paperName(paper)}
             </AppText>
             <AppText variant="caption" color={color.textMuted} tabular>
@@ -133,7 +133,7 @@ export default function PapersScreen() {
           </View>
           {rows.slice(0, 20).map((row) => (
             <View key={row.id} style={styles.sent}>
-              <AppText variant="small" numberOfLines={2} style={styles.flex}>
+              <AppText variant="small" style={styles.flex}>
                 {row.course_code ? `${row.course_code} · ` : ''}
                 {row.question}
               </AppText>

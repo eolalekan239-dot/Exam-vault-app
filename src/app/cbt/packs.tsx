@@ -143,7 +143,7 @@ export default function PacksScreen() {
         <Reveal key={pack.id} index={i}>
           <View style={styles.pack}>
             <View style={styles.row}>
-              <AppText variant="bodyStrong" style={styles.flex} numberOfLines={2}>
+              <AppText variant="bodyStrong" style={styles.flex}>
                 {pack.title}
               </AppText>
               <Badge label={`${pack.count}`} tone="muted" />

@@ -79,7 +79,7 @@ export function PostCard({
           <Avatar name={post.pageName} verified={post.verified} />
           <View style={styles.authorText}>
             <View style={styles.nameRow}>
-              <AppText variant="bodyStrong" numberOfLines={1} style={styles.name}>
+              <AppText variant="bodyStrong" style={styles.name}>
                 {post.pageName}
               </AppText>
               {post.verified ? <Icon name="verified" size={14} color={colors.accent} /> : null}
@@ -111,7 +111,7 @@ export function PostCard({
       {course ? (
         <PressableScale onPress={() => openCourse(course)} accessibilityLabel={`Open ${course.code}`} style={styles.attachment}>
           <Icon name="syllabus" size={16} color={FEED.fg} />
-          <AppText variant="smallStrong" numberOfLines={1} style={styles.flex}>
+          <AppText variant="smallStrong" style={styles.flex}>
             {course.code} · {course.title}
           </AppText>
           <Icon name="chevronRight" size={14} color={colors.textMuted} />

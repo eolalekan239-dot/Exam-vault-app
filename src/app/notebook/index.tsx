@@ -110,7 +110,7 @@ export default function NotebookScreen() {
             style={styles.running}>
             <ThinkingIndicator size={28} showLabel={false} label={ACTION_INFO[r.action].working} />
             <View style={styles.flex}>
-              <AppText variant="bodyStrong" numberOfLines={1}>
+              <AppText variant="bodyStrong">
                 {ACTION_INFO[r.action].working}
               </AppText>
               <AppText variant="small" color={color.textMuted} numberOfLines={1}>
@@ -209,10 +209,10 @@ function NotebookPreview({ notebook, sources, now, onPress }: { notebook: Notebo
         )}
       </View>
       <View style={styles.previewText}>
-        <AppText variant="label" numberOfLines={2}>
+        <AppText variant="label">
           {notebook.title}
         </AppText>
-        <AppText variant="caption" color={color.textMuted} numberOfLines={1}>
+        <AppText variant="caption" color={color.textMuted}>
           {timeAgo(notebook.updatedAt, now)}
         </AppText>
       </View>

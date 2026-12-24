@@ -139,11 +139,11 @@ export function PromoCard({
             {eyebrow}
           </AppText>
         ) : null}
-        <AppText variant="headline" numberOfLines={3}>
+        <AppText variant="headline">
           {title}
         </AppText>
         {body ? (
-          <AppText variant="small" color={color.textMuted} numberOfLines={3}>
+          <AppText variant="small" color={color.textMuted}>
             {body}
           </AppText>
         ) : null}

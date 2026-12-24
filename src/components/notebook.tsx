@@ -157,12 +157,12 @@ export function SourceRow({
         <SourceThumb source={source} />
         <View style={styles.sourceBody}>
           <View style={styles.row}>
-            <AppText variant="bodyStrong" numberOfLines={2} style={styles.flex}>
+            <AppText variant="bodyStrong" style={styles.flex}>
               {source.title}
             </AppText>
             <Icon name="chevronRight" size={14} color={colors.textMuted} />
           </View>
-          <AppText variant="small" numberOfLines={1}>
+          <AppText variant="small">
             {sourceMeta(source)}
           </AppText>
           {source.status === 'needs-ai' && !reading && read?.phase !== 'failed' ? (
@@ -217,10 +217,10 @@ export function NotebookCard({ notebook, sources, outputs, now, onPress }: { not
         <Icon name="book" size={20} color={NOTEBOOK.fg} />
       </View>
       <View style={styles.flex}>
-        <AppText variant="bodyStrong" numberOfLines={2}>
+        <AppText variant="bodyStrong">
           {notebook.title}
         </AppText>
-        <AppText variant="small" numberOfLines={2}>
+        <AppText variant="small">
           {contents}
           {made}
         </AppText>
@@ -256,10 +256,10 @@ export function OutputRow({ output, now }: { output: NotebookOutput; now: number
         <Icon name={kind.icon} size={18} color={NOTEBOOK.fg} />
       </View>
       <View style={styles.flex}>
-        <AppText variant="bodyStrong" numberOfLines={2}>
+        <AppText variant="bodyStrong">
           {output.title}
         </AppText>
-        <AppText variant="small" numberOfLines={1}>
+        <AppText variant="small">
           {kind.label}
           {from} · {timeAgo(output.createdAt, now)}
         </AppText>

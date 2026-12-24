@@ -309,10 +309,10 @@ function OptionRow({ option }: { option: Option }) {
       style={[styles.row, option.disabled && styles.off]}>
       <IconTile emblem={emblem} icon={option.icon} accent={accent} size={44} />
       <View style={styles.flex}>
-        <AppText variant="bodyStrong" numberOfLines={1}>
+        <AppText variant="bodyStrong">
           {option.title}
         </AppText>
-        <AppText variant="caption" color={color.textMuted} numberOfLines={2}>
+        <AppText variant="caption" color={color.textMuted}>
           {option.detail}
         </AppText>
       </View>
@@ -368,10 +368,10 @@ function PlacePicker({
                 <Icon name={place.saved ? 'star' : 'pin'} size={14} color={place.saved ? color.bg : green.fg} />
               </View>
               <View style={styles.flex}>
-                <AppText variant="bodyStrong" numberOfLines={1}>
+                <AppText variant="bodyStrong">
                   {place.name}
                 </AppText>
-                <AppText variant="caption" color={color.textMuted} numberOfLines={1}>
+                <AppText variant="caption" color={color.textMuted}>
                   {place.saved ? 'Your place' : place.kind}
                 </AppText>
               </View>

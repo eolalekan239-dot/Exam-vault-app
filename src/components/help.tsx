@@ -48,10 +48,10 @@ export function GuideRow({ article, showRole }: { article: HelpArticle; showRole
       style={styles.row}>
       <IconBadge name={CATEGORY_ICON[article.category]} accent={ROLE_ACCENT[article.role]} />
       <View style={styles.rowText}>
-        <AppText variant="bodyStrong" numberOfLines={2}>
+        <AppText variant="bodyStrong">
           {article.title}
         </AppText>
-        <AppText variant="small" numberOfLines={2}>
+        <AppText variant="small">
           {showRole && article.role !== 'universal' ? `${roleLabel(article.role)} · ${article.summary}` : article.summary}
         </AppText>
       </View>
@@ -105,7 +105,7 @@ export function ContactSupportRow() {
         style={styles.contactMain}>
         <IconBadge name="mail" accent={moduleAccent.help} />
         <View style={styles.rowText}>
-          <AppText variant="bodyStrong" numberOfLines={1}>
+          <AppText variant="bodyStrong">
             Contact support
           </AppText>
           <AppText variant="small" numberOfLines={1}>

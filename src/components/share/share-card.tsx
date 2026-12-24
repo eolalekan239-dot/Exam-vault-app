@@ -117,16 +117,16 @@ export function ShareCard({
       <View style={styles.head}>
         <IconTile emblem={preview.type === 'location' || preview.type === 'live_location' ? undefined : look.emblem} icon={look.icon} accent={look.accent} size={42} />
         <View style={styles.text}>
-          <AppText variant="bodyStrong" numberOfLines={2}>
+          <AppText variant="bodyStrong">
             {preview.title}
           </AppText>
           {meta ? (
-            <AppText variant="small" color={live?.state === 'live' ? accents.green.fg : color.textMuted} tabular numberOfLines={live ? 2 : 1}>
+            <AppText variant="small" color={live?.state === 'live' ? accents.green.fg : color.textMuted} tabular>
               {meta}
             </AppText>
           ) : null}
           {live?.detail ? (
-            <AppText variant="small" color={color.textMuted} tabular numberOfLines={1}>
+            <AppText variant="small" color={color.textMuted} tabular>
               {live.detail}
             </AppText>
           ) : null}
@@ -140,10 +140,10 @@ export function ShareCard({
             const blockHue = accents[categoryAccent[category]];
             return (
               <View key={i} style={[styles.block, { backgroundColor: tint(categoryAccent[category], 0.12), borderLeftColor: blockHue.fg }]}>
-                <AppText variant="label" numberOfLines={1} style={styles.flex}>
+                <AppText variant="label" style={styles.flex}>
                   {block.title}
                 </AppText>
-                <AppText variant="caption" color={color.textMuted} tabular numberOfLines={1}>
+                <AppText variant="caption" color={color.textMuted} tabular>
                   {block.when || kindLabel(block.kind)}
                 </AppText>
               </View>
@@ -166,7 +166,7 @@ export function ShareCard({
       {waiting ? (
         <View style={styles.state}>
           <Icon name={problem ? 'info' : 'clock'} size={14} color={problem ? color.danger : color.textMuted} />
-          <AppText variant="caption" color={problem ? color.danger : color.textMuted} style={styles.flex} numberOfLines={3}>
+          <AppText variant="caption" color={problem ? color.danger : color.textMuted} style={styles.flex}>
             {problem ?? 'Sending… it goes when you’re back online.'}
           </AppText>
         </View>
@@ -187,7 +187,7 @@ export function ShareCard({
           accessibilityLabel={`${primary.label}: ${preview.title}`}
           style={[styles.primary, { backgroundColor: tint(look.accent, 0.18) }]}>
           <Icon name={primary.icon} size={16} color={hue.fg} />
-          <AppText variant="label" color={hue.fg} numberOfLines={1}>
+          <AppText variant="label" color={hue.fg}>
             {primary.label}
           </AppText>
         </PressableScale>

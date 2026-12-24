@@ -118,7 +118,7 @@ export default function AiSettingsScreen() {
               <Icon name={selected ? 'checkCircle' : 'sparkles'} size={18} color={selected ? colors.accent : colors.textMuted} />
               <View style={styles.flex}>
                 <AppText variant="bodyStrong">{model.label}</AppText>
-                <AppText variant="small" numberOfLines={2}>
+                <AppText variant="small">
                   {model.note ?? model.id}
                 </AppText>
               </View>

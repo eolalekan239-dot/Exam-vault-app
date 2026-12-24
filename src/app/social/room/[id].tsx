@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Linking, StyleSheet, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -10,6 +10,7 @@ import { Icon } from '@/components/icon';
 import { Backdrop, Screen, StackHeader } from '@/components/screen';
 import { AttachSheet } from '@/components/share/attach-sheet';
 import { useChatShares } from '@/components/share/use-chat-shares';
+import { useKeyboardInset } from '@/hooks/use-keyboard-inset';
 import { useNow } from '@/hooks/use-now';
 import { ErrorNote, LinkRuleNote, MenuSheet, OfflineNote, openProfile, ReportSheet, SocialGate, type MenuItem } from '@/components/social';
 import { AppText } from '@/components/text';
@@ -75,6 +76,7 @@ function RoomChat({ id, name }: { id: string; name: string }) {
   const CHAT = accents[moduleAccent.chat];
   const styles = useStyles();
   const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardInset();
   const motion = useMotion();
   const social = useSocial();
   const me = social.userId!;
@@ -328,7 +330,8 @@ function RoomChat({ id, name }: { id: string; name: string }) {
 
   return (
     <Backdrop>
-      <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={-insets.bottom} style={styles.flex}>
+      {/* Padded by exactly as much as the keyboard covers, so the composer sits right on top of it. */}
+      <View style={[styles.flex, { paddingBottom: keyboard.inset }]}>
         <View style={[styles.flex, { paddingTop: insets.top }]}>
           <View style={styles.top}>
             <IconButton
@@ -350,124 +353,132 @@ function RoomChat({ id, name }: { id: string; name: string }) {
             </PressableScale>
           </View>
 
-          <View style={styles.titleBlock}>
-            <View style={styles.kicker}>
-              <Icon name={mine ? 'school' : 'globe'} size={13} color={color.textMuted} />
-              <AppText variant="caption" color={color.textMuted}>
-                {mine ? 'Your school' : 'Every school'} · {offline ? 'Offline, saved messages' : 'Live chat'}
+          {/* The title, details, filters and notes scroll inside a box that gives way first when the
+              keyboard leaves little room, so they never push the message box under it. */}
+          <ScrollView
+            style={styles.head}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            accessibilityLabel="Room details">
+            <View style={styles.titleBlock}>
+              <View style={styles.kicker}>
+                <Icon name={mine ? 'school' : 'globe'} size={13} color={color.textMuted} />
+                <AppText variant="caption" color={color.textMuted}>
+                  {mine ? 'Your school' : 'Every school'} · {offline ? 'Offline, saved messages' : 'Live chat'}
+                </AppText>
+              </View>
+              <AppText variant="title">
+                {name}
               </AppText>
             </View>
-            <AppText variant="title" numberOfLines={1}>
-              {name}
-            </AppText>
-          </View>
 
-          {expanded ? (
-            <Animated.View entering={fadeIn(motion)} exiting={fadeOut(motion)} style={styles.details}>
-              {suggestions ? (
-                <View style={styles.guidelines}>
-                  <View style={styles.pills}>
-                    <StatusPill label="Official" icon="verified" accent={moduleAccent.suggestions} />
-                    <StatusPill label="Pinned" icon="pin" accent={moduleAccent.suggestions} />
-                  </View>
-                  <AppText variant="caption" color={color.text}>
-                    {topic ?? SUGGESTIONS_ROOM_DESCRIPTION}
-                  </AppText>
-                  <AppText variant="smallStrong">Community guidelines</AppText>
-                  {SUGGESTION_GUIDELINES.map((line) => (
-                    <View key={line} style={styles.guideline}>
-                      <View style={[styles.dot, { backgroundColor: accents[moduleAccent.suggestions].fg }]} />
-                      <AppText variant="caption" style={styles.flex}>
-                        {line}
-                      </AppText>
+            {expanded ? (
+              <Animated.View entering={fadeIn(motion)} exiting={fadeOut(motion)} style={styles.details}>
+                {suggestions ? (
+                  <View style={styles.guidelines}>
+                    <View style={styles.pills}>
+                      <StatusPill label="Official" icon="verified" accent={moduleAccent.suggestions} />
+                      <StatusPill label="Pinned" icon="pin" accent={moduleAccent.suggestions} />
                     </View>
-                  ))}
-                  <PressableScale
-                    scaleTo={0.97}
-                    onPress={() => Linking.openURL(supportMailto()).catch(() => {})}
-                    accessibilityLabel="Email School Vault support"
-                    style={styles.supportLink}>
-                    <Icon name="mail" size={14} color={accents[moduleAccent.suggestions].fg} />
-                    <AppText variant="label" color={accents[moduleAccent.suggestions].fg}>
-                      Email support instead
+                    <AppText variant="caption" color={color.text}>
+                      {topic ?? SUGGESTIONS_ROOM_DESCRIPTION}
                     </AppText>
-                  </PressableScale>
-                </View>
-              ) : topic ? (
-                <View style={styles.pinned}>
-                  <Icon name="megaphone" size={18} color={CHAT.fg} />
-                  <AppText variant="caption" color={color.text} style={styles.flex} numberOfLines={3}>
-                    {topic}
-                  </AppText>
-                </View>
-              ) : null}
-              {people.length ? (
-                <View style={styles.people}>
-                  {people.map(({ author, at }) => {
-                    const who = friendName(author);
-                    const active = now - at < ACTIVE_MS;
-                    return (
-                      <PressableScale
-                        key={author.id}
-                        scaleTo={0.95}
-                        onPress={() => openProfile(author.id)}
-                        accessibilityLabel={`${who}${active ? ', active now' : ''}`}
-                        style={styles.person}>
-                        <Avatar name={who} url={author.avatar_url} size={44} ring={active} />
-                        <AppText variant="caption" numberOfLines={1} color={author.id === me ? CHAT.fg : color.textMuted} style={styles.personName}>
-                          {author.id === me ? 'You' : who.replace(/^@/, '').split(/\s+/)[0]}
+                    <AppText variant="smallStrong">Community guidelines</AppText>
+                    {SUGGESTION_GUIDELINES.map((line) => (
+                      <View key={line} style={styles.guideline}>
+                        <View style={[styles.dot, { backgroundColor: accents[moduleAccent.suggestions].fg }]} />
+                        <AppText variant="caption" style={styles.flex}>
+                          {line}
                         </AppText>
-                      </PressableScale>
-                    );
-                  })}
-                </View>
-              ) : null}
-            </Animated.View>
-          ) : null}
+                      </View>
+                    ))}
+                    <PressableScale
+                      scaleTo={0.97}
+                      onPress={() => Linking.openURL(supportMailto()).catch(() => {})}
+                      accessibilityLabel="Email School Vault support"
+                      style={styles.supportLink}>
+                      <Icon name="mail" size={14} color={accents[moduleAccent.suggestions].fg} />
+                      <AppText variant="label" color={accents[moduleAccent.suggestions].fg}>
+                        Email support instead
+                      </AppText>
+                    </PressableScale>
+                  </View>
+                ) : topic ? (
+                  <View style={styles.pinned}>
+                    <Icon name="megaphone" size={18} color={CHAT.fg} />
+                    <AppText variant="caption" color={color.text} style={styles.flex}>
+                      {topic}
+                    </AppText>
+                  </View>
+                ) : null}
+                {people.length ? (
+                  <View style={styles.people}>
+                    {people.map(({ author, at }) => {
+                      const who = friendName(author);
+                      const active = now - at < ACTIVE_MS;
+                      return (
+                        <PressableScale
+                          key={author.id}
+                          scaleTo={0.95}
+                          onPress={() => openProfile(author.id)}
+                          accessibilityLabel={`${who}${active ? ', active now' : ''}`}
+                          style={styles.person}>
+                          <Avatar name={who} url={author.avatar_url} size={44} ring={active} />
+                          <AppText variant="caption" color={author.id === me ? CHAT.fg : color.textMuted} style={styles.personName}>
+                            {author.id === me ? 'You' : who.replace(/^@/, '').split(/\s+/)[0]}
+                          </AppText>
+                        </PressableScale>
+                      );
+                    })}
+                  </View>
+                ) : null}
+              </Animated.View>
+            ) : null}
 
-          {suggestions ? (
-            <ChipBar
-              items={[
-                { value: 'all' as const, label: 'All' },
-                // Suggestions and Bug reports always; the older Portal and Study tags only when used.
-                ...SUGGESTION_TAGS.filter((t) => (REPORT_KINDS as readonly SuggestionTag[]).includes(t) || tagCounts[t]).map((t) => ({
-                  value: t,
-                  label: TAG_INFO[t].plural,
-                  icon: TAG_INFO[t].icon,
-                  count: tagCounts[t],
-                })),
-              ]}
-              value={filter}
-              onChange={(next) => {
-                setFilter(next);
-                setAreaFilter('all');
-              }}
-              accent={moduleAccent.suggestions}
-              accessibilityLabel="Show messages by type"
-              style={styles.filters}
-            />
-          ) : null}
-          {suggestions && areaCounts.length ? (
-            <ChipBar
-              items={[{ value: 'all' as const, label: 'Every part of the app' }, ...areaCounts]}
-              value={areaFilter}
-              onChange={setAreaFilter}
-              accent={moduleAccent.suggestions}
-              accessibilityLabel="Show messages by part of the app"
-              style={styles.filters}
-            />
-          ) : null}
+            {suggestions ? (
+              <ChipBar
+                items={[
+                  { value: 'all' as const, label: 'All' },
+                  // Suggestions and Bug reports always; the older Portal and Study tags only when used.
+                  ...SUGGESTION_TAGS.filter((t) => (REPORT_KINDS as readonly SuggestionTag[]).includes(t) || tagCounts[t]).map((t) => ({
+                    value: t,
+                    label: TAG_INFO[t].plural,
+                    icon: TAG_INFO[t].icon,
+                    count: tagCounts[t],
+                  })),
+                ]}
+                value={filter}
+                onChange={(next) => {
+                  setFilter(next);
+                  setAreaFilter('all');
+                }}
+                accent={moduleAccent.suggestions}
+                accessibilityLabel="Show messages by type"
+                style={styles.filters}
+              />
+            ) : null}
+            {suggestions && areaCounts.length ? (
+              <ChipBar
+                items={[{ value: 'all' as const, label: 'Every part of the app' }, ...areaCounts]}
+                value={areaFilter}
+                onChange={setAreaFilter}
+                accent={moduleAccent.suggestions}
+                accessibilityLabel="Show messages by part of the app"
+                style={styles.filters}
+              />
+            ) : null}
 
-          {offline ? (
-            <View style={styles.banner}>
-              <OfflineNote text="You're offline. New messages appear when you're back online." />
-            </View>
-          ) : null}
-          {roomMissing ? (
-            <View style={styles.banner}>
-              <ErrorNote message="The Suggestions & App Reports room isn't on the server yet. It arrives with the latest database update (see docs/social-setup.md)." />
-            </View>
-          ) : null}
+            {offline ? (
+              <View style={styles.banner}>
+                <OfflineNote text="You're offline. New messages appear when you're back online." />
+              </View>
+            ) : null}
+            {roomMissing ? (
+              <View style={styles.banner}>
+                <ErrorNote message="The Suggestions & App Reports room isn't on the server yet. It arrives with the latest database update (see docs/social-setup.md)." />
+              </View>
+            ) : null}
+          </ScrollView>
 
           <ChatThread
             messages={shown}
@@ -480,11 +491,11 @@ function RoomChat({ id, name }: { id: string; name: string }) {
             showNames
           />
 
-          <View style={[styles.dock, { paddingBottom: Math.max(insets.bottom, space.sm) }]}>
+          <View style={[styles.dock, { paddingBottom: keyboard.open ? space.sm : Math.max(insets.bottom, space.sm) }]}>
             {toast && status !== 'loading' ? (
               <Animated.View entering={fadeIn(motion)} exiting={fadeOut(motion)} style={styles.toast}>
                 <Avatar name={friendName(social.profile)} url={social.profile?.avatar_url} size={24} />
-                <AppText variant="caption" color={color.text} style={styles.flex} numberOfLines={1}>
+                <AppText variant="caption" color={color.text} style={styles.flex}>
                   You joined {name}
                 </AppText>
                 <PressableScale
@@ -552,6 +563,8 @@ function RoomChat({ id, name }: { id: string; name: string }) {
               />
             ) : null}
             <Composer
+              // The details fold away while typing, so the newest messages show above the box.
+              onFocus={() => setExpanded(false)}
               value={text}
               onChangeText={(next) => {
                 setText(next);
@@ -575,7 +588,7 @@ function RoomChat({ id, name }: { id: string; name: string }) {
             />
           </View>
         </View>
-      </KeyboardAvoidingView>
+      </View>
       <MenuSheet visible={!!menu} title={menu?.title ?? ''} items={menu?.items ?? []} onClose={() => setMenu(null)} accent={moduleAccent.chat} />
       <ReportSheet target={reporting} onClose={() => setReporting(null)} />
       <AttachSheet visible={attaching} onClose={() => setAttaching(false)} to={target} />
@@ -596,6 +609,8 @@ const useStyles = createStyles((_c, scheme, { color }) => ({
     borderRadius: radius.pill,
     backgroundColor: alpha(color.warning, 0.14),
   },
+  // A scroll view, so it can shrink: a plain one grows to fill the screen.
+  head: { flexGrow: 0, flexShrink: 1 },
   titleBlock: { paddingHorizontal: space.gutter, gap: space.xxs, paddingBottom: space.sm },
   kicker: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   details: { paddingHorizontal: space.gutter, gap: space.md, paddingBottom: space.md },
@@ -610,7 +625,8 @@ const useStyles = createStyles((_c, scheme, { color }) => ({
   },
   people: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
   person: { width: 56, alignItems: 'center', gap: space.xs },
-  personName: { maxWidth: 56 },
+  // A first name longer than the cell wraps, centred, under the photo.
+  personName: { maxWidth: 56, textAlign: 'center' },
   banner: { paddingHorizontal: space.gutter, paddingBottom: space.sm },
   dock: {
     gap: space.sm,

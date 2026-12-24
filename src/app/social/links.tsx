@@ -249,11 +249,11 @@ function LinkEntry({ item, own, onMore, onCourse }: { item: DirectoryLink; own: 
           <View style={styles.headText}>
             <View style={styles.kicker}>
               <StatusPill label={cat?.label ?? 'Link'} tone={video ? 'primary' : 'neutral'} dot={false} />
-              <AppText variant="caption" color={color.textFaint} numberOfLines={1} style={styles.flex}>
+              <AppText variant="caption" color={color.textFaint} style={styles.flex}>
                 {whenAgo(item.created_at)}
               </AppText>
             </View>
-            <AppText variant="headline" numberOfLines={2}>
+            <AppText variant="headline">
               {item.title}
             </AppText>
           </View>

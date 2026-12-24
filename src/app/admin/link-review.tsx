@@ -187,7 +187,7 @@ function LinkCard({ item, busy, onKeep, onRemove }: { item: LinkReviewItem; busy
         <StatusPill label={category} tone="neutral" dot={false} />
         <StatusPill label={school} tone="neutral" dot={false} />
       </View>
-      <AppText variant="bodyStrong" numberOfLines={2}>
+      <AppText variant="bodyStrong">
         {item.title}
       </AppText>
       <AppText variant="small" color={color.textMuted} numberOfLines={2}>

@@ -43,15 +43,19 @@ const ANDROID_SPLASH_LETTERS = ANDROID_SPLASH_IMAGE * SCV_LETTERS_SHARE;
  * iPhone at the same size, so the hand-over doesn't show; on Android smaller, so the logo
  * grows into place.
  */
-export function SplashOverlay({ ready }: { ready: boolean }) {
+export function SplashOverlay({ ready, fonts }: { ready: boolean; fonts: boolean }) {
   return (
     <SchemeProvider scheme="dark">
-      <Splash ready={ready} />
+      <Splash ready={ready} fonts={fonts} />
     </SchemeProvider>
   );
 }
 
-function Splash({ ready }: { ready: boolean }) {
+/**
+ * `fonts`: the app's font is settled (`useAppFonts`). The name and the status line wait for it,
+ * because text drawn before the font is registered would change font under its measured size.
+ */
+function Splash({ ready, fonts }: { ready: boolean; fonts: boolean }) {
   const styles = useStyles();
   const colors = useColors();
   const { width } = useWindowDimensions();
@@ -76,14 +80,18 @@ function Splash({ ready }: { ready: boolean }) {
   useEffect(() => {
     SplashScreen.hideAsync().catch(() => {});
     if (enter < 1) entered.set(withTiming(1, { duration: fadesIn ? 560 : 720, easing: Easing.out(Easing.cubic) }));
-    named.set(withDelay(enter < 1 ? 380 : 160, withTiming(1, { duration: 620, easing: Easing.out(Easing.quad) })));
     const shown = setTimeout(() => setShownLongEnough(true), MIN_SHOW);
     const waited = setTimeout(() => setWaitedForUpdate(true), UPDATE_WAIT);
     return () => {
       clearTimeout(shown);
       clearTimeout(waited);
     };
-  }, [enter, entered, named, fadesIn]);
+  }, [enter, entered, fadesIn]);
+
+  // The name fades in under the logo once its font is settled; on a fast phone that is no later than before.
+  useEffect(() => {
+    if (fonts) named.set(withDelay(enter < 1 ? 380 : 160, withTiming(1, { duration: 620, easing: Easing.out(Easing.quad) })));
+  }, [fonts, enter, named]);
 
   const holding = !ready || !shownLongEnough || (update.busy && !waitedForUpdate);
   useEffect(() => {
@@ -118,17 +126,24 @@ function Splash({ ready }: { ready: boolean }) {
           <ScvLogo width={letters} active={visible} />
           {/* Under the letters, outside the layout, so the logo stays exactly where the phone's splash had it. */}
           <Animated.View style={[styles.name, { top: logo.height / 2 + logo.unit * 150 }, name]}>
-            <AppText style={styles.nameText} numberOfLines={1}>
-              SCHOOL VAULT
-            </AppText>
+            {fonts ? (
+              <AppText style={styles.nameText}>
+                SCHOOL VAULT
+              </AppText>
+            ) : null}
           </Animated.View>
         </Animated.View>
       </View>
 
       <View style={styles.status} accessibilityLiveRegion="polite">
-        <AppText variant="small" color={colors.textMuted}>
-          {status}
-        </AppText>
+        {fonts ? (
+          <AppText variant="small" color={colors.textMuted}>
+            {status}
+          </AppText>
+        ) : (
+          // Its line's height, so the track under it doesn't move when the words arrive.
+          <View style={styles.statusLine} />
+        )}
         {/* A thin track: the download's progress when there is one, otherwise a light sweeping along it. */}
         <View style={styles.track}>
           {update.progress !== undefined ? (
@@ -147,8 +162,9 @@ const useStyles = createStyles((c, _scheme, { color }) => ({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   name: { position: 'absolute', left: -40, right: -40, alignItems: 'center' },
   // Part of the logo lockup, so it keeps the phone's own font like the wordmark.
-  nameText: { fontSize: t.label.fontSize, lineHeight: t.label.lineHeight, fontWeight: '700', letterSpacing: 5, color: c.textSecondary },
+  nameText: { fontSize: t.label.fontSize, lineHeight: t.label.lineHeight, fontWeight: '700', letterSpacing: 5, color: c.textSecondary, textAlign: 'center' },
   status: { position: 'absolute', left: 0, right: 0, bottom: '11%', alignItems: 'center', gap: Spacing.sm, minHeight: 44 },
+  statusLine: { height: t.caption.lineHeight },
   track: { width: 120, height: 3, borderRadius: 2, backgroundColor: alpha(color.white, 0.1), overflow: 'hidden' },
   bar: { height: 3, borderRadius: 2, backgroundColor: color.accent },
 }));

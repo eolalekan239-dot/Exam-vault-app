@@ -14,6 +14,7 @@ import { Chip, PrimaryButton, TextField, Tile } from '@/components/ui';
 import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { STATS, TRACKS } from '@/data/catalog';
 import { categoryForTrack, getInstitution, placeAfterName, placeOf } from '@/data/institutions';
+import { useKeyboardInset } from '@/hooks/use-keyboard-inset';
 import { useStore } from '@/store/app-store';
 import type { Profile } from '@/store/types';
 import { createStyles, useColors, useMotion, useTokens } from '@/theme';
@@ -134,8 +135,14 @@ function Welcome({ onStart }: { onStart: () => void }) {
 
 function StepShell({ title, body, children, footer }: { title: string; body: string; children: ReactNode; footer: ReactNode }) {
   const styles = useStyles();
+  const insets = useSafeAreaInsets();
+  // With the keyboard up, padded by as much of it as the screen's own bottom margin doesn't already
+  // clear: the list gets shorter (Android keeps the field being typed in on screen) and the button
+  // sits just above the keyboard instead of under it.
+  const keyboard = useKeyboardInset();
+  const lift = keyboard.open ? Math.max(0, keyboard.inset - insets.bottom - Spacing.lg + space.sm) : 0;
   return (
-    <View style={styles.flex}>
+    <View style={[styles.flex, { paddingBottom: lift }]}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.stepContent} showsVerticalScrollIndicator={false}>
         <Reveal style={styles.stepHead}>
           <AppText variant="display">{title}</AppText>
@@ -229,7 +236,7 @@ function TrackStep({
               style={[styles.option, selected && styles.optionSelected]}>
               <View style={styles.flex}>
                 <AppText variant="bodyStrong">{t.name}</AppText>
-                <AppText variant="small" numberOfLines={2}>
+                <AppText variant="small">
                   {t.description}
                 </AppText>
               </View>
@@ -311,7 +318,7 @@ function SchoolStep({ draft, onChange, onNext }: { draft: Profile; onChange: (p:
               style={[styles.option, selected && styles.optionSelected]}>
               <View style={styles.flex}>
                 <AppText variant="bodyStrong">{s.acronym}</AppText>
-                <AppText variant="small" numberOfLines={2}>
+                <AppText variant="small">
                   {s.name} · {placeAfterName(s)}
                 </AppText>
               </View>

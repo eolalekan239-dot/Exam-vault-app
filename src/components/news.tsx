@@ -36,11 +36,11 @@ export function NewsCard({ item, read, dataSaver, onPress }: { item: NewsItem; r
       <View style={styles.text}>
         <View style={styles.meta}>
           {!read ? <View style={styles.dot} /> : null}
-          <AppText variant="caption" numberOfLines={1}>
+          <AppText variant="caption">
             {date || 'School news'}
           </AppText>
         </View>
-        <AppText variant="bodyStrong" numberOfLines={3} color={read ? colors.textSecondary : colors.text}>
+        <AppText variant="bodyStrong" color={read ? colors.textSecondary : colors.text}>
           {item.title}
         </AppText>
         {item.excerpt ? (

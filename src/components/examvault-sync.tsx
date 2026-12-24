@@ -43,7 +43,7 @@ export function ExamvaultCourseSection({ courseCode, part }: { courseCode: strin
   const head = (
     <View style={styles.head}>
       <StatusPill label="examvault.com.ng" accent={ACCENT} icon="sync" />
-      <AppText variant="caption" color={color.textMuted} style={styles.flex} numberOfLines={1}>
+      <AppText variant="caption" color={color.textMuted} style={styles.flex}>
         {sync.offline ? 'Saved copy · offline' : updated ? `Updated ${updated}` : ''}
       </AppText>
       <Button label="Refresh" icon="refresh" variant="ghost" compact loading={sync.refreshing} disabled={sync.refreshing} onPress={() => void sync.refresh()} />
@@ -111,7 +111,7 @@ function QuestionCard({ q, number }: { q: ExamvaultQuestion; number: number }) {
   return (
     <Card style={styles.card}>
       <View style={styles.head}>
-        <AppText variant="caption" color={color.textMuted} style={styles.flex} numberOfLines={1}>
+        <AppText variant="caption" color={color.textMuted} style={styles.flex}>
           Question {number}
           {meta ? ` · ${meta}` : ''}
         </AppText>

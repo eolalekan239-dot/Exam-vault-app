@@ -44,11 +44,11 @@ export function TrustBadge({
   return (
     <View style={[styles.trust, style]} accessible accessibilityLabel={detail ? `${label} ${detail}` : label}>
       {icon ? <Icon name={icon} size={14} color={accent ? accents[accent].fg : hues[tone]} /> : null}
-      <AppText variant="label" numberOfLines={1}>
+      <AppText variant="label" style={styles.badgeText}>
         {label}
       </AppText>
       {detail ? (
-        <AppText variant="caption" color={color.textMuted} tabular numberOfLines={1}>
+        <AppText variant="caption" color={color.textMuted} tabular style={styles.badgeText}>
           {detail}
         </AppText>
       ) : null}
@@ -85,7 +85,7 @@ export function StatusPill({
     <View style={[styles.status, { backgroundColor: neutral ? color.cardHigh : alpha(hue, 0.14) }, style]}>
       {dot ? <View style={[styles.dot, { backgroundColor: hue }]} /> : null}
       {icon ? <Icon name={icon} size={12} color={hue} /> : null}
-      <AppText variant="caption" color={neutral ? color.textMuted : hue} style={styles.statusText} numberOfLines={1}>
+      <AppText variant="caption" color={neutral ? color.textMuted : hue} style={styles.statusText}>
         {label}
       </AppText>
     </View>
@@ -97,8 +97,9 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,
-    height: 30,
+    minHeight: 30,
     paddingHorizontal: space.md,
+    paddingVertical: space.xxs,
     borderRadius: radius.pill,
     backgroundColor: color.cardHigh,
     alignSelf: 'flex-start',
@@ -113,5 +114,7 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
     alignSelf: 'flex-start',
   },
   dot: { width: 6, height: 6, borderRadius: 3 },
-  statusText: { fontWeight: '600' },
+  // Shown whole: a long label wraps, centred, and the badge grows.
+  statusText: { fontWeight: '600', flexShrink: 1, textAlign: 'center' },
+  badgeText: { flexShrink: 1, textAlign: 'center' },
 }));

@@ -54,7 +54,7 @@ export function AttachGrid({ options, onPick, active, disabled }: { options: Att
             <View style={[styles.icon, on && styles.iconOn]}>
               <Icon name={info.icon} size={20} color={on ? colors.onAccent : colors.accent} />
             </View>
-            <AppText variant="caption" color={colors.text} numberOfLines={2} style={styles.label}>
+            <AppText variant="caption" color={colors.text} style={styles.label}>
               {info.label}
             </AppText>
           </PressableScale>

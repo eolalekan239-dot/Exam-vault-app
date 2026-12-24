@@ -149,7 +149,7 @@ export function PastQuestions({ tab }: { tab?: boolean }) {
             <View style={styles.freeRow}>
               <Chip label="Free only" icon="free" selected={freeOnly} onPress={() => setFreeOnly(!freeOnly)} />
               {trackInfo?.note ? (
-                <AppText variant="small" style={styles.note} numberOfLines={2}>
+                <AppText variant="small" style={styles.note}>
                   {trackInfo.note}
                 </AppText>
               ) : null}

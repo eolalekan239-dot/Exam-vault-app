@@ -158,7 +158,7 @@ function ItemCard({ item, busy, onKeep, onHide }: { item: ReviewItem; busy: bool
         <StatusPill label={school?.acronym || item.schoolId} tone="neutral" dot={false} />
         <StatusPill label={`${Math.round(entry.accuracy * 100)}% right · ${entry.reviews} ${entry.reviews === 1 ? 'rating' : 'ratings'}`} tone="warning" dot={false} />
       </View>
-      <AppText variant="bodyStrong" numberOfLines={2}>
+      <AppText variant="bodyStrong">
         {title}
       </AppText>
       <AppText variant="small" color={color.textMuted}>

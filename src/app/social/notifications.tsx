@@ -155,7 +155,7 @@ function NotificationList() {
                 </View>
               </View>
               <View style={styles.flex}>
-                <AppText variant={unread ? 'bodyStrong' : 'body'} numberOfLines={2}>
+                <AppText variant={unread ? 'bodyStrong' : 'body'}>
                   {notificationText(item)}
                 </AppText>
                 {item.body ? (

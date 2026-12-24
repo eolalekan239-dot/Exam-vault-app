@@ -71,11 +71,11 @@ export function PersonRow({
       <Avatar name={name} url={person.avatar_url} size={ROW_AVATAR} ring={!!unread} />
       <View style={styles.text}>
         <View style={styles.titleRow}>
-          <AppText variant="label" numberOfLines={1} style={[styles.name, unread ? styles.bold : null]}>
+          <AppText variant="label" style={[styles.name, unread ? styles.bold : null]}>
             {name}
           </AppText>
           {meta ? (
-            <AppText variant="caption" color={unread ? CHAT.fg : color.textFaint} tabular numberOfLines={1}>
+            <AppText variant="caption" color={unread ? CHAT.fg : color.textFaint} tabular>
               {meta}
             </AppText>
           ) : null}

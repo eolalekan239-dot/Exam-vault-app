@@ -51,10 +51,10 @@ export function LiveLocationBanner() {
           <LiveDot active={!paused} />
           {/* Two short lines fit beside Pause and Stop on a narrow phone; one long line didn't. */}
           <View style={styles.flex}>
-            <AppText variant="label" numberOfLines={1}>
+            <AppText variant="label">
               {paused ? (session.paused === 'background' ? 'Paused in the background' : 'Live location paused') : 'Sharing live location'}
             </AppText>
-            <AppText variant="caption" color={color.textMuted} numberOfLines={1} tabular>
+            <AppText variant="caption" color={color.textMuted} tabular>
               {`${left} · ${where}`}
             </AppText>
           </View>

@@ -100,16 +100,16 @@ export function DestinationRow({
         <Icon name={info.icon} size={18} color={info.color} />
       </View>
       <View style={styles.flex}>
-        <AppText variant="label" numberOfLines={1}>
+        <AppText variant="label">
           {destination.name}
         </AppText>
-        <AppText variant="caption" color={color.textMuted} numberOfLines={1}>
+        <AppText variant="caption" color={color.textMuted}>
           {about}
         </AppText>
         {why ? (
           <View style={styles.why}>
             {ai ? <Icon name="sparkles" size={12} color={AI.fg} /> : null}
-            <AppText variant="caption" color={ai ? AI.fg : MAP.fg} numberOfLines={2} style={styles.flex}>
+            <AppText variant="caption" color={ai ? AI.fg : MAP.fg} style={styles.flex}>
               {why}
             </AppText>
           </View>

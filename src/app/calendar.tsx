@@ -225,10 +225,10 @@ export default function CalendarScreen() {
                 <View style={[styles.bar, { backgroundColor: accents.blue.solid }]} />
                 <View style={styles.eventMain}>
                   <View style={styles.eventText}>
-                    <AppText variant="bodyStrong" numberOfLines={1}>
+                    <AppText variant="bodyStrong">
                       {entry.code} {entry.title}
                     </AppText>
-                    <AppText variant="small" color={color.textMuted} tabular numberOfLines={1}>
+                    <AppText variant="small" color={color.textMuted} tabular>
                       {formatTime(entry.start)}–{formatTime(entry.end)}
                       {entry.venue ? ` · ${entry.venue}` : ''}
                     </AppText>
@@ -324,10 +324,10 @@ function EventRow({ event, today, showDate, onPress, onToggle }: { event: Calend
       <View style={[styles.bar, { backgroundColor: accents[accentOf(event.kind)].solid }]} />
       <PressableScale highlight onPress={onPress} accessibilityLabel={`${KIND_LABEL[event.kind]}: ${event.title}. Details`} style={styles.eventMain}>
         <View style={styles.eventText}>
-          <AppText variant="bodyStrong" numberOfLines={2} style={event.done ? styles.strike : undefined}>
+          <AppText variant="bodyStrong" style={event.done ? styles.strike : undefined}>
             {event.title}
           </AppText>
-          <AppText variant="small" color={color.textMuted} tabular numberOfLines={2}>
+          <AppText variant="small" color={color.textMuted} tabular>
             {[showDate ? relativeDay(event.date, today) : null, event.time ? formatTime(event.time) : 'All day'].filter(Boolean).join(' · ')}
             {' · '}
             <AppText variant="small" color={kindColor(accents, event.kind)}>

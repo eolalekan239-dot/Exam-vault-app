@@ -74,7 +74,7 @@ function PhotoWelcome({
       <PhotoShade side="left" />
       <View style={styles.text}>
         <PhotoText variant="eyebrow">{greeting()}</PhotoText>
-        <PhotoText variant="display" numberOfLines={2}>
+        <PhotoText variant="display">
           {title}
         </PhotoText>
         <SchoolLine subtitle={subtitle} pill={hasSchool} onPhoto />
@@ -110,7 +110,7 @@ function SchoolLine({ subtitle, pill, onPhoto }: { subtitle: string; pill: boole
   }
   return (
     <PressableScale scaleTo={0.96} hitSlop={6} onPress={open} accessibilityLabel={`${subtitle}. Open School Hub`} style={styles.pill}>
-      <AppText variant="small" color={color.textMuted} numberOfLines={1} style={styles.shrink}>
+      <AppText variant="small" color={color.textMuted} style={styles.shrink}>
         {subtitle}
       </AppText>
       <Icon name="chevronRight" size={12} color={color.textMuted} />

@@ -548,10 +548,10 @@ function SignedIn() {
         <Card style={styles.who}>
           <UserAvatar url={profile?.avatar_url} name={name} size={64} />
           <View style={styles.flex}>
-            <AppText variant="title" numberOfLines={1}>
+            <AppText variant="title">
               {name}
             </AppText>
-            <AppText variant="small" numberOfLines={1}>
+            <AppText variant="small">
               {profile ? `@${profile.username}` : 'No campus profile yet'}
             </AppText>
             <AppText variant="small" numberOfLines={1}>
@@ -585,10 +585,10 @@ function SignedIn() {
             <View key={user.id} style={styles.blockedRow}>
               <UserAvatar url={user.avatar_url} name={user.display_name || user.username} size={36} />
               <View style={styles.flex}>
-                <AppText variant="bodyStrong" numberOfLines={1}>
+                <AppText variant="bodyStrong">
                   {user.display_name || `@${user.username}`}
                 </AppText>
-                <AppText variant="small" numberOfLines={1}>
+                <AppText variant="small">
                   @{user.username}
                 </AppText>
               </View>

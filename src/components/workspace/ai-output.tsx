@@ -60,7 +60,7 @@ export function AiOutput({
       <View style={styles.head}>
         {busy ? <ThinkingIndicator label={running} size={36} /> : <StatusPill label={writer.cut ? 'Stopped early' : 'Written by AI'} tone={writer.cut ? 'warning' : 'info'} />}
         {writer.model ? (
-          <AppText variant="caption" color={color.textFaint} numberOfLines={1} style={styles.model}>
+          <AppText variant="caption" color={color.textFaint} style={styles.model}>
             {writer.model}
           </AppText>
         ) : null}

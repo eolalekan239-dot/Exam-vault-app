@@ -51,10 +51,10 @@ export const SchoolRow = memo(function SchoolRow({
       style={[styles.row, mine && styles.rowMine]}>
       <IconBadge name={CATEGORY_ICON[school.category]} size={40} tone={mine ? 'accent' : 'muted'} />
       <View style={styles.rowText}>
-        <AppText variant="bodyStrong" numberOfLines={2}>
+        <AppText variant="bodyStrong">
           {school.name}
         </AppText>
-        <AppText variant="small" numberOfLines={1}>
+        <AppText variant="small">
           <AppText variant="smallStrong" color={colors.accent}>
             {school.acronym}
           </AppText>
@@ -112,15 +112,14 @@ export function SchoolQuickActions({
             style={[styles.quick, onPhoto ? styles.quickOnPhoto : null]}>
             {onPhoto ? <FrostedGlass target={blurTarget} /> : null}
             <View style={onPhoto ? styles.quickIconOnPhoto : [styles.quickIcon, accent ? { backgroundColor: tint(accent) } : null]}>
-              <Icon name={info.icon} size={20} color={onPhoto ? ON_PHOTO.ink : accent ? accents[accent].fg : colors.accent} />
+              <Icon name={info.icon} size={onPhoto ? 22 : 20} color={onPhoto ? ON_PHOTO.ink : accent ? accents[accent].fg : colors.accent} />
               {hasSaved ? <View style={[styles.savedDot, onPhoto ? styles.savedDotOnPhoto : null]} /> : null}
             </View>
             <AppText
               variant="small"
               color={onPhoto ? ON_PHOTO.ink : colors.text}
-              numberOfLines={2}
               maxFontSizeMultiplier={1.3}
-              style={styles.quickLabel}>
+              style={[styles.quickLabel, onPhoto ? styles.quickLabelOnPhoto : null]}>
               {info.short}
             </AppText>
           </PressableScale>
@@ -176,18 +175,19 @@ const useStyles = createStyles((c, scheme) => ({
     backgroundColor: c.accentSoft,
   },
   // On a photo, each button is one frosted tile, icon and label together: the blurred photo under
-  // a translucent white layer, with no outline at its edges.
+  // a translucent white layer, with no outline at its edges. Near square on a phone (about 56 wide,
+  // 52 tall, or 66 when a label such as "Course reg" takes two lines: the row's tiles share a height).
   quickOnPhoto: {
     gap: space.xxs,
-    paddingTop: space.sm,
-    paddingBottom: space.sm - space.xxs,
+    paddingTop: space.xs + space.xxs,
+    paddingBottom: space.xs + space.xxs,
     paddingHorizontal: space.xxs,
     borderRadius: radius.button,
     overflow: 'hidden',
   },
   glass: { ...StyleSheet.absoluteFill, borderRadius: radius.button, overflow: 'hidden' },
   glassTint: { ...StyleSheet.absoluteFill, backgroundColor: ON_PHOTO.glass },
-  quickIconOnPhoto: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
+  quickIconOnPhoto: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
   savedDotOnPhoto: { top: -2, right: -4, borderColor: ON_PHOTO.pill },
   savedDot: {
     position: 'absolute',
@@ -201,4 +201,6 @@ const useStyles = createStyles((c, scheme) => ({
     borderColor: c.surface,
   },
   quickLabel: { ...t.caption, textAlign: 'center', fontWeight: '600' },
+  // 12 px, with two-line labels set a little closer.
+  quickLabelOnPhoto: { lineHeight: 14 },
 }));

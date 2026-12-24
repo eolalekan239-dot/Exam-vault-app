@@ -432,16 +432,16 @@ function MySchoolCardBody({ school, saved, onChange }: { school: Institution; sa
             <CardText onPhoto={onPhoto} variant="caption">
               {kindOf(school)}
             </CardText>
-            <CardText onPhoto={onPhoto} variant="title" numberOfLines={1} adjustsFontSizeToFit>
+            <CardText onPhoto={onPhoto} variant="title">
               {school.acronym}
             </CardText>
-            <CardText onPhoto={onPhoto} variant="small" numberOfLines={2}>
+            <CardText onPhoto={onPhoto} variant="small">
               {school.name}
             </CardText>
           </PressableScale>
           <View style={styles.schoolMeta}>
             {photo ? <PhotoIcon name="location" size={14} /> : <Icon name="location" size={14} color={colors.textSecondary} />}
-            <CardText onPhoto={onPhoto} variant="small" numberOfLines={1} style={styles.shrink}>
+            <CardText onPhoto={onPhoto} variant="small" style={styles.shrink}>
               {placeOf(school)}
               {school.baseDomain ? ` · ${school.baseDomain}` : ''}
             </CardText>

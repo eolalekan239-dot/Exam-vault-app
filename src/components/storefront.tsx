@@ -47,17 +47,17 @@ export function StoreItemCard({ item, onPress }: { item: StoreItem; onPress: () 
     <PressableScale highlight onPress={onPress} accessibilityLabel={`${item.title}, ${info.one}, ${byLine(item)}`} style={styles.card}>
       <IconBadge name={info.icon} />
       <View style={styles.cardText}>
-        <AppText variant="bodyStrong" numberOfLines={2}>
+        <AppText variant="bodyStrong">
           {item.title}
         </AppText>
-        <AppText variant="small" numberOfLines={1}>
+        <AppText variant="small">
           {info.one}
           {item.courseCode ? ` · ${item.courseCode}` : ''}
         </AppText>
         <View style={styles.cardMeta}>
           {item.authorRole === 'lecturer' ? <Badge label="Lecturer" tone="success" /> : null}
           {!item.imported ? <Badge label="Yours" tone="muted" /> : null}
-          <AppText variant="small" color={colors.textMuted} numberOfLines={1} style={styles.flex}>
+          <AppText variant="small" color={colors.textMuted} style={styles.flex}>
             {item.author || 'A classmate'} · {timeAgo(item.createdAt)}
           </AppText>
         </View>

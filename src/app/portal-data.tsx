@@ -115,7 +115,7 @@ export default function PortalDataScreen() {
                   <AppText variant="bodyStrong" style={styles.code}>
                     {course.code}
                   </AppText>
-                  <AppText variant="small" style={styles.flex} numberOfLines={2}>
+                  <AppText variant="small" style={styles.flex}>
                     {course.title || 'Title not shown on the portal'}
                   </AppText>
                   {course.units !== undefined ? <Badge label={`${course.units} u`} tone="muted" /> : null}

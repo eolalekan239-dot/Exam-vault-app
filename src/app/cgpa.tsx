@@ -204,7 +204,7 @@ function SemesterCard({
 
       {semester.courses.map((course) => (
         <Animated.View key={course.id} entering={FadeIn.duration(Motion.base)} layout={expandLayout(level)} style={styles.courseRow}>
-          <AppText variant="bodyStrong" style={styles.code} numberOfLines={1}>
+          <AppText variant="bodyStrong" style={styles.code}>
             {course.code}
           </AppText>
           <AppText variant="small" style={styles.units}>

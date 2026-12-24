@@ -83,15 +83,15 @@ export function MediaCard({
       {leading}
       <View style={styles.text}>
         {eyebrow ? (
-          <AppText variant="eyebrow" color={hue.fg} numberOfLines={1}>
+          <AppText variant="eyebrow" color={hue.fg}>
             {eyebrow}
           </AppText>
         ) : null}
-        <AppText variant="headline" numberOfLines={2}>
+        <AppText variant="headline">
           {title}
         </AppText>
         {subtitle ? (
-          <AppText variant="small" color={color.textMuted} numberOfLines={2}>
+          <AppText variant="small" color={color.textMuted}>
             {subtitle}
           </AppText>
         ) : null}

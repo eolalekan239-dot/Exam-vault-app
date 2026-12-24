@@ -262,7 +262,7 @@ export default function PromotionScreen() {
               accessibilityLabel={`${pub.title}, ${meta}, ${show(pointsOf(pub, record))} points. Edit`}
               style={styles.pub}>
               <View style={styles.flex}>
-                <AppText variant="bodyStrong" numberOfLines={2}>
+                <AppText variant="bodyStrong">
                   {pub.title}
                 </AppText>
                 <AppText variant="caption" color={color.textMuted}>

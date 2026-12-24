@@ -53,7 +53,10 @@ export function SearchBar({
   const onCard = useOnCard();
   const [focused, setFocused] = useState(false);
   const floating = variant === 'floating';
-  const shell = [styles.shell, floating ? styles.floating : [styles.filled, quietSurface(color, scheme, onCard)], focused && styles.focused, style];
+  // As a field it keeps a fixed height (the field fills it); as a button its words show whole,
+  // so it grows if they need a second line.
+  const height = onChangeText ? (floating ? styles.floatingHeight : styles.filledHeight) : floating ? styles.floatingGrow : styles.filledGrow;
+  const shell = [styles.shell, floating ? styles.floating : [styles.filled, quietSurface(color, scheme, onCard)], height, focused && styles.focused, style];
 
   const inner = (
     <>
@@ -87,7 +90,7 @@ export function SearchBar({
           style={styles.input}
         />
       ) : (
-        <AppText variant="body" color={color.textFaint} numberOfLines={1} style={styles.flex}>
+        <AppText variant="body" color={color.textFaint} style={styles.flex}>
           {placeholder}
         </AppText>
       )}
@@ -129,17 +132,19 @@ const useStyles = createStyles((_c, scheme, { color }) => ({
   },
   // The fill comes from `quietSurface`: its own soft card on the page, the soft fill on a card.
   filled: {
-    height: 48,
     borderRadius: radius.pill,
   },
+  filledHeight: { height: 48 },
+  filledGrow: { minHeight: 48, paddingVertical: space.sm },
   // Over a map or photo: near-solid, with the soft shadow in light.
   floating: {
-    height: 52,
     borderRadius: radius.button + 2,
     backgroundColor: Platform.OS === 'ios' ? alpha(color.surface, 0.72) : alpha(color.surface, 0.97),
     paddingHorizontal: space.md,
     ...softShadow(scheme),
   },
+  floatingHeight: { height: 52 },
+  floatingGrow: { minHeight: 52, paddingVertical: space.sm },
   focused: { borderColor: color.accent },
   input: {
     flex: 1,

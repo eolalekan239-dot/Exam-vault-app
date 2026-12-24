@@ -65,14 +65,51 @@ export function expandLayout(level: MotionLevel) {
   return level === 'full' ? LinearTransition.duration(Motion.base).easing(EASE_OUT) : undefined;
 }
 
-/** Fades an item up into place, staggered by its index (top to bottom). */
+/** How far `Reveal` rises into place, at full motion. */
+const REVEAL_RISE = 14;
+
+/**
+ * Fades an item up into place, staggered by its index (top to bottom).
+ *
+ * A plain animated style, not a Reanimated entering animation. An entering animation can leave a
+ * view where it started when something above it changes height while it plays (on Android, Home's
+ * school card stayed over the "Show more" button with a gap under it). A style only offsets the
+ * view from wherever the layout puts it, so it always follows the layout.
+ */
 export function Reveal({ index = 0, children, style }: { index?: number; children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const level = useMotion();
-  return (
-    <Animated.View entering={revealEntering(level, index)} style={style}>
-      {children}
-    </Animated.View>
+  // Fixed when the item arrives: it plays once, the same way `revealEntering` did.
+  const [plan] = useState(() =>
+    level === 'reduced'
+      ? { delay: 0, duration: Motion.fast, rise: 0 }
+      : level === 'lite'
+        ? { delay: Math.min(index, 4) * 30, duration: Motion.base, rise: 0 }
+        : { delay: Math.min(index, 8) * Motion.stagger, duration: Motion.slow, rise: REVEAL_RISE },
   );
+  const progress = useSharedValue(0);
+  useEffect(() => {
+    progress.set(withDelay(plan.delay, withTiming(1, { duration: plan.duration, easing: EASE_OUT })));
+  }, [plan, progress]);
+  const shown = useAnimatedStyle(() => ({
+    opacity: progress.get(),
+    transform: [{ translateY: plan.rise * (1 - progress.get()) }],
+  }));
+  return <Animated.View style={[style, shown]}>{children}</Animated.View>;
+}
+
+/**
+ * Fades in once when it arrives, without moving: a section swapped for another (Home and
+ * Questions). A style rather than an entering animation, for the same reason as `Reveal`.
+ */
+export function FadeInView({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const level = useMotion();
+  const [duration] = useState(() => (level === 'reduced' ? Motion.fast : Motion.base));
+  const progress = useSharedValue(0);
+  useEffect(() => {
+    progress.set(withTiming(1, { duration }));
+  }, [duration, progress]);
+  const shown = useAnimatedStyle(() => ({ opacity: progress.get() }));
+  return <Animated.View style={[style, shown]}>{children}</Animated.View>;
 }
 
 /** Accent progress bar that eases to its new value. */

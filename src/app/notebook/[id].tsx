@@ -374,10 +374,10 @@ function NotebookMode({ notebook }: { notebook: Notebook }) {
                 <View style={[styles.toolIcon, !toolsOff && { backgroundColor: tint(moduleAccent.notebook, 0.2) }, toolsOff && styles.toolIconOff]}>
                   <Icon name={ACTION_INFO[action].icon} size={18} color={toolsOff ? colors.textMuted : NOTEBOOK.fg} />
                 </View>
-                <AppText variant="smallStrong" numberOfLines={2}>
+                <AppText variant="smallStrong">
                   {ACTION_INFO[action].label}
                 </AppText>
-                <AppText variant="caption" numberOfLines={3}>
+                <AppText variant="caption">
                   {ACTION_INFO[action].blurb}
                 </AppText>
               </PressableScale>
@@ -425,7 +425,7 @@ function NotebookMode({ notebook }: { notebook: Notebook }) {
           style={styles.running}>
           <ThinkingIndicator size={28} showLabel={false} label={ACTION_INFO[r.action].working} />
           <View style={styles.flex}>
-            <AppText variant="bodyStrong" numberOfLines={1}>
+            <AppText variant="bodyStrong">
               {ACTION_INFO[r.action].working}
             </AppText>
             <AppText variant="small" numberOfLines={1}>

@@ -52,6 +52,10 @@ export function FloatingTabBar({
   const slot = tabs.length ? width / tabs.length : 0;
   // Narrow phones show labels only under the selected tab, so icons keep room to breathe.
   const allLabels = slot >= 62 || screenWidth >= 400;
+  // A label is never shrunk or cut, so it may be wider than its fifth of the bar ("Questions"
+  // with larger text). Alone, it can use the room either side up to the next icon; when every
+  // tab is labelled, the next labels are short, so a little more than its fifth.
+  const labelWidth = slot ? (allLabels ? slot + space.sm : 2 * slot - 22) : undefined;
 
   const x = useSharedValue(0);
   const placed = useRef(false);
@@ -95,10 +99,7 @@ export function FloatingTabBar({
                 <AppText
                   variant="caption"
                   color={focused ? color.text : color.textMuted}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.8}
-                  style={styles.label}
+                  style={[styles.label, { width: labelWidth }]}
                   maxFontSizeMultiplier={1.15}>
                   {tab.label}
                 </AppText>
@@ -143,8 +144,8 @@ const useStyles = createStyles((_c, scheme, { color }) => ({
     backgroundColor: alpha(color.text, 0.08),
   },
   item: { flex: 1, height: '100%', alignItems: 'center', justifyContent: 'center', gap: space.xxs },
-  /** Slightly tight so "Questions" fits a fifth of the bar; smaller phones shrink it to fit. */
-  label: { ...t.micro, letterSpacing: -0.2 },
+  /** Centred under its icon, at its full size. */
+  label: { ...t.micro, textAlign: 'center' },
   dot: {
     position: 'absolute',
     top: -2,

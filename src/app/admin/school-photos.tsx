@@ -218,7 +218,7 @@ function CandidateCard({ candidate: c, busy, onApprove, onReject }: { candidate:
           {c.width && c.width < 1200 ? <StatusPill label="Under 1200 px" tone="warning" dot={false} /> : null}
         </View>
         {c.title ? (
-          <AppText variant="bodyStrong" numberOfLines={2}>
+          <AppText variant="bodyStrong">
             {c.title}
           </AppText>
         ) : null}

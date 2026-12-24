@@ -139,10 +139,10 @@ function ProfilePanel() {
         <PressableScale onPress={() => openHref('/settings')} accessibilityLabel={`${name}. Edit your profile`} style={styles.me}>
           <Avatar name={name} url={social.profile?.avatar_url} size={52} ring={!!info} />
           <View style={styles.flex}>
-            <AppText variant="heading" numberOfLines={1}>
+            <AppText variant="heading">
               {name}
             </AppText>
-            <AppText variant="small" numberOfLines={1}>
+            <AppText variant="small">
               {social.profile?.username ? `@${social.profile.username}` : line || 'Tap to set up your profile'}
               {social.profile?.username && line ? ` · ${line}` : ''}
             </AppText>
@@ -173,10 +173,10 @@ function ProfilePanel() {
                   <IconTile icon={item.icon} accent={item.accent} size={34} />
                   {selected ? <Icon name="checkCircle" size={18} color={hue.fg} /> : null}
                 </View>
-                <AppText variant="bodyStrong" numberOfLines={1}>
+                <AppText variant="bodyStrong">
                   {item.label}
                 </AppText>
-                <AppText variant="caption" numberOfLines={2}>
+                <AppText variant="caption">
                   {item.who}
                 </AppText>
               </PressableScale>
@@ -202,7 +202,7 @@ function ProfilePanel() {
                 Your workspace
               </AppText>
               <AppText variant="heading">{info.hub}</AppText>
-              <AppText variant="small" numberOfLines={3}>
+              <AppText variant="small">
                 {info.blurb}
               </AppText>
             </View>
@@ -245,10 +245,10 @@ function ProfilePanel() {
           style={styles.school}>
           {school ? <Monogram text={school.acronym || school.name} size={40} accent={moduleAccent.directory} /> : <IconTile icon="school" accent={moduleAccent.directory} size={40} />}
           <View style={styles.flex}>
-            <AppText variant="bodyStrong" numberOfLines={2}>
+            <AppText variant="bodyStrong">
               {school ? school.name : 'Choose your school'}
             </AppText>
-            <AppText variant="small" numberOfLines={1}>
+            <AppText variant="small">
               {browsing && school && browsing.id !== school.id ? `Browsing ${browsing.acronym}` : school ? 'Portals, news and campus map' : 'Over 800 universities, polytechnics and colleges'}
             </AppText>
           </View>
@@ -315,10 +315,10 @@ function Row({
     <PressableScale highlight scaleTo={0.98} onPress={onPress} accessibilityLabel={`${label}. ${detail}`} style={[styles.row, !first && styles.rowDivider]}>
       <IconTile icon={icon} accent={accent} size={34} />
       <View style={styles.flex}>
-        <AppText variant="bodyStrong" numberOfLines={1}>
+        <AppText variant="bodyStrong">
           {label}
         </AppText>
-        <AppText variant="caption" numberOfLines={1}>
+        <AppText variant="caption">
           {detail}
         </AppText>
       </View>

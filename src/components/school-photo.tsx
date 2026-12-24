@@ -165,7 +165,7 @@ export function PhotoPill({
     <>
       {icon ? <Icon name={icon} size={label ? 12 : 14} color={ON_PHOTO.ink} /> : null}
       {label ? (
-        <AppText variant="smallStrong" color={ON_PHOTO.ink} numberOfLines={1} maxFontSizeMultiplier={1.3} style={styles.shrink}>
+        <AppText variant="smallStrong" color={ON_PHOTO.ink} maxFontSizeMultiplier={1.3} style={styles.shrink}>
           {label}
         </AppText>
       ) : null}
@@ -221,7 +221,7 @@ export function SchoolBadge({
   const body = (
     <>
       <GateDrawing width={size * 0.62} color={line} />
-      <AppText variant="label" color={color.text} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2} style={styles.initials}>
+      <AppText variant="label" color={color.text} maxFontSizeMultiplier={1.2} style={styles.initials}>
         {schoolInitials(school)}
       </AppText>
     </>
@@ -389,7 +389,8 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
     padding: space.sm,
     backgroundColor: color.cardHigh,
   },
-  initials: { letterSpacing: 0.8, fontWeight: '700' },
+  // Up to six letters ("UNILAG"), at their own size: they may use the badge's whole width.
+  initials: { letterSpacing: 0.8, fontWeight: '700', textAlign: 'center', marginHorizontal: -space.sm },
   shrink: { flexShrink: 1 },
   iconShadow: { position: 'absolute', top: 1, left: 0, opacity: 0.4 },
   liveCredit: { maxWidth: '72%' },

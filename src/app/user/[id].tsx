@@ -185,10 +185,10 @@ function ProfileView({
 
       <Reveal style={styles.head}>
         <View style={styles.headText}>
-          <AppText variant="title" numberOfLines={2}>
+          <AppText variant="title">
             {name}
           </AppText>
-          <AppText variant="caption" color={color.textMuted} numberOfLines={1}>
+          <AppText variant="caption" color={color.textMuted}>
             @{profile.username}
             {profile.created_at ? ` · Joined ${whenAgo(profile.created_at)}` : ''}
           </AppText>

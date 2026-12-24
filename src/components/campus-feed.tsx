@@ -242,7 +242,7 @@ function Door({ icon, label, count, onPress }: { icon: IconName; label: string; 
           </View>
         ) : null}
       </View>
-      <AppText variant="label" numberOfLines={1}>
+      <AppText variant="label" style={styles.doorLabel}>
         {label}
       </AppText>
     </PressableScale>
@@ -253,6 +253,7 @@ const useStyles = createStyles((_c, scheme, { color }) => ({
   section: { gap: space.lg },
   waiting: { gap: space.xs },
   doors: { flexDirection: 'row', gap: space.sm },
+  doorLabel: { textAlign: 'center' },
   door: {
     flex: 1,
     minWidth: 0,

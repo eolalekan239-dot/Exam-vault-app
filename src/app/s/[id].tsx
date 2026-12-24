@@ -398,10 +398,10 @@ function Details({ share }: { share: Share }) {
             const time = block.start ? `${formatTime(block.start)}${block.end ? `–${formatTime(block.end)}` : ''}` : '';
             return (
               <View key={block.id} style={[styles.block, { borderLeftColor: accents[category].fg, backgroundColor: tint(category, 0.1) }]}>
-                <AppText variant="label" numberOfLines={2}>
+                <AppText variant="label">
                   {block.code && block.title !== block.code ? `${block.code} · ${block.title}` : block.title}
                 </AppText>
-                <AppText variant="caption" color={color.textMuted} tabular numberOfLines={2}>
+                <AppText variant="caption" color={color.textMuted} tabular>
                   {[blockWhen({ ...block, start: undefined }), time, block.venue, kindLabel(block.kind)].filter(Boolean).join(' · ')}
                 </AppText>
               </View>
@@ -416,7 +416,7 @@ function Details({ share }: { share: Share }) {
             <View key={item.id} style={styles.task}>
               <Icon name={item.done ? 'check' : 'circle'} size={16} color={item.done ? accents.violet.fg : color.textFaint} />
               <View style={styles.flex}>
-                <AppText variant="label" numberOfLines={2} style={item.done ? styles.doneText : undefined}>
+                <AppText variant="label" style={item.done ? styles.doneText : undefined}>
                   {item.title}
                 </AppText>
                 {item.date ? (
