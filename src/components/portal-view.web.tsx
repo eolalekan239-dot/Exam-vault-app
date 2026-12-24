@@ -8,7 +8,13 @@ import { createStyles } from '@/theme';
 import { hostOf } from '@/utils/portal';
 
 export type PortalNavState = { url: string; title: string; canGoBack: boolean; canGoForward: boolean; loading: boolean };
-export type PortalViewHandle = { goBack: () => void; goForward: () => void; reload: () => void; inject: (script: string) => void };
+export type PortalViewHandle = {
+  goBack: () => void;
+  goForward: () => void;
+  reload: () => void;
+  inject: (script: string) => void;
+  clearWebData: (what: { siteData: boolean; cache: boolean; history: boolean }) => void;
+};
 
 type Props = {
   url: string;
@@ -21,6 +27,14 @@ type Props = {
   onError: (description: string) => void;
   onHttpError?: (status: number) => void;
   onPageMessage?: (message: string) => void;
+  desktop?: boolean;
+  onFileRequest?: (url: string) => void;
+  privateMode?: boolean;
+  siteScript?: string;
+  geolocation?: boolean;
+  mediaCapture?: 'prompt' | 'grantIfSameHostElsePrompt' | 'deny';
+  popups?: boolean;
+  onAppLinkFailed?: (url: string) => void;
 };
 
 /**
@@ -29,7 +43,7 @@ type Props = {
  */
 export const PortalView = forwardRef<PortalViewHandle, Props>(function PortalView({ url, onLoadEnd, onNavState }, ref) {
   const styles = useStyles();
-  useImperativeHandle(ref, () => ({ goBack: () => {}, goForward: () => {}, reload: () => {}, inject: () => {} }));
+  useImperativeHandle(ref, () => ({ goBack: () => {}, goForward: () => {}, reload: () => {}, inject: () => {}, clearWebData: () => {} }));
   useEffect(() => {
     // No page title on the web: the browser keeps the one it opened with.
     onNavState({ url, title: '', canGoBack: false, canGoForward: false, loading: false });
