@@ -56,6 +56,8 @@ type Props = {
   mediaCapture?: 'prompt' | 'grantIfSameHostElsePrompt' | 'deny';
   /** Pop-ups the page opens by itself (not from a tap) are allowed. */
   popups?: boolean;
+  /** A tel:, mailto:, WhatsApp or other app link that no app on the phone opened. */
+  onAppLinkFailed?: (url: string) => void;
 };
 
 /** Hides images, video and background pictures to save mobile data on heavy school sites. */
@@ -115,6 +117,7 @@ export const PortalView = forwardRef<PortalViewHandle, Props>(function PortalVie
     geolocation = false,
     mediaCapture = 'prompt',
     popups = false,
+    onAppLinkFailed,
   },
   ref,
 ) {
@@ -235,8 +238,8 @@ export const PortalView = forwardRef<PortalViewHandle, Props>(function PortalVie
           return true;
         }
         if (/^about:/i.test(target)) return true;
-        // tel:, mailto:, whatsapp: and app links open in their own apps.
-        Linking.openURL(target).catch(() => {});
+        // tel:, mailto:, whatsapp: and app links open in their own apps; the student hears if none did.
+        Linking.openURL(target).catch(() => onAppLinkFailed?.(target));
         return false;
       }}
     />

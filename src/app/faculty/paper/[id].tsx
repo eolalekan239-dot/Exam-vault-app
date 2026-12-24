@@ -1,5 +1,4 @@
 import { File, Paths } from 'expo-file-system';
-import * as Print from 'expo-print';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import { useState } from 'react';
@@ -31,6 +30,7 @@ import {
   type ExamPaper,
   type PaperQuestion,
 } from '@/services/examPapers';
+import { errorDetail, printOnPhone, printPdfFile, PRINT_SCREEN_NOTE, writePdf, type PdfPage } from '@/services/pdf';
 import { publishToBank } from '@/services/questionBankRemote';
 import { SocialError } from '@/services/social/client';
 import { useSaved } from '@/services/workspaceStore';
@@ -53,7 +53,11 @@ const LEVELS = ['100', '200', '300', '400', '500', 'PG'];
 const COUNTS = { mcq: [5, 10, 20], theory: [2, 3, 5] } as const;
 const MARKS_EACH = { mcq: 1, theory: 15 } as const;
 
-type Note = { tone: 'success' | 'danger' | 'info'; text: string } | null;
+/** `detail` is a second, smaller line: the phone's own reason when something didn't work. */
+type Note = { tone: 'success' | 'danger' | 'info'; text: string; detail?: string } | null;
+
+/** Papers are A4, as they always were. */
+const PAPER_PAGE: PdfPage = { width: 595, height: 842 };
 
 const fileName = (text: string) => text.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Exam paper';
 
@@ -194,25 +198,56 @@ export default function PaperScreen() {
     haptic.success();
   };
 
+  /**
+   * Makes the PDF straight into the app's own cache folder and opens the share sheet. If the PDF
+   * can't be made, the phone's own print screen opens instead (Save as PDF on Android), and the
+   * phone's reason shows under the message.
+   */
   const exportPdf = async (which: 'paper' | 'scheme') => {
     setExporting(which);
     setNote(null);
+    const html = paperHtml(paper, which, school);
+    const name = `${fileName(paperName(paper))} ${which === 'paper' ? 'question paper' : 'marking scheme'}.pdf`;
     try {
-      const { uri } = await Print.printToFileAsync({ html: paperHtml(paper, which, school), width: 595, height: 842 });
-      const name = `${fileName(paperName(paper))} ${which === 'paper' ? 'question paper' : 'marking scheme'}.pdf`;
-      const target = new File(Paths.cache, name);
-      if (target.exists) target.delete();
-      await new File(uri).move(target);
+      let target: File;
+      try {
+        target = new File(Paths.cache, name);
+        await writePdf(html, target, PAPER_PAGE);
+      } catch (e) {
+        const first = errorDetail(e);
+        console.warn(`[SchoolVault] The exam paper PDF failed: ${first}`);
+        try {
+          const outcome = await printOnPhone(html, PAPER_PAGE);
+          if (outcome === 'opened') setNote({ tone: 'info', text: PRINT_SCREEN_NOTE, detail: `Reason: ${first}` });
+        } catch (e2) {
+          const second = errorDetail(e2);
+          console.warn(`[SchoolVault] The print screen didn't open: ${second}`);
+          setNote({
+            tone: 'danger',
+            text: "The PDF couldn't be made. Try again, or copy the text instead.",
+            detail: `Reason: ${second === first ? first : `${first} · ${second}`}`,
+          });
+        }
+        return;
+      }
       if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(target.uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: name });
-      else await Print.printAsync({ uri: target.uri });
-    } catch {
-      setNote({ tone: 'danger', text: "The PDF couldn't be made. Try again, or copy the text instead." });
+      else await printPdfFile(target.uri);
+    } catch (e) {
+      setNote({ tone: 'danger', text: "The PDF was made, but the share screen didn't open. Try again.", detail: `Reason: ${errorDetail(e)}` });
     } finally {
       setExporting(null);
     }
   };
 
-  const print = (which: 'paper' | 'scheme') => Print.printAsync({ html: paperHtml(paper, which, school) }).catch(() => {});
+  /** The phone's print screen. Closing it without printing isn't a problem; anything else says why. */
+  const print = async (which: 'paper' | 'scheme') => {
+    setNote(null);
+    try {
+      await printOnPhone(paperHtml(paper, which, school));
+    } catch (e) {
+      setNote({ tone: 'danger', text: "The print screen didn't open. Try PDF instead, or copy the text.", detail: `Reason: ${errorDetail(e)}` });
+    }
+  };
 
   const send = async () => {
     if (!unsent.drafts.length) return;
@@ -287,7 +322,7 @@ export default function PaperScreen() {
         </Card>
       </Reveal>
 
-      {note ? <StatusBanner tone={note.tone} label={note.text} /> : null}
+      {note ? <StatusBanner tone={note.tone} label={note.text} detail={note.detail} /> : null}
 
       <Reveal index={1}>
         <SectionHeader title={`Section A: objective (${mcq.length})`} />
@@ -360,7 +395,7 @@ export default function PaperScreen() {
                     disabled={!paper.questions.length || exporting !== null}
                     onPress={() => void exportPdf(which)}
                   />
-                  <Button label="Print" icon="paper" variant="secondary" compact disabled={!paper.questions.length} onPress={() => print(which)} />
+                  <Button label="Print" icon="paper" variant="secondary" compact disabled={!paper.questions.length} onPress={() => void print(which)} />
                 </>
               ) : null}
               <CopyButton text={() => (which === 'paper' ? paperText(paper, school) : schemeText(paper))} label="Copy text" />

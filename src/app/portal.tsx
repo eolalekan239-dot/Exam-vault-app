@@ -73,6 +73,15 @@ const schoolRun = (school: Institution, action: PortalAction, saved: SavedLinks,
 
 const urlRun = (url: string, attempt: number): Run => ({ candidates: [{ url, kind: 'official' }], index: 0, attempt });
 
+/** What to say when a page's app link opened nothing: the kind of app it wanted, if it's plain. */
+function appLinkProblem(url: string) {
+  const scheme = url.slice(0, url.indexOf(':')).toLowerCase();
+  if (scheme === 'tel' || scheme === 'sms') return "This phone couldn't start that call or text.";
+  if (scheme === 'mailto') return 'No email app opened. Copy the address from the page instead.';
+  if (scheme === 'whatsapp') return "WhatsApp didn't open. Is it installed on this phone?";
+  return 'No app on this phone opens that link.';
+}
+
 function titleOf(run: Run, school: Institution | undefined, fallback?: string) {
   if (school && run.action) return `${school.acronym} · ${ACTION_INFO[run.action].label}`;
   return fallback || hostOf(run.candidates[run.index].url);
@@ -626,6 +635,7 @@ function PortalScreen() {
             geolocation={rules.location === 'allow'}
             mediaCapture={rules.camera === 'allow' ? 'grantIfSameHostElsePrompt' : rules.camera === 'block' ? 'deny' : 'prompt'}
             popups={rules.popups === 'allow'}
+            onAppLinkFailed={(url) => setToast(appLinkProblem(url))}
           />
         )}
 

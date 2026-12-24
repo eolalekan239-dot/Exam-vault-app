@@ -34,6 +34,7 @@ type Props = {
   geolocation?: boolean;
   mediaCapture?: 'prompt' | 'grantIfSameHostElsePrompt' | 'deny';
   popups?: boolean;
+  onAppLinkFailed?: (url: string) => void;
 };
 
 /**

@@ -20,9 +20,7 @@ import {
   downloadWithSession,
   isDesktopSite,
   PortalFileError,
-  PrintError,
   hasOwnSiteRules,
-  printOnPhone,
   recordVisit,
   resetSiteRules,
   savePrintedPage,
@@ -35,6 +33,7 @@ import {
   type SavedFile,
   type SiteRuleKind,
 } from '@/services/portalBrowser';
+import { A4_PAGE, errorDetail, PrintError, printOnPhone, PRINT_SCREEN_NOTE } from '@/services/pdf';
 import { useTokens } from '@/theme';
 import { tint } from '@/theme/tokens';
 import { haptic } from '@/utils/haptics';
@@ -89,12 +88,6 @@ export type BrowserActivity =
   | { kind: 'failed'; message: string; browserUrl?: string; detail?: string }
   /** Something to know, not a problem: the phone's print screen opened instead of a PDF. */
   | { kind: 'note'; message: string; detail?: string };
-
-/** Shown when a page PDF couldn't be made here and the phone's own print screen opened instead. */
-const PRINT_SCREEN_NOTE =
-  Platform.OS === 'android'
-    ? "SchoolVault couldn't make this PDF itself, so your phone's print screen opened. Pick Save as PDF at the top, then tap the PDF button to keep it."
-    : "SchoolVault couldn't make this PDF itself, so the print screen opened. Print from there, or use its Share button to save a PDF.";
 
 /** A PDF made or saved for printing, shown with Print, Share and Open. */
 export type ReadyPdf = SavedFile & { pages?: number };
@@ -288,7 +281,14 @@ export function usePortalBrowser({ view, nav, reloadFresh, toast, isPrivate = fa
       setActivity({ kind: 'working', label: name ? `Downloading ${name}…` : 'Downloading…' });
       downloadWithSession(url, { userAgent: userAgent.current, pageUrl: navRef.current.url, name, pdfOnly: purpose === 'print' })
         .then((file) => done(file, purpose))
-        .catch((e: unknown) => fail(problemMessage(e instanceof PortalFileError ? e.problem : 'failed', purpose), url));
+        .catch((e: unknown) =>
+          fail(
+            problemMessage(e instanceof PortalFileError ? e.problem : 'failed', purpose),
+            url,
+            // Our own words already say why, except for a plain failure (the site's error number, say).
+            e instanceof PortalFileError ? (e.problem === 'failed' ? e.message : undefined) : errorDetail(e),
+          ),
+        );
     },
     [done, fail],
   );
@@ -349,7 +349,7 @@ export function usePortalBrowser({ view, nav, reloadFresh, toast, isPrivate = fa
           console.warn(`[SchoolVault] The page PDF failed (${first.stage}): ${first.detail}`);
           printPurpose.current = { purpose: 'print', at: 0 };
           setActivity({ kind: 'working', label: "Opening your phone's print screen…" });
-          printOnPhone(html)
+          printOnPhone(html, A4_PAGE)
             .then((outcome) => setActivity(outcome === 'opened' ? { kind: 'note', message: PRINT_SCREEN_NOTE, detail: first.detail } : null))
             .catch((e2: unknown) => {
               const second = e2 instanceof PrintError ? e2 : new PrintError('print-screen', e2);
@@ -392,7 +392,7 @@ export function usePortalBrowser({ view, nav, reloadFresh, toast, isPrivate = fa
       if (first.src) fetching.current.delete(first.src);
       saveFile({ base64: all, name: first.name || fileNameFromUrl(first.src ?? ''), mime: first.mime ?? '', from: first.src || navRef.current.url })
         .then((file) => done(file, purpose))
-        .catch(() => fail("The file didn't save on this phone. Check that it has free space, then try again."));
+        .catch((e: unknown) => fail("The file didn't save on this phone. Check that it has free space, then try again.", undefined, errorDetail(e)));
     },
     [done, fail, makePagePdf],
   );
@@ -531,7 +531,7 @@ export function usePortalBrowser({ view, nav, reloadFresh, toast, isPrivate = fa
         }
         saveFile({ base64: decoded.base64, name: 'download', mime: decoded.mime, from: navRef.current.url })
           .then((file) => done(file, 'save'))
-          .catch(() => fail("The file didn't save on this phone. Check that it has free space, then try again."));
+          .catch((e: unknown) => fail("The file didn't save on this phone. Check that it has free space, then try again.", undefined, errorDetail(e)));
         return;
       }
       if (/^blob:/i.test(url)) {
@@ -612,19 +612,19 @@ export function usePortalBrowser({ view, nav, reloadFresh, toast, isPrivate = fa
   /* Link actions. */
   const shareLink = useCallback(() => {
     const url = navRef.current.url;
-    Share.share({ message: url, url }).catch(() => {});
-  }, []);
+    Share.share({ message: url, url }).catch(() => toast("The share screen didn't open. Use Copy link instead."));
+  }, [toast]);
   const copyLink = useCallback(() => {
     Clipboard.setStringAsync(navRef.current.url)
       .then(() => {
         haptic.success();
         toast('Link copied.');
       })
-      .catch(() => {});
+      .catch(() => toast("The link wasn't copied. Try again."));
   }, [toast]);
   const openExternal = useCallback((url?: string) => {
-    Linking.openURL(url ?? navRef.current.url).catch(() => {});
-  }, []);
+    Linking.openURL(url ?? navRef.current.url).catch(() => toast("Your phone's browser didn't open. Use Copy link and paste it there."));
+  }, [toast]);
 
   /** Clear browsing data: only what the in-app browser keeps for websites. */
   const clearData = useCallback(

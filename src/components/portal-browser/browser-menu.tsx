@@ -19,10 +19,10 @@ import {
   addToSchoolHub,
   deleteSavedFile,
   editBookmark,
+  fileProblemText,
   formatFileSize,
   openSavedFile,
   printSavedFile,
-  PortalFileError,
   QUICK_BOOKMARK_NAMES,
   removeBookmark,
   saveBookmark,
@@ -689,7 +689,7 @@ const fileIcon = (mime: string): IconName => (mime.startsWith('image/') ? 'image
 function Downloads({ files, toast, onMore }: { files: SavedFile[]; toast: (message: string) => void; onMore: (file: SavedFile) => void }) {
   const { color } = useTokens();
   const styles = useStyles();
-  const problem = (e: unknown) => toast(e instanceof PortalFileError ? e.message : "That didn't work. Try again.");
+  const problem = (e: unknown) => toast(fileProblemText(e));
   return (
     <ScrollView contentContainerStyle={styles.items}>
       <AppText variant="caption" color={color.textMuted} style={styles.lead}>
@@ -726,7 +726,7 @@ function FileActions({ file, toast, onSend, onNotebook, onDeleted }: { file: Sav
   const { color } = useTokens();
   const styles = useStyles();
   const pdf = file.mime === 'application/pdf';
-  const problem = (e: unknown) => toast(e instanceof PortalFileError ? e.message : "That didn't work. Try again.");
+  const problem = (e: unknown) => toast(fileProblemText(e));
   const remove = () =>
     Alert.alert(`Delete ${file.name}?`, 'It is removed from this phone. A copy you shared stays where you sent it.', [
       { text: 'Cancel', style: 'cancel' },

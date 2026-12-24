@@ -9,11 +9,11 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Directory, File, Paths } from 'expo-file-system';
-import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { useEffect, useSyncExternalStore } from 'react';
 import { Networking, Platform } from 'react-native';
 
+import { A4_PAGE, errorDetail, PrintError, printPdfFile, writePdf } from '@/services/pdf';
 import { hostOf } from '@/utils/portal';
 import {
   cleanBrowsingUrl,
@@ -418,119 +418,24 @@ export async function saveFile(input: { base64: string; name: string; mime: stri
   return remember(file, name, mime, input.from);
 }
 
-/** Page PDFs are A4 (in points). iPhones get a small margin; Android's print layout adds its own. */
-const PAGE_PDF = {
-  width: 595,
-  height: 842,
-  ...(Platform.OS === 'ios' ? { margins: { top: 18, bottom: 18, left: 18, right: 18 } } : {}),
-};
-
-/** How long making a page PDF may take, and how long Android's print screen may take to open. */
-const PDF_RENDER_MS = 60_000;
-const PRINT_SCREEN_MS = 45_000;
-
-/** Where a page PDF stopped: making it, keeping it in Downloads, or opening the phone's print screen. */
-export type PrintStage = 'render' | 'save' | 'print-screen';
-
-/** A page PDF that wasn't made, with the phone's own reason, so the student (and we) can see it. */
-export class PrintError extends Error {
-  readonly stage: PrintStage;
-  readonly detail: string;
-  constructor(stage: PrintStage, cause: unknown) {
-    const detail = errorDetail(cause);
-    super(`${stage}: ${detail}`);
-    this.name = 'PrintError';
-    this.stage = stage;
-    this.detail = detail;
-  }
-}
-
-/** The error's own words and code, on one short line. */
-export function errorDetail(cause: unknown): string {
-  const e = cause && typeof cause === 'object' ? (cause as { message?: unknown; code?: unknown }) : null;
-  const message = typeof e?.message === 'string' ? e.message : typeof cause === 'string' ? cause : '';
-  const code = typeof e?.code === 'string' && e.code !== 'ERR_UNKNOWN' && !message.includes(e.code) ? ` (${e.code})` : '';
-  const text = `${message.trim()}${code}`.replace(/\s+/g, ' ').trim();
-  return (text || 'No reason was given').slice(0, 200);
-}
-
-/** Rejects if the promise takes longer than `ms` (a page that never finishes loading in the PDF maker). */
-function within<T>(promise: Promise<T>, ms: number, what: string): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`${what} took longer than ${Math.round(ms / 1000)} seconds`)), ms);
-    promise.then(
-      (value) => {
-        clearTimeout(timer);
-        resolve(value);
-      },
-      (e: unknown) => {
-        clearTimeout(timer);
-        reject(e);
-      },
-    );
-  });
-}
-
-/** Pages in a PDF, counted from the file itself (Android's own count can say 1 for a longer page). */
-function pdfPageCount(base64: string): number {
-  if (base64.length > 40_000_000) return 0;
-  try {
-    return (atob(base64).match(/\/Type\s*\/Page(?![A-Za-z])/g) ?? []).length;
-  } catch {
-    return 0;
-  }
-}
-
 /**
- * Turns a copy of a page into an A4 PDF in Downloads. expo-print hands the PDF back as base64 and
- * it's written straight into Downloads: its own file sits in a cache folder that Expo Go may not
- * let the app move. A failure is a PrintError that says which step stopped and why.
+ * Turns a copy of a page into an A4 PDF in Downloads (see `writePdf`: written straight into
+ * Downloads, never moved there). A failure is a PrintError that says which step stopped and why.
  */
 export async function savePrintedPage(input: { html: string; title: string; from: string }): Promise<SavedFile & { pages: number }> {
-  let made: Print.FilePrintResult;
+  const name = nameWithExtension(input.title.trim() || hostOf(input.from) || 'page', 'application/pdf');
+  let file: File;
   try {
-    made = await within(Print.printToFileAsync({ html: input.html, ...PAGE_PDF, base64: true }), PDF_RENDER_MS, 'Making the PDF');
-  } catch (e) {
-    throw new PrintError('render', e);
-  }
-  try {
-    const base64 = made.base64 ?? '';
-    if (!base64) throw new Error('The PDF came back empty');
-    const name = nameWithExtension(input.title.trim() || hostOf(input.from) || 'page', 'application/pdf');
-    const file = freshFile(name);
-    file.create({ intermediates: true });
-    await file.write(base64, { encoding: 'base64' });
-    removeQuietly(made.uri);
-    const entry = await remember(file, name, 'application/pdf', input.from);
-    return { ...entry, pages: pdfPageCount(base64) || made.numberOfPages };
+    file = freshFile(name);
   } catch (e) {
     throw new PrintError('save', e);
   }
-}
-
-/**
- * When a PDF can't be made here, the page goes to the phone's own print screen instead: on Android
- * it has Save as PDF at the top. 'cancelled' is an iPhone print screen closed without printing.
- */
-export async function printOnPhone(html: string): Promise<'opened' | 'cancelled'> {
+  const { pages } = await writePdf(input.html, file, A4_PAGE);
   try {
-    // Android answers once its print screen is up; an iPhone only when its print screen closes.
-    const shown = Print.printAsync({ html, ...PAGE_PDF });
-    await (Platform.OS === 'android' ? within(shown, PRINT_SCREEN_MS, 'Opening the print screen') : shown);
-    return 'opened';
+    const entry = await remember(file, name, 'application/pdf', input.from);
+    return { ...entry, pages };
   } catch (e) {
-    if (Platform.OS === 'ios' && /did not complete/i.test(errorDetail(e))) return 'cancelled';
-    throw new PrintError('print-screen', e);
-  }
-}
-
-/** Deletes a temporary file if this app may; the phone clears its cache folder anyway. */
-function removeQuietly(uri: string) {
-  try {
-    const file = new File(uri);
-    if (file.exists) file.delete();
-  } catch {
-    // Not ours to delete (Expo Go keeps it in its own cache): the phone clears it later.
+    throw new PrintError('save', e);
   }
 }
 
@@ -630,7 +535,11 @@ export async function shareSavedFile(file: SavedFile) {
     throw new PortalFileError('failed', 'That file is no longer on this phone.');
   }
   if (!(await Sharing.isAvailableAsync())) throw new PortalFileError('failed', "Sharing isn't available on this device.");
-  await Sharing.shareAsync(file.uri, { mimeType: file.mime, UTI: UTI[file.mime] ?? 'public.data', dialogTitle: file.name });
+  try {
+    await Sharing.shareAsync(file.uri, { mimeType: file.mime, UTI: UTI[file.mime] ?? 'public.data', dialogTitle: file.name });
+  } catch (e) {
+    throw new PortalFileError('failed', `The share screen didn't open (${errorDetail(e)}). Try again.`);
+  }
 }
 
 /** Opens a saved file in the phone's viewer, or the share sheet where the viewer isn't available. */
@@ -653,9 +562,26 @@ export async function openSavedFile(file: SavedFile): Promise<'opened' | 'shared
   return 'shared';
 }
 
-/** The phone's print dialog for a saved PDF, where "Save as PDF" and nearby printers are offered. */
+/**
+ * The phone's print screen for a saved PDF, where "Save as PDF" and nearby printers are offered.
+ * Closing an iPhone's print screen without printing isn't a problem.
+ */
 export async function printSavedFile(file: SavedFile) {
-  await Print.printAsync({ uri: file.uri });
+  await ready();
+  if (!fileExists(file.uri)) {
+    forget(file.id);
+    throw new PortalFileError('failed', 'That file is no longer on this phone.');
+  }
+  try {
+    await printPdfFile(file.uri);
+  } catch (e) {
+    throw new PortalFileError('failed', `The print screen didn't open (${errorDetail(e)}). Try Share instead.`);
+  }
+}
+
+/** What to tell the student when a saved file won't open, share or print: our words, or the phone's own reason. */
+export function fileProblemText(e: unknown) {
+  return e instanceof PortalFileError ? e.message : `That didn't work (${errorDetail(e)}). Try again.`;
 }
 
 export async function deleteSavedFile(id: string) {

@@ -10,7 +10,7 @@ import Animated from 'react-native-reanimated';
 import { Icon } from '@/components/icon';
 import { AppText } from '@/components/text';
 import type { BrowserActivity, FindState, ReadyPdf } from '@/hooks/use-portal-browser';
-import { formatFileSize, openSavedFile, PortalFileError, printSavedFile, shareSavedFile, type SavedFile } from '@/services/portalBrowser';
+import { fileProblemText, formatFileSize, openSavedFile, printSavedFile, shareSavedFile, type SavedFile } from '@/services/portalBrowser';
 import { createStyles, useMotion, useTokens } from '@/theme';
 import { fadeIn, fadeOut } from '@/theme/motion';
 import { radius, softShadow, space, type as t } from '@/theme/tokens';
@@ -89,7 +89,7 @@ export function ActivityBar({
   const { color } = useTokens();
   const styles = useStyles();
   const level = useMotion();
-  const problem = (e: unknown) => toast(e instanceof PortalFileError ? e.message : "That didn't work. Try again.");
+  const problem = (e: unknown) => toast(fileProblemText(e));
   return (
     <Animated.View entering={fadeIn(level)} exiting={fadeOut(level)} style={styles.bar}>
       {activity.kind === 'working' ? (
@@ -193,7 +193,7 @@ export function PopupBlockedBanner({ canOpen, onOpen, onAllow, onDismiss }: { ca
 export function PdfReadySheet({ file, onClose, toast }: { file: ReadyPdf | null; onClose: () => void; toast: (message: string) => void }) {
   const { color } = useTokens();
   const styles = useStyles();
-  const problem = (e: unknown) => toast(e instanceof PortalFileError ? e.message : "That didn't work. Try again.");
+  const problem = (e: unknown) => toast(fileProblemText(e));
   const act = (run: (f: SavedFile) => Promise<unknown>) => {
     if (!file) return;
     const target = file;
