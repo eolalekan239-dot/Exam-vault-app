@@ -19,7 +19,7 @@ import { EXAM_LABEL, type ApplicantExam } from '@/services/applicant/exams';
 import { refreshMistakeCount, useMistakeCount } from '@/services/applicant/mistake-count';
 import { OfflineLocked, offlineSupported, saveOfflinePack } from '@/services/applicant/offline';
 import { drillPackId, FREE_SOLUTIONS, getDrill, setSolution, type DrillSession } from '@/services/applicant/session';
-import { useEntitlements } from '@/services/entitlements';
+import { useApplicantAccess } from '@/services/applicant/packs';
 import { makePackMeta } from '@/services/questionBank';
 import { useStore } from '@/store/app-store';
 import { createStyles, useMotion, useTokens } from '@/theme';
@@ -31,6 +31,7 @@ import { StatusBanner } from '@/ui/status-banner';
 import type { BankItem } from '@/utils/cbtSession';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
+import { STORE_BUILD } from '@/utils/storeBuild';
 
 const ACCENT = moduleAccent.admission;
 const REVIEW_PAGE = 15;
@@ -74,8 +75,9 @@ function Drill({ session }: { session: DrillSession }) {
   const styles = useStyles();
   const level = useMotion();
   const { data } = useStore();
-  const passes = useEntitlements();
-  const paid = passes.has('aloc_full_access');
+  const access = useApplicantAccess();
+  /** The question's worked solution comes with an older pass or a package for its paper. */
+  const explained = (d: DrillQuestion) => access.explains(d.exam || session.exam, d.question.subject, d.question.year);
 
   const [items, setItems] = useState(session.items);
   const [index, setIndex] = useState(0);
@@ -109,7 +111,7 @@ function Drill({ session }: { session: DrillSession }) {
 
   /** Whether the worked solution of question i may be shown (or written). */
   const canSee = (i: number, d: DrillQuestion) =>
-    paid || i < session.solutionsShown || (session.kind === 'retake' && !!d.question.s?.length) || aiSolved.includes(d.hash);
+    explained(d) || i < session.solutionsShown || (session.kind === 'retake' && !!d.question.s?.length) || aiSolved.includes(d.hash);
 
   const putSteps = useCallback(
     (found: Record<string, string[]>) => {
@@ -119,20 +121,21 @@ function Drill({ session }: { session: DrillSession }) {
     [session.id],
   );
 
-  // With a pass (bought before or during the drill): fetch the saved worked solutions it is missing.
+  // With a pass or a package for these papers (bought before or during the drill): fetch the saved
+  // worked solutions they're missing; the server sends only those the student's holdings cover.
   // Mistake Vault questions don't record whether the bank has one, so a retake asks for all of them.
   const retake = session.kind === 'retake';
+  const missing = items.filter((d) => explained(d) && !d.question.s?.length && (d.hasExplanation || retake)).map((d) => d.hash);
+  const missingKey = missing.join(',');
   useEffect(() => {
-    if (!paid || fetched.current) return;
-    const missing = items.filter((d) => !d.question.s?.length && (d.hasExplanation || retake)).map((d) => d.hash);
-    if (!missing.length) return;
+    if (!missingKey || fetched.current) return;
     fetched.current = true;
-    explanationsFor(missing)
+    explanationsFor(missingKey.split(','))
       .then(putSteps)
       .catch(() => {
         fetched.current = false;
       });
-  }, [paid, items, putSteps, retake]);
+  }, [missingKey, putSteps]);
 
   // The clock, in a timed drill: when it runs out, the drill ends.
   useEffect(() => {
@@ -353,9 +356,9 @@ function LockedSolution({ right, answer }: { right: boolean; answer: string }) {
         </View>
       </View>
       <AppText variant="small" color={color.textMuted}>
-        Your free drill shows the worked solutions for questions 1 and 2. A pass shows them for every question.
+        Your free drill shows the worked solutions for questions 1 and 2. A package for the paper shows them for every question.
       </AppText>
-      <Button label="Unlock Full Solutions & Unlimited CBT" icon="lockOpen" onPress={() => openUnlock('solutions')} />
+      <Button label={STORE_BUILD ? 'About full solutions' : 'Unlock Full Solutions & Unlimited CBT'} icon="lockOpen" onPress={() => openUnlock('solutions')} />
     </Card>
   );
 }
@@ -439,7 +442,7 @@ function Results({
   const { color, accents } = useTokens();
   const styles = useStyles();
   const { data } = useStore();
-  const passes = useEntitlements();
+  const access = useApplicantAccess();
   const mistakes = useMistakeCount();
   const [shown, setShown] = useState(REVIEW_PAGE);
   const [filter, setFilter] = useState<'all' | 'wrong'>('all');
@@ -449,16 +452,18 @@ function Results({
   const correct = items.filter((d) => answers[d.hash] === d.question.k).length;
   const ratio = total ? correct / total : 0;
   const verdict = ratio >= 0.8 ? 'Excellent work!' : ratio >= 0.5 ? 'Good effort!' : 'Keep practising';
-  const free = session.kind === 'free' && !passes.has('aloc_full_access');
-  const vaultOpen = passes.has('mistake_de_bundle');
-  const canSaveOffline = session.kind === 'paid' && offlineSupported() && passes.has('aloc_full_access') && !!passes.uid;
+  const subject = items[0]?.question.subject;
+  const free = session.kind === 'free' && !(subject && access.covers(session.exam, subject));
+  const vaultOpen = access.has('mistake_vault');
+  // Encrypted offline packs come with the older passes only; packages are practised online.
+  const canSaveOffline = session.kind === 'paid' && offlineSupported() && access.has('offline') && !!access.uid;
   const review = items.map((d, i) => ({ d, i })).filter(({ d }) => filter === 'all' || answers[d.hash] !== d.question.k);
 
   const saveOffline = async () => {
-    if (!passes.uid) return;
+    if (!access.uid) return;
     setOffline({ state: 'saving' });
     try {
-      await saveOfflinePack(passes.uid, { title: session.title, exam: session.exam, questions: items });
+      await saveOfflinePack(access.uid, { title: session.title, exam: session.exam, questions: items });
       haptic.success();
       setOffline({ state: 'saved' });
     } catch (error) {
@@ -500,12 +505,12 @@ function Results({
       {free ? (
         <Reveal index={2}>
           <Card variant="hero" accent={ACCENT} style={styles.card}>
-            <AppText variant="title">Unlock Full Solutions & Unlimited CBT</AppText>
+            <AppText variant="title">{STORE_BUILD ? 'Full solutions come with a package' : 'Unlock Full Solutions & Unlimited CBT'}</AppText>
             <AppText variant="small" color={color.textMuted}>
-              Worked solutions for every question, unlimited timed CBT across JAMB, WAEC, NECO, Post-UTME, IJMB, JUPEB, NCE and Pre-Degree, and packs you can practise
-              offline.
+              A question package opens sets of up to 100 questions with worked solutions, from the subjects and years you choose. The Complete Applicant Package adds
+              timed CBT, the UTME mock, the Mistake Vault and the Points Calculator.
             </AppText>
-            <Button label="See passes" icon="lockOpen" onPress={() => openUnlock('solutions')} />
+            <Button label={STORE_BUILD ? 'About packages' : 'See packages'} icon="lockOpen" onPress={() => openUnlock('solutions')} />
             <AppText variant="caption" color={color.textMuted}>
               Your next free drill opens at {nextFreeDrill(finished.at)}.
             </AppText>

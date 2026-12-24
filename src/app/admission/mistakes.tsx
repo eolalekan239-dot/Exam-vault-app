@@ -13,7 +13,7 @@ import { listMistakes, removeMistake, type Mistake } from '@/services/applicant/
 import { EXAM_SHORT, type ApplicantExam } from '@/services/applicant/exams';
 import { refreshMistakeCount } from '@/services/applicant/mistake-count';
 import { startDrill } from '@/services/applicant/session';
-import { useEntitlements } from '@/services/entitlements';
+import { useApplicantAccess } from '@/services/applicant/packs';
 import { subjectName } from '@/services/questionBank';
 import { toSocialError } from '@/services/social/client';
 import { useSocial } from '@/store/social-store';
@@ -28,6 +28,7 @@ import { StatusBanner } from '@/ui/status-banner';
 import { paceMinutes } from '@/utils/cbtSession';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
+import { STORE_BUILD } from '@/utils/storeBuild';
 
 const ACCENT = moduleAccent.admission;
 /** Right this many times in a row and a question is mastered (the server decides, in log_applicant_answers). */
@@ -69,8 +70,8 @@ function shuffle<T>(list: T[]) {
 /**
  * Weak-Topic Mistake Vault: every question the student got wrong in a drill (free drills too), by
  * subject and topic, with timed retakes of the weakest ones. A question is mastered once it is
- * answered right twice in a row. Open with the Mistake Vault & Direct Entry Points Pack (or the
- * Complete Applicant Pass); without one, the student sees what is waiting and what it covers.
+ * answered right twice in a row. Open with the Complete Applicant Package (or an older Complete
+ * Applicant Pass or Mistake Vault pass); without one, the student sees what is waiting and what it covers.
  */
 export default function MistakeVaultScreen() {
   return (
@@ -84,7 +85,7 @@ export default function MistakeVaultScreen() {
 
 function Vault() {
   const { userId } = useSocial();
-  const passes = useEntitlements();
+  const access = useApplicantAccess();
   const [list, setList] = useState<Mistake[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -108,7 +109,7 @@ function Vault() {
   );
 
   if (list === null) return <SkeletonList count={4} variant="card" />;
-  if (!passes.has('mistake_de_bundle')) return <Teaser list={list} problem={problem} onUnlocked={() => void load()} />;
+  if (!access.has('mistake_vault')) return <Teaser list={list} problem={problem} onUnlocked={() => void load()} />;
   return <Open list={list} problem={problem} onChange={setList} />;
 }
 
@@ -124,7 +125,7 @@ function Teaser({ list, problem, onUnlocked }: { list: Mistake[]; problem: strin
       <Reveal>
         <Card variant="hero" accent={ACCENT} style={styles.card}>
           <AppText variant="eyebrow" color={color.textMuted}>
-            Mistake Vault & Direct Entry Points Pack
+            Complete Applicant Package
           </AppText>
           <AppText variant="title">
             {open.length ? `${open.length} weak-topic question${open.length === 1 ? '' : 's'} waiting` : 'Turn mistakes into marks'}
@@ -140,9 +141,9 @@ function Teaser({ list, problem, onUnlocked }: { list: Mistake[]; problem: strin
               ))}
             </ChipWrap>
           ) : null}
-          <Button label="Unlock the Mistake Vault" icon="lockOpen" onPress={() => openUnlock('mistakes', { onUnlocked })} />
+          <Button label={STORE_BUILD ? 'About the Mistake Vault' : 'Unlock the Mistake Vault'} icon="lockOpen" onPress={() => openUnlock('mistakes', { onUnlocked })} />
           <AppText variant="caption" color={color.textMuted}>
-            Also included in the Complete Applicant Pass, with unlimited CBT and full solutions.
+            Comes with the Complete Applicant Package, with timed CBT, the UTME mock and full solutions. Older Mistake Vault passes still open it.
           </AppText>
         </Card>
       </Reveal>
@@ -164,7 +165,6 @@ function Teaser({ list, problem, onUnlocked }: { list: Mistake[]; problem: strin
 function Open({ list, problem, onChange }: { list: Mistake[]; problem: string | null; onChange: (next: Mistake[]) => void }) {
   const { color } = useTokens();
   const styles = useStyles();
-  const passes = useEntitlements();
   const [status, setStatus] = useState<Status>('open');
   const [subject, setSubject] = useState('all');
   const [topic, setTopic] = useState('all');
@@ -209,8 +209,9 @@ function Open({ list, problem, onChange }: { list: Mistake[]; problem: string | 
       title: `Retake · ${where}`,
       exam,
       items: picked.map((m) => m.item),
-      // Worked solutions come with the Exam & CBT Pack; the Mistake Vault pack shows the ones already saved with each question.
-      solutionsShown: passes.has('aloc_full_access') ? picked.length : 0,
+      // Worked solutions show for the papers a pass or package covers (the drill checks each
+      // question); the others show the solutions already saved with them.
+      solutionsShown: 0,
       timed,
       minutes: timed ? paceMinutes(picked.length) : null,
     });
@@ -350,9 +351,10 @@ function Open({ list, problem, onChange }: { list: Mistake[]; problem: string | 
 function MistakeCard({ mistake, onRemove }: { mistake: Mistake; onRemove: () => void }) {
   const { color } = useTokens();
   const styles = useStyles();
-  const solutions = useEntitlements().has('aloc_full_access');
+  const access = useApplicantAccess();
   const [open, setOpen] = useState(false);
   const q = mistake.item.question;
+  const solutions = access.explains(mistake.item.exam, q.subject, q.year);
   const meta = [subjectName(q.subject), EXAM_SHORT[mistake.item.exam], q.year ? String(q.year) : null, q.topic?.trim() || null].filter(Boolean).join(' · ');
   return (
     <Card style={styles.card}>

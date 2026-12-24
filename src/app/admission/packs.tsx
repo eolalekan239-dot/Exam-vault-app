@@ -23,6 +23,7 @@ import { Button } from '@/ui/button';
 import { Card } from '@/ui/card';
 import { Chip, ChipBar, ChipWrap } from '@/ui/chip';
 import { StatusBanner } from '@/ui/status-banner';
+import { STORE_BUILD } from '@/utils/storeBuild';
 
 const ACCENT = moduleAccent.admission;
 const COUNTS = [10, 20, 40];
@@ -39,8 +40,7 @@ export default function PredegreePacksScreen() {
   const { color } = useTokens();
   const styles = useStyles();
   const writer = useAiWriter();
-  const { free, busy, problem, setProblem, start } = useStartDrill();
-  const paid = free.paid;
+  const { free, access, busy, problem, setProblem, start } = useStartDrill();
 
   const [which, setWhich] = useState<PredegreeExam>('jupeb');
   const [subject, setSubject] = useState('biology');
@@ -52,6 +52,10 @@ export default function PredegreePacksScreen() {
   const exam = EXAM_OF_PREDEGREE[which];
   const label = EXAM_LABEL[exam];
   const info = PREDEGREE_EXAMS.find((e) => e.value === which);
+  /** Paid pre-degree sets come with an older pass (packages don't cover IJMB, JUPEB, NCE or Pre-Degree yet). */
+  const paid = access.covers(exam, subject);
+  const cbt = access.has('cbt', exam);
+  const freeDone = !paid && free.doneFor(exam, subject);
 
   useEffect(() => {
     if (!free.signedIn) return;
@@ -95,7 +99,7 @@ export default function PredegreePacksScreen() {
   };
 
   const chooseMode = (next: Mode) => {
-    if (next === 'timed' && !paid) {
+    if (next === 'timed' && !cbt) {
       openUnlock('cbt');
       return;
     }
@@ -109,8 +113,9 @@ export default function PredegreePacksScreen() {
       exam,
       title: `${label} ${subjectShort(subject)}${t ? ` · ${t.slice(0, 30)}` : ''}`,
       parts: [{ subject, count: paid ? count : 10, topic: t || undefined }],
-      timed: paid && mode === 'timed',
+      timed: cbt && mode === 'timed',
       topUp,
+      canTopUp: writer.ready,
     });
   };
 
@@ -180,7 +185,7 @@ export default function PredegreePacksScreen() {
       <ChipBar
         items={[
           { value: 'practice', label: 'Practice · answers as you go' },
-          { value: 'timed', label: paid ? 'Timed · answers at the end' : 'Timed · with a pass' },
+          { value: 'timed', label: cbt ? 'Timed · answers at the end' : 'Timed · with a pass' },
         ]}
         value={mode}
         onChange={chooseMode}
@@ -190,11 +195,14 @@ export default function PredegreePacksScreen() {
       />
 
       <Button
-        label={busy ?? (!paid && free.left === 0 ? 'Unlock unlimited CBT' : `Start ${label} ${subjectShort(subject)}${paid ? ` · ${count}` : ' · free drill'}`)}
-        icon={!paid && free.left === 0 ? 'lockOpen' : 'play'}
+        label={
+          busy ??
+          (freeDone ? (STORE_BUILD ? "Today's free drill is done" : 'Unlock unlimited CBT') : `Start ${label} ${subjectShort(subject)}${paid ? ` · ${count}` : ' · free drill'}`)
+        }
+        icon={freeDone ? 'lockOpen' : 'play'}
         loading={!!busy}
-        disabled={!!busy}
-        onPress={!paid && free.left === 0 ? () => openUnlock('cbt') : begin}
+        disabled={!!busy || (freeDone && STORE_BUILD)}
+        onPress={freeDone ? () => openUnlock('cbt') : begin}
       />
       {running ? <Button label="Stop SchoolVault AI" icon="stop" variant="ghost" compact onPress={writer.stop} /> : null}
       {writer.phase === 'failed' && writer.failure ? (

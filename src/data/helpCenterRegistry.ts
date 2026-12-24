@@ -11,6 +11,7 @@
  */
 import type { Href } from 'expo-router';
 
+import { STORE_BUILD } from '@/utils/storeBuild';
 import { SUPPORT_EMAIL } from '@/utils/support';
 
 /** Who a guide is for. Universal guides are for everyone, whatever their workspace. */
@@ -34,12 +35,17 @@ export type HelpArticle = {
   notes?: string[];
   /** The screen the guide is about: the article's Open button, and the assistant's link to it. */
   relatedScreenRoute?: Href;
-  /** The Open button's words, like "Open Passes & access codes". */
+  /** The Open button's words, like "Open Packages & access codes". */
   relatedScreenLabel?: string;
   /** The guide is about the profile side panel, which has no screen of its own: the button opens it. */
   opensProfilePanel?: boolean;
   /** Ids of guides worth reading next. */
   related?: string[];
+  /**
+   * About buying or redeeming: left out of store builds (EXPO_PUBLIC_STORE_BUILD), which show no
+   * prices, checkout or code redemption. Leave it off guides about using what a student has.
+   */
+  storeHidden?: boolean;
 };
 
 export const HELP_ROLES: { value: HelpRole; label: string }[] = [
@@ -53,16 +59,19 @@ export const HELP_ROLES: { value: HelpRole; label: string }[] = [
 export const HELP_CATEGORIES: { value: HelpCategory; label: string; blurb: string }[] = [
   { value: 'getting-started', label: 'Getting started', blurb: 'Set up, accounts and the four workspaces' },
   { value: 'schools', label: 'Schools & portals', blurb: 'Your school and its four portals' },
-  { value: 'payments', label: 'Payments & codes', blurb: 'Passes, Paystack and SV- access codes' },
+  { value: 'payments', label: 'Payments & codes', blurb: STORE_BUILD ? 'Your packages and passes' : 'Packages, Paystack and SV- access codes' },
   { value: 'workspaces', label: 'Workspace guides', blurb: 'Applicant, Undergraduate, Postgraduate and Lecturer tools' },
   { value: 'tools', label: 'Free tools', blurb: 'Social, rooms, notebook, AI, timetable and map' },
-  { value: 'troubleshooting', label: 'Troubleshooting & account', blurb: 'Sign-in, passes, offline and reporting bugs' },
+  { value: 'troubleshooting', label: 'Troubleshooting & account', blurb: 'Sign-in, packages, offline and reporting bugs' },
 ];
 
 export const roleLabel = (role: HelpRole) => HELP_ROLES.find((r) => r.value === role)?.label ?? role;
 export const categoryLabel = (category: HelpCategory) => HELP_CATEGORIES.find((c) => c.value === category)?.label ?? category;
 
-export const HELP_ARTICLES: HelpArticle[] = [
+/** The screen with a student's packages, as Settings names it in this build. */
+const BILLING = STORE_BUILD ? 'My packages' : 'Packages & access codes';
+
+const ALL_ARTICLES: HelpArticle[] = [
   /* ------------------------------------------------------------ getting started */
   {
     id: 'getting-started',
@@ -79,7 +88,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       'On Home, tap the SCV shield at the top left any time to switch workspace, change school or open Settings.',
     ],
     notes: [
-      'Most tools work without an account. Campus Social, rooms, passes, access codes and the Mistake Vault need a free campus account.',
+      'Most tools work without an account. Campus Social, rooms, packages, passes, access codes and the Mistake Vault need a free campus account.',
       'Set the look under Appearance in the side panel or Settings: light, dark or the same as your phone.',
     ],
     relatedScreenRoute: '/settings',
@@ -98,7 +107,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Under I'm using School Vault as, tap Applicant, Undergraduate, Postgraduate or Lecturer.",
       'The app switches at once: your hub, the second tab (Admission, Questions, Research or Faculty) and the School Hub buttons change to match.',
       'Under Your workspace, tap a tool to open it, or tap the hub card to open the whole hub.',
-      'Switch back the same way. Your notes, timetable, saved work and passes stay as they were.',
+      'Switch back the same way. Your notes, timetable, saved work, packages and passes stay as they were.',
     ],
     notes: ['You can also ask SchoolVault AI, like "switch me to the Lecturer workspace".'],
     opensProfilePanel: true,
@@ -129,7 +138,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     role: 'universal',
     category: 'getting-started',
     keywords: ['sign up', 'signup', 'register', 'account', 'email', 'verification code', 'otp', '6-digit', 'profile', 'username', 'login'],
-    summary: 'A free campus account lets you post, chat, add friends, use the Mistake Vault and keep passes and codes on your account.',
+    summary: 'A free campus account lets you post, chat, add friends, use the Mistake Vault and keep packages, passes and codes on your account.',
     steps: [
       'Open Settings and tap Campus account, or tap Sign in or create account on any social screen.',
       'Tap Create account. Enter your email and a password of at least 8 characters. Tap the eye to check what you typed.',
@@ -150,10 +159,10 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: 'Delete your campus account',
     role: 'universal',
     category: 'getting-started',
-    keywords: ['delete account', 'remove account', 'close account', 'deactivate', 'delete my data', 'erase', 'leave', 'passes after deleting', 'codes after deleting', 'payment records', "can't delete account", 'account could not be deleted'],
-    summary: 'Deleting your campus account removes your profile and everything you posted, and ends your passes. Codes you bought keep working, and records of your payments are kept.',
+    keywords: ['delete account', 'remove account', 'close account', 'deactivate', 'delete my data', 'erase', 'leave', 'passes after deleting', 'packages after deleting', 'codes after deleting', 'payment records', "can't delete account", 'account could not be deleted'],
+    summary: 'Deleting your campus account removes your profile and everything you posted, and ends your packages and passes. Codes you bought keep working, and records of your payments are kept.',
     steps: [
-      "Bought codes for students? First open Settings, then Passes & access codes, then My purchased codes, and copy any you haven't handed out. You can't see them after deleting.",
+      ...(STORE_BUILD ? [] : ["Bought codes for students? First open Settings, then Packages & access codes, then My purchased codes, and copy any you haven't handed out. You can't see them after deleting."]),
       'Open Settings and tap Campus account.',
       'Tap Delete campus account, under Sign out.',
       'Read the message, then tap Delete account.',
@@ -161,7 +170,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
     notes: [
       'Deleted for good: your profile, posts, comments, messages, links and uploaded files.',
-      "Your passes end with the account, and a new account can't get them back.",
+      "Your packages and passes end with the account, and a new account can't get them back.",
       "Codes you bought keep working for whoever has them, including the ones you haven't handed out.",
       'Records of your payments are kept for receipts and refunds, no longer linked to an account.',
       'Saw "Your account could not be deleted. Try again."? Check your connection and try again. If it keeps happening, tap Contact support at the bottom of the Help Center.',
@@ -798,72 +807,187 @@ export const HELP_ARTICLES: HelpArticle[] = [
 
   /* ------------------------------------------------------------ payments and codes */
   {
-    id: 'buy-pass',
-    title: 'Buy an Applicant pass with Paystack',
+    id: 'buy-package',
+    title: 'Buy a question package: choose your exams, subjects and years',
     role: 'applicant',
     category: 'payments',
-    keywords: ['pay', 'payment', 'paystack', 'buy', 'price', 'subscribe', 'unlock', 'premium', 'complete applicant pass', 'exam & cbt pack', 'card', 'bank transfer', 'ussd', 'naira'],
-    summary: 'Three passes unlock the paid Applicant tools for a year. Pay by card, bank transfer or USSD through Paystack.',
+    storeHidden: true,
+    keywords: ['package', 'question package', 'complete applicant package', 'exam package', 'individual package', 'jamb package', 'waec package', 'neco package', 'post-utme package', 'buy', 'pay', 'payment', 'paystack', 'price', 'how much', 'cost', 'unlock', 'subjects', 'years', 'course', 'track', 'science', 'arts', 'commercial', 'card', 'bank transfer', 'ussd', 'naira'],
+    summary: 'A package opens the past papers you choose, with full worked solutions, for a year. The Complete Applicant Package (₦2,500) takes up to 3 years a subject in several exams, with timed CBT, the 180-question UTME mock, the Mistake Vault and the Points Calculator. An exam package, like the JAMB/UTME Exam Package (₦1,150), takes up to 4 years a subject in one exam.',
     steps: [
-      'Open Settings, then Passes & access codes. Or tap any locked feature.',
-      'Tap Buy or renew a pass and choose: Complete Applicant Pass ₦2,500 (everything), Exam & CBT Pack ₦2,000, or Mistake Vault & Direct Entry Points Pack ₦1,300.',
-      'Tap Pay with Paystack. Paystack opens: pay by card, bank transfer or USSD.',
-      'Come back to the app. Your pass switches on as soon as Paystack confirms, usually within a minute.',
-      "Not on yet? On Passes & access codes, tap A payment you started hasn't been confirmed to check it again.",
+      'Open Settings, then Packages & access codes. Under Buy a package, tap Complete Applicant Package or an exam package. From a locked feature: pick the package under Buy a package and tap Choose exams and subjects (or Choose subjects).',
+      'JAMB: tap Choose your course and pick it. Use of English is already in: add the three subjects that fit your course. Course not listed? Pick Another course for Use of English and any three subjects.',
+      'WAEC or NECO: pick Science, Arts or Commercial, then up to 9 subjects from that list.',
+      'Under each subject, tap the years you want: up to 3 with the Complete package, up to 4 with an exam package. The newest verified years are picked for you.',
+      'With the Complete package, tap another exam under Exams to add it too.',
+      'Sort out anything listed under Before you pay, then tap Pay ₦… with Paystack and pay by card, bank transfer or USSD.',
+      "Come back to the app, or tap I've paid, check now. Getting your papers ready then shows: tap Start practising whenever you like.",
     ],
     notes: [
-      'The Complete Applicant Pass includes the other two.',
-      'You need to be signed in. Passes are on your campus account, so they follow you to a new phone.',
-      'The free tools (social, rooms, Study Notebook, AI, timetable, campus map, school portals) never need a pass.',
+      'Your subjects and years are fixed once you pay. Need more? Buy another package: everything you buy adds up.',
+      "Only years with verified past papers can be picked. A subject marked with a clock has none yet, so it can't be added.",
+      'An exam package opens its subjects and years in Exam practice, with full solutions. Timed CBT, the UTME mock, the Mistake Vault and the Points Calculator come with the Complete package.',
+      "Post-UTME, IJMB, JUPEB and Direct Entry show Not available yet: their past papers haven't been verified.",
+      'No Buy a package section? Packages aren’t on sale yet. Until then, the older passes are sold under Older passes.',
+      'A package lasts a year from the day you pay. The price is checked again before you pay.',
     ],
     relatedScreenRoute: '/billing',
-    relatedScreenLabel: 'Open Passes & access codes',
-    related: ['redeem-code', 'restore-passes', 'bulk-codes'],
+    relatedScreenLabel: 'Open Packages & access codes',
+    related: ['package-papers', 'redeem-code', 'bulk-codes', 'restore-passes'],
+  },
+  {
+    id: 'package-papers',
+    title: 'What your packages cover, and getting their papers ready',
+    role: 'applicant',
+    category: 'payments',
+    keywords: ['my packages', 'package', 'what does my package cover', 'covered', 'subjects', 'years', 'papers', 'not ready', 'papers ready', 'get my papers ready', 'getting your papers ready', 'withdrawn', 'all my years', 'missing questions', 'until', 'expiry'],
+    summary: 'Each package shows the exams, subjects and years it covers, until when, and how many of its past papers are ready to practise.',
+    steps: [
+      `Open Settings, then ${BILLING}. Under Your packages, each card lists its exams and subjects, with the years in brackets, and Until a date.`,
+      "Below that, the card says how many of its papers are ready. If some aren't, tap Get my papers ready.",
+      'Open the Admission tab, then Exam practice. Pick the exam and a subject your package covers.',
+      'Under Year, All my years mixes every year your packages cover for that subject. Or pick one year.',
+      'Full worked solutions show on every question from the subjects and years your packages cover.',
+    ],
+    notes: [
+      'SchoolVault copies a paper into its question bank the first time anyone needs it, so after that it opens quickly for everyone.',
+      STORE_BUILD
+        ? "A paper marked withdrawn couldn't be had from the source. Contact support about it."
+        : "A paper marked withdrawn couldn't be had from the source. Contact support with the Paystack reference from the Payments list.",
+      'Packages are practised online. Offline packs come with the older passes only.',
+      'Packages add up: two packages for the same exam cover both sets of subjects and years.',
+    ],
+    relatedScreenRoute: '/billing',
+    relatedScreenLabel: `Open ${BILLING}`,
+    related: ['buy-package', 'exam-practice', 'restore-passes'],
   },
   {
     id: 'redeem-code',
     title: 'Redeem an SV-XXXX-XXXX access code',
     role: 'applicant',
     category: 'payments',
-    keywords: ['redeem', 'code', 'access code', 'sv code', 'sv-', 'voucher', 'activate', 'pin', 'scratch card'],
-    summary: 'An SV- code from a tutorial centre or friend switches on a pass on your account. Each code works once.',
+    storeHidden: true,
+    keywords: ['redeem', 'code', 'access code', 'sv code', 'sv-', 'voucher', 'activate', 'pin', 'scratch card', 'package code', 'choose subjects', 'kept for another student'],
+    summary: 'An SV- code from a tutorial centre or friend puts a package or pass on your account. With a package code you choose your own exams, subjects and years. Each code works once.',
     steps: [
       'Sign in to your campus account.',
-      'Open Settings, then Passes & access codes.',
-      'Under Redeem a code, type the code, like SV-AB12-CD34. Capitals and dashes are added for you.',
-      'Tap Redeem code. The pass switches on at once and shows under Your passes.',
+      'Open Settings, then Packages & access codes.',
+      'Under Redeem a code, type the code, like SV-AB12-CD34 (capitals and dashes are added for you), and tap Redeem code.',
+      'A package code opens Redeem a package code: choose your exams, subjects and years, as when buying one, then tap Redeem code.',
+      'It says Your package is on and starts getting your papers ready. An older pass code switches on at once.',
       'At a locked feature instead? Tap it, choose Have a code? and redeem it there.',
     ],
     notes: [
       'Each code works once, for one account. A used code says so.',
+      'A code kept for one student works only on their account. Anyone else sees That code was kept for another student.',
+      'A package lasts a year from the day you redeem it, and its subjects and years are fixed then.',
       'SV- codes are for School Vault. Codes for past papers on the ExamVault website are redeemed on that website.',
     ],
     relatedScreenRoute: '/billing',
-    relatedScreenLabel: 'Open Passes & access codes',
-    related: ['buy-pass', 'restore-passes'],
+    relatedScreenLabel: 'Open Packages & access codes',
+    related: ['buy-package', 'package-papers', 'restore-passes'],
   },
   {
     id: 'bulk-codes',
     title: 'Buy and share codes for your students (tutorial centres)',
     role: 'applicant',
     category: 'payments',
-    keywords: ['bulk', 'vendor', 'tutorial centre', 'tutorial center', 'study group', 'school', 'many codes', 'resell', 'whatsapp', 'my purchased codes', 'unused', 'redeemed'],
-    summary: 'Tutorial centres and study groups can buy codes in bundles, then hand one to each student.',
+    storeHidden: true,
+    keywords: ['bulk', 'vendor', 'tutorial centre', 'tutorial center', 'study group', 'school', 'many codes', 'resell', 'whatsapp', 'my purchased codes', 'unused', 'redeemed', 'discount', 'bulk discount', 'package codes', 'cheaper'],
+    summary: 'Tutorial centres and study groups can buy package codes and hand one to each student, who chooses their own exams, subjects and years when they redeem it. 10 or more codes cost less each.',
     steps: [
-      'Open Settings, then Passes & access codes. Under Tutorial centres & study groups, tap Buy bulk codes.',
-      'Pick a bundle: 5 codes at ₦2,200 each (₦11,000), 10 at ₦2,000 (₦20,000), 25 at ₦1,800 (₦45,000) or 50 at ₦1,600 (₦80,000).',
-      'Pay with Paystack. Once it is confirmed, your codes are ready.',
-      'Open My purchased codes. Tap Copy, or WhatsApp to send a code straight to a student.',
+      'Open Settings, then Packages & access codes. Under Tutorial centres & study groups, tap Buy codes.',
+      'Under Codes for students, pick the Complete Applicant Package or an exam package, then tap Choose how many codes.',
+      'Tap 1, 5, 10, 20, 50 or 100, or type a number. Bulk discount shows the price of each code.',
+      'Tap Pay ₦… with Paystack. Once it is confirmed, tap Open My purchased codes.',
+      'Tap Copy, or WhatsApp to send a code straight to a student. Keep for a student makes a code work only for them.',
       'Each code shows Unused or Redeemed, and changes the moment a student redeems it.',
     ],
     notes: [
-      'Each code gives one student the Complete Applicant Pass for a year from the day they redeem it.',
+      'Bulk discount: ₦100 off each code from 10 codes, ₦200 off from 20 and ₦250 off from 50. Complete Applicant Package codes then cost ₦2,400, ₦2,300 or ₦2,250 each, and exam package codes ₦1,050, ₦950 or ₦900.',
+      "Each code gives one student the package for a year from the day they redeem it. A code doesn't run out before it's redeemed.",
       'Codes are single-use: keep unused ones private until you hand them out.',
+      'Until packages are on sale, Buy codes sells Complete Applicant Pass codes in bundles of 5, 10, 25 or 50 instead.',
       "Deleting your campus account doesn't cancel your codes, but you can't see them after: copy unused ones first.",
     ],
     relatedScreenRoute: '/billing/codes',
     relatedScreenLabel: 'Open My purchased codes',
-    related: ['redeem-code', 'buy-pass', 'delete-campus-account'],
+    related: ['keep-code-for-student', 'redeem-code', 'buy-package', 'delete-campus-account'],
+  },
+  {
+    id: 'keep-code-for-student',
+    title: 'Keep a package code for one student',
+    role: 'applicant',
+    category: 'payments',
+    storeHidden: true,
+    keywords: ['keep', 'reserve', 'reserved', 'named student', 'one student', 'kept for', 'only they', 'forwarded', 'stop keeping', 'kept for you', 'codes kept for you'],
+    summary: 'Keep a code you bought for a particular student, so it works only on their account, even if the message is forwarded.',
+    steps: [
+      'Open Settings, then Packages & access codes, then My purchased codes.',
+      'Under an unused package code, tap Keep for a student.',
+      'Type their @username or name, then tap the student.',
+      'The code now says it is kept for them: only they can redeem it. Send it as usual.',
+      'The student sees A package code was kept for you on Packages & access codes. Tapping it opens Codes kept for you, where they tap Redeem and choose subjects.',
+      'Changed your mind? Tap Stop keeping.',
+    ],
+    notes: [
+      'Only package codes can be kept for a student, and only by whoever bought them.',
+      'A kept code still works once, and only once the student is signed in to their own campus account.',
+    ],
+    relatedScreenRoute: '/billing/codes',
+    relatedScreenLabel: 'Open My purchased codes',
+    related: ['bulk-codes', 'redeem-code'],
+  },
+  {
+    id: 'verified-account',
+    title: 'Request a Verified User or Verified Institution account',
+    role: 'universal',
+    category: 'payments',
+    storeHidden: true,
+    keywords: ['verified', 'verification', 'verify', 'tick', 'blue tick', 'badge', 'verified badge', 'verified user', 'verified institution', 'official account', 'school account', 'tutorial centre account', 'department account'],
+    summary: 'SchoolVault can check that an account is really you (Verified User, ₦30,000 a year) or really a school, department, tutorial centre or student body (Verified Institution, ₦50,000 a year).',
+    steps: [
+      'Open Settings, then Packages & access codes. Under Verified accounts, tap Verified User or Verified Institution.',
+      "Type your name, or the institution's name (an institution needs one). Tap Linked to your school if it's about your school.",
+      'In the note, say how SchoolVault can confirm it, like an official email, website or your role. Never include passwords, card details or ID numbers.',
+      'Tap Pay ₦… with Paystack and pay.',
+      'Your verification then shows Waiting for review. Once approved, it shows Verified until a date a year away.',
+    ],
+    notes: [
+      "The verified badge isn't shown on profiles and posts in this version of SchoolVault yet.",
+      'Verification lasts a year from approval. Renew for another year from the same screen.',
+      'An account is a Verified User or a Verified Institution, not both. Contact support to change it.',
+      'Not approved? Contact support with the Paystack reference from the Payments list.',
+      "If it says Not on sale yet, verified accounts can't be bought yet.",
+    ],
+    relatedScreenRoute: '/billing',
+    relatedScreenLabel: 'Open Packages & access codes',
+    related: ['contact-support', 'restore-passes'],
+  },
+  {
+    id: 'buy-pass',
+    title: 'Buy an older Applicant pass (until packages are on sale)',
+    role: 'applicant',
+    category: 'payments',
+    storeHidden: true,
+    keywords: ['pass', 'older pass', 'complete applicant pass', 'exam & cbt pack', 'mistake vault & direct entry points pack', 'renew', 'subscribe', 'premium', 'offline packs', 'buy or renew a pass'],
+    summary: 'Until question packages are on sale, three older passes open the paid Applicant tools for a year. Pay by card, bank transfer or USSD through Paystack.',
+    steps: [
+      'Open Settings, then Packages & access codes. Or tap any locked feature.',
+      'Under Older passes, tap Buy or renew a pass and choose: Complete Applicant Pass ₦2,500 (everything), Exam & CBT Pack ₦2,000, or Mistake Vault & Direct Entry Points Pack ₦1,300.',
+      'Tap Pay with Paystack. Paystack opens: pay by card, bank transfer or USSD.',
+      'Come back to the app. Your pass switches on as soon as Paystack confirms, usually within a minute.',
+      "Not on yet? On Packages & access codes, tap A payment you started hasn't been confirmed to check it again.",
+    ],
+    notes: [
+      'Once packages are on sale, Buy or renew a pass goes: buy a package instead. Passes you have keep working until they end.',
+      "The Complete Applicant Pass includes the other two. Passes open SchoolVault's checked past questions for any subject and year, and offline packs with the Exam & CBT Pack or the Complete Pass.",
+      'You need to be signed in. Passes are on your campus account, so they follow you to a new phone.',
+      'The free tools (social, rooms, Study Notebook, AI, timetable, campus map, school portals) never need a pass.',
+    ],
+    relatedScreenRoute: '/billing',
+    relatedScreenLabel: 'Open Packages & access codes',
+    related: ['buy-package', 'redeem-code', 'restore-passes'],
   },
 
   /* ------------------------------------------------------------ applicant */
@@ -873,23 +997,26 @@ export const HELP_ARTICLES: HelpArticle[] = [
     role: 'applicant',
     category: 'workspaces',
     keywords: ['free', 'daily', 'drill', 'practice', '10 questions', 'trial', 'jamb', 'utme', 'waec', 'neco', 'cbt'],
-    summary: 'Without a pass you get one free 10-question practice drill a day, with full worked solutions on the first two questions.',
+    summary: 'Without a package you get one free 10-question practice drill a day, with full worked solutions on the first two questions.',
     steps: [
       "Open the Admission tab. Under Practice today, tap Start today's free drill (or open Exam practice).",
       'Pick the exam (JAMB (UTME), WAEC, NECO or Post-UTME), a subject and, if you like, a year.',
       "Tap Start today's free drill and answer the 10 questions at your own pace.",
-      'Questions 1 and 2 show full step-by-step solutions; the solutions for 3 to 10 come with a pass.',
+      'Questions 1 and 2 show full step-by-step solutions; the solutions for 3 to 10 come with a package that covers that subject and year.',
       'Questions you miss go to your Mistake Vault automatically.',
     ],
     notes: [
-      "One free drill a day, counted on your account by date (UTC), so clearing the app doesn't reset it.",
+      "One free drill a day, counted on your account by date (UTC), so clearing the app doesn't reset it. SchoolVault picks its questions from checked past papers.",
+      STORE_BUILD
+        ? "Used it? Start says Today's free drill is done until the next one opens."
+        : 'Used it? The Start button says See question packages until the next one opens.',
       'The daily drill needs a free campus account.',
       'IJMB, JUPEB, NCE and Pre-Degree packs use the same daily drill.',
       'If it says Past-question drills are still being set up, tap it to practise in the free UTME simulator meanwhile.',
     ],
     relatedScreenRoute: '/admission/practice',
     relatedScreenLabel: 'Open Exam practice',
-    related: ['exam-practice', 'mistake-vault', 'buy-pass'],
+    related: ['exam-practice', 'mistake-vault', 'buy-package'],
   },
   {
     id: 'exam-practice',
@@ -897,22 +1024,23 @@ export const HELP_ARTICLES: HelpArticle[] = [
     role: 'applicant',
     category: 'workspaces',
     keywords: ['past questions', 'jamb', 'utme', 'waec', 'neco', 'post-utme', 'practice', 'cbt', 'mock', 'year', 'subject', 'timed', 'aloc'],
-    summary: 'Real past questions by exam, subject and year, in practice mode or timed, with the UTME mock for pass holders.',
+    summary: 'Real past questions by exam, subject and year, in practice mode or timed, with the 180-question UTME mock in the Complete package.',
     steps: [
       'Open the Admission tab, then Exam practice.',
-      'Choose the exam, then a subject. With a pass you can mix up to 4 subjects in one set.',
-      'Pick a year or leave Any year, then how many questions: 10, 20, 40 or 60.',
+      'Choose the exam, then a subject. With the Complete package (or an older Exam & CBT Pack or Complete Pass) you can mix up to 4 subjects in one set.',
+      'Pick a year, or leave All my years (Any year with an older pass), then how many questions: 10, 20, 40 or 60.',
       'Choose Practice (answers as you go) or Timed, then tap Start.',
-      'With the Exam & CBT Pack or the Complete Pass, pick JAMB (UTME) and turn on UTME mock: English and 3 subjects, 180 questions in 2 hours.',
+      'With the Complete package (with JAMB in it) or an older Exam & CBT Pack, pick JAMB (UTME) and turn on UTME mock: English and 3 subjects, 180 questions in 2 hours.',
     ],
     notes: [
-      'Questions come from ALOC and the School Vault question bank. Sets other students have opened load instantly.',
-      'No pass? You still get the free daily drill.',
+      "Questions come from SchoolVault's question bank of checked past papers. A paper is copied in from ALOC the first time someone needs it, so sets other students have opened load instantly.",
+      'A package opens only the subjects and years chosen for it. Timed mode and the UTME mock come with the Complete package, not an exam package.',
+      'No package? You still get the free daily drill.',
       'If Exam practice says Past-question drills are still being set up, tap it to practise in the free UTME simulator meanwhile.',
     ],
     relatedScreenRoute: '/admission/practice',
     relatedScreenLabel: 'Open Exam practice',
-    related: ['free-daily-drill', 'offline-packs', 'mistake-vault'],
+    related: ['free-daily-drill', 'package-papers', 'mistake-vault'],
   },
   {
     id: 'pre-degree-packs',
@@ -929,7 +1057,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
     notes: [
       'AI Practice Drills are original practice questions, not past questions.',
-      'Free users get the daily 10-question drill; unlimited sets come with the Exam & CBT Pack or the Complete Pass.',
+      "Free users get the daily 10-question drill. Unlimited sets come with the older Exam & CBT Pack or Complete Applicant Pass: question packages for IJMB, JUPEB, NCE and Pre-Degree aren't available yet.",
     ],
     relatedScreenRoute: '/admission/packs',
     relatedScreenLabel: 'Open the packs',
@@ -950,12 +1078,12 @@ export const HELP_ARTICLES: HelpArticle[] = [
       'Get a question right twice in a row and it moves to Mastered.',
     ],
     notes: [
-      'Without the pack you see how many questions are waiting and your weakest topics. The Mistake Vault & Direct Entry Points Pack or the Complete Pass opens the rest.',
+      'Without it you see how many questions are waiting and your weakest topics. The Complete package (or an older Mistake Vault & Direct Entry Points Pack or Complete Pass) opens the rest.',
       'It needs a campus account, so your mistakes follow you to a new phone.',
     ],
     relatedScreenRoute: '/admission/mistakes',
     relatedScreenLabel: 'Open the Mistake Vault',
-    related: ['exam-practice', 'buy-pass'],
+    related: ['exam-practice', 'buy-package'],
   },
   {
     id: 'points-calculator',
@@ -974,7 +1102,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
     notes: [
       'Points are estimates: always confirm requirements with JAMB and your target school.',
-      'The Direct Entry checker and the Aggregate calculator stay free.',
+      'The Points Calculator comes with the Complete package (or an older Mistake Vault & Direct Entry Points Pack or Complete Pass). The Direct Entry checker and the Aggregate calculator stay free.',
     ],
     relatedScreenRoute: '/admission/points',
     relatedScreenLabel: 'Open the Points calculator',
@@ -986,9 +1114,9 @@ export const HELP_ARTICLES: HelpArticle[] = [
     role: 'applicant',
     category: 'workspaces',
     keywords: ['offline', 'download', 'no data', 'no internet', 'save', 'encrypted', 'pack'],
-    summary: 'Pass holders can keep practice sets on the phone and take them without internet.',
+    summary: 'With an older Exam & CBT Pack or Complete Applicant Pass you can keep practice sets on the phone and take them without internet.',
     steps: [
-      'With the Exam & CBT Pack or the Complete Pass, finish a practice or timed set.',
+      'With the older Exam & CBT Pack or Complete Applicant Pass, finish a practice or timed set.',
       'On the results screen, tap Save for offline.',
       'Find it later under Saved for offline in Exam practice. It opens without internet.',
       'Tap the bin beside a pack to remove it.',
@@ -997,6 +1125,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Packs are encrypted inside the app's private storage: they can't be copied out or shared.",
       'They open only while your pass is valid, and lock when you sign out. Sign back in to open them again.',
       'Offline packs work on Android and iPhone, not on the web.',
+      'Question packages are practised online: offline packs come with the older passes only.',
     ],
     relatedScreenRoute: '/admission/practice',
     relatedScreenLabel: 'Open Exam practice',
@@ -1729,21 +1858,23 @@ export const HELP_ARTICLES: HelpArticle[] = [
   },
   {
     id: 'restore-passes',
-    title: "My pass or codes aren't showing",
+    title: "My package, pass or codes aren't showing",
     role: 'applicant',
     category: 'troubleshooting',
-    keywords: ['restore', 'purchase', 'missing pass', 'paid but', 'paid', 'unlocked', 'not unlocked', 'still locked', 'debited', 'charged', 'not working', 'entitlement', 'new phone', 'refund', 'payment pending', 'payment failed', 'failed payment', "didn't go through", 'not confirmed'],
-    summary: 'Passes and codes belong to your campus account. Here is how to get them back.',
+    keywords: ['restore', 'purchase', 'missing pass', 'missing package', 'package not showing', 'paid but', 'paid', 'unlocked', 'not unlocked', 'still locked', 'debited', 'charged', 'not working', 'entitlement', 'new phone', 'refund', 'payment pending', 'payment failed', 'failed payment', "didn't go through", 'not confirmed'],
+    summary: 'Packages, passes and codes belong to your campus account. Here is how to get them back.',
     steps: [
       'Make sure you are signed in to the account you paid with: Settings, then Campus account.',
-      'Open Passes & access codes while online. The app checks your passes each time it opens.',
-      "If a payment shows as pending, tap it (or the banner) to check it with Paystack again.",
-      'Offline, the app shows the passes this phone last confirmed. Connect to refresh them.',
-      'Paid but still nothing after 10 minutes? Email support with the Paystack reference from the Payments list and your account email.',
+      `Open ${BILLING} while online. The app checks your packages and passes each time it opens.`,
+      ...(STORE_BUILD ? [] : ['If a payment shows as pending, tap it (or the banner) to check it with Paystack again.']),
+      'Offline, the app shows the packages and passes this phone last confirmed. Connect to refresh them.',
+      STORE_BUILD
+        ? 'Still missing? Email support with your account email.'
+        : 'Paid but still nothing after 10 minutes? Email support with the Paystack reference from the Payments list and your account email.',
     ],
     relatedScreenRoute: '/billing',
-    relatedScreenLabel: 'Open Passes & access codes',
-    related: ['buy-pass', 'contact-support'],
+    relatedScreenLabel: `Open ${BILLING}`,
+    related: ['package-papers', 'buy-package', 'contact-support'],
   },
   {
     id: 'offline-refresh',
@@ -1755,7 +1886,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     steps: [
       'Most of School Vault works offline: notes, timetable, CGPA, the Study Notebook, saved messages and the CBT starter pack.',
       'Back online, pull down on a list (feed, rooms, news) to refresh it.',
-      'Passes: open Passes & access codes online to refresh them.',
+      `Packages and passes: open ${BILLING} online to refresh them.`,
       'Offline packs lock when you sign out. Sign in again, online, to open them.',
       'Data saver in Settings hides pictures and videos on school sites.',
     ],
@@ -1795,12 +1926,17 @@ export const HELP_ARTICLES: HelpArticle[] = [
     summary: `Email ${SUPPORT_EMAIL} for anything the guides don't solve.`,
     steps: [
       'Tap Contact support at the bottom of the Help Center, or in Settings under Help & support. Your email app opens with the subject "School Vault Support / Report". Or tap Copy to copy the address.',
-      'Say which workspace you use, your phone model and what happened. For a payment, add the Paystack reference.',
+      STORE_BUILD
+        ? 'Say which workspace you use, your phone model and what happened.'
+        : 'Say which workspace you use, your phone model and what happened. For a payment, add the Paystack reference.',
       'Never send your password, a portal login or full card details.',
     ],
     related: ['report-bug', 'restore-passes'],
   },
 ];
+
+/** The guides this build shows: a store build leaves out the ones about buying and redeeming. */
+export const HELP_ARTICLES: HelpArticle[] = STORE_BUILD ? ALL_ARTICLES.filter((a) => !a.storeHidden) : ALL_ARTICLES;
 
 const BY_ID = new Map(HELP_ARTICLES.map((a) => [a.id, a]));
 

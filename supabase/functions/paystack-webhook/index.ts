@@ -1,8 +1,9 @@
 // paystack-webhook: where Paystack reports payments, and where the browser lands after paying.
 //
-//   POST (from Paystack)  charge.success → checked with Paystack, then sv_fulfill_payment() adds the
-//                         pass or makes the access codes. Each reference is fulfilled once, however
-//                         often Paystack calls.
+//   POST (from Paystack)  charge.success → checked with Paystack, then sv_fulfill_payment() gives
+//                         what was bought: a pass, access codes, a question package (its papers are
+//                         then copied from ALOC into the bank in the background) or a verification
+//                         request. Each reference is fulfilled once, however often Paystack calls.
 //   GET  (the browser)    a short "payment received, go back to SchoolVault" page. It also checks
 //                         that payment with Paystack, so the pass is ready when the student returns.
 //
@@ -10,27 +11,14 @@
 //   https://<your-project>.supabase.co/functions/v1/paystack-webhook
 // Secrets (Edge Functions → Secrets):
 //   PAYSTACK_SECRET_KEY   the same secret key as paystack-init. Required: it also checks Paystack's signature.
+//   ALOC_ACCESS_TOKEN     SchoolVault's ALOC key, to prepare a package's papers (see question-bank).
 // Deploy with "Verify JWT" off: Paystack doesn't send a Supabase token. Every POST must carry
 // Paystack's x-paystack-signature, which is checked below.
 
-function env(name: string) {
-  return Deno.env.get(name)?.trim() || '';
-}
+import { alocFromEnv } from '../_shared/aloc.ts';
+import { preparePackById } from '../_shared/bank.ts';
+import { background, db, env, SECRET_KEY, SUPABASE_URL } from '../_shared/supabase.ts';
 
-function keysFrom(newStyle: string, legacy: string): string[] {
-  const keys: string[] = [];
-  try {
-    const map = JSON.parse(env(newStyle) || '{}') as Record<string, string>;
-    keys.push(...Object.values(map).filter(Boolean));
-  } catch {
-    // not set
-  }
-  if (env(legacy)) keys.push(env(legacy));
-  return keys;
-}
-
-const SUPABASE_URL = env('SUPABASE_URL');
-const SECRET_KEY = keysFrom('SUPABASE_SECRET_KEYS', 'SUPABASE_SERVICE_ROLE_KEY')[0] || '';
 const PAYSTACK_SECRET = env('PAYSTACK_SECRET_KEY');
 
 function json(body: unknown, status = 200) {
@@ -39,17 +27,6 @@ function json(body: unknown, status = 200) {
 
 function text(body: string, status = 200) {
   return new Response(body, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
-}
-
-async function db(path: string, init: RequestInit = {}) {
-  const auth: Record<string, string> = SECRET_KEY.startsWith('sb_secret_') ? { apikey: SECRET_KEY } : { apikey: SECRET_KEY, Authorization: `Bearer ${SECRET_KEY}` };
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
-    ...init,
-    headers: { ...auth, 'Content-Type': 'application/json', ...(init.headers || {}) },
-  });
-  const body = await res.text();
-  if (!res.ok) throw new Error(`database ${res.status}: ${body.slice(0, 200)}`);
-  return body ? JSON.parse(body) : null;
 }
 
 const hex = (buffer: ArrayBuffer) => Array.from(new Uint8Array(buffer), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -84,11 +61,17 @@ async function settle(reference: string): Promise<'fulfilled' | 'not_paid' | 'no
   const data = body?.data ?? {};
   if (!res.ok || body?.status !== true) return 'not_paid';
   if (data.status !== 'success') return 'not_paid';
-  const result = (await db('rpc/sv_fulfill_payment', {
-    method: 'POST',
-    body: JSON.stringify({ p_reference: reference, p_amount_kobo: Number(data.amount) || 0, p_currency: String(data.currency || 'NGN'), p_gateway: gatewayFields(data) }),
-  })) as { ok?: boolean; reason?: string } | null;
-  if (result?.ok) return 'fulfilled';
+  const result = (
+    await db('rpc/sv_fulfill_payment', {
+      method: 'POST',
+      body: JSON.stringify({ p_reference: reference, p_amount_kobo: Number(data.amount) || 0, p_currency: String(data.currency || 'NGN'), p_gateway: gatewayFields(data) }),
+    })
+  ).body as { ok?: boolean; reason?: string; kind?: string; pack_id?: string | null } | null;
+  if (result?.ok) {
+    // A question package: copy its papers into the bank now, after Paystack has its answer.
+    if (result.kind === 'pack' && result.pack_id) background(preparePackById(alocFromEnv(), result.pack_id, 'order', Date.now() + 100_000));
+    return 'fulfilled';
+  }
   // A payment some other app on the same Paystack account made, or one that was refused (the
   // amount didn't match, say): nothing to retry.
   return result?.reason === 'unknown_reference' ? 'not_ours' : 'refused';
@@ -108,7 +91,7 @@ Deno.serve(async (req) => {
         const outcome = await settle(reference);
         line =
           outcome === 'fulfilled'
-            ? 'Payment received. Go back to SchoolVault: your pass or codes are ready.'
+            ? 'Payment received. Go back to SchoolVault: what you bought is on your account.'
             : outcome === 'not_paid'
               ? "Paystack hasn't confirmed this payment yet. Go back to SchoolVault and tap \"I've paid, check now\" in a minute."
               : 'Go back to SchoolVault and tap "I\'ve paid, check now".';

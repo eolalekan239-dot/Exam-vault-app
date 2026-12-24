@@ -4,7 +4,6 @@
  * Questions live in packs. One pack ships with the app (src/data/jambQuestions.json: original
  * practice questions written for SchoolVault in the style of the UTME, not real JAMB papers).
  * Students add more, kept on the phone so they work offline:
- *   - from the ALOC question API, with their own ALOC key (kept in secure storage),
  *   - from a JSON link (any https address that returns questions),
  *   - from a JSON file, for example one a classmate shared from the storefront.
  * Every importer turns what it reads into the same BankQuestion shape and checks each one.
@@ -468,48 +467,19 @@ export async function pickPackFile(): Promise<(ParsedPack & { name: string; erro
 }
 
 // ---------- ALOC ----------
-// Past questions are fetched from ALOC by services/applicant (bank first, then ALOC); this keeps the key.
+// Past questions from ALOC are copied into SchoolVault's bank on the server (the question-bank
+// Edge Function, with SchoolVault's ALOC key kept in its secrets). The app holds no ALOC key.
 
-export const ALOC_BASE = 'https://dev.aloc.com.ng/api/v1';
-export const ALOC_EXAMS = ['jamb', 'waec', 'neco', 'post_utme'] as const;
-export type AlocExam = (typeof ALOC_EXAMS)[number];
+/** ALOC's names for the exams it has past papers for. */
+export type AlocExam = 'jamb' | 'waec' | 'neco' | 'post_utme';
 
-/**
- * SchoolVault's own ALOC key, set when the app is built (EXPO_PUBLIC_ALOC_TOKEN), so applicants can
- * practise without a key of their own. ALOC keys are made for apps to call ALOC directly, so this
- * one ships inside the app like the Supabase publishable key: use a key whose credits you can
- * afford to share, never an account password. A student's own key, when they save one, is used first.
- */
-export function appAlocKey(): string | null {
-  const value = process.env.EXPO_PUBLIC_ALOC_TOKEN?.trim();
-  return value && value.length >= 8 ? value : null;
-}
+/** Where earlier versions kept a student's own ALOC key. */
+const OLD_ALOC_KEY = 'aloc-api-key';
 
-/** The key to ask ALOC with: the student's own, else SchoolVault's, else none. */
-export async function alocKeyToUse(): Promise<{ key: string; own: boolean } | null> {
-  const own = await getAlocKey();
-  if (own) return { key: own, own: true };
-  const shared = appAlocKey();
-  return shared ? { key: shared, own: false } : null;
-}
-
-const ALOC_KEY = 'aloc-api-key';
-/** The web has no secure storage: there the key is kept only until the page closes. */
-let webAlocKey: string | null = null;
-
-export async function getAlocKey(): Promise<string | null> {
-  if (Platform.OS === 'web') return webAlocKey;
-  return SecureStore.getItemAsync(ALOC_KEY).catch(() => null);
-}
-
-/** Keeps the student's own ALOC key in secure storage on the phone. */
-export async function setAlocKey(key: string | null) {
-  if (Platform.OS === 'web') {
-    webAlocKey = key?.trim() || null;
-    return;
-  }
-  if (key) await SecureStore.setItemAsync(ALOC_KEY, key.trim(), { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY });
-  else await SecureStore.deleteItemAsync(ALOC_KEY).catch(() => {});
+/** Removes an ALOC key an earlier version kept on this phone: nothing reads it any more. */
+export async function forgetOldAlocKey() {
+  if (Platform.OS === 'web') return;
+  await SecureStore.deleteItemAsync(OLD_ALOC_KEY).catch(() => {});
 }
 
 // ---------- practice helpers ----------
