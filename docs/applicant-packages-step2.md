@@ -86,8 +86,9 @@ afterwards reads the bank's copy: ALOC isn't asked again.
 - After payment and after redemption, the functions start preparing the pack's papers in the
   background. **Get my papers ready** in the app does the same.
 
-Questions copied before Step 2 have no `verified_at`. They're served to nobody until they're
-checked, except to older pass holders, who get checked questions of any year.
+Questions copied before Step 2 have no `verified_at` and are served to nobody. They're checked
+when their paper is next copied from ALOC. Older pass holders get checked questions of any exam,
+subject and year.
 
 [`supabase/checks/step2-coverage.sql`](../supabase/checks/step2-coverage.sql) shows, read-only,
 what the bank holds: exams and whether they're open, verified papers by subject and year, checked
@@ -224,3 +225,7 @@ paid are fulfilled as normal.
   - verification.
 - The Edge Functions were run against that database with fake ALOC and Paystack servers (no real
   keys or calls): signatures, amounts, retries, scope refusals, ALOC down or slow, the catalogue.
+- The SQL in [Turning sales on](#turning-sales-on) was run on a copy of a test database in the
+  state a deploy leaves. Afterwards exactly the six products were on sale, 10 Complete codes cost
+  ₦2,400 each, the older passes could no longer be bought, and an unused older code still
+  redeemed into its pass.
