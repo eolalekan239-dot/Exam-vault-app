@@ -289,10 +289,8 @@ export default function SettingsScreen() {
       <Reveal index={6} style={styles.group}>
         <SectionHeader title="ExamVault website (partner)" />
         <AppText variant="small">
-          A separate partner site for past papers. Its account, plans and website codes are not School Vault passes or SV- codes.
+          A separate partner site for some past papers. Its website codes are not School Vault packages or SV- codes. Your School Vault account is above.
         </AppText>
-        <ListRow icon="login" title="Sign in on the website" subtitle="Your unlocked papers follow your account" onPress={() => openPortal(Website.login, 'Sign in')} />
-        <ListRow icon="person" title="Create a website account" onPress={() => openPortal(Website.signup, 'Create account')} />
         <ListRow icon="key" title="My access" subtitle="Unlocked papers and payment references" onPress={() => openPortal(Website.myAccess, 'My access')} />
         <ListRow icon="ticket" title="Redeem a website code" subtitle="For past papers on the website" onPress={() => openPortal(Website.redeem, 'Redeem code')} />
       </Reveal>
@@ -305,7 +303,7 @@ export default function SettingsScreen() {
           onPress={() =>
             confirmAction(
               'Reset SchoolVault on this phone?',
-              'Your profile and settings, saved courses, quiz and CBT results, CGPA, timetable, calendar, reading sessions, notes and voice notes, Study Notebook, and saved portal logins and pages will be deleted. This phone also signs out of your School Vault account; the account itself, its packages and your website account are not affected.',
+              'Your profile and settings, saved courses, quiz and CBT results, CGPA, timetable, calendar, reading sessions, notes and voice notes, Study Notebook, and saved portal logins and pages will be deleted. This phone also signs out of your School Vault account; the account itself and its packages are not affected.',
               'Reset',
             ).then(async (ok) => {
               if (!ok) return;

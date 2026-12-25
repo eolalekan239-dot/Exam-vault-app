@@ -1,5 +1,5 @@
 /**
- * Signing out of the School Vault account, from Settings or the Campus account screen: asks
+ * Signing out of the School Vault account, from Settings or the School Vault account screen: asks
  * first (saying what stays and what stops), then signs out on this phone with `signOut()` from
  * services/social/account.ts, which removes the session even offline.
  *

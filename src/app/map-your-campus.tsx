@@ -191,7 +191,7 @@ function Mapping({ school }: { school: Institution }) {
   const [focus, setFocus] = useState<{ point: GeoPoint; delta?: number } | null>(null);
   const [leaving, setLeaving] = useState(false);
 
-  // Signed in with a campus account: adding, rating and reporting have a classmate behind them.
+  // Signed in with a School Vault account: adding, rating and reporting have a classmate behind them.
   const signedIn = social.configured && !!social.userId;
   const needsProfile = signedIn && social.profileChecked && !social.profile;
   const canEdit = signedIn && !needsProfile;
@@ -745,7 +745,7 @@ function Mapping({ school }: { school: Institution }) {
             needsProfile={needsProfile}
             onAccount={() => void ensureAccount()}
             onCancel={leaveRecording}
-            text="Recording paths needs a free campus account, so every path on the map has a classmate behind it."
+            text="Recording paths needs a free School Vault account, so every path on the map has a classmate behind it."
           />
         );
       }
@@ -857,7 +857,7 @@ function Mapping({ school }: { school: Institution }) {
     return (
       <View style={styles.block}>
         {social.configured && !canEdit ? (
-          <AccountGate needsProfile={needsProfile} onAccount={() => void ensureAccount()} text="Anyone can look at the map. Adding places and paths, rating and reporting need a free campus account." />
+          <AccountGate needsProfile={needsProfile} onAccount={() => void ensureAccount()} text="Anyone can look at the map. Adding places and paths, rating and reporting need a free School Vault account." />
         ) : null}
         {mapLoading ? <SkeletonCard lines={2} /> : <MapStatusCard status={status} title={`${short} campus map`} />}
         {state.status === 'failed' ? (

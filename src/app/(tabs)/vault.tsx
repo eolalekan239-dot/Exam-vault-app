@@ -206,11 +206,11 @@ export default function VaultScreen() {
       ) : null}
 
       <Reveal index={9 + saved.length + Math.min(history.length, 8)} style={styles.list}>
-        <SectionHeader title="Your SchoolVault account" />
+        <SectionHeader title="Account and settings" />
+        <ListRow icon="settings" title="Profile and settings" subtitle="Your School Vault account, school, appearance and data saver" onPress={() => router.push('/settings')} />
         {can('websiteAccess') ? (
-          <ListRow icon="key" title="My access" subtitle="Unlocked papers and payments on the website" onPress={() => openPortal(Website.myAccess, 'My access')} />
+          <ListRow icon="key" title="My access" subtitle="Papers you unlocked on the partner ExamVault website" onPress={() => openPortal(Website.myAccess, 'My access')} />
         ) : null}
-        <ListRow icon="settings" title="Profile and settings" subtitle="School, appearance, animations and data saver" onPress={() => router.push('/settings')} />
       </Reveal>
     </Screen>
   );

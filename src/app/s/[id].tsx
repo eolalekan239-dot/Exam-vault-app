@@ -255,7 +255,7 @@ export default function ShareRoute() {
         <Calm
           icon="lock"
           title="Sign in to open this"
-          body="Shares open for the students they were sent to. Sign in to your campus account, then you’ll come straight back here."
+          body="Shares open for the students they were sent to. Sign in to your School Vault account, then you’ll come straight back here."
           action={{ label: 'Sign in', icon: 'login', onPress: () => router.push({ pathname: '/social/account', params: { next: 'back' } }) }}
         />
       );

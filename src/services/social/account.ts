@@ -1,5 +1,5 @@
 /**
- * Campus accounts: email and password through Supabase Auth. Email addresses are confirmed,
+ * School Vault accounts: email and password through Supabase Auth. Email addresses are confirmed,
  * and passwords reset, with a short code that Supabase emails and the student types in the
  * app: the "Confirm signup" and "Reset password" email templates show {{ .Token }}, never a
  * link (a link would open a browser, and can't open Expo Go). See docs/social-setup.md.
@@ -39,7 +39,7 @@ function authError(error: unknown): SocialError {
   if (/rate limit|too many/i.test(message)) return new SocialError('rate_limited', 'Too many tries. Wait a few minutes and try again.');
   // Supabase's built-in email only reaches the project's own team; students need custom SMTP.
   if (code === 'email_address_not_authorized' || /address not authori[sz]ed|error sending|smtp/i.test(message)) {
-    return new SocialError('unknown', 'The email couldn’t be sent. Campus accounts aren’t fully set up yet, so try again later.');
+    return new SocialError('unknown', 'The email couldn’t be sent. School Vault accounts aren’t fully set up yet, so try again later.');
   }
   return toSocialError(error, 'Signing in didn’t work. Try again.');
 }

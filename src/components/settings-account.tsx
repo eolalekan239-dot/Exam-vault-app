@@ -32,8 +32,8 @@ export function SchoolVaultAccount() {
       <ListRow
         icon="person"
         accent={moduleAccent.feed}
-        title="Campus account"
-        subtitle="Sign in or sign up, your campus profile, sign out"
+        title="School Vault account"
+        subtitle="Sign in or create an account"
         onPress={openAccount}
       />
     );
@@ -100,8 +100,8 @@ export function SchoolVaultAccount() {
       <ListRow
         icon="person"
         accent={moduleAccent.feed}
-        title="Campus account"
-        subtitle="Your campus profile, notifications and blocked accounts"
+        title="Manage account"
+        subtitle="Campus profile, notifications, blocked accounts, delete account"
         onPress={openAccount}
       />
     </>

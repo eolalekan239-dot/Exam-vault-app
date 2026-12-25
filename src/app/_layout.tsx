@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { Appearance, Platform, StyleSheet, useColorScheme, View } from 'react-native';
 import Animated, { FadeOut, useReducedMotion } from 'react-native-reanimated';
 
+import { AccountProfileFill } from '@/components/account-profile-fill';
 import { EntitlementsSync } from '@/components/entitlements-sync';
 import { ProfilePanelHost } from '@/components/profile-panel';
 import { BackgroundServices } from '@/components/background-services';
@@ -108,6 +109,8 @@ function ThemedApp() {
             </>
           ) : null}
           <EntitlementsSync />
+          {/* After a sign-in, empty parts of the phone's profile come from the campus profile. */}
+          <AccountProfileFill />
           <ShareOutboxRunner />
           <LiveLocationRunner />
           <SchemeFade scheme={scheme} />

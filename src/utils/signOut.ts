@@ -1,5 +1,5 @@
 /**
- * The question asked before signing out (Settings and the Campus account screen), kept apart
+ * The question asked before signing out (Settings and the School Vault account screen), kept apart
  * from the hook so it can be checked on its own.
  */
 import { STORE_BUILD } from '@/utils/storeBuild';

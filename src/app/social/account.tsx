@@ -31,10 +31,11 @@ import { GlowMark } from '@/ui/glow-mark';
 import { OtpInput } from '@/ui/otp-input';
 import { PressableScale } from '@/ui/pressable-scale';
 import { SegmentedPills } from '@/ui/segmented-pills';
-import { AUTOFILL_NEW_USERNAME, AUTOFILL_PASSWORD, AUTOFILL_USERNAME, newPasswordAutofill } from '@/utils/autofill';
+import { AUTOFILL_EMAIL, AUTOFILL_PASSWORD, newPasswordAutofill } from '@/utils/autofill';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 import { softShadow } from '@/theme/tokens';
+import { STORE_BUILD } from '@/utils/storeBuild';
 
 type Mode = 'signin' | 'signup';
 /**
@@ -47,8 +48,14 @@ type Stage = { kind: 'form' } | { kind: 'confirm'; email: string; sent: boolean 
 /** Shortest password the app accepts; iPhone's suggested strong passwords follow it too. */
 const MIN_PASSWORD = 8;
 
-/** Campus account: sign in or create one; once signed in, the profile, blocked accounts and sign-out. */
-export default function CampusAccountScreen() {
+/** What the one account keeps (a store build sells no codes in the app). */
+const ACCOUNT_HOLDS = STORE_BUILD ? 'your packages and Campus Social' : 'your packages, codes and Campus Social';
+
+/**
+ * The School Vault account: sign in or create one. It is the one account behind packages, codes,
+ * admin tools and Campus Social. Once signed in: the campus profile, blocked accounts and sign-out.
+ */
+export default function SchoolVaultAccountScreen() {
   const social = useSocial();
   // A code signs the student in before the form is done (a new password still to save, or the
   // profile screen to open), so the form stays until it lets go.
@@ -61,15 +68,15 @@ export default function CampusAccountScreen() {
     if (next === 'back' && arrivedSignedOut && signedIn && router.canGoBack()) router.back();
   }, [next, arrivedSignedOut, signedIn]);
   return (
-    <Screen header={<StackHeader title="Campus account" ai={false} />}>
+    <Screen header={<StackHeader title="School Vault account" ai={false} />}>
       {!social.configured ? (
         <EmptyState
           icon="people"
-          title="Campus social is coming"
+          title="Accounts are coming"
           body={
             social.secretKeyRefused
-              ? 'This build was given a secret Supabase key, so campus social is switched off. Only the public anon key belongs in an app.'
-              : 'Accounts switch on once this build is connected to the SchoolVault campus server.'
+              ? 'This build was given a secret Supabase key, so accounts and campus social are switched off. Only the public anon key belongs in an app.'
+              : 'School Vault accounts switch on once this build is connected to the School Vault server. Your study tools work without one.'
           }
         />
       ) : social.userId && !holding ? (
@@ -289,9 +296,8 @@ function SignInForm({ onHold }: { onHold: (hold: boolean) => void }) {
               icon="mail"
               value={stage.email}
               editable={false}
-              keyboardType="email-address"
               accessibilityLabel="Account email"
-              {...AUTOFILL_USERNAME}
+              {...AUTOFILL_EMAIL}
             />
             <TextField
               icon="lock"
@@ -414,12 +420,12 @@ function SignInForm({ onHold }: { onHold: (hold: boolean) => void }) {
       <Reveal>
         <View style={styles.hero}>
           <AppText variant="display" style={styles.center} accessibilityRole="header">
-            {mode === 'signin' ? 'Welcome back' : 'Join campus chat'}
+            {mode === 'signin' ? 'Welcome back' : 'Join School Vault'}
           </AppText>
           <AppText variant="body" color={color.textMuted} style={styles.center}>
             {mode === 'signin'
-              ? 'Sign in with your email to post, comment and chat with students from every school.'
-              : `Create an account with your email. We’ll email you a ${EMAIL_CODE_LENGTH}-digit code to confirm it.`}
+              ? `Sign in to use ${ACCOUNT_HOLDS} on this phone.`
+              : `One free account for ${ACCOUNT_HOLDS}. We’ll email you a ${EMAIL_CODE_LENGTH}-digit code to confirm it.`}
           </AppText>
         </View>
       </Reveal>
@@ -443,8 +449,7 @@ function SignInForm({ onHold }: { onHold: (hold: boolean) => void }) {
             value={email}
             onChangeText={setEmail}
             placeholder="Email address"
-            keyboardType="email-address"
-            {...(mode === 'signup' ? AUTOFILL_NEW_USERNAME : AUTOFILL_USERNAME)}
+            {...AUTOFILL_EMAIL}
             returnKeyType="next"
           />
           <TextField
@@ -522,7 +527,7 @@ function SignedIn() {
 
   const remove = async () => {
     const ok = await confirmAction(
-      'Delete your campus account?',
+      'Delete your School Vault account?',
       "Your profile, posts, comments, messages, links and uploaded files are deleted for good, and your passes end. Codes you bought keep working, but you won't see them again, so copy any you haven't handed out. Records of your payments are kept for receipts and refunds. Your study data on this phone stays.",
       'Delete account',
     );
@@ -601,7 +606,7 @@ function SignedIn() {
 
       <Reveal index={3} style={styles.group}>
         <PrimaryButton label="Sign out" icon="logout" loading={signingOut} onPress={out} />
-        <GhostButton label={busy === 'delete' ? 'Deleting…' : 'Delete campus account'} icon="trash" tone="danger" onPress={remove} />
+        <GhostButton label={busy === 'delete' ? 'Deleting…' : 'Delete School Vault account'} icon="trash" tone="danger" onPress={remove} />
       </Reveal>
     </>
   );
