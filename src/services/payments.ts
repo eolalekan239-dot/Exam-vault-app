@@ -12,8 +12,11 @@
 import { FunctionsHttpError, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js';
 import * as WebBrowser from 'expo-web-browser';
 
+import type { PackageExam, SubjectRule } from '@/services/applicant/orders';
+import { refreshPacks } from '@/services/applicant/packs';
 import { refreshEntitlements, type EntitlementKey } from '@/services/entitlements';
 import { getSupabase, requireSupabase, run, SocialError, toSocialError } from '@/services/social/client';
+import { STORE_BUILD, STORE_BUILD_NOTE } from '@/utils/storeBuild';
 
 export type ProductKey =
   | 'applicant_all_access'
@@ -117,6 +120,7 @@ export type Checkout = { reference: string; url: string; amountKobo: number };
 
 /** Starts a Paystack payment for a product. The price is the one sv_products holds. */
 export async function startCheckout(product: Product): Promise<Checkout> {
+  if (STORE_BUILD) throw new SocialError('not_allowed', STORE_BUILD_NOTE);
   const sb = requireSupabase();
   const { data: session } = await sb.auth.getSession();
   if (!session.session) throw new SocialError('signed_out', 'Sign in first, so the pass is added to your account.');
@@ -147,19 +151,40 @@ export type PaymentState = 'success' | 'pending' | 'failed' | 'abandoned' | 'unk
 
 /** Asks the server to check a payment with Paystack and, once paid, add the pass or codes. */
 export async function verifyPayment(reference: string): Promise<{ state: PaymentState; quantity?: number; message?: string }> {
+  if (STORE_BUILD) throw new SocialError('not_allowed', STORE_BUILD_NOTE);
   const sb = requireSupabase();
   const { data, error } = await sb.functions.invoke('paystack-init', { body: { action: 'verify', reference } });
   if (error) throw await functionError(error, "The payment couldn't be checked. Try again in a moment.");
   const value = (data ?? {}) as Record<string, unknown>;
   const said = String(value.status ?? '');
   const state: PaymentState = said === 'success' ? 'success' : said === 'failed' || said === 'reversed' ? 'failed' : said === 'abandoned' ? 'abandoned' : said ? 'pending' : 'unknown';
-  if (state === 'success') await refreshEntitlements();
+  if (state === 'success') await Promise.all([refreshEntitlements(), refreshPacks()]);
   return { state, ...(typeof value.quantity === 'number' ? { quantity: value.quantity } : null), ...(typeof value.message === 'string' ? { message: value.message } : null) };
 }
 
+/** A package code's terms, as it was paid for: what the student chooses within. */
+export type PackageTerms = { key: string; title: string; exams: string[]; maxYears: number; features: string[]; validityDays: number | null };
+
+export type RedeemReason =
+  | 'signed_out'
+  | 'too_many_attempts'
+  | 'bad_format'
+  | 'not_found'
+  | 'already_yours'
+  | 'expired'
+  | 'already_used'
+  | 'reserved_for_someone_else'
+  | 'unknown_package'
+  | 'store_build'
+  /** The exams, subjects or years chosen weren't accepted: `message` says why. */
+  | 'scope'
+  | 'unknown';
+
 export type RedeemResult =
-  | { ok: true; entitlement: EntitlementKey | string; expiresAt: number | null; code: string }
-  | { ok: false; reason: 'signed_out' | 'too_many_attempts' | 'bad_format' | 'not_found' | 'already_yours' | 'expired' | 'already_used' | 'unknown' };
+  | { ok: true; kind: 'pass' | 'pack'; entitlement: EntitlementKey | string; expiresAt: number | null; code: string; packId: string | null }
+  /** A package code: the student chooses the exams, subjects and years it covers, then redeems with them. */
+  | { ok: false; reason: 'choose_scope'; code: string; terms: PackageTerms; exams: PackageExam[]; reservedForYou: boolean }
+  | { ok: false; reason: RedeemReason; message?: string };
 
 /** "sv 7kq2 m9xd" → "SV-7KQ2-M9XD", or null when it can't be a code. */
 export function cleanCode(text: string): string | null {
@@ -168,20 +193,82 @@ export function cleanCode(text: string): string | null {
   return /^[A-Z0-9]{8}$/.test(body) ? `SV-${body.slice(0, 4)}-${body.slice(4)}` : null;
 }
 
+const REASONS: RedeemReason[] = ['signed_out', 'too_many_attempts', 'bad_format', 'not_found', 'already_yours', 'expired', 'already_used', 'reserved_for_someone_else', 'unknown_package'];
+const strings = (value: unknown) => (Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []);
+
+function readTerms(value: unknown): PackageTerms | null {
+  if (!value || typeof value !== 'object') return null;
+  const t = value as Record<string, unknown>;
+  if (typeof t.key !== 'string') return null;
+  return {
+    key: t.key,
+    title: typeof t.title === 'string' ? t.title : t.key,
+    exams: strings(t.exam_types),
+    maxYears: Number(t.max_years_per_subject) || 1,
+    features: strings(t.features),
+    validityDays: t.validity_days === null || t.validity_days === undefined ? null : Number(t.validity_days) || null,
+  };
+}
+
+function readExamRule(value: unknown): PackageExam | null {
+  if (!value || typeof value !== 'object') return null;
+  const e = value as Record<string, unknown>;
+  if (typeof e.exam !== 'string') return null;
+  const rule: SubjectRule = e.subject_rule === 'jamb_course' || e.subject_rule === 'track' ? e.subject_rule : 'any';
+  return {
+    exam: e.exam,
+    title: typeof e.title === 'string' ? e.title : e.exam,
+    available: e.available === true,
+    reason: typeof e.unavailable_reason === 'string' ? e.unavailable_reason : null,
+    minSubjects: Number(e.min_subjects) || 1,
+    maxSubjects: Number(e.max_subjects) || 1,
+    required: strings(e.required_subjects),
+    rule,
+  };
+}
+
 function readRedeem(value: unknown): RedeemResult | null {
   if (!value || typeof value !== 'object') return null;
   const v = value as Record<string, unknown>;
   if (typeof v.ok !== 'boolean') return null;
   if (v.ok) {
-    return { ok: true, entitlement: String(v.entitlement_key ?? ''), expiresAt: typeof v.expires_at === 'string' ? Date.parse(v.expires_at) : null, code: String(v.code ?? '') };
+    return {
+      ok: true,
+      kind: v.kind === 'pack' ? 'pack' : 'pass',
+      entitlement: String(v.entitlement_key ?? ''),
+      expiresAt: typeof v.expires_at === 'string' ? Date.parse(v.expires_at) : null,
+      code: String(v.code ?? ''),
+      packId: typeof v.pack_id === 'string' ? v.pack_id : null,
+    };
   }
-  const reasons = ['signed_out', 'too_many_attempts', 'bad_format', 'not_found', 'already_yours', 'expired', 'already_used'] as const;
-  const reason = reasons.find((r) => r === v.reason) ?? 'unknown';
-  return { ok: false, reason };
+  if (v.reason === 'choose_scope') {
+    const terms = readTerms(v.product);
+    if (!terms) return { ok: false, reason: 'unknown_package' };
+    const exams = (Array.isArray(v.exams) ? v.exams : []).map(readExamRule).filter((e): e is PackageExam => !!e);
+    return { ok: false, reason: 'choose_scope', code: String(v.code ?? ''), terms, exams, reservedForYou: v.reserved_for_you === true };
+  }
+  const known = REASONS.find((r) => r === v.reason);
+  if (known) return { ok: false, reason: known };
+  // A scope check (subject_count, year_not_verified…) explains itself.
+  if (typeof v.message === 'string' && v.message) return { ok: false, reason: 'scope', message: v.message.slice(0, 240) };
+  return { ok: false, reason: 'unknown' };
 }
 
-/** Redeems an access code for the signed-in student. */
-export async function redeemCode(text: string): Promise<RedeemResult> {
+type ScopeOffer = Extract<RedeemResult, { reason: 'choose_scope' }>;
+const scopeOffers = new Map<string, ScopeOffer>();
+
+/** The terms a package code answered with on this phone, so the next screen doesn't ask again. */
+export function scopeOfferFor(code: string): ScopeOffer | null {
+  return scopeOffers.get(cleanCode(code) ?? '') ?? null;
+}
+
+/**
+ * Redeems an access code for the signed-in student. An older pass code is redeemed at once; a
+ * package code first answers choose_scope with its terms, and is redeemed when called again with
+ * the exams, subjects and years chosen (`config`), which the server checks and keeps.
+ */
+export async function redeemCode(text: string, config?: Record<string, unknown> | null): Promise<RedeemResult> {
+  if (STORE_BUILD) return { ok: false, reason: 'store_build' };
   const code = cleanCode(text);
   if (!code) return { ok: false, reason: 'bad_format' };
   const sb = requireSupabase();
@@ -189,30 +276,43 @@ export async function redeemCode(text: string): Promise<RedeemResult> {
   if (!session.session) return { ok: false, reason: 'signed_out' };
   let result: RedeemResult | null = null;
   try {
-    const { data, error } = await sb.functions.invoke('redeem-access-code', { body: { code } });
+    const { data, error } = await sb.functions.invoke('redeem-access-code', { body: { code, ...(config ? { config } : null) } });
     if (!error) result = readRedeem(data);
   } catch {
     // Use the database function below.
   }
   if (!result) {
     // The function isn't deployed (or answers in another shape): the database does the same check.
-    result = readRedeem(await run<unknown>(sb.rpc('redeem_access_code', { p_code: code }), "The code couldn't be checked. Try again."));
+    result = readRedeem(await run<unknown>(sb.rpc('redeem_access_code', { p_code: code, ...(config ? { p_config: config } : null) }), "The code couldn't be checked. Try again."));
   }
   if (!result) throw new SocialError('unknown', "The code couldn't be checked. Try again.");
-  if (result.ok) await refreshEntitlements();
+  if (result.ok) {
+    scopeOffers.delete(code);
+    await Promise.all([refreshEntitlements(), refreshPacks()]);
+  } else if (result.reason === 'choose_scope') scopeOffers.set(code, result);
   return result;
 }
 
-export const REDEEM_MESSAGE: Record<Exclude<RedeemResult, { ok: true }>['reason'], string> = {
+export const REDEEM_MESSAGE: Record<RedeemReason, string> = {
   signed_out: 'Sign in first, so the pass is added to your account.',
   too_many_attempts: 'Too many wrong codes. Wait an hour and try again.',
   bad_format: 'Codes look like SV-7KQ2-M9XD. Check it and try again.',
   not_found: "That code doesn't exist. Check each letter and number.",
-  already_yours: 'You already redeemed this code: its pass is on your account.',
+  already_yours: 'You already redeemed this code: it is on your account.',
   expired: 'That code has expired.',
   already_used: 'Someone has already used that code.',
+  reserved_for_someone_else: 'That code was kept for another student. Ask whoever gave it to you.',
+  unknown_package: "That code's package isn't sold any more. Contact support.",
+  store_build: STORE_BUILD_NOTE,
+  scope: 'Check your choice and try again.',
   unknown: "The code couldn't be checked. Try again.",
 };
+
+/** What a failed redemption says, preferring the server's own explanation. */
+export function redeemMessage(result: Extract<RedeemResult, { ok: false }>) {
+  if (result.reason === 'choose_scope') return 'Choose the exams, subjects and years this code covers.';
+  return result.message ?? REDEEM_MESSAGE[result.reason];
+}
 
 // ---------- codes bought in bulk ----------
 
@@ -221,6 +321,11 @@ export type AccessCode = {
   code: string;
   status: 'unused' | 'redeemed';
   entitlement: string;
+  /** A question package code (the student chooses its exams, subjects and years on redeeming). */
+  isPackage: boolean;
+  /** The student it was kept for, if any: only they can redeem it. */
+  reservedFor: string | null;
+  batch: string | null;
   reference: string | null;
   createdAt: number;
   redeemedAt: number | null;
@@ -233,7 +338,7 @@ export async function myCodes(uid: string): Promise<AccessCode[]> {
   const rows = await run<Record<string, unknown>[]>(
     sb
       .from('access_codes')
-      .select('id, code, status, entitlement_key, transaction_reference, created_at, redeemed_at, expires_at, redeemed_by_user_id')
+      .select('id, code, status, entitlement_key, product_type, issued_to_user_id, batch_label, transaction_reference, created_at, redeemed_at, expires_at, redeemed_by_user_id')
       .eq('created_by_user_id', uid)
       .order('created_at', { ascending: false })
       .limit(500),
@@ -243,6 +348,9 @@ export async function myCodes(uid: string): Promise<AccessCode[]> {
     code: String(r.code),
     status: String(r.status).toLowerCase() === 'unused' && !r.redeemed_by_user_id ? 'unused' : 'redeemed',
     entitlement: String(r.entitlement_key ?? ''),
+    isPackage: r.product_type === 'applicant_package',
+    reservedFor: typeof r.issued_to_user_id === 'string' ? r.issued_to_user_id : null,
+    batch: typeof r.batch_label === 'string' ? r.batch_label : null,
     reference: typeof r.transaction_reference === 'string' ? r.transaction_reference : null,
     createdAt: Date.parse(String(r.created_at)),
     redeemedAt: typeof r.redeemed_at === 'string' ? Date.parse(r.redeemed_at) : null,
@@ -289,6 +397,9 @@ export async function myPayments(uid: string): Promise<Payment[]> {
 }
 
 /** A WhatsApp message handing one code to a student. */
-export function codeMessage(code: string) {
-  return `Your SchoolVault Complete Applicant Pass code: ${code}\n\nOpen SchoolVault → Profile → Passes & access codes → Redeem a code, and type it in. It works once.`;
+export function codeMessage(code: string, title = 'Complete Applicant Pass', isPackage = false) {
+  const how = isPackage
+    ? 'Open SchoolVault → Profile → Packages & access codes → Redeem a code, type it in, then choose your exams, subjects and years. It works once.'
+    : 'Open SchoolVault → Profile → Packages & access codes → Redeem a code, and type it in. It works once.';
+  return `Your SchoolVault ${title} code: ${code}\n\n${how}`;
 }

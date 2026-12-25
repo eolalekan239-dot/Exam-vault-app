@@ -16,6 +16,7 @@ import { MONTHS } from '@/utils/calendar';
 import { noteTitle } from '@/utils/notes';
 import { levelText } from '@/utils/profile';
 import { itemText, kindInfo } from '@/utils/storefront';
+import { STORE_BUILD } from '@/utils/storeBuild';
 import { voiceClock } from '@/utils/time';
 import { workspaceLine, workspaceOf } from '@/services/roles';
 
@@ -65,7 +66,10 @@ const SCREENS: [RegExp, string][] = [
   [/^\/school\/.+/, 'A school'],
   [/^\/help\/.+/, 'A Help Center guide'],
   [/^\/help/, 'Help Center'],
-  [/^\/billing/, 'Passes & access codes'],
+  [/^\/billing\/codes/, 'My purchased codes'],
+  [/^\/billing\/package/, 'Choosing a package'],
+  [/^\/billing\/verify/, 'Verified accounts'],
+  [/^\/billing/, STORE_BUILD ? 'My packages' : 'Packages & access codes'],
 ];
 
 /** A short name for the screen at this path, for the student and for the model. */
@@ -384,9 +388,17 @@ export function suggestionsFor(focus: AiFocus | undefined, screen: string): stri
       return ['How do I check my result online?', 'What does my school have in the app?'];
     case 'Help Center':
     case 'A Help Center guide':
-      return ['How do I redeem an access code?', 'How do I switch my workspace?', 'Where do I find my school portal?'];
-    case 'Passes & access codes':
-      return ['How do I redeem an access code?', 'Which pass do I need?', 'My payment went through but nothing unlocked'];
+      return [STORE_BUILD ? 'What do my packages cover?' : 'How do I redeem an access code?', 'How do I switch my workspace?', 'Where do I find my school portal?'];
+    case 'Packages & access codes':
+      return ['Which package do I need?', 'How do I redeem an access code?', 'My payment went through but nothing unlocked'];
+    case 'My packages':
+      return ['What do my packages cover?', 'How do I get my package papers ready?'];
+    case 'Choosing a package':
+      return ['Which subjects can I pick for JAMB?', 'How many years can I choose for each subject?'];
+    case 'My purchased codes':
+      return ['How do I keep a code for one student?', 'How do my students redeem these codes?'];
+    case 'Verified accounts':
+      return ['What does a verified account give me?', 'How long does verification last?'];
     default:
       return ['Plan my study week', "What's due soon?", 'Practise JAMB Use of English'];
   }

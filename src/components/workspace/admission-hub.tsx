@@ -16,6 +16,7 @@ import { Button } from '@/ui/button';
 import { Card } from '@/ui/card';
 import { openPortal } from '@/utils/portal';
 import { openSchoolAction } from '@/utils/portalResolver';
+import { STORE_BUILD } from '@/utils/storeBuild';
 
 const ACCENT = moduleAccent.admission;
 
@@ -41,7 +42,7 @@ export function AdmissionHub({ tab }: { tab?: boolean }) {
   const school = getInstitution(data.profile.schoolId) ?? active;
   const name = school ? school.acronym || school.name : null;
   const free = useFreeDrill();
-  const practiceLabel = free.paid || free.settingUp ? 'Exam practice' : free.left === 0 ? 'Unlock unlimited CBT' : "Start today's free drill";
+  const practiceLabel = free.paid || free.settingUp ? 'Exam practice' : free.left === 0 ? (STORE_BUILD ? 'Exam practice' : 'Unlock unlimited CBT') : "Start today's free drill";
 
   return (
     <HubScreen workspace="applicant" tab={tab} subtitle={name ? `Target: ${name}` : 'UTME · Post-UTME · Direct Entry'}>
@@ -71,9 +72,9 @@ export function AdmissionHub({ tab }: { tab?: boolean }) {
           <View style={styles.actions}>
             <Button
               label={practiceLabel}
-              icon={!free.paid && free.left === 0 ? 'lockOpen' : 'play'}
+              icon={!free.paid && free.left === 0 && !STORE_BUILD ? 'lockOpen' : 'play'}
               compact
-              onPress={() => (!free.paid && free.left === 0 ? openUnlock('cbt') : router.push('/admission/practice'))}
+              onPress={() => (!free.paid && free.left === 0 && !STORE_BUILD ? openUnlock('cbt') : router.push('/admission/practice'))}
             />
             <Button label="Pre-degree packs" icon="layers" variant="secondary" compact onPress={() => router.push('/admission/packs')} />
           </View>
@@ -120,7 +121,13 @@ export function AdmissionHub({ tab }: { tab?: boolean }) {
       <ListRow icon="search" accent={ACCENT} title="Search past questions" subtitle="Every question saved on this phone, by word or subject" onPress={() => router.push('/cbt/search')} />
       <ListRow icon="layers" accent={ACCENT} title="Question packs" subtitle="Files and links you added" onPress={() => router.push('/cbt/packs')} />
       <ListRow icon="notebook" accent={moduleAccent.notebook} title="Study Notebook" subtitle="Study your own notes, PDFs and syllabus with AI" onPress={() => router.push('/notebook')} />
-      <ListRow icon="ticket" accent={ACCENT} title="Passes & access codes" subtitle="Your passes, redeem a code, or buy codes for your students" onPress={() => router.push('/billing')} />
+      <ListRow
+        icon="ticket"
+        accent={ACCENT}
+        title={STORE_BUILD ? 'My packages' : 'Packages & access codes'}
+        subtitle={STORE_BUILD ? 'What your packages and passes cover' : 'Your packages, redeem a code, or buy codes for your students'}
+        onPress={() => router.push('/billing')}
+      />
     </HubScreen>
   );
 }
