@@ -12,7 +12,7 @@
  * works on the phone alone.
  *
  * It only covers SchoolVault: other apps and their notifications aren't touched.
- * Server side: supabase/migrations/20261227120000_study_mode.sql.
+ * Server side: supabase/migrations/20261228130000_study_mode.sql.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState, useSyncExternalStore } from 'react';

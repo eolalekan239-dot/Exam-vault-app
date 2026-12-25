@@ -190,7 +190,7 @@ run only the new file, the same way.
      rules as posts and chats.
 
    It needs file 15 first.
-17. [`20261227120000_study_mode.sql`](../supabase/migrations/20261227120000_study_mode.sql):
+17. [`20261228130000_study_mode.sql`](../supabase/migrations/20261228130000_study_mode.sql):
    Study Mode, kept with the student's account.
    - `study_mode_states` holds one row per account. Students read only their own row and write
      it only through `study_mode_set`; `study_mode_get` reads it back with the server's clock.
@@ -203,7 +203,7 @@ run only the new file, the same way.
    - Nothing is deleted: what others send the student is stored and shows when Study Mode ends.
 
    It needs file 16 first.
-18. [`20261227130000_relationship_status.sql`](../supabase/migrations/20261227130000_relationship_status.sql):
+18. [`20261228140000_relationship_status.sql`](../supabase/migrations/20261228140000_relationship_status.sql):
    adds the optional `profiles.relationship_status` (`single`, `in_relationship`,
    `prefer_not_to_say`, or empty). Existing profiles start empty. Students set and clear their
    own, and it's read like the rest of About you (signed-in students only). It needs file 17 first.

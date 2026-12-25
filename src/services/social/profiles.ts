@@ -16,7 +16,7 @@ const BASE_COLUMNS = 'id, username, display_name, bio, role, school_id, school_n
 export const AUTHOR_COLUMNS = 'id, username, display_name, avatar_url, school_name';
 
 /**
- * Whether the server has the relationship status column (20261227130000_relationship_status).
+ * Whether the server has the relationship status column (20261228140000_relationship_status).
  * Until that file is run, profiles are read and saved without it, so nothing else breaks.
  */
 let relationshipColumn = true;

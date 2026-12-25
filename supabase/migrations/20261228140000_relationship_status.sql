@@ -1,6 +1,6 @@
 -- School Vault: an optional relationship status in a campus profile's About you.
 --
--- Run after 20261227120000_study_mode.sql: the Supabase deploy workflow runs it (GitHub →
+-- Run after 20261228130000_study_mode.sql: the Supabase deploy workflow runs it (GitHub →
 -- Actions → Supabase deploy), or paste this whole file into the SQL Editor and press Run. It is
 -- safe to run again.
 --
