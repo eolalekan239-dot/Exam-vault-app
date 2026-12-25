@@ -184,7 +184,7 @@ export async function publishToBank(drafts: BankDraft[]): Promise<number> {
   if (!drafts.length) return 0;
   const sb = requireSupabase();
   const { data: session } = await sb.auth.getSession();
-  if (!session.session) throw new SocialError('signed_out', 'Sign in to Campus Social with your lecturer account to send questions.');
+  if (!session.session) throw new SocialError('signed_out', 'Sign in to your School Vault account to send questions.');
   const rows = await run<{ id: string }[]>(sb.from('question_bank').insert(drafts.map(draftRow)).select('id'), "The questions couldn't be sent. Try again.");
   return rows.length;
 }
