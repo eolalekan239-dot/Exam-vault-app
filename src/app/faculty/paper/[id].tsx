@@ -418,7 +418,7 @@ export default function PaperScreen() {
           </AppText>
         ) : null}
         {social.configured && !social.userId ? (
-          <StatusBanner tone="info" icon="login" label="Sign in to Campus Social first" detail="Open sign-in" onPress={() => router.push('/social/account')} />
+          <StatusBanner tone="info" icon="login" label="Sign in to your School Vault account first" detail="Open sign-in" onPress={() => router.push('/social/account')} />
         ) : null}
         <Button
           label={unsent.drafts.length ? `Send ${unsent.drafts.length} question${unsent.drafts.length === 1 ? '' : 's'} to the bank` : 'Nothing new to send'}
