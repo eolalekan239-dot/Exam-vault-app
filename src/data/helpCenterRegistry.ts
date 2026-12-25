@@ -878,7 +878,7 @@ const ALL_ARTICLES: HelpArticle[] = [
     ],
     notes: [
       'A link opens the school\'s own page: whoever opens it signs in with their own account. To send what you see, like a course form, send it as a PDF.',
-      'Sending to chats or the Feed needs your campus social account. Share shows Sign in if you are signed out.',
+      'Sending to chats or the Feed needs your School Vault account. Share shows Sign in if you are signed out.',
       'A file in ⋮ → Downloads can be sent the same way: tap ⋮ beside it, then Send to chats or the Feed.',
       'Sending a link as a card in chats is not available yet. Links go to other apps.',
     ],
@@ -1454,7 +1454,7 @@ const ALL_ARTICLES: HelpArticle[] = [
       'Or, under Draft questions with AI, pick Multiple choice or Theory and how many, give a topic and tap Write the questions. Check every draft before you use it.',
       'Under Export, the Question paper and the Marking scheme each have PDF, Print and Copy text.',
       "PDF makes an A4 file and opens your share sheet: WhatsApp, Drive, Files or email. Print opens your phone's print screen, where you can also pick Save as PDF.",
-      'To share questions with students, sign in to Campus Social, then under Undergraduate question bank tap Send … to the bank. The team checks each question before students see it.',
+      'To share questions with students, sign in to your School Vault account, then under Undergraduate question bank tap Send … to the bank. The team checks each question before students see it.',
     ],
     notes: [
       'Papers are kept on this phone.',

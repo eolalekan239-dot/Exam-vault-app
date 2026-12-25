@@ -327,7 +327,7 @@ function ShareSheet({ input, onClose }: { input: ShareInput; onClose: () => void
           <Note text="Campus social isn’t switched on in this version, so sharing to chats and the feed isn’t available. Other apps work." />
         ) : !userId ? (
           <View style={styles.gate}>
-            <Note text="Sign in to campus social to send this to friends, rooms or the feed." />
+            <Note text="Sign in to your School Vault account to send this to friends, rooms or the feed." />
             <Button label="Sign in" icon="login" variant="secondary" compact onPress={signIn} />
           </View>
         ) : chatsPaused ? (
