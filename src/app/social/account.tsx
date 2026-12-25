@@ -8,6 +8,7 @@ import { ErrorNote, OfflineNote, openProfile, UserAvatar } from '@/components/so
 import { AppText } from '@/components/text';
 import { Card, EmptyState, GhostButton, ListRow, PrimaryButton, SectionHeader, TextField } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
+import { useSignOut } from '@/hooks/use-sign-out';
 import {
   confirmSignUp,
   deleteAccount,
@@ -15,7 +16,6 @@ import {
   sendPasswordReset,
   setNewPassword,
   signIn,
-  signOut,
   signUp,
   verifyResetCode,
 } from '@/services/social/account';
@@ -496,7 +496,8 @@ function SignedIn() {
   const social = useSocial();
   const [blocked, setBlocked] = useState<AuthorSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<'out' | 'delete' | null>(null);
+  const [busy, setBusy] = useState<'delete' | null>(null);
+  const { signOut: askAndSignOut, busy: signingOut } = useSignOut();
   const profile = social.profile;
   const name = profile?.display_name || social.email || 'You';
 
@@ -511,12 +512,12 @@ function SignedIn() {
     };
   }, [social.online]);
 
-  const out = () => {
-    setBusy('out');
-    signOut()
-      .then(leave)
-      .catch((e: unknown) => setError(toSocialError(e).message))
-      .finally(() => setBusy(null));
+  // Asks first, like Sign out in Settings, and clears the same things on this phone.
+  const out = async () => {
+    setError(null);
+    const result = await askAndSignOut();
+    if (result === 'signed_out') leave();
+    else if (result !== 'cancelled') setError(result.error);
   };
 
   const remove = async () => {
@@ -599,7 +600,7 @@ function SignedIn() {
       </Reveal>
 
       <Reveal index={3} style={styles.group}>
-        <PrimaryButton label="Sign out" icon="login" loading={busy === 'out'} onPress={out} />
+        <PrimaryButton label="Sign out" icon="logout" loading={signingOut} onPress={out} />
         <GhostButton label={busy === 'delete' ? 'Deleting…' : 'Delete campus account'} icon="trash" tone="danger" onPress={remove} />
       </Reveal>
     </>

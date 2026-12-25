@@ -4,6 +4,8 @@
  * app: the "Confirm signup" and "Reset password" email templates show {{ .Token }}, never a
  * link (a link would open a browser, and can't open Expo Go). See docs/social-setup.md.
  */
+import { forgetPendingCheckouts } from '@/services/pendingCheckout';
+import { stopLiveFor } from '@/services/share/live';
 import { clearSocialCache } from '@/services/social/cache';
 import { requireSupabase, run, SocialError, toSocialError } from '@/services/social/client';
 import { STORAGE_BUCKET } from '@/services/social/config';
@@ -130,12 +132,63 @@ export async function setNewPassword(password: string): Promise<void> {
   throw authError(error);
 }
 
-/** Signs out on this phone and forgets the campus data saved on it. */
+/**
+ * Longest wait for the server while signing out: once for the steps before the session goes (they
+ * share it, as a slow connection slows them all alike), and once for removing the session.
+ */
+export const SIGN_OUT_SERVER_WAIT_MS = 8000;
+
+/** `task`'s result, or undefined when it fails or takes longer than `ms`. */
+function within<T>(task: () => Promise<T>, ms: number): Promise<T | undefined> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(undefined), ms);
+    task().then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      () => {
+        clearTimeout(timer);
+        resolve(undefined);
+      },
+    );
+  });
+}
+
+/**
+ * Signs out on this phone: the one School Vault account behind packages, codes, admin tools and
+ * Campus Social. In order:
+ *   1. While still signed in (the server only listens to the account itself): a live location
+ *      share this account runs from this phone stops, and this phone stops getting its pushes.
+ *      Offline, the stop waits until the account signs in here again, and the share still ends
+ *      when its time is up.
+ *   2. The session is removed from the phone, even offline (`scope: 'local'` removes it before
+ *      it tells the server). Other phones signed in to the account stay signed in.
+ *   3. What the phone kept for the account goes: the campus cache, and a payment or order still
+ *      being checked (Paystack's confirmation still adds what was bought on the server). Passes,
+ *      packages and offline packs are reset by EntitlementsSync when the account changes.
+ * Study data on the phone stays (notes, timetable, courses, CGPA, saved portal logins, AI chats);
+ * Reset app data in Settings removes most of it. Shares still waiting to send stay with the
+ * account and go when it signs in here again.
+ *
+ * A connection that stalls (no answer, no error) can hold up step 2 while an expired session is
+ * being refreshed: after the wait, the student is asked to try again, and the session goes by
+ * itself once the connection answers.
+ */
 export async function signOut(): Promise<void> {
   const sb = requireSupabase();
-  await unregisterRemotePush();
-  await sb.auth.signOut({ scope: 'local' }).catch(() => {});
-  await clearSocialCache();
+  const deadline = Date.now() + SIGN_OUT_SERVER_WAIT_MS;
+  const left = () => Math.max(0, deadline - Date.now());
+  const session = await within(() => sb.auth.getSession().then(({ data }) => data.session), left());
+  const userId = session?.user.id;
+  if (userId) await within(() => stopLiveFor(userId), left());
+  await within(() => unregisterRemotePush(), left());
+  await within(() => sb.auth.signOut({ scope: 'local' }), SIGN_OUT_SERVER_WAIT_MS);
+  // Gone from the phone? With no session this needs no network; a session still here may be
+  // waiting on a refresh that the stalled connection holds up.
+  const stillSignedIn = await within(() => sb.auth.getSession().then(({ data }) => !!data.session), 1000);
+  await Promise.all([clearSocialCache(), forgetPendingCheckouts()]);
+  if (stillSignedIn !== false) throw new SocialError('offline', 'Your connection is too slow to finish signing out. Try again in a moment.');
 }
 
 /**
