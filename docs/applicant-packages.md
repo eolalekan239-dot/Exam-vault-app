@@ -8,9 +8,10 @@ accounts and ads. It's two migration files:
 - [`20261226130000_read_receipts_and_sponsored_ads.sql`](../supabase/migrations/20261226130000_read_receipts_and_sponsored_ads.sql)
 
 **Students see no change yet.** The new packages are added switched off, and a rule keeps them
-off sale until Step 3 deploys their checkout. The app, the Paystack Edge Functions and the old
-passes work as before. Step 2 copies past papers into the bank on the server and checks access
-there; Step 3 adds the checkout, the screens and the store-build rules.
+off sale until they're turned on by hand. The app, the Paystack Edge Functions and the old
+passes work as before. [Step 2](applicant-packages-step2.md) copies past papers into the bank on
+the server, checks access there, and adds the checkout, the screens and the store-build rules;
+it also says how to turn sales on.
 
 ## Prices
 
@@ -80,9 +81,9 @@ Step 1 checks every choice:
 - each year is a real calendar year, with no repeats;
 - each chosen year is a verified paper.
 
-Step 2 will also check that the course fits the subjects and the subjects fit the track.
+Step 2 also checks that the course fits the subjects and the subjects fit the track.
 
-## How a purchase works (once Step 3 is live)
+## How a purchase works (once sales are on)
 
 1. The app asks the payment function to open an order: the product, how many, and a one-time key
    for that tap. `sv_open_order` works out the price and makes the order and its Paystack payment
@@ -111,7 +112,7 @@ Step 2 will also check that the course fits the subjects and the subjects fit th
 6. A full refund ends only the refunded order's pack, or revokes its codes nobody has used yet.
    Students who already redeemed a code keep their pack. A part refund of a codes order revokes
    that many unused codes, rounded up; a part refund of a pack leaves the pack. Paystack's refund
-   events aren't connected yet (Step 3). Until then a refund can be recorded in the SQL Editor:
+   events aren't connected yet. Until they are, a refund can be recorded in the SQL Editor:
    `select public.sv_refund_order('<payment reference>', null, '<Paystack refund id>');`.
 
 The order's channel (app, web, store, admin) is only recorded, for reports. Access is decided by
@@ -175,7 +176,7 @@ says what each old pass unlocks, so Step 2's checks honour it as the app does to
 
 - Old passes keep their end dates and stay in `user_entitlements`, untouched.
 - Unused old codes still redeem into the pass they were sold as, as before.
-- Old products stay on sale until the new packages go on sale in Step 3.
+- Old products stay on sale until the new packages are put on sale ([Step 2](applicant-packages-step2.md#turning-sales-on) takes them off sale at the same time).
 - Old payments keep their rows and statuses.
 
 The new Complete Applicant Package doesn't include offline packs. Old Complete Applicant Pass and

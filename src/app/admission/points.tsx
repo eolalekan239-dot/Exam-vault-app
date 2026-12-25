@@ -9,7 +9,7 @@ import { Segmented } from '@/components/segmented';
 import { AppText } from '@/components/text';
 import { IconButton, ListRow, SectionHeader, TextField } from '@/components/ui';
 import { openUnlock } from '@/components/unlock-feature-modal';
-import { useEntitlements } from '@/services/entitlements';
+import { useApplicantAccess } from '@/services/applicant/packs';
 import { createStyles, useTokens } from '@/theme';
 import { moduleAccent, space } from '@/theme/tokens';
 import { StatusPill } from '@/ui/badges';
@@ -36,6 +36,7 @@ import {
   type LetterGrade,
   type PointsRoute,
 } from '@/utils/points';
+import { STORE_BUILD } from '@/utils/storeBuild';
 import { aggregateScore, OLEVEL_GRADES, OLEVEL_SCALES, postUtmeNeeded, WEIGHT_PRESETS, type OlevelGrade, type OlevelScale, type Weights } from '@/utils/utme';
 
 const ACCENT = moduleAccent.admission;
@@ -50,17 +51,17 @@ function num(text: string) {
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2));
 
 /**
- * Direct Entry & Foundation Points Calculator (Mistake Vault & Direct Entry Points Pack): IJMB,
+ * Direct Entry & Foundation Points Calculator (Complete Applicant Package, or an older pass): IJMB,
  * JUPEB and A-Level grades as points, NCE, ND and HND CGPAs as a class, and the UTME + Post-UTME
  * aggregate, each checked against the course the student wants, with comparisons saved on the phone.
  * The free Direct Entry checker and aggregate calculator stay free.
  */
 export default function PointsScreen() {
-  const passes = useEntitlements();
-  const entitled = passes.has('mistake_de_bundle');
+  const access = useApplicantAccess();
+  const entitled = access.has('aggregate_calculator');
   return (
     <Screen header={<StackHeader title="Points calculator" subtitle="Direct Entry · UTME + Post-UTME" />}>
-      {entitled ? <Calculator /> : passes.loading ? <Checking /> : <Teaser />}
+      {entitled ? <Calculator /> : access.loading ? <Checking /> : <Teaser />}
     </Screen>
   );
 }
@@ -69,7 +70,7 @@ function Checking() {
   const { color } = useTokens();
   return (
     <AppText variant="small" color={color.textMuted}>
-      Checking your pass…
+      Checking your packages…
     </AppText>
   );
 }
@@ -82,7 +83,7 @@ function Teaser() {
       <Reveal>
         <Card variant="hero" accent={ACCENT} style={styles.card}>
           <AppText variant="eyebrow" color={color.textMuted}>
-            Mistake Vault & Direct Entry Points Pack
+            Complete Applicant Package
           </AppText>
           <AppText variant="title">Know your points before you apply</AppText>
           <AppText variant="small" color={color.textMuted}>
@@ -93,9 +94,9 @@ function Teaser() {
             <StatusPill label="JUPEB · A B B = 13 of 15 points" tone="accent" icon="calculator" />
             <StatusPill label="Law, your school: 2 points to spare" tone="success" icon="checkCircle" />
           </View>
-          <Button label="Unlock the Points Calculator" icon="lockOpen" onPress={() => openUnlock('points')} />
+          <Button label={STORE_BUILD ? 'About the Points Calculator' : 'Unlock the Points Calculator'} icon="lockOpen" onPress={() => openUnlock('points')} />
           <AppText variant="caption" color={color.textMuted}>
-            Also included in the Complete Applicant Pass.
+            Comes with the Complete Applicant Package. Older Mistake Vault & Direct Entry Points passes still open it.
           </AppText>
         </Card>
       </Reveal>

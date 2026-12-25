@@ -16,3 +16,7 @@ verify_jwt = false
 
 [functions.redeem-access-code]
 verify_jwt = false
+
+# question-bank checks the student's token itself too (and an admin's, for the catalogue).
+[functions.question-bank]
+verify_jwt = false

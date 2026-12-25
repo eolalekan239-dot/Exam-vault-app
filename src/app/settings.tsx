@@ -27,6 +27,7 @@ import { whenSynced } from '@/utils/portalData';
 import { levelText } from '@/utils/profile';
 import { levelOptionsFor, switchWorkspacePatch, workspaceOf, WORKSPACE_INFO, WORKSPACES } from '@/services/roles';
 import { SUGGESTIONS_ROOM_HREF } from '@/services/social/suggestions';
+import { STORE_BUILD } from '@/utils/storeBuild';
 import { Website } from '@/utils/website';
 import { moduleAccent, space } from '@/theme/tokens';
 
@@ -210,6 +211,7 @@ export default function SettingsScreen() {
           <ListRow icon="photos" title="Review school photos" subtitle="Approve campus photos for School Hub and Home" onPress={() => router.push('/admin/school-photos')} />
           <ListRow icon="paths" title="Review campus maps" subtitle="Places and paths students rated as wrong" onPress={() => router.push('/admin/map-review')} />
           <ListRow icon="link" title="Review links" subtitle="Links hidden or reported by students" onPress={() => router.push('/admin/link-review')} />
+          <ListRow icon="book" title="Question bank" subtitle="Verified past papers, and reading ALOC’s list" onPress={() => router.push('/admin/question-bank')} />
         </>
       ) : null}
 
@@ -268,8 +270,8 @@ export default function SettingsScreen() {
         <ListRow
           icon="ticket"
           accent={moduleAccent.admission}
-          title="Passes & access codes"
-          subtitle="Applicant passes, redeem an SV- code, codes for your students"
+          title={STORE_BUILD ? 'My packages' : 'Packages & access codes'}
+          subtitle={STORE_BUILD ? 'What your packages and passes cover' : 'Question packages, redeem an SV- code, codes for your students'}
           onPress={() => router.push('/billing')}
         />
       </Reveal>

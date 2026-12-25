@@ -7,6 +7,7 @@
  */
 import type { IconName } from '@/components/icon';
 import { APP_SCREENS, SCREENS_WITH_ID, type AppScreen } from '@/services/ai/types';
+import { STORE_BUILD } from '@/utils/storeBuild';
 
 export type ScreenInfo = {
   title: string;
@@ -51,7 +52,7 @@ export const SCREENS: Record<AppScreen, ScreenInfo> = {
   entry_packs: { title: 'IJMB, JUPEB, NCE and Pre-Degree packs', icon: 'layers', route: '/admission/packs' },
   mistake_vault: { title: 'Mistake Vault', icon: 'target', route: '/admission/mistakes' },
   points_calculator: { title: 'Points calculator', icon: 'calculator', route: '/admission/points' },
-  passes: { title: 'Passes & access codes', icon: 'ticket', route: '/billing' },
+  passes: { title: STORE_BUILD ? 'My packages' : 'Packages & access codes', icon: 'ticket', route: '/billing' },
   thesis_studio: { title: 'Thesis studio', icon: 'thesis', route: '/pg/thesis' },
   concept_note: { title: 'Concept note and proposal', icon: 'doc', route: '/pg/concept' },
   journal_checker: { title: 'Journal submission checker', icon: 'checklist', route: '/pg/journal' },

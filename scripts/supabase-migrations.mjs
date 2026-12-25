@@ -32,6 +32,7 @@
 import { appendFileSync, readdirSync, readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
+import { pgArray } from './pg-array.mjs';
 
 const root = new URL('..', import.meta.url).pathname;
 const migrationsDir = join(root, 'supabase', 'migrations');
@@ -302,9 +303,11 @@ const PAY_CHECKS = `select c.relname as tbl, k.conname as name, pg_catalog.pg_ge
   from pg_catalog.pg_constraint k join pg_catalog.pg_class c on c.oid = k.conrelid
   join pg_catalog.pg_namespace n on n.oid = c.relnamespace
   where n.nspname = 'public' and c.relname in (${PAY_IN}) and k.contype = 'c'`;
+// The role names as text, so roles is a text[]: the Management API sends a name[] as text
+// ("{authenticated}"), not a list. payments() reads it through pgArray() either way.
 const PAY_POLICIES = `select c.relname as tbl, p.polname as name, p.polpermissive as permissive,
     case p.polcmd when 'r' then 'select' when 'a' then 'insert' when 'w' then 'update' when 'd' then 'delete' else 'all' end as cmd,
-    array(select case when r.id = 0 then 'public' else coalesce(ro.rolname, r.id::text) end
+    array(select case when r.id = 0 then 'public' else coalesce(ro.rolname::text, r.id::text) end
       from unnest(p.polroles) as r(id) left join pg_catalog.pg_roles ro on ro.oid = r.id order by 1) as roles,
     pg_catalog.pg_get_expr(p.polqual, p.polrelid) as using_expr,
     pg_catalog.pg_get_expr(p.polwithcheck, p.polrelid) as check_expr
@@ -454,10 +457,12 @@ function describePolicy(p) {
  */
 async function payments(files = null) {
   const warnings = [];
-  const columns = await query(PAY_COLUMNS);
+  // Arrays (enum labels, policy roles, view options) as lists: the Management API can send an
+  // array as Postgres text such as "{authenticated}", and psql's json_agg sends a list.
+  const columns = (await query(PAY_COLUMNS)).map((c) => ({ ...c, labels: c.labels == null ? null : pgArray(c.labels) }));
   if (columns.length === 0) return { warnings, notes: [] };
   const checks = await query(PAY_CHECKS);
-  const policies = await query(PAY_POLICIES);
+  const policies = (await query(PAY_POLICIES)).map((p) => ({ ...p, roles: pgArray(p.roles) }));
   const created = loadFiles()
     .flatMap((f) => statements(f.sql).flatMap(actions))
     .filter(([action]) => action === 'create')
@@ -516,7 +521,7 @@ async function payments(files = null) {
     return [];
   };
   for (const v of await query(PAY_VIEWS).catch(unchecked('the views over the payment tables'))) {
-    const invoker = (v.options ?? []).some((o) => /^security_invoker=(true|on|yes|1)$/i.test(o));
+    const invoker = pgArray(v.options).some((o) => /^security_invoker=(true|on|yes|1)$/i.test(o ?? ''));
     if (v.kind === 'v' && invoker) continue;
     notes.push(
       v.kind === 'm'

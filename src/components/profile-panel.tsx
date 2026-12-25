@@ -38,6 +38,7 @@ import { SidePanel } from '@/ui/side-panel';
 import { haptic } from '@/utils/haptics';
 import { levelText } from '@/utils/profile';
 import { ACTION_INFO, openSchoolAction } from '@/utils/portalResolver';
+import { STORE_BUILD } from '@/utils/storeBuild';
 
 let open = false;
 const listeners = new Set<() => void>();
@@ -228,8 +229,8 @@ function ProfilePanel() {
                 first={false}
                 icon="ticket"
                 accent={info.accent}
-                label="Passes & access codes"
-                detail="Your passes, redeem a code, codes for your students"
+                label={STORE_BUILD ? 'My packages' : 'Packages & access codes'}
+                detail={STORE_BUILD ? 'What your packages cover' : 'Your packages, redeem a code, codes for your students'}
                 onPress={() => openHref('/billing')}
               />
             ) : null}
