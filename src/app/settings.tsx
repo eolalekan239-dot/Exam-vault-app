@@ -8,6 +8,7 @@ import { Icon } from '@/components/icon';
 import { Reveal } from '@/components/motion';
 import { Avatar } from '@/components/post-card';
 import { Screen, StackHeader } from '@/components/screen';
+import { SchoolVaultAccount } from '@/components/settings-account';
 import { AppText } from '@/components/text';
 import { Badge, Card, Chip, GhostButton, IconBadge, ListRow, SectionHeader, TextField } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
@@ -15,9 +16,11 @@ import { getTrack, TRACKS } from '@/data/catalog';
 import { getInstitution, placeOf } from '@/data/institutions';
 import { activeSchoolIdOf } from '@/hooks/use-active-school';
 import { useIsAppAdmin } from '@/hooks/use-app-admin';
+import { signOut } from '@/services/social/account';
 import { deleteLogin, VAULT_AVAILABLE } from '@/services/vault';
 import { deleteAllRecordings } from '@/services/voice';
 import { useStore } from '@/store/app-store';
+import { useSocial } from '@/store/social-store';
 import type { MotionPreference } from '@/store/types';
 import { createStyles, LOW_END_DEVICE, useColors, useTokens } from '@/theme';
 import { confirmAction } from '@/utils/confirm';
@@ -57,6 +60,7 @@ export default function SettingsScreen() {
   const snapshot = active ? data.portal[active.id] : undefined;
   const hasLogin = !!active && data.savedLogins.includes(active.id);
   const admin = useIsAppAdmin();
+  const social = useSocial();
 
   return (
     <Screen header={<StackHeader title="Profile and settings" />}>
@@ -253,13 +257,7 @@ export default function SettingsScreen() {
 
       <Reveal index={5} style={styles.group}>
         <SectionHeader title="School Vault account" />
-        <ListRow
-          icon="person"
-          accent={moduleAccent.feed}
-          title="Campus account"
-          subtitle="Sign in or sign up, your campus profile, sign out"
-          onPress={() => router.push('/social/account')}
-        />
+        <SchoolVaultAccount />
         <ListRow
           icon="ticket"
           accent={moduleAccent.admission}
@@ -291,10 +289,8 @@ export default function SettingsScreen() {
       <Reveal index={6} style={styles.group}>
         <SectionHeader title="ExamVault website (partner)" />
         <AppText variant="small">
-          A separate partner site for past papers. Its account, plans and website codes are not School Vault passes or SV- codes.
+          A separate partner site for some past papers. Its website codes are not School Vault packages or SV- codes. Your School Vault account is above.
         </AppText>
-        <ListRow icon="login" title="Sign in on the website" subtitle="Your unlocked papers follow your account" onPress={() => openPortal(Website.login, 'Sign in')} />
-        <ListRow icon="person" title="Create a website account" onPress={() => openPortal(Website.signup, 'Create account')} />
         <ListRow icon="key" title="My access" subtitle="Unlocked papers and payment references" onPress={() => openPortal(Website.myAccess, 'My access')} />
         <ListRow icon="ticket" title="Redeem a website code" subtitle="For past papers on the website" onPress={() => openPortal(Website.redeem, 'Redeem code')} />
       </Reveal>
@@ -307,11 +303,13 @@ export default function SettingsScreen() {
           onPress={() =>
             confirmAction(
               'Reset SchoolVault on this phone?',
-              'Your profile, saved courses, quiz scores, CGPA, timetable, notes and voice notes, saved portal logins and pages will be deleted. Your website account is not affected.',
+              'Your profile and settings, saved courses, quiz and CBT results, CGPA, timetable, calendar, reading sessions, notes and voice notes, Study Notebook, and saved portal logins and pages will be deleted. This phone also signs out of your School Vault account; the account itself and its packages are not affected.',
               'Reset',
             ).then(async (ok) => {
               if (!ok) return;
               await Promise.all(data.savedLogins.map((id) => deleteLogin(id)));
+              // A reset phone keeps no one signed in (the account and what it holds stay on the server).
+              if (social.userId) await signOut().catch(() => {});
               deleteAllRecordings();
               dispatch({ type: 'reset' });
               router.replace('/onboarding');

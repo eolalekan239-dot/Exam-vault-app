@@ -5,28 +5,30 @@ import { ScrollView, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Icon } from '@/components/icon';
+import { Icon, type IconName } from '@/components/icon';
 import { Reveal, stepEntering, stepExiting } from '@/components/motion';
 import { PressableScale } from '@/components/pressable-scale';
 import { Backdrop } from '@/components/screen';
 import { AppText } from '@/components/text';
-import { Chip, PrimaryButton, TextField, Tile } from '@/components/ui';
+import { Chip, GhostButton, IconBadge, PrimaryButton, TextField, Tile } from '@/components/ui';
 import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { STATS, TRACKS } from '@/data/catalog';
 import { categoryForTrack, getInstitution, placeAfterName, placeOf } from '@/data/institutions';
 import { useKeyboardInset } from '@/hooks/use-keyboard-inset';
 import { useStore } from '@/store/app-store';
+import { useSocial } from '@/store/social-store';
 import type { Profile } from '@/store/types';
 import { createStyles, useColors, useMotion, useTokens } from '@/theme';
-import { alpha, moduleAccent, softShadow, space } from '@/theme/tokens';
+import { alpha, moduleAccent, softShadow, space, type AccentName } from '@/theme/tokens';
 import { StatusPill } from '@/ui/badges';
 import { Button } from '@/ui/button';
 import { GlowMark } from '@/ui/glow-mark';
 import { haptic } from '@/utils/haptics';
 import { levelOptionsFor, switchWorkspacePatch, WORKSPACE_INFO, WORKSPACES } from '@/services/roles';
 import { searchSchools } from '@/utils/schoolSearch';
+import { STORE_BUILD } from '@/utils/storeBuild';
 
-type Step = 'welcome' | 'you' | 'track' | 'school';
+type Step = 'welcome' | 'you' | 'track' | 'school' | 'account';
 
 export default function OnboardingScreen() {
   const styles = useStyles();
@@ -34,6 +36,7 @@ export default function OnboardingScreen() {
   const insets = useSafeAreaInsets();
   const level = useMotion();
   const { data, dispatch } = useStore();
+  const social = useSocial();
   const [step, setStep] = useState<Step>('welcome');
   const [draft, setDraft] = useState<Profile>({ ...data.profile });
 
@@ -41,14 +44,19 @@ export default function OnboardingScreen() {
   const tertiary = track?.kind === 'tertiary';
   // Applicants pick a target school whatever they're writing; postgraduates and lecturers always have a school.
   const withSchool = tertiary || (!!draft.workspace && draft.workspace !== 'undergraduate');
-  const steps: Step[] = withSchool ? ['welcome', 'you', 'track', 'school'] : ['welcome', 'you', 'track'];
+  // Last, the School Vault account, for anyone not signed in on a build connected to the server.
+  const withAccount = social.configured && (!social.userId || step === 'account');
+  const steps: Step[] = ['welcome', 'you', 'track', ...(withSchool ? (['school'] as const) : []), ...(withAccount ? (['account'] as const) : [])];
   const index = steps.indexOf(step);
+  const lastStep = steps[steps.length - 1];
 
   const patch = (p: Partial<Profile>) => setDraft((d) => ({ ...d, ...p }));
-  const finish = (profile: Profile) => {
+  /** Saves the profile and opens Home; with `account`, the sign-in screen opens over Home. */
+  const finish = (profile: Profile, account = false) => {
     dispatch({ type: 'profile', patch: { ...profile, name: profile.name.trim(), onboarded: true } });
     haptic.success();
     router.replace('/');
+    if (account) router.push('/social/account');
   };
   const next = () => {
     if (index < steps.length - 1) {
@@ -85,8 +93,9 @@ export default function OnboardingScreen() {
         <Animated.View key={step} entering={entering} exiting={exiting} style={styles.flex}>
           {step === 'welcome' ? <Welcome onStart={next} /> : null}
           {step === 'you' ? <AboutYou draft={draft} onChange={patch} onNext={next} /> : null}
-          {step === 'track' ? <TrackStep draft={draft} onChange={patch} onNext={next} last={!withSchool} /> : null}
-          {step === 'school' ? <SchoolStep draft={draft} onChange={patch} onNext={next} /> : null}
+          {step === 'track' ? <TrackStep draft={draft} onChange={patch} onNext={next} last={lastStep === 'track'} /> : null}
+          {step === 'school' ? <SchoolStep draft={draft} onChange={patch} onNext={next} last={lastStep === 'school'} /> : null}
+          {step === 'account' ? <AccountStep onAccount={() => finish(draft, true)} onLater={() => finish(draft)} /> : null}
         </Animated.View>
       </View>
     </Backdrop>
@@ -254,7 +263,17 @@ function TrackStep({
 /** Schools listed at once while choosing; typing narrows the list down. */
 const SCHOOL_LIMIT = 30;
 
-function SchoolStep({ draft, onChange, onNext }: { draft: Profile; onChange: (p: Partial<Profile>) => void; onNext: () => void }) {
+function SchoolStep({
+  draft,
+  onChange,
+  onNext,
+  last,
+}: {
+  draft: Profile;
+  onChange: (p: Partial<Profile>) => void;
+  onNext: () => void;
+  last: boolean;
+}) {
   const styles = useStyles();
   const colors = useColors();
   const [query, setQuery] = useState('');
@@ -278,7 +297,7 @@ function SchoolStep({ draft, onChange, onNext }: { draft: Profile; onChange: (p:
             ? 'The Faculty Hub opens its staff portal, and the campus map and news follow it.'
             : 'School Hub opens your portal, course registration, results and news inside the app.'
       }
-      footer={<PrimaryButton label="Finish" icon="check" onPress={onNext} />}>
+      footer={<PrimaryButton label={last ? 'Finish' : 'Continue'} icon={last ? 'check' : 'arrowRight'} onPress={onNext} />}>
       {levels.length ? (
         <Reveal index={1} style={styles.group}>
           <AppText variant="smallStrong">Level</AppText>
@@ -343,6 +362,53 @@ function SchoolStep({ draft, onChange, onNext }: { draft: Profile; onChange: (p:
   );
 }
 
+/** What the one account keeps, shown on the last setup step. */
+const ACCOUNT_POINTS: { icon: IconName; accent: AccentName; title: string; body: string }[] = [
+  {
+    icon: 'ticket',
+    accent: moduleAccent.admission,
+    title: STORE_BUILD ? 'Your packages' : 'Your packages and codes',
+    body: 'They stay on your account, so signing in on a new phone brings them back.',
+  },
+  {
+    icon: 'people',
+    accent: moduleAccent.feed,
+    title: 'Campus Social',
+    body: 'Post, chat in rooms and add friends from any school.',
+  },
+  {
+    icon: 'note',
+    accent: moduleAccent.notebook,
+    title: 'Your study tools',
+    body: 'Notes, your timetable and other study tools work without an account and stay on this phone.',
+  },
+];
+
+function AccountStep({ onAccount, onLater }: { onAccount: () => void; onLater: () => void }) {
+  const styles = useStyles();
+  return (
+    <StepShell
+      title="Your School Vault account"
+      body="One free account for School Vault: sign in now, or later in Settings."
+      footer={
+        <View style={styles.footerButtons}>
+          <PrimaryButton label="Sign in or create account" icon="login" onPress={onAccount} />
+          <GhostButton label="Not now" onPress={onLater} />
+        </View>
+      }>
+      {ACCOUNT_POINTS.map((point, i) => (
+        <Reveal key={point.title} index={1 + i} style={styles.point}>
+          <IconBadge name={point.icon} accent={point.accent} size={44} />
+          <View style={styles.flex}>
+            <AppText variant="bodyStrong">{point.title}</AppText>
+            <AppText variant="small">{point.body}</AppText>
+          </View>
+        </Reveal>
+      ))}
+    </StepShell>
+  );
+}
+
 const useStyles = createStyles((c, scheme) => ({
   flex: { flex: 1 },
   fill: { alignSelf: 'stretch' },
@@ -386,6 +452,8 @@ const useStyles = createStyles((c, scheme) => ({
   },
   stepHead: { gap: Spacing.xs, marginBottom: Spacing.sm },
   footer: { paddingHorizontal: space.gutter, paddingTop: Spacing.sm, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
+  footerButtons: { gap: Spacing.sm },
+  point: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   row: { flexDirection: 'row', gap: Spacing.md },
   roleGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md },
   roleCell: { flexBasis: '46%', flexGrow: 1, flexDirection: 'row' },

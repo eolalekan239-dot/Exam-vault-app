@@ -163,7 +163,7 @@ run only the new file, the same way.
    deleting an account keeps its payment records. `payment_transactions.user_id` gets one link to
    `auth.users`, `ON DELETE SET NULL` (`payment_transactions_user_fkey`), in place of any other.
    An older setup's `ON DELETE CASCADE` link deleted a student's payments with their account,
-   and **Delete campus account** failed for a student who had bought codes in bulk, because each
+   and **Delete campus account** (now **Delete School Vault account**) failed for a student who had bought codes in bulk, because each
    code points at its payment. Columns that deleting an account empties allow null, so the delete
    can't fail on them. Passes still end with the account; codes the student bought keep working.
    It needs file 13 first.
@@ -229,7 +229,7 @@ can't open the app in Expo Go. So both templates show the code, `{{ .Token }}`, 
   <h2>Confirm your SchoolVault email</h2>
   <p>Your verification code is:</p>
   <p style="font-size:28px;font-weight:bold;letter-spacing:6px">{{ .Token }}</p>
-  <p>Type it in SchoolVault to finish creating your campus account.</p>
+  <p>Type it in SchoolVault to finish creating your School Vault account.</p>
   <p>If you didn't sign up, ignore this email.</p>
   ```
 
@@ -239,7 +239,7 @@ can't open the app in Expo Go. So both templates show the code, `{{ .Token }}`, 
   <h2>Reset your SchoolVault password</h2>
   <p>Your password reset code is:</p>
   <p style="font-size:28px;font-weight:bold;letter-spacing:6px">{{ .Token }}</p>
-  <p>Type it in SchoolVault, under Campus account → Forgot password?, then choose a new password.</p>
+  <p>Type it in SchoolVault, under School Vault account → Forgot password?, then choose a new password.</p>
   <p>If you didn't ask for this, ignore this email.</p>
   ```
 

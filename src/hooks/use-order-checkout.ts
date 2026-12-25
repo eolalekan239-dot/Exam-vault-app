@@ -10,10 +10,11 @@ import { AppState } from 'react-native';
 
 import { checkOrder, newIdempotencyKey, startOrder, type OrderCheck, type OrderKind } from '@/services/applicant/orders';
 import { openCheckout } from '@/services/payments';
+import { PENDING_ORDER_KEY } from '@/services/pendingCheckout';
 import { toSocialError } from '@/services/social/client';
 import { haptic } from '@/utils/haptics';
 
-const PENDING_KEY = 'sv-pending-order:v1';
+const PENDING_KEY = PENDING_ORDER_KEY;
 
 export type PendingOrder = { reference: string; productKey: string; kind: OrderKind; title: string; at: number };
 

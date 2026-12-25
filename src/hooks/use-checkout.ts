@@ -8,10 +8,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { openCheckout, startCheckout, verifyPayment, type Product } from '@/services/payments';
+import { PENDING_PAYMENT_KEY } from '@/services/pendingCheckout';
 import { toSocialError } from '@/services/social/client';
 import { haptic } from '@/utils/haptics';
 
-const PENDING_KEY = 'sv-pending-payment:v1';
+const PENDING_KEY = PENDING_PAYMENT_KEY;
 
 export type PendingPayment = { reference: string; productKey: string; at: number };
 

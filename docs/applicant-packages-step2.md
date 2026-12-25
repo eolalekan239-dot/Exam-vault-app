@@ -133,8 +133,8 @@ code can be claimed once: two people redeeming at the same time can't both get i
 
 **Verified accounts** are paid for, then reviewed by an admin, and last a year from approval.
 The verified badge isn't shown on profiles and posts yet. The
-[Campus Website spec](campus-website-spec.md) turns them into monthly memberships (₦20,000 and
-₦30,000 a month) once that phase is built.
+[School Vault website plan](school-vault-website-spec.md) turns them into monthly memberships
+(₦20,000 and ₦30,000 a month) once that phase is built.
 
 ## Store builds
 
@@ -198,7 +198,7 @@ begin;
 alter table public.sv_products drop constraint if exists sv_products_new_plans_off_sale;
 update public.sv_products set active = true
  where product_key in ('applicant_complete', 'exam_package_jamb', 'exam_package_waec',
-                       'exam_package_neco', 'verified_user', 'verified_institution');
+                       'exam_package_neco');
 update public.sv_products set active = false
  where product_key in ('applicant_all_access', 'aloc_full_access', 'mistake_de_bundle',
                        'applicant_bulk_5', 'applicant_bulk_10', 'applicant_bulk_25', 'applicant_bulk_50');
@@ -210,9 +210,9 @@ Older passes keep working until their end dates, and unused older codes still re
 IJMB, JUPEB and Direct Entry packages off. The app shows packages as soon as the server lists
 one on sale.
 
-To keep verified accounts off sale until the [Campus Website phase](campus-website-spec.md)
-turns them into monthly memberships, leave `verified_user` and `verified_institution` out of the
-first list. The Verify screen then says "Verified accounts aren't on sale yet."
+`verified_user` and `verified_institution` stay off sale: the
+[School Vault website plan](school-vault-website-spec.md) turns them into monthly memberships.
+The Verify screen says "Verified accounts aren't on sale yet."
 
 **To stop sales again**, swap the two `active` values in the same statements. Orders already
 paid are fulfilled as normal.
