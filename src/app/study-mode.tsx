@@ -140,8 +140,8 @@ export default function StudyModeScreen() {
         </Note>
         <Note icon="sync">
           {social.userId
-            ? 'Saved with your campus account, so it’s on in SchoolVault on your other phones too.'
-            : 'Saved on this phone. Signed in to campus social, it also follows your account.'}
+            ? 'Saved with your School Vault account, so it’s on in SchoolVault on your other phones too.'
+            : 'Saved on this phone. Once you sign in to your School Vault account, it follows your account too.'}
         </Note>
         <Button label="How Study Mode works" icon="help" variant="ghost" onPress={() => router.push({ pathname: '/help/[id]', params: { id: 'study-mode-start' } })} />
       </Reveal>

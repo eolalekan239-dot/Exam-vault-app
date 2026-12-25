@@ -514,6 +514,16 @@ export async function stopLive(shareId?: string): Promise<void> {
 }
 
 /**
+ * Before `userId` signs out on this phone: stops the live share this phone runs for that account,
+ * while the server still accepts the account's requests. Another account's share is left alone.
+ * Offline, the stop waits until the account signs in here again (the share ends when its time is up).
+ */
+export async function stopLiveFor(userId: string): Promise<void> {
+  await load();
+  if (session?.userId === userId) await finish('stopped');
+}
+
+/**
  * Picks a session back up when the app opens (it was sharing when the app closed): it carries on
  * until its time is up, for the same student only. A finished one is cleared, and stops that
  * couldn't reach the server are sent.

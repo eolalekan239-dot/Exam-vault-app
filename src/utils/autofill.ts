@@ -5,8 +5,8 @@ import { Platform, type TextInputProps } from 'react-native';
  * or another autofill service on Android, Apple Passwords / iCloud Keychain on iPhone)
  * offers to save a login and fills it in next time.
  *
- * React Native turns `autoComplete` into Android autofill hints and, on iOS, into the text
- * content type, so one value covers both phones.
+ * React Native turns `autoComplete` into Android autofill hints; iOS reads `textContentType`,
+ * set here too so each field says the same thing to both phones.
  *
  * - Android shows its "Save password?" prompt when the login fields leave the screen after
  *   the student submits them. Leave the typed values in the fields until then: a field
@@ -18,33 +18,50 @@ import { Platform, type TextInputProps } from 'react-native';
  */
 type Autofill = Pick<
   TextInputProps,
-  'autoComplete' | 'textContentType' | 'importantForAutofill' | 'passwordRules' | 'autoCapitalize' | 'autoCorrect' | 'spellCheck'
+  'autoComplete' | 'textContentType' | 'importantForAutofill' | 'passwordRules' | 'autoCapitalize' | 'autoCorrect' | 'spellCheck' | 'keyboardType'
 >;
 
 const plain: Autofill = { autoCapitalize: 'none', autoCorrect: false, spellCheck: false };
 
-/** The email, matric number or username on a sign-in form. */
-export const AUTOFILL_USERNAME: Autofill = { ...plain, autoComplete: 'username', importantForAutofill: 'yes' };
-
 /**
- * The email on a create-account form. Android has a hint for a new username; iPhone uses
- * the plain username type, paired with the new password.
+ * The email on the School Vault sign-in and create-account forms, and the read-only email
+ * above a new password: the login the password manager saves and fills.
  */
-export const AUTOFILL_NEW_USERNAME: Autofill = {
+export const AUTOFILL_EMAIL: Autofill = {
   ...plain,
-  autoComplete: Platform.OS === 'android' ? 'username-new' : 'username',
+  autoComplete: 'email',
+  textContentType: 'emailAddress',
+  keyboardType: 'email-address',
   importantForAutofill: 'yes',
 };
 
-/** The password on a sign-in form. */
-export const AUTOFILL_PASSWORD: Autofill = { ...plain, autoComplete: 'current-password', importantForAutofill: 'yes' };
+/** A matric number or username on a sign-in form (saved school portal logins). */
+export const AUTOFILL_USERNAME: Autofill = { ...plain, autoComplete: 'username', textContentType: 'username', importantForAutofill: 'yes' };
 
 /**
- * A password being created or changed. On iPhone the keyboard can suggest a strong
- * password that meets `minLength`, and the password manager saves it for the account.
+ * The password on a sign-in form. Use with `secureTextEntry`. Android and iPhone read
+ * `password`; in a web browser the same field needs the HTML value `current-password`.
+ */
+export const AUTOFILL_PASSWORD: Autofill = {
+  ...plain,
+  autoComplete: Platform.OS === 'web' ? 'current-password' : 'password',
+  textContentType: 'password',
+  importantForAutofill: 'yes',
+};
+
+/**
+ * A password being created or changed. Use with `secureTextEntry`. On iPhone the keyboard
+ * can suggest a strong password that meets `minLength`, and the password manager saves it
+ * for the account.
  */
 export function newPasswordAutofill(minLength: number): Autofill {
-  return { ...plain, autoComplete: 'new-password', passwordRules: `minlength: ${minLength};`, importantForAutofill: 'yes' };
+  return {
+    ...plain,
+    autoComplete: 'new-password',
+    textContentType: 'newPassword',
+    passwordRules: `minlength: ${minLength};`,
+    importantForAutofill: 'yes',
+  };
 }
 
 /** A secret that isn't a login, like an API key: kept out of password managers. */

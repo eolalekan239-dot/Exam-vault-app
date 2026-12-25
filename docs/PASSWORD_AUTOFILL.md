@@ -11,11 +11,23 @@ The marked fields are:
 
 | Screen | Fields |
 | --- | --- |
-| Campus account: sign in | email (username) and password |
-| Campus account: create account | email (new username) and new password. iPhone can suggest a strong password of 8 or more characters. |
-| Campus account: new password after a reset | the account email (read-only) and the new password, so the saved login is updated |
+| School Vault account: sign in | email and password |
+| School Vault account: create account | email and new password. iPhone can suggest a strong password of 8 or more characters. |
+| School Vault account: new password after a reset | the account email (read-only) and the new password, so the saved login is updated |
 | Saved portal login | matric/registration number (username) and portal password |
 | AI key, ALOC key | kept out of password managers, so the phone never offers to save an API key as a password |
+
+The props come from `src/utils/autofill.ts`:
+
+| Field | Props |
+| --- | --- |
+| Email (sign in, create account, the email above a new password) | `autoComplete="email"`, `textContentType="emailAddress"`, `keyboardType="email-address"`, `autoCapitalize="none"`, `importantForAutofill="yes"` |
+| Sign-in password | `autoComplete="password"` (in a web browser: `current-password`), `textContentType="password"`, `secureTextEntry`, `importantForAutofill="yes"` |
+| New password (create account, after a reset) | `autoComplete="new-password"`, `textContentType="newPassword"`, `secureTextEntry`, `importantForAutofill="yes"`, and `passwordRules="minlength: 8;"` for iPhone's strong-password suggestion |
+| Portal matric/registration number | `autoComplete="username"`, `textContentType="username"`, `importantForAutofill="yes"` |
+
+`secureTextEntry` is set on the field itself: the eye button shows what was typed without
+changing what the password manager sees.
 
 The school portals opened in the in-app browser are web pages. On Android, the phone's
 autofill service can save and fill logins on those pages for the portal's own website.

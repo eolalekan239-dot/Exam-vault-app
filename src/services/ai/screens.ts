@@ -74,7 +74,7 @@ export const SCREENS: Record<AppScreen, ScreenInfo> = {
   chat_rooms: { title: 'Chat rooms', icon: 'chat', route: '/social/rooms' },
   friends: { title: 'Friends and private chats', icon: 'people', route: '/social/friends' },
   links_directory: { title: 'Links & directories', icon: 'link', route: '/social/links' },
-  campus_account: { title: 'Campus account', icon: 'person', route: '/social/account' },
+  campus_account: { title: 'School Vault account', icon: 'person', route: '/social/account' },
   purchased_codes: { title: 'My purchased codes', icon: 'ticket', route: '/billing/codes' },
   help_center: { title: 'Help Center', icon: 'info', route: '/help' },
   help_article: { title: 'Help Center guide', icon: 'info', route: '/help/[id]' },
