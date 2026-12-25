@@ -132,7 +132,9 @@ runs 365 days from then. That choice is saved with the pack and can't be changed
 code can be claimed once: two people redeeming at the same time can't both get it.
 
 **Verified accounts** are paid for, then reviewed by an admin, and last a year from approval.
-The verified badge isn't shown on profiles and posts yet.
+The verified badge isn't shown on profiles and posts yet. The
+[Campus Website spec](campus-website-spec.md) turns them into monthly memberships (₦20,000 and
+₦30,000 a month) once that phase is built.
 
 ## Store builds
 
@@ -207,6 +209,10 @@ Older passes keep working until their end dates, and unused older codes still re
 `exam_package_post_utme` to the first list only once Post-UTME is open (see above). Leave the
 IJMB, JUPEB and Direct Entry packages off. The app shows packages as soon as the server lists
 one on sale.
+
+To keep verified accounts off sale until the [Campus Website phase](campus-website-spec.md)
+turns them into monthly memberships, leave `verified_user` and `verified_institution` out of the
+first list. The Verify screen then says "Verified accounts aren't on sale yet."
 
 **To stop sales again**, swap the two `active` values in the same statements. Orders already
 paid are fulfilled as normal.
