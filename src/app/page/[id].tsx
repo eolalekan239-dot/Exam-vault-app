@@ -1,7 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Share, View } from 'react-native';
+import { View } from 'react-native';
 import Animated, { ZoomIn } from 'react-native-reanimated';
 
 import { Icon } from '@/components/icon';
@@ -19,6 +19,7 @@ import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 import { PAGE_KIND_LABEL } from '@/utils/pages';
 import { type as t } from '@/theme/tokens';
+import { shareOrCopy } from '@/utils/share-or-copy';
 
 function inviteMessage(page: Page) {
   return `Join "${page.name}" on SchoolVault: open Feed → Join with a code and enter ${page.inviteCode}.`;
@@ -61,7 +62,7 @@ export default function PageScreen() {
         <StackHeader
           title={page.name}
           subtitle={PAGE_KIND_LABEL[page.kind]}
-          right={<IconButton icon="share" label="Share invite" size={38} onPress={() => Share.share({ message: inviteMessage(page) }).catch(() => {})} />}
+          right={<IconButton icon="share" label="Share invite" size={38} onPress={() => void shareOrCopy(inviteMessage(page))} />}
         />
       }>
       <Reveal>
@@ -160,7 +161,7 @@ function InviteCode({ page }: { page: Page }) {
         <GhostButton
           label="Share"
           icon="share"
-          onPress={() => Share.share({ message: inviteMessage(page) }).catch(() => {})}
+          onPress={() => void shareOrCopy(inviteMessage(page))}
           style={styles.flex}
         />
       </View>

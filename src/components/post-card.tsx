@@ -1,4 +1,4 @@
-import { Share, View } from 'react-native';
+import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { BrandTile } from '@/components/brand';
@@ -17,6 +17,7 @@ import { POST_KIND_LABEL as KIND_LABEL } from '@/utils/pages';
 import { hostOf, openPortal } from '@/utils/portal';
 import { timeAgo } from '@/utils/time';
 import { moduleAccent, personAccent, softShadow, space, tint } from '@/theme/tokens';
+import { shareOrCopy } from '@/utils/share-or-copy';
 
 const SKIP_WORDS = new Set(['with', 'and', 'the', 'of', 'for', 'dr', 'prof', 'mr', 'mrs', 'ms', 'engr']);
 
@@ -134,7 +135,7 @@ export function PostCard({
           <AppText variant="small">{liked ? 'Liked' : 'Like'}</AppText>
         </PressableScale>
         <PressableScale
-          onPress={() => Share.share({ message: `${post.pageName} on SchoolVault: ${post.text}${post.link ? `\n${post.link}` : ''}` }).catch(() => {})}
+          onPress={() => void shareOrCopy(`${post.pageName} on SchoolVault: ${post.text}${post.link ? `\n${post.link}` : ''}`)}
           accessibilityLabel="Share post"
           style={styles.action}>
           <Icon name="share" size={17} color={colors.textSecondary} />

@@ -1,7 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Share, View } from 'react-native';
+import { View } from 'react-native';
 
 import { AskAiInline } from '@/components/ai';
 import { Icon } from '@/components/icon';
@@ -24,6 +24,7 @@ import { haptic } from '@/utils/haptics';
 import { timeAgo } from '@/utils/time';
 import { PageSkeleton } from '@/ui/skeleton';
 import { moduleAccent, space } from '@/theme/tokens';
+import { shareOrCopy } from '@/utils/share-or-copy';
 
 /** A saved write-up or AI answer, to read offline. */
 export default function NotebookOutputScreen() {
@@ -133,7 +134,9 @@ function OutputReader({ output }: { output: NotebookOutput }) {
       ) : null}
       <View style={styles.actionsRow}>
         <GhostButton label={copied ? 'Copied' : 'Copy'} icon={copied ? 'check' : 'copy'} onPress={copy} />
-        <GhostButton label="Share" icon="share" onPress={() => text && Share.share({ message: `${output.title}\n\n${text}` }).catch(() => {})} />
+        <GhostButton label="Share" icon="share" onPress={() => {
+            if (text) void shareOrCopy(`${output.title}\n\n${text}`);
+          }} />
       </View>
       <AskAiInline label="Ask SchoolVault AI about this" focus={{ kind: 'notebook_output', id: output.id }} />
     </Card>

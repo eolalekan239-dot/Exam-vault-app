@@ -20,3 +20,15 @@ export function confirmAction(title: string, message: string, confirmLabel = 'De
     );
   });
 }
+
+/**
+ * A message with one OK button. The web build uses the browser's alert, because React Native's
+ * Alert shows nothing there.
+ */
+export function showNotice(title: string, message: string) {
+  if (Platform.OS === 'web') {
+    if (typeof window !== 'undefined') window.alert(`${title}\n\n${message}`);
+    return;
+  }
+  Alert.alert(title, message);
+}

@@ -17,7 +17,7 @@ import { useCheckout } from '@/hooks/use-checkout';
 import { loadCatalogue, type Catalogue, type PackageProduct } from '@/services/applicant/orders';
 import { useApplicantAccess, type Feature } from '@/services/applicant/packs';
 import { ENTITLEMENT_LABEL, useEntitlements, type EntitlementKey } from '@/services/entitlements';
-import { BULK_KEYS, cleanCode, eachPrice, loadProducts, naira, productOf, PRODUCTS, redeemCode, redeemMessage, type Product, type ProductKey } from '@/services/payments';
+import { BULK_KEYS, CHECKOUT_UNOPENED, cleanCode, eachPrice, loadProducts, naira, productOf, PRODUCTS, redeemCode, redeemMessage, type Product, type ProductKey } from '@/services/payments';
 import { toSocialError } from '@/services/social/client';
 import { useSocial } from '@/store/social-store';
 import { createStyles, useTokens } from '@/theme';
@@ -548,12 +548,12 @@ function PassSheet({ visible, feature, onClose, onUnlocked }: { visible: boolean
   } else if (state.phase === 'waiting') {
     body = (
       <View style={styles.center}>
-        <Icon name="clock" size={30} color={color.textMuted} />
+        <Icon name={state.unopened ? 'warning' : 'clock'} size={30} color={state.unopened ? color.warning : color.textMuted} />
         <AppText variant="bodyStrong" style={styles.centerText}>
-          Finish paying on Paystack’s page
+          {state.unopened ? 'Paystack’s page didn’t open' : 'Finish paying on Paystack’s page'}
         </AppText>
         <AppText variant="small" color={color.textMuted} style={styles.centerText}>
-          {naira(state.product.priceKobo)} for {state.product.title}. When you’re done, come back here: SchoolVault checks the payment for you.
+          {naira(state.product.priceKobo)} for {state.product.title}. {state.unopened ? CHECKOUT_UNOPENED : 'When you’re done, come back here: SchoolVault checks the payment for you.'}
         </AppText>
         {state.note ? <StatusBanner tone="info" label={state.note} /> : null}
       </View>

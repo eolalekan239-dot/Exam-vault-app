@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Share, View } from 'react-native';
+import { View } from 'react-native';
 
 import { ChatText } from '@/components/ai';
 import { CopyButton } from '@/components/copy-button';
@@ -13,6 +13,7 @@ import { Button } from '@/ui/button';
 import { Card } from '@/ui/card';
 import { ThinkingIndicator } from '@/ui/glow-mark';
 import { StatusBanner } from '@/ui/status-banner';
+import { shareOrCopy } from '@/utils/share-or-copy';
 
 /**
  * What a workspace tool's AI wrote: it streams in, then can be copied, saved as a note, shared or
@@ -87,7 +88,7 @@ export function AiOutput({
               icon="share"
               variant="ghost"
               compact
-              onPress={() => Share.share({ message: `${title}\n\n${writer.text}` }).catch(() => {})}
+              onPress={() => void shareOrCopy(`${title}\n\n${writer.text}`)}
             />
           </View>
         </>

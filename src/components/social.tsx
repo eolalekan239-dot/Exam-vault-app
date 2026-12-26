@@ -6,7 +6,7 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { Linking, Share, View } from 'react-native';
+import { Linking, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { Icon, type IconName } from '@/components/icon';
@@ -34,6 +34,7 @@ import { openPortal } from '@/utils/portal';
 import { timeAgo } from '@/utils/time';
 import { type AccentName, alpha, moduleAccent, softShadow, space, tint } from '@/theme/tokens';
 import { PageSkeleton, Shimmer } from '@/ui/skeleton';
+import { shareOrCopy } from '@/utils/share-or-copy';
 
 /** "5m", "2h", "3d" from a server timestamp. */
 export function when(iso: string) {
@@ -424,7 +425,7 @@ export function CampusPostCard({
         </PressableScale>
         <PressableScale
           onPress={() =>
-            Share.share({ message: `${name} on SchoolVault: ${post.body}${post.link_url ? `\n${post.link_url}` : ''}${post.media_url ? `\n${post.media_url}` : ''}` }).catch(() => {})
+            void shareOrCopy(`${name} on SchoolVault: ${post.body}${post.link_url ? `\n${post.link_url}` : ''}${post.media_url ? `\n${post.media_url}` : ''}`)
           }
           accessibilityLabel="Share post"
           style={styles.action}>

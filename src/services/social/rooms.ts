@@ -6,10 +6,11 @@
  */
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 
+import { getInstitution } from '@/data/institutions';
 import { readCache, writeCache } from '@/services/social/cache';
 import { refuseLink, requireSupabase, run, SocialError } from '@/services/social/client';
 import { AUTHOR_COLUMNS } from '@/services/social/profiles';
-import { AREA_INFO, type ReportArea, type SuggestionTag } from '@/services/social/suggestions';
+import { AREA_INFO, SUGGESTIONS_ROOM_ID, SUGGESTIONS_ROOM_NAME, type ReportArea, type SuggestionTag } from '@/services/social/suggestions';
 import type { AuthorSummary, ChatMessage, ChatRoom } from '@/services/social/types';
 import { contentLinkRule, normalizeLink } from '@/services/social/validate';
 
@@ -20,6 +21,28 @@ let subscriptions = 0;
 /** The room id for a school's own room. */
 export function schoolRoomId(schoolId: string) {
   return `school-${schoolId}`;
+}
+
+/**
+ * A room's name from its id alone, for a room opened from a link, a shared card or a live
+ * location banner, where nothing passed the name: the Suggestions room, a school's room from the
+ * schools list, a topic room from the phone's saved list, and only then the database.
+ */
+export async function roomName(id: string): Promise<string | null> {
+  if (id === SUGGESTIONS_ROOM_ID) return SUGGESTIONS_ROOM_NAME;
+  if (id.startsWith('school-')) {
+    const school = getInstitution(id.slice('school-'.length));
+    return school ? `${school.name} room` : null;
+  }
+  const saved = (await readCache<ChatRoom[]>('rooms').catch(() => null))?.value.find((room) => room.id === id);
+  if (saved) return saved.name;
+  try {
+    const sb = requireSupabase();
+    const row = await run<{ name: string } | null>(sb.from('chat_rooms').select('name').eq('id', id).maybeSingle());
+    return row?.name ?? null;
+  } catch {
+    return null;
+  }
 }
 
 /** Topic rooms, with the student's own school room first when they have a school. */
