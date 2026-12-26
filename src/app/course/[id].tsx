@@ -17,7 +17,7 @@ import { Motion, Radius, Spacing } from '@/constants/theme';
 import { getCourse, getKeyPoints, getTrack, levelLabel, semesterLabel } from '@/data/catalog';
 import { useStore } from '@/store/app-store';
 import { openPortal } from '@/utils/portal';
-import { CODE_PRICE_NAIRA, CODE_USES, Website } from '@/utils/website';
+import { CODE_PRICE_NAIRA, CODE_USES, PARTNER_HIDDEN_NOTE, SHOW_PARTNER_WEBSITE, Website } from '@/utils/website';
 import { createStyles, SchemeProvider, useColors, useGradients } from '@/theme';
 import { size, space } from '@/theme/tokens';
 
@@ -51,7 +51,7 @@ export default function CourseScreen() {
   const stat = data.quiz[course.id];
   const meta = [course.department, levelLabel(course.level), semesterLabel(course.semester)].filter(Boolean).join(' · ');
   const openOnSite = () => openPortal(Website.course(course.slug), course.code);
-  const schemes = course.papers.filter((p) => p.scheme);
+  const schemes = SHOW_PARTNER_WEBSITE ? course.papers.filter((p) => p.scheme) : [];
 
   return (
     <View style={styles.flex}>
@@ -114,7 +114,7 @@ export default function CourseScreen() {
                   icon="syllabus"
                   title="Key points coming soon"
                   body="SchoolVault hasn't published key points for this course yet."
-                  action="Open course on SchoolVault"
+                  action={SHOW_PARTNER_WEBSITE ? 'Open course on SchoolVault' : undefined}
                   onAction={openOnSite}
                 />
                 <ExamvaultCourseSection courseCode={course.code} part="keyPoints" />
@@ -125,11 +125,13 @@ export default function CourseScreen() {
           {section === 'questions' ? (
             <>
               <AppText variant="small">
-                {course.free
-                  ? 'This course is free: open any paper with a free SchoolVault account.'
-                  : `Papers open in SchoolVault's secure reader. ₦${CODE_PRICE_NAIRA} opens ${CODE_USES} papers.`}
+                {!SHOW_PARTNER_WEBSITE
+                  ? PARTNER_HIDDEN_NOTE
+                  : course.free
+                    ? 'This course is free: open any paper with a free SchoolVault account.'
+                    : `Papers open in SchoolVault's secure reader. ₦${CODE_PRICE_NAIRA} opens ${CODE_USES} papers.`}
               </AppText>
-              {course.papers.length ? (
+              {!SHOW_PARTNER_WEBSITE ? null : course.papers.length ? (
                 course.papers.map((paper, i) => (
                   <Reveal key={paper.label} index={i}>
                     <ListRow
@@ -156,9 +158,11 @@ export default function CourseScreen() {
 
           {section === 'solutions' ? (
             <>
-              <AppText variant="small">
-                Every SchoolVault paper comes with a worked marking scheme, checked before it is published.
-              </AppText>
+              {SHOW_PARTNER_WEBSITE ? (
+                <AppText variant="small">
+                  Every SchoolVault paper comes with a worked marking scheme, checked before it is published.
+                </AppText>
+              ) : null}
               {schemes.map((paper, i) => (
                 <Reveal key={paper.label} index={i}>
                   <ListRow
@@ -179,24 +183,31 @@ export default function CourseScreen() {
                 />
               ) : null}
               {!schemes.length && !course.quiz ? (
-                <EmptyState icon="solutions" title="No solutions yet" action="Open course on SchoolVault" onAction={openOnSite} />
+                <EmptyState
+                  icon="solutions"
+                  title="No solutions yet"
+                  action={SHOW_PARTNER_WEBSITE ? 'Open course on SchoolVault' : undefined}
+                  onAction={openOnSite}
+                />
               ) : null}
             </>
           ) : null}
         </Animated.View>
       </Screen>
 
-      <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, Spacing.lg) }]}>
-        {course.quiz ? (
-          <PrimaryButton
-            label={`Start Quiz Mode · ${course.quiz} questions`}
-            icon="quiz"
-            onPress={() => router.push({ pathname: '/quiz/[id]', params: { id: course.id } })}
-          />
-        ) : (
-          <GhostButton label="Open course on SchoolVault" icon="globe" onPress={openOnSite} />
-        )}
-      </View>
+      {course.quiz || SHOW_PARTNER_WEBSITE ? (
+        <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, Spacing.lg) }]}>
+          {course.quiz ? (
+            <PrimaryButton
+              label={`Start Quiz Mode · ${course.quiz} questions`}
+              icon="quiz"
+              onPress={() => router.push({ pathname: '/quiz/[id]', params: { id: course.id } })}
+            />
+          ) : (
+            <GhostButton label="Open course on SchoolVault" icon="globe" onPress={openOnSite} />
+          )}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -210,7 +221,7 @@ function CourseHero({ title, meta, detail, free, best }: { title: string; meta: 
       <LinearGradient colors={gradients.hero} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
       <AmbientRipples size={240} />
       <View style={styles.badges}>
-        {free ? <Badge label="Free course" tone="success" /> : <Badge label="Key points free" />}
+        {SHOW_PARTNER_WEBSITE ? free ? <Badge label="Free course" tone="success" /> : <Badge label="Key points free" /> : null}
         {best ? <Badge label={best} tone="muted" /> : null}
       </View>
       <AppText variant="title">{title}</AppText>

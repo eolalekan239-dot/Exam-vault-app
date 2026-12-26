@@ -31,7 +31,7 @@ import { levelText } from '@/utils/profile';
 import { levelOptionsFor, switchWorkspacePatch, workspaceOf, WORKSPACE_INFO, WORKSPACES } from '@/services/roles';
 import { SUGGESTIONS_ROOM_HREF } from '@/services/social/suggestions';
 import { STORE_BUILD } from '@/utils/storeBuild';
-import { Website } from '@/utils/website';
+import { SHOW_PARTNER_WEBSITE, Website } from '@/utils/website';
 import { moduleAccent, space } from '@/theme/tokens';
 
 
@@ -286,14 +286,16 @@ export default function SettingsScreen() {
         <ContactSupportRow />
       </Reveal>
 
-      <Reveal index={6} style={styles.group}>
-        <SectionHeader title="ExamVault website (partner)" />
-        <AppText variant="small">
-          A separate partner site for some past papers. Its website codes are not School Vault packages or SV- codes. Your School Vault account is above.
-        </AppText>
-        <ListRow icon="key" title="My access" subtitle="Unlocked papers and payment references" onPress={() => openPortal(Website.myAccess, 'My access')} />
-        <ListRow icon="ticket" title="Redeem a website code" subtitle="For past papers on the website" onPress={() => openPortal(Website.redeem, 'Redeem code')} />
-      </Reveal>
+      {SHOW_PARTNER_WEBSITE ? (
+        <Reveal index={6} style={styles.group}>
+          <SectionHeader title="ExamVault website (partner)" />
+          <AppText variant="small">
+            A separate partner site for some past papers. Its website codes are not School Vault packages or SV- codes. Your School Vault account is above.
+          </AppText>
+          <ListRow icon="key" title="My access" subtitle="Unlocked papers and payment references" onPress={() => openPortal(Website.myAccess, 'My access')} />
+          <ListRow icon="ticket" title="Redeem a website code" subtitle="For past papers on the website" onPress={() => openPortal(Website.redeem, 'Redeem code')} />
+        </Reveal>
+      ) : null}
 
       <Reveal index={7} style={styles.group}>
         <GhostButton
@@ -322,7 +324,7 @@ export default function SettingsScreen() {
           delayLongPress={800}
           style={styles.about}>
           <Icon name="verified" size={14} color={colors.textMuted} />
-          <AppText variant="small">SchoolVault {Constants.expoConfig?.version ?? ''} · examvault.com.ng</AppText>
+          <AppText variant="small">SchoolVault {Constants.expoConfig?.version ?? ''}{SHOW_PARTNER_WEBSITE ? ' · examvault.com.ng' : ''}</AppText>
         </Pressable>
       </Reveal>
     </Screen>

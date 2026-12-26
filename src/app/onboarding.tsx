@@ -27,6 +27,7 @@ import { haptic } from '@/utils/haptics';
 import { levelOptionsFor, switchWorkspacePatch, WORKSPACE_INFO, WORKSPACES } from '@/services/roles';
 import { searchSchools } from '@/utils/schoolSearch';
 import { STORE_BUILD } from '@/utils/storeBuild';
+import { SHOW_PARTNER_WEBSITE } from '@/utils/website';
 
 type Step = 'welcome' | 'you' | 'track' | 'school' | 'account';
 
@@ -127,12 +128,14 @@ function Welcome({ onStart }: { onStart: () => void }) {
           School Vault
         </AppText>
         <AppText variant="body" color={color.textMuted} style={styles.center}>
-          Past questions with marking schemes, free key points, practice quizzes and your campus, in one app.
+          {SHOW_PARTNER_WEBSITE
+            ? 'Past questions with marking schemes, free key points, practice quizzes and your campus, in one app.'
+            : 'UTME and CBT practice, course key points and quizzes, and your campus, in one app.'}
         </AppText>
       </Reveal>
       <Reveal index={2} style={styles.facts}>
         <StatusPill icon="questions" label={`${STATS.courses} courses`} accent={moduleAccent.exams} />
-        <StatusPill icon="free" label={`${STATS.free} free`} tone="success" />
+        {SHOW_PARTNER_WEBSITE ? <StatusPill icon="free" label={`${STATS.free} free`} tone="success" /> : null}
         <StatusPill icon="school" label="Uni · Poly · COE · WAEC" accent={moduleAccent.directory} />
       </Reveal>
       <Reveal index={3} style={styles.fill}>

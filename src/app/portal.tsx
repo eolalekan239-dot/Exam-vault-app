@@ -39,7 +39,7 @@ import {
   type PortalCandidate,
   type SavedLinks,
 } from '@/utils/portalResolver';
-import { isWebsiteUrl, SITE_URL, WEBSITE_SECTIONS, websiteSectionOf } from '@/utils/website';
+import { BROWSER_HOME, isWebsiteUrl, SHOW_PARTNER_WEBSITE, WEBSITE_SECTIONS, websiteSectionOf } from '@/utils/website';
 import { createStyles, useColors, useMotion } from '@/theme';
 import { type as t, softShadow, space } from '@/theme/tokens';
 import { PageSkeleton } from '@/ui/skeleton';
@@ -140,7 +140,7 @@ function PortalScreen() {
   // The school these pages belong to: named by the link, or worked out from the address.
   const [school] = useState(() => getInstitution(params.school) ?? (params.url ? schoolForUrl(params.url) : undefined));
   const [run, setRun] = useState<Run>(() =>
-    school && isPortalAction(params.action) ? schoolRun(school, params.action, data.portalLinks, 0) : urlRun(params.url || SITE_URL, 0),
+    school && isPortalAction(params.action) ? schoolRun(school, params.action, data.portalLinks, 0) : urlRun(params.url || BROWSER_HOME, 0),
   );
   const candidate = run.candidates[run.index];
   const [nav, setNav] = useState<PortalNavState>(() => ({
@@ -278,7 +278,7 @@ function PortalScreen() {
   const browser = usePortalBrowser({ view, nav, reloadFresh: tryAgain, toast: setToast, isPrivate, onSharePdf: sharePdf });
 
   /* Tabs: up to five, one web view at a time. */
-  const tabStart = (): Run => (school ? schoolRun(school, 'website', data.portalLinks, run.attempt + 1) : urlRun(params.url || SITE_URL, run.attempt + 1));
+  const tabStart = (): Run => (school ? schoolRun(school, 'website', data.portalLinks, run.attempt + 1) : urlRun(params.url || BROWSER_HOME, run.attempt + 1));
   /** The tab on screen, as it is now, to come back to. */
   const snapshot = (list: Tab[]) =>
     list.map((tab) =>
@@ -504,7 +504,7 @@ function PortalScreen() {
   }, [login, onSchoolSite, nav.url, nav.loading]);
   const host = hostOf(nav.url);
   const tryingHost = hostOf(candidate.url);
-  const onWebsite = !school && (isWebsiteUrl(candidate.url) || isWebsiteUrl(nav.url));
+  const onWebsite = SHOW_PARTNER_WEBSITE && !school && (isWebsiteUrl(candidate.url) || isWebsiteUrl(nav.url));
   const section = onWebsite ? websiteSectionOf(nav.url) : undefined;
   const loaderLabel =
     candidate.kind === 'search'

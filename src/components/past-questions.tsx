@@ -22,7 +22,7 @@ import {
 import { useWorkspace } from '@/hooks/use-workspace';
 import { useStore } from '@/store/app-store';
 import { openPortal } from '@/utils/portal';
-import { CODE_PRICE_NAIRA, CODE_USES, Website } from '@/utils/website';
+import { CODE_PRICE_NAIRA, CODE_USES, SHOW_PARTNER_WEBSITE, Website } from '@/utils/website';
 import { createStyles, useColors, useMotion } from '@/theme';
 import { space } from '@/theme/tokens';
 
@@ -38,12 +38,12 @@ export function PastQuestions({ tab }: { tab?: boolean }) {
   const [departmentId, setDepartmentId] = useState<string>();
   const [level, setLevel] = useState<number>();
   const [query, setQuery] = useState('');
-  const [freeOnly, setFreeOnly] = useState(params.free === '1');
+  const [freeOnly, setFreeOnly] = useState(SHOW_PARTNER_WEBSITE && params.free === '1');
   // Arriving from "Free courses" on Home turns the free filter on.
   const [freeParam, setFreeParam] = useState(params.free);
   if (params.free !== freeParam) {
     setFreeParam(params.free);
-    if (params.free === '1') setFreeOnly(true);
+    if (SHOW_PARTNER_WEBSITE && params.free === '1') setFreeOnly(true);
   }
 
   const faculties = facultiesFor(track);
@@ -62,7 +62,9 @@ export function PastQuestions({ tab }: { tab?: boolean }) {
         <View style={styles.title}>
           <AppText variant="display">Past Questions</AppText>
           <AppText variant="small">
-            {STATS.courses} courses · {STATS.papers} papers with marking schemes on SchoolVault
+            {SHOW_PARTNER_WEBSITE
+              ? `${STATS.courses} courses · ${STATS.papers} papers with marking schemes on SchoolVault`
+              : `${STATS.courses} courses · key points and practice quizzes`}
           </AppText>
         </View>
       </Reveal>
@@ -147,7 +149,7 @@ export function PastQuestions({ tab }: { tab?: boolean }) {
               </Step>
             ) : null}
             <View style={styles.freeRow}>
-              <Chip label="Free only" icon="free" selected={freeOnly} onPress={() => setFreeOnly(!freeOnly)} />
+              {SHOW_PARTNER_WEBSITE ? <Chip label="Free only" icon="free" selected={freeOnly} onPress={() => setFreeOnly(!freeOnly)} /> : null}
               {trackInfo?.note ? (
                 <AppText variant="small" style={styles.note}>
                   {trackInfo.note}
@@ -181,8 +183,8 @@ export function PastQuestions({ tab }: { tab?: boolean }) {
         <EmptyState
           icon="search"
           title="No courses match"
-          body="Try fewer filters, or search the whole SchoolVault website."
-          action="Search on SchoolVault"
+          body={SHOW_PARTNER_WEBSITE ? 'Try fewer filters, or search the whole SchoolVault website.' : 'Try fewer filters.'}
+          action={SHOW_PARTNER_WEBSITE ? 'Search on SchoolVault' : undefined}
           onAction={() => openPortal(query ? Website.search(query) : Website.browse, 'SchoolVault')}
         />
       )}

@@ -145,6 +145,16 @@ screens out of store builds. Before submitting to the App Store or Google Play, 
 current rules on digital goods sold outside the store. Hiding the screens may not be all they
 ask.
 
+A store build also leaves out the partner ExamVault website (`SHOW_PARTNER_WEBSITE` in
+`src/utils/website.ts`), since that site sells its papers and codes with its own payments: its
+prices and Unlock buttons, the "ExamVault website (partner)" section in Settings, every link and
+shortcut to it (School Hub, CBT practice, the course storefront, course pages, the Help Center and
+the browser's website shortcuts), the "Free" and paper-count labels that only apply there, its two
+official Feed posts, and SchoolVault AI's two website screens. Full past papers can't be opened in
+a store build, so the words that promise them (Home's Past questions card, the Undergraduate
+workspace and its Past questions shortcut, and the welcome screen) describe key points and practice
+quizzes there instead; key points, Quiz Mode and the other study tools work as before.
+
 ## Before you turn sales on
 
 1. **Make yourself an admin.** In Supabase → SQL Editor, with the email you sign in to

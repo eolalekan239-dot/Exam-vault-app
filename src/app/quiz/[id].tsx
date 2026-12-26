@@ -17,7 +17,7 @@ import type { AiFocus } from '@/services/ai/types';
 import { useStore } from '@/store/app-store';
 import { haptic } from '@/utils/haptics';
 import { openPortal } from '@/utils/portal';
-import { CODE_PRICE_NAIRA, CODE_USES, Website } from '@/utils/website';
+import { CODE_PRICE_NAIRA, CODE_USES, SHOW_PARTNER_WEBSITE, Website } from '@/utils/website';
 import { createStyles, useColors, useMotion, useTokens } from '@/theme';
 import { type as t, moduleAccent, size } from '@/theme/tokens';
 
@@ -92,15 +92,17 @@ export default function QuizScreen() {
           />
           <GhostButton label={`Back to ${course.code}`} onPress={() => router.back()} />
         </Reveal>
-        <Reveal index={2}>
-          <Card>
-            <AppText variant="heading">Want the real papers?</AppText>
-            <AppText variant="small">
-              Full past questions and marking schemes are on SchoolVault. ₦{CODE_PRICE_NAIRA} opens {CODE_USES} papers.
-            </AppText>
-            <GhostButton label="Unlock papers" icon="lockOpen" onPress={() => openPortal(Website.course(course.slug), course.code)} />
-          </Card>
-        </Reveal>
+        {SHOW_PARTNER_WEBSITE ? (
+          <Reveal index={2}>
+            <Card>
+              <AppText variant="heading">Want the real papers?</AppText>
+              <AppText variant="small">
+                Full past questions and marking schemes are on SchoolVault. ₦{CODE_PRICE_NAIRA} opens {CODE_USES} papers.
+              </AppText>
+              <GhostButton label="Unlock papers" icon="lockOpen" onPress={() => openPortal(Website.course(course.slug), course.code)} />
+            </Card>
+          </Reveal>
+        ) : null}
         <AppText variant="heading">Review</AppText>
         {answers.map((answer, i) => {
           const item = items[order[i]];

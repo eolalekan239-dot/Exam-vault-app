@@ -15,7 +15,7 @@ import { ChipBar, type ChipBarItem } from '@/ui/chip';
 import { PressableScale } from '@/ui/pressable-scale';
 import { searchHelp } from '@/utils/helpSearch';
 import { openPortal } from '@/utils/portal';
-import { Website } from '@/utils/website';
+import { SHOW_PARTNER_WEBSITE, Website } from '@/utils/website';
 
 const ACCENT = moduleAccent.help;
 
@@ -102,22 +102,24 @@ export default function HelpCenterScreen() {
 
       <StillNeedHelp question={searching && !hits.length ? query : undefined} />
 
-      {/* The ExamVault website is a separate partner site: its help is kept apart and small. */}
-      <PressableScale
-        scaleTo={0.98}
-        onPress={() => openPortal(Website.help, 'ExamVault website help')}
-        accessibilityLabel="External Partner Help: the ExamVault website. Opens the website."
-        style={styles.partner}>
-        <Icon name="openExternal" size={14} color={color.textMuted} />
-        <View style={styles.flex}>
-          <AppText variant="label" color={color.textMuted}>
-            External Partner Help (ExamVault Website)
-          </AppText>
-          <AppText variant="caption" color={color.textFaint}>
-            Only for the ExamVault website&apos;s own papers, plans and website codes.
-          </AppText>
-        </View>
-      </PressableScale>
+      {/* The ExamVault website is a separate partner site: its help is kept apart and small, and store builds leave it out. */}
+      {SHOW_PARTNER_WEBSITE ? (
+        <PressableScale
+          scaleTo={0.98}
+          onPress={() => openPortal(Website.help, 'ExamVault website help')}
+          accessibilityLabel="External Partner Help: the ExamVault website. Opens the website."
+          style={styles.partner}>
+          <Icon name="openExternal" size={14} color={color.textMuted} />
+          <View style={styles.flex}>
+            <AppText variant="label" color={color.textMuted}>
+              External Partner Help (ExamVault Website)
+            </AppText>
+            <AppText variant="caption" color={color.textFaint}>
+              Only for the ExamVault website&apos;s own papers, plans and website codes.
+            </AppText>
+          </View>
+        </PressableScale>
+      ) : null}
     </Screen>
   );
 }

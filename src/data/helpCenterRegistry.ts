@@ -153,7 +153,7 @@ const ALL_ARTICLES: HelpArticle[] = [
       'Packages, codes, Campus Social and admin tools all use this same account. Your name, school and workspace from the first screens stay on this phone and need no account.',
       'When you sign in, any of your name, school, department or level left empty on this phone is filled in from your campus profile. Nothing you typed or picked is replaced.',
       'Sign out in Settings, under School Vault account. To delete your account, open Settings, tap Manage account, then Delete School Vault account.',
-      'The ExamVault website (partner) in Settings is a separate site with its own website codes. You don’t need an account there to use School Vault.',
+      ...(STORE_BUILD ? [] : ['The ExamVault website (partner) in Settings is a separate site with its own website codes. You don’t need an account there to use School Vault.']),
     ],
     relatedScreenRoute: '/social/account',
     relatedScreenLabel: 'Open School Vault account',
@@ -1252,14 +1252,17 @@ const ALL_ARTICLES: HelpArticle[] = [
     role: 'undergraduate',
     category: 'workspaces',
     keywords: ['past questions', 'course', 'marking scheme', 'key points', 'quiz mode', 'solutions', '100 level', '200 level', 'exam'],
-    summary: 'Find your course, study its free key points and practice quiz, and open the full past papers.',
+    summary: STORE_BUILD
+      ? 'Find your course and study its free key points and practice quiz.'
+      : 'Find your course, study its free key points and practice quiz, and open the full past papers.',
     steps: [
       'Open the Questions tab in the Undergraduate workspace.',
       'Find your course by code or title and open it.',
       'Read the free key points, start Quiz Mode for worked solutions, or tap Study this course with SchoolVault AI.',
-      'Past papers and marking schemes open on the ExamVault website, a partner site with its own account and codes.',
+      ...(STORE_BUILD ? [] : ['Past papers and marking schemes open on the ExamVault website, a partner site with its own account and codes.']),
       'For timed practice, open CBT practice and pick subjects and topics.',
     ],
+    ...(STORE_BUILD ? { notes: ["Full past papers and marking schemes can't be opened in this version of SchoolVault."] } : {}),
     relatedScreenRoute: '/questions',
     relatedScreenLabel: 'Open Questions',
     related: ['cgpa-calculator', 'study-notebook'],

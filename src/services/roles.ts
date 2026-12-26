@@ -16,6 +16,7 @@ import type { Profile, Role, Workspace } from '@/store/types';
 import { moduleAccent, type AccentName } from '@/theme/tokens';
 import type { EmblemName } from '@/ui/emblems';
 import { STUDENT_PAGES, type PortalAction } from '@/utils/portalResolver';
+import { SHOW_PARTNER_WEBSITE } from '@/utils/website';
 
 export const WORKSPACES: Workspace[] = ['applicant', 'undergraduate', 'postgraduate', 'lecturer'];
 
@@ -59,7 +60,10 @@ export const WORKSPACE_INFO: Record<Workspace, WorkspaceInfo> = {
     who: '100 to 600 level, ND, HND and NCE',
     hub: 'Undergraduate Hub',
     tab: { label: 'Questions', icon: 'questions' },
-    blurb: 'Past questions with marking schemes, CBT practice, your CGPA and your student portal.',
+    // Store builds leave out the website's papers and marking schemes (utils/website.ts).
+    blurb: SHOW_PARTNER_WEBSITE
+      ? 'Past questions with marking schemes, CBT practice, your CGPA and your student portal.'
+      : 'Course key points and practice quizzes, CBT practice, your CGPA and your student portal.',
     icon: 'graduation',
     accent: moduleAccent.undergraduate,
     emblem: 'papers',
@@ -107,7 +111,7 @@ export type Feature =
   | 'cgpa'
   /** The returning-student portal: login, course registration and results. */
   | 'studentPortal'
-  /** examvault.com.ng's unlock and payment screens. */
+  /** examvault.com.ng's unlock and payment screens. Never in a store build (utils/website.ts). */
   | 'websiteAccess'
   /** The postgraduate research suite. */
   | 'research'
@@ -138,6 +142,7 @@ const TERTIARY_TRACKS = new Set(['university', 'polytechnic', 'college-of-educat
 
 /** True when this workspace shows the feature. With no workspace picked, everything shows. */
 export function canUse(workspace: Workspace | null, feature: Feature) {
+  if (feature === 'websiteAccess' && !SHOW_PARTNER_WEBSITE) return false;
   return workspace === null || FEATURES[workspace].includes(feature);
 }
 
@@ -210,7 +215,12 @@ export const WORKSPACE_SHORTCUTS: Record<Workspace, Shortcut[]> = {
     { label: 'Admission portal', detail: 'Post-UTME forms and admission status', icon: 'ticket', portal: 'applicant' },
   ],
   undergraduate: [
-    { label: 'Past questions', detail: 'With marking schemes and key points', icon: 'questions', href: '/questions' },
+    {
+      label: 'Past questions',
+      detail: SHOW_PARTNER_WEBSITE ? 'With marking schemes and key points' : 'Key points and practice quizzes',
+      icon: 'questions',
+      href: '/questions',
+    },
     { label: 'CBT practice', detail: 'By course, subject and topic', icon: 'quiz', href: '/cbt' },
     { label: 'CGPA calculator', detail: 'Your semesters and target CGPA', icon: 'calculator', href: '/cgpa' },
     { label: 'Student portal', detail: 'Course registration, fees and results', icon: 'login', portal: 'login' },

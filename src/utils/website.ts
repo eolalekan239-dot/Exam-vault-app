@@ -1,3 +1,5 @@
+import { STORE_BUILD } from '@/utils/storeBuild';
+
 /**
  * Links into the ExamVault website (examvault.com.ng), a separate partner site whose past papers
  * the app opens. Its paid papers, website access codes, payments and sign-in all stay on the
@@ -5,6 +7,21 @@
  * access. School Vault's own passes, SV- codes and support are in the app (utils/support.ts).
  */
 export const SITE_URL = 'https://examvault.com.ng';
+
+/**
+ * Whether the app shows the website at all. Store builds (utils/storeBuild.ts) leave it out: the
+ * website sells its papers and codes with its own payments, and the app stores' payment rules don't
+ * allow prices, links or buttons that send people to buy digital content outside the store's own
+ * billing. So a store build shows none of the website's prices, links, shortcuts or help, and
+ * SchoolVault AI doesn't offer it. The website itself is unchanged.
+ */
+export const SHOW_PARTNER_WEBSITE = !STORE_BUILD;
+
+/** What a store build says where the website's papers would be. */
+export const PARTNER_HIDDEN_NOTE = "Full past papers and marking schemes can't be opened in this version of SchoolVault.";
+
+/** Where the in-app browser starts when it's given no page: the website, or a search page in a store build. */
+export const BROWSER_HOME = SHOW_PARTNER_WEBSITE ? SITE_URL : 'https://www.google.com/';
 
 /** ₦ price of one access code and how many papers it opens (CODE_PRICE_NAIRA / CODE_USES). */
 export const CODE_PRICE_NAIRA = 100;

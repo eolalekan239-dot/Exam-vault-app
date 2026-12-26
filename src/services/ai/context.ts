@@ -18,6 +18,7 @@ import { levelText } from '@/utils/profile';
 import { itemText, kindInfo } from '@/utils/storefront';
 import { STORE_BUILD } from '@/utils/storeBuild';
 import { voiceClock } from '@/utils/time';
+import { SHOW_PARTNER_WEBSITE } from '@/utils/website';
 import { workspaceLine, workspaceOf } from '@/services/roles';
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E'];
@@ -278,7 +279,7 @@ export async function describeFocus(focus: AiFocus, data: AppData): Promise<Focu
         `${course.code}: ${course.title} (catalogue id ${course.id})`,
         `${course.department}, ${course.faculty}. ${course.level ? `${course.level} level` : ''} ${course.semester} semester.`.trim(),
         `${course.quiz} practice quiz questions in the app. ${course.free ? 'Free key points.' : ''}`.trim(),
-        papers ? `Past papers on examvault.com.ng (paid, open on the website): ${papers}` : 'No past papers listed on the website yet.',
+        !SHOW_PARTNER_WEBSITE ? '' : papers ? `Past papers on examvault.com.ng (paid, open on the website): ${papers}` : 'No past papers listed on the website yet.',
         topics.length ? `Key points by topic:\n${topics.join('\n')}` : '',
       ].filter(Boolean);
       return { label: `${course.code}: ${clip(course.title, 36)}`, text: wrap('course page', 'SchoolVault catalogue', body.join('\n')) };
