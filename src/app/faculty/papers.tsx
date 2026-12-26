@@ -132,12 +132,19 @@ export default function PapersScreen() {
             ))}
           </View>
           {rows.slice(0, 20).map((row) => (
-            <View key={row.id} style={styles.sent}>
-              <AppText variant="small" style={styles.flex}>
-                {row.course_code ? `${row.course_code} · ` : ''}
-                {row.question}
-              </AppText>
-              <StatusPill label={STATUS[row.status].label} tone={STATUS[row.status].tone} />
+            <View key={row.id} style={styles.row}>
+              <View style={styles.sent}>
+                <AppText variant="small" style={styles.flex}>
+                  {row.course_code ? `${row.course_code} · ` : ''}
+                  {row.question}
+                </AppText>
+                <StatusPill label={STATUS[row.status].label} tone={STATUS[row.status].tone} />
+              </View>
+              {row.status === 'rejected' && row.review_note ? (
+                <AppText variant="caption" color={color.textMuted}>
+                  Reviewer’s note: {row.review_note}
+                </AppText>
+              ) : null}
             </View>
           ))}
         </Card>
@@ -154,6 +161,7 @@ const useStyles = createStyles((_c, scheme, { color }) => ({
   flex: { flex: 1 },
   card: { gap: space.md },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  row: { gap: space.xxs },
   sent: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   paper: {
     flexDirection: 'row',
