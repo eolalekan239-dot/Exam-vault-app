@@ -15,3 +15,12 @@ The in-app Help Center (`src/app/help`) and SchoolVault AI both read this one fi
 - A new screen the assistant should open goes in `SCREENS` in `src/services/ai/screens.ts` and `APP_SCREENS` in `src/services/ai/types.ts`, so its guide maps to an `open_screen` button.
 - Editing guides needs no new `CHAT_VERSION`; changing the assistant's instructions or tools does (`src/services/ai/prompt.ts`).
 - Search the Help Center for the words a student would type and check the guide comes up (the search is `src/utils/helpSearch.ts`).
+
+## Keep the to-do list current
+
+`docs/todo.md` lists everything that has been asked for or found and isn't built yet. Update it in the same task:
+
+- When you build an item, take it off the list.
+- When the user asks for something you don't build straight away, or you find a fix you don't make, add it.
+- Put anything for applicants (the Applicant workspace's **Admission** tab) under the **Admission tab** heading at the top, never mixed in with the other sections.
+- Help Center guides that are still missing go under "Help Center: guides still missing" until they're written.
