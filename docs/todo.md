@@ -1,7 +1,8 @@
 # School Vault: the to-do list
 
 Everything we've talked about that isn't built or finished yet, in one place. Last checked
-against `main` on 26 December 2026, after pull requests #31 and #25 were merged.
+against `main` on 26 December 2026, after pull requests #31 and #25 were merged, and updated the
+same day with your decisions.
 
 How the list works:
 
@@ -12,6 +13,8 @@ How the list works:
   straight away, it goes on.
 - "Your side" items are things only you can do, such as dashboard settings, keys and decisions.
   Everything else is something to build.
+- **Parked** items stay on the list, marked Parked, until you say to build them.
+- Decisions you've made are under "Decided", so they aren't asked again.
 
 ## Admission tab
 
@@ -34,10 +37,10 @@ These are built and working, so you can find them:
 1. **Post-UTME packages.** They're switched off until verified Post-UTME papers are added and
    checked by hand. This needs a way to add them school by school, in the app's Question bank
    screen or the website's admin, and then switching Post-UTME on.
-2. **IJMB, JUPEB and Direct Entry packages.** Parked, as you asked. They show "Not available yet"
+2. **Parked: IJMB, JUPEB and Direct Entry packages.** They show "Not available yet"
    because there are no verified past questions for them. Their drills, packs and calculators
    keep working.
-3. **More question sources besides ALOC.** Parked, as you asked.
+3. **Parked: more question sources besides ALOC.**
 4. **A screen to review questions sent in.** Questions and AI explanations from students' drills
    wait in the database as "pending" (`applicant_question_submissions`). The database can approve
    or reject them, but no screen does it yet, so they stay pending.
@@ -88,20 +91,18 @@ Skip any you've already done:
    GitHub secret. Sources that need a key of their own (Flickr, Mapillary and Openverse) are
    skipped without it. Details: `scripts/school-images/README.md`.
 
-## Decisions waiting for you
+## Decided
 
-1. **Verified account prices.** In the app they last a year: ₦30,000 for a Verified User and
-   ₦50,000 for a Verified Institution, both off sale for now. The website plan proposes ₦20,000
-   and ₦30,000 a month instead. Which do you want?
-2. **The website plan's open questions**, listed at the end of
-   [school-vault-website-spec.md](school-vault-website-spec.md): what the Verified User
-   membership covers, monthly billing, what each verification checks, what institutions can do,
-   how the app picks up a website purchase, the domain, hosting and email provider, and the JIPR
-   link.
-3. **School-fee payment pages** such as Remita are still allowed in links, posts, chats and
-   profiles. Block them too?
-4. **Text that's still shortened on purpose**: message previews, web addresses and file names,
-   and long numbers on the exam calculator. Keep them shortened, or show them in full?
+You made these decisions on 26 December 2026. They aren't asked again.
+
+1. **Verified memberships:** the website plan's monthly model. A Verified User pays ₦20,000 a
+   month, with 7 personal points a month as the opening proposal. A Verified Institution pays
+   ₦30,000 a month, only after it's approved. Both stay off sale until Step 4.
+2. **School-fee payment pages** such as Remita stay allowed in links, posts, chats and profiles.
+3. **Text that's shortened on purpose stays shortened** for now: message previews, web addresses
+   and file names, and long numbers on the exam calculator.
+4. **The website plan's open questions** each have a default now, to confirm at the start of
+   Step 4 (the last section of [school-vault-website-spec.md](school-vault-website-spec.md)).
 
 ## Step 4: the School Vault website
 
@@ -140,8 +141,9 @@ in [school-vault-website-spec.md](school-vault-website-spec.md).
 
 ## Other workspaces
 
-- **Undergraduate:** SIWES Logbook, Technical Report Studio and Final Year Project Studio aren't
-  built. The Help Center says so and points to the thesis templates.
+- **Parked: Undergraduate SIWES Logbook, Technical Report Studio and Final Year Project
+  Studio.** The Help Center says they aren't built and points to the thesis templates.
+- **Parked: more Postgraduate and Lecturer tools** beyond the ones already in their hubs.
 - **Undergraduate:** syncing courses from the partner website (examvault.com.ng) waits for its API
   address and key. No build has them, so that section stays hidden.
 - **Lecturer:** questions that lecturers send to the bank wait as "pending". No screen approves

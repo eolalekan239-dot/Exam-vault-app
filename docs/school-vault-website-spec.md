@@ -7,7 +7,9 @@ section.)
 
 First saved on 25 December 2026, after [Step 2 of the applicant packages](applicant-packages-step2.md).
 Updated the same day with the institutional email directory, the communications centre, emails
-to users, the full `/admin` portal, the support inbox and the entitlement engine.
+to users, the full `/admin` portal, the support inbox and the entitlement engine. Updated on
+26 December 2026 with the decision on verified memberships, and a default for each open
+question (see the last two sections).
 
 ## 0. Rules for Step 4
 
@@ -69,12 +71,13 @@ Free access stays for the tiers that have it: no account type has to buy a plan.
 
 | Plan | Price | Opens | Not included |
 |---|---|---|---|
-| Verified User membership | ₦20,000 a month (proposed) | Full access to the eligible paid and platform features, and 7 personal points a month (proposed, see section 5) | Bulk access codes |
-| Verified Institution membership | ₦30,000 a month, only after an admin approves the institution's verification | Full institutional permissions and the Institution dashboard | Bulk access codes, which institutions buy separately |
+| Verified User membership | ₦20,000 a month (decided) | Full access to the eligible paid and platform features, and 7 personal points a month (the opening proposal, see section 5) | Bulk access codes |
+| Verified Institution membership | ₦30,000 a month (decided), only after an admin approves the institution's verification | Full institutional permissions and the Institution dashboard | Bulk access codes, which institutions buy separately |
 | Complete Applicant Package | ₦2,500, as now | As now | Offline packs |
 | Individual Exam Package | ₦1,150, as now | Verified papers only | IJMB, JUPEB and Direct Entry stay "Not available yet" for paid packs |
 
-The applicant package rules stay as Step 2 built them.
+The applicant package rules stay as Step 2 built them. Both memberships stay off sale until
+Step 4 builds them.
 
 ## 4. Six kinds of entitlement, kept apart
 
@@ -291,22 +294,68 @@ Checked on 25 December 2026, on `main` after Step 2:
 packages on sale. `verified_user` and `verified_institution` stay off sale until this plan's
 memberships replace them, and the Verify screen says "Verified accounts aren't on sale yet."
 
-## Open questions
+## Decided
 
-- Which features the Verified User membership covers as "eligible paid and platform features":
-  for example, whether it covers the Complete package's papers and tools for every exam, and
-  offline packs.
-- Monthly billing: Paystack recurring payments, or a one-month membership bought again each
-  month. What happens when a payment fails or a membership is cancelled.
-- What each account type's verification checks, and what an admin needs to see to approve an
-  institution.
-- What "full institutional permissions" covers: for example sponsored ads, buying and handing
-  out bulk codes, and seeing how its students use them.
-- How the app picks up a website purchase at once: Realtime, or a refresh when the app opens.
-- How the app's built-in schools list and the new `institutions` table stay in step.
-- The website's domain and hosting, the email provider (Resend or Brevo), and the sending
-  domain.
-- The JIPR website's address, and whether the store build shows the JIPR link at all.
-- Whether builds outside the stores keep the "ExamVault website (partner)" section in Settings.
-  Store builds already leave it out, with every other link to that site (`SHOW_PARTNER_WEBSITE`
-  in `src/utils/website.ts`). That's a separate site with its own login, not this website.
+- **Verified memberships (26 December 2026).** The monthly model in section 3: a Verified User
+  pays ₦20,000 a month and gets 7 personal points a month (the opening proposal in section 5);
+  a Verified Institution pays ₦30,000 a month, only after an admin approves it. Both stay off
+  sale until Step 4 builds them. Until then the yearly `verified_user` (₦30,000) and
+  `verified_institution` (₦50,000) rows in `sv_products` stay off sale, and Step 4 replaces
+  them.
+
+## Defaults to confirm at the start of Step 4
+
+Each question that was open has a default. Step 4 builds the default unless the owner changes it
+when Step 4 starts.
+
+1. **What the Verified User membership covers.** While it's current: every exam that's on sale,
+   with its verified papers, in every subject and year, with worked explanations, the
+   180-question UTME mock, Mistake Vault and the Points Calculator, and no scope to choose first.
+   Not included: offline packs (as with the Complete package), bulk codes, and anything the
+   feature catalogue marks as a separate purchase. Packages bought separately stay when a
+   membership ends.
+2. **Monthly billing.** One month at a time, paid through the existing Paystack checkout and
+   renewed by paying again. No saved cards and no automatic charges at launch.
+   - A month is 30 days from payment. An institution pays only after it's approved.
+   - Paying before the end adds 30 days to the end date.
+   - A reminder email 3 days before the end. If nobody pays, the membership ends and nothing is
+     charged. A failed payment grants nothing.
+   - Cancelling means not paying again. Refunds work as they do for packages.
+   - Paystack subscriptions (automatic renewal) can be added later, as an option.
+3. **What each verification checks.**
+   - **Verified User:** a confirmed email and the person's name. A reviewer may ask for one proof
+     that fits the account type, such as a JAMB slip, an admission letter, a student ID or a
+     staff ID, as a photo with any ID number covered. The photo is deleted once it's reviewed;
+     only the decision, its date and the reviewer are kept.
+   - **Verified Institution:** a request from an email address on the school's official website
+     domain (from `institutions`), the name and role of the person asking, and a letter on the
+     institution's letterhead or an official page that names them.
+   - **What the admin sees:** the request, the account's email and type, the school's record and
+     website, and the proof, with **Approve** and **Reject** and a note.
+4. **What "full institutional permissions" covers.** The institution's profile page with its
+   verified badge; up to 5 authorised staff accounts; announcements to its own members (students
+   who chose that school); sponsored ads after review (section 8); and its dashboard. The
+   dashboard shows counts for the bulk codes it bought (made, redeemed, unused), never a
+   student's answers or scores. Bulk codes are bought separately.
+5. **How the app picks up a website purchase.** It's the same account, so nothing needs linking.
+   The app already updates passes live when `user_entitlements` changes (Realtime), and reloads
+   packages when **Packages & access codes** opens. Step 4 adds the same live update for packages
+   and memberships, and a reload when the app comes back to the front.
+6. **Keeping the app's schools list and `institutions` in step.** The app's list
+   (`src/data/nigerianInstitutions.json`) stays the source. A script builds the `institutions`
+   rows from it with the same text ids, as a new migration each time the list changes. The app
+   keeps its own copy for offline use, and its map of old ids.
+7. **Domain, hosting and email.**
+   - **Domain:** the owner registers a School Vault domain. Until then, the website runs on
+     EAS Hosting's free address, and no email is sent, because SPF and DKIM need the domain.
+   - **Hosting:** the website is the Expo Router web build of this repository, deployed with EAS
+     Hosting, so it shares the app's code and Supabase client. Its costs are checked before the
+     first deploy.
+   - **Email:** Resend, called only from Edge Functions, sending from a subdomain of the School
+     Vault domain with SPF, DKIM and DMARC. Brevo is the fallback.
+8. **The JIPR link.** The owner gives the journal's address. Other builds show the JIPR page
+   with a button to the journal's website. Store builds show the same page with the address as
+   text and no button, so nothing in the store app leads to a payment.
+9. **The "ExamVault website (partner)" section in Settings.** Builds outside the stores keep it,
+   as now. Store builds leave it out, with every other link to that site (`SHOW_PARTNER_WEBSITE`
+   in `src/utils/website.ts`). It's a separate site with its own login, not this website.
