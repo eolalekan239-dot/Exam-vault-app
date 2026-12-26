@@ -4,7 +4,7 @@
  */
 import { FREE_COURSES, getTrack, questionOfTheDay, COURSES } from '@/data/catalog';
 import type { PostKind } from '@/store/types';
-import { CODE_PRICE_NAIRA, CODE_USES, Website } from '@/utils/website';
+import { CODE_PRICE_NAIRA, CODE_USES, SHOW_PARTNER_WEBSITE, Website } from '@/utils/website';
 
 export type FeedPost = {
   id: string;
@@ -47,7 +47,10 @@ export function officialPosts(track?: string, date = new Date()): FeedPost[] {
       courseId: course.id,
       pinned: true,
     },
-    {
+  ];
+  // The website's price and its free papers are left out of store builds (utils/website.ts).
+  if (SHOW_PARTNER_WEBSITE) {
+    posts.push({
       id: 'official-unlock',
       pageId: OFFICIAL_PAGE.id,
       pageName: OFFICIAL_PAGE.name,
@@ -56,9 +59,9 @@ export function officialPosts(track?: string, date = new Date()): FeedPost[] {
       text: `₦${CODE_PRICE_NAIRA} opens ${CODE_USES} papers, marking schemes included. Pay with OPay, card or transfer, or redeem a code from a vendor.`,
       link: Website.plans,
       pinned: true,
-    },
-  ];
-  if (freePick) {
+    });
+  }
+  if (freePick && SHOW_PARTNER_WEBSITE) {
     posts.push({
       id: `official-free-${freePick.id}`,
       pageId: OFFICIAL_PAGE.id,

@@ -18,7 +18,7 @@ import { clock, duration, paceMinutes } from '@/utils/cbtSession';
 import { haptic } from '@/utils/haptics';
 import { openPortal } from '@/utils/portal';
 import { timeAgo } from '@/utils/time';
-import { Website } from '@/utils/website';
+import { SHOW_PARTNER_WEBSITE, Website } from '@/utils/website';
 import { PageSkeleton } from '@/ui/skeleton';
 import { moduleAccent, space } from '@/theme/tokens';
 
@@ -258,7 +258,9 @@ export default function CbtHubScreen() {
             ? 'The starter pack has original practice questions written for SchoolVault in the UTME style. They are not real JAMB papers. Add real past questions from ALOC with your own free key, or import a pack your lecturer or classmate shared.'
             : 'The starter pack has original practice questions written for SchoolVault. Import a pack your lecturer or classmate shared, from a link or a file.'}
         </AppText>
-        <GhostButton label="Full past papers on SchoolVault" icon="questions" onPress={() => openPortal(Website.browse, 'SchoolVault')} />
+        {SHOW_PARTNER_WEBSITE ? (
+          <GhostButton label="Full past papers on SchoolVault" icon="questions" onPress={() => openPortal(Website.browse, 'SchoolVault')} />
+        ) : null}
       </Card>
     </Screen>
   );

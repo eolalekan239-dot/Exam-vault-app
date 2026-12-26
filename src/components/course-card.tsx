@@ -19,6 +19,7 @@ import { Radius, Spacing } from '@/constants/theme';
 import { getTrack, levelLabel, type Course } from '@/data/catalog';
 import { useStore } from '@/store/app-store';
 import { haptic } from '@/utils/haptics';
+import { SHOW_PARTNER_WEBSITE } from '@/utils/website';
 import { createStyles, useColors, useGradients } from '@/theme';
 import { type as t, softShadow, space } from '@/theme/tokens';
 
@@ -131,10 +132,10 @@ export function CourseRow({ course }: { course: Course }) {
           {track?.short} · {levelLabel(course.level)} · {course.department}
         </AppText>
         <View style={styles.badges}>
-          {course.free ? <Badge label="Free" tone="success" /> : null}
+          {SHOW_PARTNER_WEBSITE && course.free ? <Badge label="Free" tone="success" /> : null}
           {course.topics ? <Badge label="Key points" tone="muted" /> : null}
           {course.quiz ? <Badge label="Quiz" tone="muted" /> : null}
-          {course.papers.length ? <Badge label={`${course.papers.length} papers`} tone="muted" /> : null}
+          {SHOW_PARTNER_WEBSITE && course.papers.length ? <Badge label={`${course.papers.length} papers`} tone="muted" /> : null}
         </View>
       </View>
       <Icon name="chevronRight" size={16} color={colors.textMuted} />

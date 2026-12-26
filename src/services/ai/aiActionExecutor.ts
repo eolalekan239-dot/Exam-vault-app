@@ -40,7 +40,8 @@ import { readingPlanFor, readingTitle, upcomingAlarms, type Alarm } from '@/util
 import { normalizeText, searchSchools } from '@/utils/schoolSearch';
 import { normalizeCourseCode } from '@/utils/storefront';
 import { switchWorkspacePatch, WORKSPACE_INFO, WORKSPACES, workspaceLine, workspaceOf } from '@/services/roles';
-import { Website } from '@/utils/website';
+import { STORE_BUILD } from '@/utils/storeBuild';
+import { PARTNER_HIDDEN_NOTE, SHOW_PARTNER_WEBSITE, Website } from '@/utils/website';
 
 /* ------------------------------------------------------------ screens (the table is in screens.ts) */
 
@@ -82,9 +83,9 @@ export function openTarget(screen: AppScreen, id: string | undefined, data: AppD
     case 'chat':
       return { kind: 'here' };
     case 'website_past_papers':
-      return { kind: 'web', url: Website.pastQuestions, title: 'Past questions' };
+      return SHOW_PARTNER_WEBSITE ? { kind: 'web', url: Website.pastQuestions, title: 'Past questions' } : missing(PARTNER_HIDDEN_NOTE);
     case 'website_plans':
-      return { kind: 'web', url: Website.plans, title: 'ExamVault website plans' };
+      return SHOW_PARTNER_WEBSITE ? { kind: 'web', url: Website.plans, title: 'ExamVault website plans' } : missing(PARTNER_HIDDEN_NOTE);
     case 'school':
       return getInstitution(key) ? route('/school/[id]', { id: key }, true) : missing("That school isn't in the app's list.");
     case 'note':
@@ -537,14 +538,22 @@ const NOTEBOOK_ADD: NotebookAddMode[] = ['photos', 'camera', 'video', 'record', 
 const SUBJECT_SLUGS = SUBJECTS.map((s) => s.slug);
 const DEFAULT_COUNT = 20;
 
-export const ACTION_TOOLS: ToolSpec[] = [
+/**
+ * The screens open_screen offers: all of them, except that a store build leaves out the partner
+ * website's two pages (utils/website.ts) and the bought-codes screen, which there only says codes
+ * can't be bought (utils/storeBuild.ts).
+ */
+const STORE_HIDDEN_SCREENS: readonly AppScreen[] = ['website_past_papers', 'website_plans', 'purchased_codes'];
+export const OPENABLE_SCREENS: readonly AppScreen[] = STORE_BUILD ? APP_SCREENS.filter((s) => !STORE_HIDDEN_SCREENS.includes(s)) : APP_SCREENS;
+
+const ALL_ACTION_TOOLS: ToolSpec[] = [
   {
     name: 'open_screen',
     description:
       "Opens a screen of the app. run true: the student asked to open or go to it, so the app opens it as soon as your answer is written. run false: a button for them to tap, for an offer or a next step. Screens: home; courses (course catalogue and past questions); my_vault (saved courses, study tools, quiz history); school_hub (every Nigerian school's website and portals); school (id: a school id: its page with website and portal links); social_feed (campus feed and class pages); school_news (the followed school's news); chat (this chat); cbt_practice (CBT practice and the UTME simulator); question_packs; notes; note (id); voice_note (a new note that starts recording the student's voice as it opens: a lecture, an idea, a reading aloud; they can then have AI write it out); study_notebook; notebook_source (id); notebook_output (id: a saved write-up); calendar; timetable; cgpa; reading_timer; campus_map (id optional: a school id); map_your_campus (id optional: a school id: Map your campus, where students drop pins for missing places, record walking paths with GPS, rate places and paths, and claim map requests from the Suggestions room); storefront; storefront_page (id); news_article (id); course (id: catalogue course id); pg_research (the Research Hub: postgraduate tools); admission_hub (the Admission Hub: UTME, Direct Entry and the target school's admission portal); entry_practice (JAMB (UTME), WAEC, NECO and Post-UTME past-question practice, with the free daily 10-question drill); direct_entry_checker (Direct Entry eligibility and subject combinations: A-level, IJMB, JUPEB, NCE, ND, HND); entry_packs (IJMB, JUPEB, NCE and Pre-Degree packs and AI Practice Drills); mistake_vault (questions the student got wrong, by subject and topic, with timed retakes); points_calculator (Direct Entry points from IJMB, JUPEB, A-Level, NCE, ND and HND results, UTME + Post-UTME aggregate, and saved course comparisons); passes (the student's Applicant passes, redeeming an SV- access code, and bulk codes for tutorial centres); thesis_studio (thesis and dissertation chapters in APA 7, Harvard or IEEE); concept_note (the 5-page Ph.D./M.Phil. concept note and proposal builder); journal_checker (journal submission and galley proof checks); defense_practice (an AI examiner for proposal and thesis defences); pg_readiness (transcript, NYSC, referee and supervisor checklist, PG entrance practice); pg_funding (scholarships, fellowships and research internships); citations (APA 7, Harvard and IEEE references); thesis_templates (thesis, project and proposal templates: Chapters One to Five with what to write under each heading; for a final year project too); research_topics (turn variables into a clear research topic, or check one); faculty_hub (the Faculty Hub: lecturer tools); grant_concept_note (TETFund NRF concept note); reviewer_response (peer-review rebuttal letters); promotion_calculator (promotion and APER points); course_outline (NUC CCMAS 14-week outlines and lecture notes); exam_papers (exam papers and marking schemes); supervision (supervisees and meetings); lecturer_card (the lecturer's campus card: office hours, research interests, Google Scholar, ORCID); suggestions_room (Suggestions & App Reports: feature suggestions and bug reports for School Vault); chat_rooms (campus chat and study rooms); friends (friends, requests and private chats); links_directory (Links & directories: web links students share for every school or one, such as lecture videos, past questions, notes, portals and tools, and the links the student shared); campus_account (sign in, sign up, the campus profile and sign-out); purchased_codes (bulk codes a tutorial centre bought: copy, WhatsApp, Unused or Redeemed); help_center (the School Vault Help Center: every feature's guide); help_article (id: a Help Center guide's id, from the list in your instructions); profile (profile and settings); notifications; ai_settings (AI service, model and key); website_past_papers (paid past papers on the partner ExamVault website, examvault.com.ng); website_plans (that website's own access plans, not School Vault passes). To start something on a screen, use navigate_campus_location, start_reading_timer, start_practice or open_notebook_mode instead.",
     parameters: obj(
       {
-        screen: oneOf(APP_SCREENS, 'The screen.'),
+        screen: oneOf(OPENABLE_SCREENS, 'The screen.'),
         id: str('The id, for screens that need one.'),
         run: bool('true to open it after your answer (the student asked for it), false to show a button.'),
       },
@@ -659,6 +668,20 @@ export const ACTION_TOOLS: ToolSpec[] = [
   },
 ];
 
+/**
+ * The tools as this build offers them. In a store build, open_screen's description leaves out the
+ * screens it can't open there, and doesn't promise redeeming or bulk codes on the packages screen.
+ */
+export const ACTION_TOOLS: ToolSpec[] = STORE_BUILD
+  ? ALL_ACTION_TOOLS.map((tool) => (tool.name === 'open_screen' ? { ...tool, description: storeScreenList(tool.description) } : tool))
+  : ALL_ACTION_TOOLS;
+
+function storeScreenList(description: string) {
+  return description
+    .replace(new RegExp(`; (${STORE_HIDDEN_SCREENS.join('|')}) \\([^()]*\\)`, 'g'), '')
+    .replace(/\bpasses \([^()]*\)/, "passes (the packages on the student's account)");
+}
+
 export const ACTION_TOOL_NAMES = new Set(ACTION_TOOLS.map((t) => t.name));
 
 /** What the chat says while one of these runs. */
@@ -688,7 +711,7 @@ export function actionStatus(name: string): string | null {
 /* ---------- open_screen */
 
 export function openScreen(input: Input, env: ToolEnv): ToolOutcome {
-  const screen = choice(input, 'screen', APP_SCREENS);
+  const screen = choice(input, 'screen', OPENABLE_SCREENS);
   const id = text(input, 'id', 200);
   const run = runFlag(input);
   if (SCREENS_WITH_ID.includes(screen) && !id) throw new BadInput(`The ${screen} screen needs an id.`);

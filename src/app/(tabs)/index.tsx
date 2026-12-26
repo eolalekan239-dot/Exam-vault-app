@@ -40,7 +40,7 @@ import type { SavedLinks } from '@/utils/portalResolver';
 import { levelText } from '@/utils/profile';
 import { minutesOn, readingDays, readingTitle } from '@/utils/reading';
 import { DAY_NAMES, formatTime, nextClass } from '@/utils/time';
-import { CODE_PRICE_NAIRA, CODE_USES, Website } from '@/utils/website';
+import { CODE_PRICE_NAIRA, CODE_USES, SHOW_PARTNER_WEBSITE, Website } from '@/utils/website';
 
 export default function HomeScreen() {
   const styles = useStyles();
@@ -156,14 +156,14 @@ function Overview() {
                   courses, universities to WAEC
                 </AppText>
                 <AppText variant="small" color={color.textMuted}>
-                  Marking schemes included
+                  {SHOW_PARTNER_WEBSITE ? 'Marking schemes included' : 'Key points and practice quizzes'}
                 </AppText>
               </View>
               <Emblem name="papers" accent={moduleAccent.exams} size={76} float />
             </View>
             <View style={styles.heroCta}>
               <AppText variant="label" color={color.bg}>
-                Browse papers
+                {SHOW_PARTNER_WEBSITE ? 'Browse papers' : 'Browse courses'}
               </AppText>
               <Icon name="arrowRight" size={16} color={color.bg} />
             </View>
@@ -234,7 +234,7 @@ function Overview() {
       </Reveal>
 
       <Reveal index={8} style={styles.list}>
-        {courses ? (
+        {courses && SHOW_PARTNER_WEBSITE ? (
           <ListRow
             icon="free"
             accent="green"
@@ -343,7 +343,7 @@ function ForYou({ school, workspace }: { school: Institution | undefined; worksp
           onAction={() => router.push(promo.href)}
           style={[styles.promo, { width: cardWidth }]}
         />
-      ) : (
+      ) : SHOW_PARTNER_WEBSITE ? (
         <PromoCard
           eyebrow="Exam pack"
           accent={moduleAccent.exams}
@@ -354,7 +354,7 @@ function ForYou({ school, workspace }: { school: Institution | undefined; worksp
           onAction={() => openPortal(Website.plans, 'Unlock papers')}
           style={[styles.promo, { width: cardWidth }]}
         />
-      )}
+      ) : null}
     </ScrollView>
   );
 }

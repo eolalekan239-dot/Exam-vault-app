@@ -307,5 +307,6 @@ memberships replace them, and the Verify screen says "Verified accounts aren't o
 - The website's domain and hosting, the email provider (Resend or Brevo), and the sending
   domain.
 - The JIPR website's address, and whether the store build shows the JIPR link at all.
-- Whether the app keeps the "ExamVault website (partner)" section in Settings. That's a separate
-  site with its own login, not this website.
+- Whether builds outside the stores keep the "ExamVault website (partner)" section in Settings.
+  Store builds already leave it out, with every other link to that site (`SHOW_PARTNER_WEBSITE`
+  in `src/utils/website.ts`). That's a separate site with its own login, not this website.

@@ -19,7 +19,7 @@ import { haptic } from '@/utils/haptics';
 import { myCourseCodes } from '@/utils/my-courses';
 import { openPortal } from '@/utils/portal';
 import { matchesItem, normalizeCourseCode, parseStoreFile, STORE_KINDS } from '@/utils/storefront';
-import { Website } from '@/utils/website';
+import { SHOW_PARTNER_WEBSITE, Website } from '@/utils/website';
 
 type Filter = 'all' | 'courses' | 'mine' | StoreKind;
 
@@ -180,12 +180,14 @@ export default function StorefrontScreen() {
       )}
 
       <Reveal index={4} style={styles.footer}>
-        <ListRow
-          icon="paper"
-          title="Full past papers"
-          subtitle="Past question papers with solutions on examvault.com.ng"
-          onPress={() => openPortal(Website.pastQuestions, 'Past questions')}
-        />
+        {SHOW_PARTNER_WEBSITE ? (
+          <ListRow
+            icon="paper"
+            title="Full past papers"
+            subtitle="Past question papers with solutions on examvault.com.ng"
+            onPress={() => openPortal(Website.pastQuestions, 'Past questions')}
+          />
+        ) : null}
         <View style={styles.note}>
           <Icon name="info" size={16} color={colors.textMuted} />
           <AppText variant="small" style={styles.flex}>

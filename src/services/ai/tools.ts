@@ -30,6 +30,7 @@ import { notePreview, noteTitle, voiceSummary } from '@/utils/notes';
 import { elapsedOf, minutesOn, readingDays, weekTotals } from '@/utils/reading';
 import { itemText, matchesItem, MAX_BODY, MAX_DESCRIPTION, MAX_TITLE, normalizeCourseCode } from '@/utils/storefront';
 import { DAY_NAMES, minutesOf, voiceClock } from '@/utils/time';
+import { SHOW_PARTNER_WEBSITE } from '@/utils/website';
 import { searchHelp } from '@/utils/helpSearch';
 import { workspaceLine, workspaceOf } from '@/services/roles';
 
@@ -649,7 +650,7 @@ async function readItem(input: Input, env: ToolEnv): Promise<ToolOutcome> {
           semester: course.semester,
           practice_quiz_questions: course.quiz,
           free_key_points: course.free,
-          past_papers_on_website: course.papers.map((p) => p.label),
+          past_papers_on_website: SHOW_PARTNER_WEBSITE ? course.papers.map((p) => p.label) : undefined,
           key_points: getKeyPoints(course.id).map((t) => ({ topic: t.topic, points: t.points.slice(0, 8).map((p) => p.t) })),
         }),
       };

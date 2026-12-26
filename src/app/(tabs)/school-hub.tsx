@@ -36,7 +36,7 @@ import { hostOf, normalizeUrl, openPortal, parseLink } from '@/utils/portal';
 import type { SavedLinks } from '@/utils/portalResolver';
 import { searchSchools } from '@/utils/schoolSearch';
 import { supportMailto } from '@/utils/support';
-import { Website } from '@/utils/website';
+import { BROWSER_HOME, SHOW_PARTNER_WEBSITE, Website } from '@/utils/website';
 import { createStyles, SchemeProvider, useColors, useTokens } from '@/theme';
 import { moduleAccent, softShadow, space } from '@/theme/tokens';
 
@@ -216,7 +216,7 @@ export default function SchoolHubScreen() {
               icon="search"
               title={`Search the web for “${item.query}”`}
               subtitle="Opens in SchoolVault's browser"
-              onPress={() => openPortal(normalizeUrl(item.query) ?? Website.home)}
+              onPress={() => openPortal(normalizeUrl(item.query) ?? BROWSER_HOME)}
             />
           </View>
         );
@@ -242,13 +242,15 @@ export default function SchoolHubScreen() {
             onPress={() => router.push('/campus')}
           />
         ) : null}
-        <ListRow
-          accent={moduleAccent.directory}
-          icon="vault"
-          title="SchoolVault website"
-          subtitle="Browse papers, redeem or buy codes, and My access"
-          onPress={() => openPortal(Website.browse, 'SchoolVault')}
-        />
+        {SHOW_PARTNER_WEBSITE ? (
+          <ListRow
+            accent={moduleAccent.directory}
+            icon="vault"
+            title="SchoolVault website"
+            subtitle="Browse papers, redeem or buy codes, and My access"
+            onPress={() => openPortal(Website.browse, 'SchoolVault')}
+          />
+        ) : null}
         <DataSaverRow value={data.dataSaver} onChange={(value) => dispatch({ type: 'dataSaver', value })} />
         <HubShortcuts />
       </Reveal>
