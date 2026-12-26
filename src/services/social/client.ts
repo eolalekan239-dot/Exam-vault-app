@@ -114,6 +114,8 @@ export function toSocialError(error: unknown, fallback = 'Something went wrong. 
   if ((e.code && NOT_READY_CODES.has(e.code)) || /could not find the (table|function)|bucket not found/i.test(message)) {
     return new SocialError('not_ready', SETUP_PENDING_MESSAGE);
   }
+  // A share type the server doesn't know yet (photo, video or link before their database update).
+  if (e.code === '23514' && /shares_type_check/.test(message)) return new SocialError('not_ready', SETUP_PENDING_MESSAGE);
   const refused = e.code === 'P0001' ? linkRuleOfHint(e.hint) : null;
   if (refused) return new SocialError('invalid', linkRuleMessage(refused.rule, refused.place), undefined, refused.rule);
   if (e.code === 'P0001' && e.hint === 'study_mode') {

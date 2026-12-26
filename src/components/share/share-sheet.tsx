@@ -1,8 +1,9 @@
 /**
  * The Share sheet: the same three ways to share anything (a place, a timetable, a task list or
- * study plan, a PDF) from every screen. Chats: one or more friends or rooms. Social Feed: a post
- * with an optional message. Other apps: the phone's own share sheet, with a plain-text summary
- * and a link back into SchoolVault.
+ * study plan, a PDF, a photo or video, a link) from every screen. Chats: one or more friends or
+ * rooms. Social Feed: a post with an optional message (not photos or videos: those go to chats).
+ * Other apps: the phone's own share sheet, with a plain-text summary and a link back into
+ * SchoolVault (a photo, video or PDF goes as the file itself).
  *
  * Open it with `useShareSheet().open(...)`. What's sent to chats and the feed goes through the
  * share outbox, so it waits on the phone while offline and shows "Sending…".
@@ -26,6 +27,7 @@ import type { Topic } from '@/services/social/types';
 import { linkRuleMessage, textLinkRule } from '@/services/social/validate';
 import { SHARE_LOOK } from '@/services/share/actions';
 import { saveShare, targetKey, uploadSharedPdf, type LocalPdf, type ShareTarget } from '@/services/share/api';
+import { mediaDraft, uploadChatMedia, type LocalMedia } from '@/services/share/chat-media';
 import { draftPreview, newShareId, shareLink, shareText, toShare, type ShareDraft, type ShareType } from '@/services/share/model';
 import { enqueueShare } from '@/services/share/outbox';
 import { useStudyMode } from '@/services/studyMode';
@@ -43,10 +45,10 @@ import { haptic } from '@/utils/haptics';
 export type ChatTarget = ShareTarget & { kind: 'friend' | 'room' };
 
 /**
- * What to share: a ready draft, or a PDF on the phone (uploaded when it's sent). `to` is the chat
- * it was started from (the "+" in a chat), ticked already.
+ * What to share: a ready draft, or a PDF, photo or video on the phone (uploaded when it's sent).
+ * `to` is the chat it was started from (the "+" in a chat), ticked already.
  */
-export type ShareInput = ({ draft: ShareDraft } | { pdf: LocalPdf; title: string; pages?: number }) & { to?: ChatTarget };
+export type ShareInput = ({ draft: ShareDraft } | { pdf: LocalPdf; title: string; pages?: number } | { media: LocalMedia }) & { to?: ChatTarget };
 
 type ShareSheetValue = { open: (input: ShareInput) => void };
 
@@ -81,6 +83,9 @@ const TOPIC: Record<ShareType, Topic> = {
   schedule: 'study',
   task_list: 'study',
   pdf: 'resources',
+  photo: 'campus_life',
+  video: 'campus_life',
+  link: 'resources',
 };
 
 /** A PDF's card before it's uploaded (its link is made when it's sent). */
@@ -106,7 +111,9 @@ function ShareSheet({ input, onClose }: { input: ShareInput; onClose: () => void
   const social = useSocial();
   const userId = social.configured ? social.userId : null;
   const ready = !!userId && social.server !== 'not_ready';
-  const draft = 'draft' in input ? input.draft : pdfDraft(input);
+  const draft = 'draft' in input ? input.draft : 'media' in input ? mediaDraft(input.media) : pdfDraft(input);
+  // Photos and videos go to chats only, never the feed.
+  const media = 'media' in input ? input.media : null;
   const look = SHARE_LOOK[draft.type];
   const hue = accents[look.accent];
   const chatHue = accents[moduleAccent.chat];
@@ -115,6 +122,7 @@ function ShareSheet({ input, onClose }: { input: ShareInput; onClose: () => void
   const study = useStudyMode();
   const chatsPaused = study.locked && draft.type !== 'live_location';
   const feedPaused = study.locked;
+  const feedOff = !!media;
 
   const to = input.to;
   const toKey = to ? targetKey(to) : null;
@@ -175,7 +183,7 @@ function ShareSheet({ input, onClose }: { input: ShareInput; onClose: () => void
   const typed = query.trim().toLowerCase();
   const shown = (options ?? []).filter((o) => !typed || o.name.toLowerCase().includes(typed) || o.detail.toLowerCase().includes(typed));
   const chosen = chatsPaused ? [] : (options ?? []).filter((o) => picked.has(targetKey(o.target)));
-  const feedOn = toFeed && !feedPaused;
+  const feedOn = toFeed && !feedPaused && !feedOff;
   const count = chosen.length + (feedOn ? 1 : 0);
   // A payment, checkout or shortened link in the message goes nowhere; said as it's typed, in
   // the words for a public room or the feed when it goes to one, else for a private chat.
@@ -205,6 +213,9 @@ function ShareSheet({ input, onClose }: { input: ShareInput; onClose: () => void
         if (!social.online) throw new SocialError('offline', 'A PDF is uploaded when it’s shared. Connect to the internet and try again.');
         const uploaded = await uploadSharedPdf(userId, id, input.pdf);
         final = pdfDraft({ ...input, pdf: { ...input.pdf, bytes: uploaded.bytes } }, uploaded.url, uploaded.expiresAt);
+      } else if ('media' in input) {
+        if (!social.online) throw new SocialError('offline', `A ${input.media.kind} is uploaded when it’s sent. Connect to the internet and try again.`);
+        final = mediaDraft(input.media, await uploadChatMedia(userId, id, input.media));
       }
       const targets: ShareTarget[] = [...chosen.map((o) => o.target), ...(feedOn ? [{ kind: 'feed' as const, topic: TOPIC[final.type] }] : [])];
       const share = toShare(final, id, userId, feedOn ? 'feed' : 'chat');
@@ -225,15 +236,21 @@ function ShareSheet({ input, onClose }: { input: ShareInput; onClose: () => void
     setBusy('apps');
     setProblem(null);
     try {
-      // A PDF goes as the file itself on a phone: WhatsApp, Telegram, email and Drive all take it.
+      // A PDF, photo or video goes as the file itself on a phone: WhatsApp, Telegram, email and Drive all take it.
       if ('pdf' in input && Platform.OS !== 'web' && (await Sharing.isAvailableAsync())) {
         await Sharing.shareAsync(input.pdf.uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: input.title });
         return;
       }
+      if ('media' in input) {
+        if (Platform.OS === 'web' || !(await Sharing.isAvailableAsync())) throw new SocialError('unknown', 'This device can’t send the file to other apps from here.');
+        await Sharing.shareAsync(input.media.uri, { mimeType: input.media.mime, dialogTitle: draft.title });
+        return;
+      }
       let text = draft;
       let link: string | undefined;
-      // Signed in and online: the text carries a link that opens the share in SchoolVault.
-      if (userId && ready && social.online) {
+      // Signed in and online: the text carries a link that opens the share in SchoolVault (a
+      // link card's own address says it all).
+      if (userId && ready && social.online && draft.type !== 'link') {
         try {
           const id = newShareId();
           if ('pdf' in input) {
@@ -303,7 +320,7 @@ function ShareSheet({ input, onClose }: { input: ShareInput; onClose: () => void
         </View>
       }>
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-        <ShareCard preview={draftPreview(draft)} still />
+        <ShareCard preview={draftPreview(draft)} still localUri={media?.kind === 'photo' ? media.uri : undefined} />
 
         {ready && !chatsPaused ? (
           <TextField
@@ -375,7 +392,18 @@ function ShareSheet({ input, onClose }: { input: ShareInput; onClose: () => void
           </>
         )}
 
-        {ready && feedPaused && !chatsPaused ? (
+        {ready && feedOff && !chatsPaused ? (
+          <>
+            <Section title="Social Feed" icon="feed" fg={accents[moduleAccent.feed].fg} />
+            <Note
+              text={
+                media?.kind === 'video'
+                  ? 'Videos go to chats only. On the feed, post a YouTube or Drive link to it.'
+                  : 'Photos sent here go to chats only. To post a photo on the feed, use the Photo button in New post.'
+              }
+            />
+          </>
+        ) : ready && feedPaused && !chatsPaused ? (
           <>
             <Section title="Social Feed" icon="feed" fg={accents[moduleAccent.feed].fg} />
             <Note text="Posting on the feed is paused while Study Mode is on. Your live location still goes to the chats you pick." />
@@ -405,7 +433,7 @@ function ShareSheet({ input, onClose }: { input: ShareInput; onClose: () => void
           </>
         ) : null}
 
-        {draft.type !== 'live_location' ? (
+        {draft.type !== 'live_location' && !(media && Platform.OS === 'web') ? (
           <>
             <Section title="Other apps" icon="share" fg={hue.fg} />
             <PressableScale onPress={toOtherApps} disabled={!!busy} highlight accessibilityRole="button" accessibilityLabel="Share to other apps" style={styles.option}>
@@ -413,7 +441,13 @@ function ShareSheet({ input, onClose }: { input: ShareInput; onClose: () => void
               <View style={styles.flex}>
                 <AppText variant="bodyStrong">{busy === 'apps' ? 'Getting it ready…' : 'WhatsApp, Telegram, SMS and more'}</AppText>
                 <AppText variant="caption" color={color.textMuted}>
-                  {'pdf' in input && Platform.OS !== 'web' ? 'Sends the PDF file itself' : 'A short summary with a link back into SchoolVault'}
+                  {media
+                    ? `Sends the ${media.kind} itself`
+                    : 'pdf' in input && Platform.OS !== 'web'
+                      ? 'Sends the PDF file itself'
+                      : draft.type === 'link'
+                        ? 'The link with its title'
+                        : 'A short summary with a link back into SchoolVault'}
                 </AppText>
               </View>
               <Icon name="forward" size={18} color={color.textMuted} />

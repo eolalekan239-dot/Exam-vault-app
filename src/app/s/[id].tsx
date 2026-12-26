@@ -3,24 +3,41 @@
  * (`/s/<id>`) opened cold or while the app runs. It shows the copy saved on the phone straight
  * away, asks the server (which checks it was shared with this student), shows a preview sheet,
  * and runs the chosen action in the matching part of the app: the campus map, the timetable,
- * the study calendar, the Study Notebook. `?run=<action>` runs one as soon as it has loaded.
+ * the study calendar, the Study Notebook, the in-app browser. A photo or video shows here in
+ * full. `?run=<action>` runs one as soon as it has loaded.
  */
+import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { Linking, Platform, ScrollView, Share as NativeShare, View } from 'react-native';
+import { Linking, Platform, ScrollView, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
+import { ChatPhoto, ChatVideo, mediaRatio } from '@/components/share/chat-media';
 import { ShareCard } from '@/components/share/share-card';
 import { AppText } from '@/components/text';
 import { getInstitution } from '@/data/institutions';
 import { NOT_READY_MESSAGE, toSocialError } from '@/services/social/client';
 import { downloadFile } from '@/services/social/media';
-import { isShareAction, moreActions, primaryAction, SHARE_LOOK, type ShareActionKey } from '@/services/share/actions';
+import { isChatMedia, isShareAction, moreActions, primaryAction, SHARE_LOOK, type ShareAction, type ShareActionKey } from '@/services/share/actions';
 import { cachedShare, deleteShare, openShare, type OpenResult } from '@/services/share/api';
-import { applyClasses, applyEvents, classesToAdd, copyMessage, eventsToAdd, exportToCalendar, pinToAdd, savePdfToNotebook } from '@/services/share/copy';
+import { saveChatMedia } from '@/services/share/chat-media';
+import { applyClasses, applyEvents, classesToAdd, copyMessage, eventsToAdd, exportToCalendar, pinToAdd, saveLinkToNotebook, savePdfToNotebook } from '@/services/share/copy';
 import { clock, fetchLivePoint, mapsUrl, stopLive } from '@/services/share/live';
-import { blockWhen, formatBytes, isShareId, kindLabel, newShareId, previewOf, shareLink, shareText, type Share, type ShareOf, type ShareType } from '@/services/share/model';
+import {
+  blockWhen,
+  formatBytes,
+  formatDuration,
+  isShareId,
+  kindLabel,
+  newShareId,
+  previewOf,
+  shareLink,
+  shareText,
+  type Share,
+  type ShareOf,
+  type ShareType,
+} from '@/services/share/model';
 import { useStore } from '@/store/app-store';
 import { useSocial } from '@/store/social-store';
 import { createStyles, useTokens } from '@/theme';
@@ -32,6 +49,7 @@ import { StatusBanner } from '@/ui/status-banner';
 import { KIND_CATEGORY, ymd } from '@/utils/calendar';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
+import { shareOrCopy } from '@/utils/share-or-copy';
 import { formatTime } from '@/utils/time';
 import { useSheetFrame } from '@/utils/sheets';
 
@@ -55,6 +73,8 @@ export default function ShareRoute() {
   const [attempt, setAttempt] = useState(0);
   const [working, setWorking] = useState<ShareActionKey | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  // A video plays straight away when it was opened with "Play video".
+  const [play, setPlay] = useState(run === 'view');
   const ran = useRef(false);
 
   // The copy on the phone first, then the server's answer.
@@ -192,6 +212,51 @@ export default function ShareRoute() {
         }
         break;
       }
+      case 'photo':
+      case 'video': {
+        if (key === 'view') {
+          // It's on screen already: a video starts playing.
+          if (target.type === 'video') setPlay(true);
+          return null;
+        }
+        if (key === 'gallery') {
+          const saved = await saveChatMedia(target.payload.path, target.type);
+          if (!saved.ok) {
+            return {
+              tone: 'problem',
+              message: saved.problem,
+              ...(saved.settings ? { next: { label: 'Open phone settings', icon: 'settings' as const, go: () => void Linking.openSettings().catch(() => {}) } } : null),
+            };
+          }
+          if (saved.how === 'browser') return { tone: 'done', message: 'Opened in a new tab: save it from there.' };
+          return { tone: 'done', message: target.type === 'video' ? 'Saved to your phone’s videos.' : 'Saved to your phone’s photos.' };
+        }
+        break;
+      }
+      case 'link': {
+        const p = target.payload;
+        if (key === 'open') {
+          router.replace({ pathname: '/portal', params: { url: p.url, title: target.title } });
+          return null;
+        }
+        if (key === 'copy') {
+          const copied = await Clipboard.setStringAsync(p.url).then(
+            () => true,
+            () => false,
+          );
+          return copied ? { tone: 'done', message: 'Link copied. Paste it wherever you like.' } : { tone: 'problem', message: 'The link couldn’t be copied. Press and hold it below to copy it.' };
+        }
+        if (key === 'notebook') {
+          const saved = await saveLinkToNotebook(target, data.notebook, dispatch);
+          if (!saved.ok) return { tone: 'problem', message: saved.problem };
+          return {
+            tone: 'done',
+            message: saved.already ? 'It’s already in your Study Notebook.' : 'Saved in your Study Notebook, under “Shared with me”. You can study the page offline now.',
+            next: { label: 'Open in Notebook', icon: 'notebook', go: () => router.replace({ pathname: '/notebook/source/[id]', params: { id: saved.sourceId } }) },
+          };
+        }
+        break;
+      }
       case 'live_location': {
         if (key === 'trace') {
           router.replace({ pathname: '/trace/[id]', params: { id: target.id } });
@@ -214,16 +279,14 @@ export default function ShareRoute() {
     if (key === 'apps') {
       // Only a link share opens for people outside the chat it was sent in, so others get the text alone.
       const link = target.visibility === 'link' ? shareLink(target.id) : undefined;
-      try {
-        await NativeShare.share({ message: shareText(target, link) });
-      } catch {
-        return { tone: 'problem', message: 'This device has no share sheet here.' };
-      }
+      const how = await shareOrCopy(shareText(target, link), target.title);
+      if (how === 'copied') return { tone: 'done', message: 'The share screen didn’t open, so the text is copied. Paste it into any app.' };
+      if (how === 'failed') return { tone: 'problem', message: 'The share screen didn’t open. Try again in a moment.' };
       return null;
     }
     if (key === 'delete') {
       if (!(await confirmAction('Delete this share?', 'Anyone you sent it to will see that it was deleted. Copies they made stay theirs.'))) return null;
-      await deleteShare(target.id);
+      await deleteShare(target);
       setResult({ status: 'deleted', type: target.type, title: target.title });
       return { tone: 'done', message: 'Deleted.' };
     }
@@ -290,12 +353,20 @@ export default function ShareRoute() {
       }
     }
     const mine = share.owner_id === social.userId;
-    const primary = primaryAction(previewOf(share), mine);
-    const more = moreActions(previewOf(share), mine).filter((a) => a.key !== 'view' || share.type === 'pdf');
+    const media = isChatMedia(share.type);
+    // A photo or video is already open here, so saving it is the main thing left to do.
+    const primary: ShareAction = media ? { key: 'gallery', label: 'Save to phone', icon: 'download' } : primaryAction(previewOf(share), mine);
+    const more = moreActions(previewOf(share), mine).filter((a) => a.key !== primary.key && (a.key !== 'view' || share.type === 'pdf'));
     return (
       <>
         {offlineCopy ? <StatusBanner label="Offline" detail="Showing the copy saved on this phone." icon="offline" /> : null}
-        <ShareCard preview={previewOf(share)} still />
+        {share.type === 'photo' ? (
+          <ChatPhoto path={share.payload.path} ratio={mediaRatio(share.payload.width, share.payload.height)} />
+        ) : share.type === 'video' ? (
+          <ChatVideo path={share.payload.path} ratio={mediaRatio(share.payload.width, share.payload.height, 16 / 9)} autoPlay={play} />
+        ) : (
+          <ShareCard preview={previewOf(share)} still />
+        )}
         <Details share={share} />
         {outcome ? (
           <View style={[styles.outcome, { backgroundColor: tint(outcome.tone === 'done' ? 'green' : 'coral', 0.12) }]} accessibilityLiveRegion="polite">
@@ -445,16 +516,34 @@ function Details({ share }: { share: Share }) {
           <Line icon="lock" text="Only the people in the chat it was shared in can see it." />
         </View>
       );
+    case 'photo':
+    case 'video': {
+      const p = share.payload;
+      const shape = p.width && p.height ? `${p.width} × ${p.height}` : null;
+      const facts = share.type === 'video' ? [formatDuration(share.payload.seconds), formatBytes(p.bytes), shape] : [formatBytes(p.bytes), shape];
+      return (
+        <View style={styles.details}>
+          <Line icon={share.type === 'video' ? 'video' : 'image'} text={facts.filter(Boolean).join(' · ')} tabular />
+          <Line icon="lock" text="Only the sender and the people in the chat it was sent in can open it." />
+        </View>
+      );
+    }
+    case 'link':
+      return (
+        <View style={styles.details}>
+          <Line icon="globe" text={share.payload.url} selectable />
+        </View>
+      );
   }
 }
 
-function Line({ icon, text, tabular }: { icon: IconName; text: string; tabular?: boolean }) {
+function Line({ icon, text, tabular, selectable }: { icon: IconName; text: string; tabular?: boolean; selectable?: boolean }) {
   const { color } = useTokens();
   const styles = useStyles();
   return (
     <View style={styles.line}>
       <Icon name={icon} size={16} color={color.textMuted} />
-      <AppText variant="small" color={color.textMuted} tabular={tabular} style={styles.flex}>
+      <AppText variant="small" color={color.textMuted} tabular={tabular} selectable={selectable} style={styles.flex}>
         {text}
       </AppText>
     </View>

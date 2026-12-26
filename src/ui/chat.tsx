@@ -188,7 +188,7 @@ export function Composer({
   onLink,
   linkActive,
   onAttach,
-  attachLabel = 'Share a place, timetable, tasks or a PDF',
+  attachLabel = 'Send a photo, video, link, place, timetable or PDF',
   placeholder = 'Message',
   sending,
   disabled,
