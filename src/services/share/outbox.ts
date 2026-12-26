@@ -160,7 +160,8 @@ export function flushOutbox(userId: string): Promise<void> {
       again = false;
       for (const job of jobs.filter((j) => j.userId === userId && !j.error)) {
         const outcome = await send(job);
-        // Offline or signed out: the rest would fail the same way.
+        // Offline or signed out: the rest would fail the same way. One held by Study Mode
+        // waits, and the next still goes (a live location is allowed).
         if (outcome === 'stop') break;
       }
     } while (again);
@@ -175,7 +176,7 @@ export function hasWaiting(userId: string) {
   return jobs.some((j) => j.userId === userId && !j.error);
 }
 
-async function send(job: OutboxJob): Promise<'sent' | 'stop' | 'failed'> {
+async function send(job: OutboxJob): Promise<'sent' | 'stop' | 'held' | 'failed'> {
   let current = job;
   try {
     if (!current.saved) {
@@ -195,7 +196,10 @@ async function send(job: OutboxJob): Promise<'sent' | 'stop' | 'failed'> {
     return 'sent';
   } catch (error) {
     const problem = toSocialError(error);
+    // Offline or signed out: it waits, and goes when that changes.
     if (problem.kind === 'offline' || problem.kind === 'signed_out' || problem.kind === 'not_configured') return 'stop';
+    // Study Mode: it waits (not a failure) and goes on a break or when Study Mode ends.
+    if (problem.kind === 'study_mode') return 'held';
     if (problem.kind === 'rate_limited') {
       update(current.id, (j) => ({ ...j, tries: j.tries + 1 }));
       return 'stop';

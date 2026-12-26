@@ -15,6 +15,7 @@ import type { AppData, PackMeta } from '@/store/types';
 import { MONTHS } from '@/utils/calendar';
 import { noteTitle } from '@/utils/notes';
 import { levelText } from '@/utils/profile';
+import { minutesLeftText, type StudyModeView } from '@/utils/studyMode';
 import { itemText, kindInfo } from '@/utils/storefront';
 import { STORE_BUILD } from '@/utils/storeBuild';
 import { voiceClock } from '@/utils/time';
@@ -59,6 +60,7 @@ const SCREENS: [RegExp, string][] = [
   [/^\/course\/.+/, 'A course page'],
   [/^\/quiz\/.+/, 'A course practice quiz'],
   [/^\/pg/, 'PG and research tools'],
+  [/^\/study-mode/, 'Study Mode'],
   [/^\/settings/, 'Settings'],
   [/^\/notifications/, 'Notification settings'],
   [/^\/portal-data/, 'Portal data'],
@@ -106,8 +108,19 @@ function schoolLine(id: string | undefined) {
   return `${school.name}${school.acronym ? ` (${school.acronym})` : ''}, a ${kindOf(school).toLowerCase()} in ${placeOf(school)}`;
 }
 
+/** Study Mode, in a line: whether campus social is paused now, and for how long. */
+export function studyModeLine(view: Pick<StudyModeView, 'status' | 'breakLeft' | 'sessionLeft'>) {
+  if (view.status === 'active') {
+    return view.sessionLeft !== null
+      ? `on, campus social paused (${minutesLeftText(view.sessionLeft)} of the session left)`
+      : 'on, campus social paused until they end it';
+  }
+  if (view.status === 'break') return `on, but on a social break (${minutesLeftText(view.breakLeft)} left, then social pauses again)`;
+  return 'off';
+}
+
 /** The <app_context> block the app adds to each of the student's messages. Only app facts. */
-export function contextMessage(data: AppData, now: Date, screen: string) {
+export function contextMessage(data: AppData, now: Date, screen: string, study?: Pick<StudyModeView, 'status' | 'breakLeft' | 'sessionLeft'>) {
   const { profile } = data;
   const lines = [`- Now: ${describeTime(now)}`, `- Opened from: ${screen}`];
   const who = [clip(profile.name, 60) || 'name not set', profile.role === 'lecturer' ? 'lecturer' : 'student'];
@@ -129,6 +142,7 @@ export function contextMessage(data: AppData, now: Date, screen: string) {
     `${data.storefront.length} storefront pages`,
   ];
   lines.push(`- On the phone: ${counts.join(', ')}`);
+  if (study) lines.push(`- Study Mode: ${studyModeLine(study)}`);
   return lines.join('\n');
 }
 

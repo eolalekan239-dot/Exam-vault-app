@@ -14,8 +14,8 @@ import { Radius, Spacing } from '@/constants/theme';
 import { getInstitution } from '@/data/institutions';
 import { SocialError, toSocialError } from '@/services/social/client';
 import { pickImage, removeOwnFile, uploadAvatar } from '@/services/social/media';
-import { checkUsername, saveMyProfile, type UsernameCheck } from '@/services/social/profiles';
-import type { ProfileDraft, SocialProfile, SocialRole } from '@/services/social/types';
+import { checkUsername, relationshipStatusSaves, saveMyProfile, type UsernameCheck } from '@/services/social/profiles';
+import { RELATIONSHIP_STATUSES, type ProfileDraft, type SocialProfile, type SocialRole } from '@/services/social/types';
 import { normalizeUsername, suggestUsername, textLinkRule, usernameProblem } from '@/services/social/validate';
 import { useStore } from '@/store/app-store';
 import { useSocial } from '@/store/social-store';
@@ -67,6 +67,7 @@ function ProfileForm({ existing }: { existing: SocialProfile | null }) {
     department: existing?.department ?? local.department ?? '',
     level: existing?.level ?? local.level ?? '',
     avatar_url: existing?.avatar_url ?? null,
+    relationship_status: existing?.relationship_status ?? null,
   }));
   // The server's answer for a username, kept with the name it was about.
   const [checked, setChecked] = useState<{ name: string; kind: NameStatus['kind']; text: string } | null>(null);
@@ -139,6 +140,11 @@ function ProfileForm({ existing }: { existing: SocialProfile | null }) {
         if (oldPhoto && oldPhoto !== saved.avatar_url) removeOwnFile(userId, oldPhoto);
         social.setProfile(saved);
         haptic.success();
+        // Everything else is saved; say so plainly if the relationship status couldn't be.
+        if (draft.relationship_status && !relationshipStatusSaves()) {
+          setError('Your profile is saved, but your relationship status isn’t yet: campus social on the server needs an update first. Try again later.');
+          return;
+        }
         router.back();
       })
       .catch((e: unknown) => {
@@ -265,6 +271,27 @@ function ProfileForm({ existing }: { existing: SocialProfile | null }) {
             <Chip accent={moduleAccent.feed} key={role} label={role === 'student' ? 'Student' : 'Lecturer'} selected={draft.role === role} onPress={() => patch({ role })} />
           ))}
         </View>
+        <AppText variant="label" style={styles.subhead}>
+          Relationship status (optional)
+        </AppText>
+        <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="Relationship status, optional">
+          {RELATIONSHIP_STATUSES.map((option) => (
+            <Chip
+              accent={moduleAccent.feed}
+              key={option.value}
+              label={option.label}
+              selected={draft.relationship_status === option.value}
+              onPress={() => patch({ relationship_status: draft.relationship_status === option.value ? null : option.value })}
+            />
+          ))}
+          {draft.relationship_status ? (
+            <Chip accent={moduleAccent.feed} label="Clear" icon="close" onPress={() => patch({ relationship_status: null })} />
+          ) : null}
+        </View>
+        <AppText variant="small" color={colors.textMuted}>
+          Leave it blank if you like. Signed-in students see Single or In a relationship on your profile; Prefer not to say isn’t shown to
+          anyone.
+        </AppText>
       </Reveal>
 
       <Reveal index={3} style={styles.group}>
@@ -338,6 +365,7 @@ const useStyles = createStyles((c) => ({
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingHorizontal: space.xs },
   bio: { minHeight: 88, textAlignVertical: 'top' },
   counter: { alignSelf: 'flex-end' },
+  subhead: { marginTop: Spacing.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   schoolRow: {
     flexDirection: 'row',

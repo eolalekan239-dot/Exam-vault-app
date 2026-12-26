@@ -6,6 +6,7 @@ import { FriendActions } from '@/components/friends';
 import { Reveal } from '@/components/motion';
 import { Screen, StackHeader } from '@/components/screen';
 import { CampusPostCard, ErrorNote, MenuSheet, OfflineNote, ReportSheet, SocialGate, whenAgo, type MenuItem } from '@/components/social';
+import { withStudyMode } from '@/components/study-mode';
 import { AppText } from '@/components/text';
 import { EmptyState } from '@/components/ui';
 import { LecturerCardSection } from '@/components/workspace/lecturer-card';
@@ -27,13 +28,13 @@ import { PressableScale } from '@/ui/pressable-scale';
 import { SkeletonCard, SkeletonRow } from '@/ui/skeleton';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
-import { levelText } from '@/utils/profile';
+import { levelText, publicRelationshipLabel, relationshipLabel } from '@/utils/profile';
 
 /**
  * A student's campus profile: name and photo, badges, the friend buttons (or Edit profile on
  * your own), About, an overview of school, faculty, department and level, and their posts.
  */
-export default function UserProfileScreen() {
+function UserProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [canMenu, setCanMenu] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -177,6 +178,10 @@ function ProfileView({
   const person = { id: profile.id, username: profile.username, display_name: profile.display_name, avatar_url: profile.avatar_url, school_name: profile.school_name };
   const bio = profile.bio.trim();
   const longBio = bio.length > 220;
+  // Optional. Others see only Single or In a relationship (not Prefer not to say, nor while
+  // blocked); the student sees their own choice, with who can see it.
+  const relationship = mine ? relationshipLabel(profile.relationship_status) : blocked ? '' : publicRelationshipLabel(profile.relationship_status);
+  const relationshipNote = mine && relationship ? (publicRelationshipLabel(profile.relationship_status) ? 'Signed-in students see this' : 'Only you see this') : undefined;
 
   return (
     <>
@@ -228,6 +233,9 @@ function ProfileView({
               {aboutOpen ? 'Show less' : 'Read more'}
             </AppText>
           </PressableScale>
+        ) : null}
+        {relationship ? (
+          <MetaRow icon="heart" title={relationship} subtitle={relationshipNote} accessibilityLabel={`Relationship status: ${relationship}${relationshipNote ? `. ${relationshipNote}` : ''}`} />
         ) : null}
       </Reveal>
 
@@ -282,3 +290,5 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: color.border },
   block: { gap: space.sm },
 }));
+
+export default withStudyMode(UserProfileScreen, 'profiles');

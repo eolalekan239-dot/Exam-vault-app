@@ -6,12 +6,18 @@
  *   2. School News Alerts: new stories on the active school's website, found by a background
  *      check (see newsAlerts.ts).
  * Nothing is sent from a server, so this works in Expo Go. Web has no scheduled notifications.
+ *
+ * Study Mode adds two alarms of its own (a break or a timed session ending) and, while it's on,
+ * holds back campus social notifications that reach the app while it's open. Study reminders,
+ * reading alarms, school news and account notices still show.
  */
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance, IosAuthorizationStatus } from 'expo-notifications';
 import { Platform } from 'react-native';
 
+import { studyModeLockedNow } from '@/services/studyMode';
 import type { AppData, CalendarEvent, ClassEntry } from '@/store/types';
+import { isSocialNotificationData } from '@/utils/studyMode';
 import { formatTime, minutesOf } from '@/utils/time';
 
 export const NOTIFICATIONS_AVAILABLE = Platform.OS === 'ios' || Platform.OS === 'android';
@@ -24,27 +30,40 @@ export type NotificationRoute =
   | { route: 'calendar' }
   | { route: 'reading' }
   | { route: 'feed-news' }
+  | { route: 'study-mode' }
   | { route: 'article'; school: string; id: string };
 
 /** Recurring study reminders carry this group, so they can be replaced in one go. */
 const STUDY_GROUP = 'study-plan';
 const READING_GROUP = 'reading-alarm';
-/** iOS keeps at most 64 pending notifications per app; this leaves room for 8 reading alarms. */
-const MAX_SCHEDULED = 56;
+const STUDY_MODE_GROUP = 'study-mode';
+/** iOS keeps at most 64 pending notifications per app; this leaves room for 8 reading alarms and 2 Study Mode alarms. */
+const MAX_SCHEDULED = 54;
 
 let configured = false;
+
+/**
+ * Whether a notification that reaches the app while it's open is shown. While Study Mode is on
+ * (not on a break), campus social ones (likes, comments, replies, friend requests, messages) wait.
+ */
+export function showsWhileOpen(data: unknown, locked: boolean): boolean {
+  return !(locked && isSocialNotificationData(data));
+}
 
 /** Shows notifications as banners while the app is open. Call once, at start. */
 export function configureNotifications() {
   if (!NOTIFICATIONS_AVAILABLE || configured) return;
   configured = true;
   Notifications.setNotificationHandler({
-    handleNotification: async () => ({
-      shouldShowBanner: true,
-      shouldShowList: true,
-      shouldPlaySound: true,
-      shouldSetBadge: false,
-    }),
+    handleNotification: async (notification) => {
+      const show = showsWhileOpen(notification.request.content.data, studyModeLockedNow());
+      return {
+        shouldShowBanner: show,
+        shouldShowList: show,
+        shouldPlaySound: show,
+        shouldSetBadge: false,
+      };
+    },
   });
 }
 
@@ -250,6 +269,37 @@ export async function setReadingAlarms(alarms: { at: number; title: string; body
   }
 }
 
+let studyModeRun = 0;
+
+/**
+ * Replaces Study Mode's alarms (a break ending, a timed session ending) with these; an empty
+ * list clears them. Only when the student has already allowed notifications: Study Mode never
+ * asks.
+ */
+export async function setStudyModeAlarms(alarms: { at: number; title: string; body: string }[]) {
+  if (!NOTIFICATIONS_AVAILABLE) return;
+  const run = ++studyModeRun;
+  try {
+    await cancelGroup(STUDY_MODE_GROUP);
+    if (!alarms.length || (await notificationPermission()) !== 'granted') return;
+    await ensureChannels();
+    for (const alarm of alarms) {
+      if (run !== studyModeRun) return;
+      if (alarm.at <= Date.now() + 5_000) continue;
+      const id = await Notifications.scheduleNotificationAsync({
+        content: { title: alarm.title, body: alarm.body, data: { route: 'study-mode', group: STUDY_MODE_GROUP }, sound: true },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(alarm.at), channelId: CHANNELS.study },
+      });
+      if (run !== studyModeRun) {
+        await Notifications.cancelScheduledNotificationAsync(id);
+        return;
+      }
+    }
+  } catch {
+    // Alarms are a convenience; Study Mode keeps time from its timestamps either way.
+  }
+}
+
 /** Reads where a tapped notification points. */
 export function routeOf(data: unknown): NotificationRoute | null {
   if (!data || typeof data !== 'object') return null;
@@ -259,6 +309,7 @@ export function routeOf(data: unknown): NotificationRoute | null {
     case 'calendar':
     case 'reading':
     case 'feed-news':
+    case 'study-mode':
       return { route: value.route };
     case 'article':
       return typeof value.school === 'string' && typeof value.id === 'string' ? { route: 'article', school: value.school, id: value.id } : null;

@@ -250,6 +250,8 @@ export const moduleAccent = {
   notebook: 'teal',
   books: 'teal',
   study: 'teal',
+  /** Study Mode. */
+  focus: 'teal',
   cbt: 'amber',
   exams: 'amber',
   streak: 'amber',

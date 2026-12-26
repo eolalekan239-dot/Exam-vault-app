@@ -17,6 +17,8 @@ import { announceDirectMessage, countUnreadMessages, subscribeToDirectMessages, 
 import { cachedMyProfile, fetchMyProfile } from '@/services/social/profiles';
 import { registerForRemotePush } from '@/services/social/push';
 import type { SocialProfile } from '@/services/social/types';
+import { useStudyMode } from '@/services/studyMode';
+import { SOCIAL_NOTIFICATION_KINDS } from '@/utils/studyMode';
 
 type SocialContextValue = {
   /** Supabase settings are in this build. */
@@ -39,7 +41,10 @@ type SocialContextValue = {
   profile: SocialProfile | null;
   /** The server was asked for this student's profile (so a null profile means "not made yet"). */
   profileChecked: boolean;
-  /** Unread in-app notifications, for the bell's badge. */
+  /**
+   * Unread in-app notifications, for the bell's badge. In Study Mode only account and link
+   * notices count: likes, comments, messages and friend requests wait until it ends.
+   */
   unread: number;
   /** Goes up whenever the notifications change, so an open list can reload. */
   notificationsVersion: number;
@@ -76,6 +81,7 @@ export function SocialProvider({ children }: { children: ReactNode }) {
   const [serverCheck, setServerCheck] = useState(0);
   const userId = account?.userId ?? null;
   const serverReady = server === 'ready';
+  const { locked: studying } = useStudyMode();
 
   // Is campus social set up on the server? Asked once per launch until it is.
   useEffect(() => {
@@ -157,7 +163,7 @@ export function SocialProvider({ children }: { children: ReactNode }) {
     if (!userId || !online) return;
     let alive = true;
     const count = () =>
-      countUnread()
+      countUnread(studying ? SOCIAL_NOTIFICATION_KINDS : [])
         .then((n) => {
           if (!alive) return;
           setUnread(n);
@@ -177,7 +183,7 @@ export function SocialProvider({ children }: { children: ReactNode }) {
       stop();
       appState.remove();
     };
-  }, [userId, online, unreadCheck]);
+  }, [userId, online, unreadCheck, studying]);
 
   // Unread private messages: counted now, again on request and when the app comes back.
   useEffect(() => {

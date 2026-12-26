@@ -11,6 +11,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-na
 import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/icon';
+import { useStudyBarShown } from '@/components/study-mode';
 import { AppText } from '@/components/text';
 import { useNow } from '@/hooks/use-now';
 import { pauseLive, restoreLive, resumeLive, stopLive, timeLeft, useLiveSession } from '@/services/share/live';
@@ -126,14 +127,15 @@ function LiveDot({ active }: { active: boolean }) {
 const ABOVE_THE_APP = new Set(['modal', 'formSheet', 'fullScreenModal', 'pageSheet', 'transparentModal']);
 
 /**
- * Wraps each screen (the stack's `screenLayout`): while the banner shows, the screen's top is
- * already below the status bar, so it gets a top inset of 0. The provider is always there, so
- * a screen isn't rebuilt when sharing starts or stops.
+ * Wraps each screen (the stack's `screenLayout`): while the live location bar or the Study Mode
+ * bar shows, the screen's top is already below the status bar, so it gets a top inset of 0. The
+ * provider is always there, so a screen isn't rebuilt when a bar comes or goes.
  */
 export function LiveScreenInsets({ presentation, children }: { presentation?: string; children: ReactNode }) {
   const session = useLiveSession();
+  const studyBar = useStudyBarShown();
   const insets = useSafeAreaInsets();
-  const covered = !!session && !(Platform.OS === 'ios' && presentation && ABOVE_THE_APP.has(presentation));
+  const covered = (!!session || studyBar) && !(Platform.OS === 'ios' && presentation && ABOVE_THE_APP.has(presentation));
   return <SafeAreaInsetsContext.Provider value={covered ? { ...insets, top: 0 } : insets}>{children}</SafeAreaInsetsContext.Provider>;
 }
 

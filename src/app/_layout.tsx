@@ -15,6 +15,7 @@ import { LiveLocationBanner, LiveLocationRunner, LiveScreenInsets } from '@/comp
 import { ShareOutboxRunner } from '@/components/share/outbox-runner';
 import { ShareSheetProvider } from '@/components/share/share-sheet';
 import { SplashOverlay } from '@/components/splash-overlay';
+import { StudyModeBar, StudyModeRunner } from '@/components/study-mode';
 import { UnlockFeatureHost } from '@/components/unlock-feature-modal';
 import { Palettes, Radius, type Scheme } from '@/constants/theme';
 import { AppStoreProvider, useStore } from '@/store/app-store';
@@ -96,6 +97,8 @@ function ThemedApp() {
                 <View style={styles.app}>
                   {/* While a live location is shared, its bar sits above every screen. */}
                   <LiveLocationBanner />
+                  {/* So does Study Mode's, while it's on or on a break. */}
+                  <StudyModeBar />
                   <View style={styles.app}>
                     <RootStack />
                   </View>
@@ -113,6 +116,7 @@ function ThemedApp() {
           <AccountProfileFill />
           <ShareOutboxRunner />
           <LiveLocationRunner />
+          <StudyModeRunner />
           <SchemeFade scheme={scheme} />
           <SplashOverlay ready={ready && fontsReady} fonts={fontsReady} />
         </ThemeProvider>

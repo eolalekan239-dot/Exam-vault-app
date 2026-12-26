@@ -201,6 +201,13 @@ export default function SettingsScreen() {
       </Reveal>
 
       <ListRow icon="bell" title="Notifications" subtitle="Study reminders and school news alerts" onPress={() => router.push('/notifications')} />
+      <ListRow
+        icon="target"
+        accent={moduleAccent.focus}
+        title="Study Mode"
+        subtitle="Pause the feed, chats and friend requests while you study"
+        onPress={() => router.push('/study-mode')}
+      />
       <ListRow icon="sparkles" title="AI settings" subtitle="Gemini or Pollinations, your key and model" onPress={() => router.push('/ai-settings')} />
       <ListRow icon="book" title="Study Notebook" subtitle="Your files, links and saved AI answers" onPress={() => router.push('/notebook')} />
       {admin ? (

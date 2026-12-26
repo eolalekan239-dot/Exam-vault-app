@@ -195,10 +195,6 @@ The old app reads the bank directly, which Step 2 closes. So the order matters:
 Until `question-bank` is deployed, the new app says the questions are being updated and to try
 again in a few minutes.
 
-**Pull request #25 (Study Mode).** Its migrations are dated 20261227, before this one. If this
-one is deployed first, rename that PR's two files to a date after 20261228120000 before it's
-merged, so they still run.
-
 ## Turning sales on
 
 When the checklist above is done, in Supabase → SQL Editor:

@@ -10,6 +10,7 @@ import { AccessibilityInfo, ScrollView, StyleSheet, View } from 'react-native';
 import { openAssistant } from '@/components/ai';
 import { AppearancePicker } from '@/components/appearance-picker';
 import { Icon, type IconName } from '@/components/icon';
+import { StudyModeCard } from '@/components/study-mode';
 import { AppText } from '@/components/text';
 import { getInstitution } from '@/data/institutions';
 import { activeSchoolIdOf } from '@/hooks/use-active-school';
@@ -151,6 +152,8 @@ function ProfilePanel() {
         </PressableScale>
         <IconButton icon="close" label="Close" variant="surface" size={36} onPress={closeProfilePanel} />
       </View>
+
+      <StudyModeCard onOpen={() => openHref('/study-mode')} />
 
       <View style={styles.section}>
         <AppText variant="eyebrow" accessibilityRole="header">

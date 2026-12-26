@@ -13,6 +13,7 @@ import { useChatShares } from '@/components/share/use-chat-shares';
 import { useKeyboardInset } from '@/hooks/use-keyboard-inset';
 import { useNow } from '@/hooks/use-now';
 import { ErrorNote, LinkRuleNote, MenuSheet, OfflineNote, openProfile, ReportSheet, SocialGate, type MenuItem } from '@/components/social';
+import { withStudyMode } from '@/components/study-mode';
 import { AppText } from '@/components/text';
 import { TextField } from '@/components/ui';
 import { toSocialError } from '@/services/social/client';
@@ -53,7 +54,7 @@ import { haptic } from '@/utils/haptics';
 import { supportMailto } from '@/utils/support';
 
 /** A live chat room. New messages arrive over Supabase Realtime; older ones load on scroll. */
-export default function RoomScreen() {
+function RoomScreen() {
   const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
   const social = useSocial();
   // Older links name the Suggestions room "Suggestions": it always shows its official name.
@@ -663,3 +664,5 @@ const useStyles = createStyles((_c, scheme, { color }) => ({
   supportLink: { flexDirection: 'row', alignItems: 'center', gap: space.xs, alignSelf: 'flex-start', paddingVertical: space.xxs },
   tagPicker: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
 }));
+
+export default withStudyMode(RoomScreen, 'rooms');

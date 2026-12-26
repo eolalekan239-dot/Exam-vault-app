@@ -94,10 +94,24 @@ since each code points at its payment. The new link has its own name,
 are Step 1 of the applicant packages: prices, verified past papers, orders, packs that stack,
 codes that carry a package (each student chooses their exams when redeeming one), and tables for
 verified accounts and ads. The new packages go in switched off, so students see no change until
-Step 3. Old passes, codes and payments aren't touched. Before running them, run
+they're put on sale. Old passes, codes and payments aren't touched. Before running them, run
 [`supabase/checks/step1-before-deploy.sql`](../supabase/checks/step1-before-deploy.sql) in the SQL
 Editor (it only reads). [docs/applicant-packages.md](applicant-packages.md) has the details, the
 old-pass mapping and how to undo them.
+
+`20261228120000_applicant_packages_step2.sql` is Step 2. It closes the question bank to direct
+reads and writes, adds the jobs that copy ALOC papers into the bank once, adds the server reads
+that check each student's packages, and adds checkout for packages and verified accounts. Nothing
+goes on sale until the SQL in
+[docs/applicant-packages-step2.md](applicant-packages-step2.md#turning-sales-on) is run. Deploy it
+straight after merging: the app published from `main` reads questions through the `question-bank`
+function, which the same run deploys.
+
+`20261228130000_study_mode.sql` keeps each student's Study Mode with their account and has the
+server refuse their campus posts, comments, likes, chats and friend requests while it's on (not
+on a 5- or 10-minute break). It deletes nothing. `20261228140000_relationship_status.sql` adds an
+optional relationship status to profiles; existing profiles start empty. Neither touches the
+payment tables or the applicant packages.
 
 Before it deploys the functions, the workflow checks again that no rule on those tables refuses
 what the functions write. The summary of the migrations step, written before anything runs, lists

@@ -4,12 +4,66 @@
  * they're offline or signed out.
  */
 import { readCache, writeCache } from '@/services/social/cache';
-import { refuseLink, requireSupabase, run, SocialError } from '@/services/social/client';
-import type { AuthorSummary, ProfileDraft, SocialProfile } from '@/services/social/types';
+import { refuseLink, requireSupabase, run, SocialError, toSocialError } from '@/services/social/client';
+import { RELATIONSHIP_STATUSES, type AuthorSummary, type ProfileDraft, type RelationshipStatus, type SocialProfile } from '@/services/social/types';
 import { contentLinkRule, normalizeUsername, usernameProblem } from '@/services/social/validate';
 
-const PROFILE_COLUMNS = 'id, username, display_name, bio, role, school_id, school_name, faculty, department, level, avatar_url, created_at, updated_at';
+const BASE_COLUMNS = 'id, username, display_name, bio, role, school_id, school_name, faculty, department, level, avatar_url, created_at, updated_at';
+/**
+ * What a feed card, comment or chat shows about its author. Relationship status is never in it:
+ * it's shown only on the profile itself.
+ */
 export const AUTHOR_COLUMNS = 'id, username, display_name, avatar_url, school_name';
+
+/**
+ * Whether the server has the relationship status column (20261228140000_relationship_status).
+ * Until that file is run, profiles are read and saved without it, so nothing else breaks.
+ */
+let relationshipColumn = true;
+
+/** false once the server has said it doesn't have the relationship status column yet. */
+export function relationshipStatusSaves() {
+  return relationshipColumn;
+}
+
+function profileColumns(withRelationship: boolean) {
+  return withRelationship ? `${BASE_COLUMNS}, relationship_status` : BASE_COLUMNS;
+}
+
+/** The server's answer when a column isn't there: 42703 when reading it, PGRST204 when writing it. */
+function lacksRelationshipColumn(error: unknown) {
+  const e = error as { code?: unknown; message?: unknown } | null;
+  return !!e && (e.code === '42703' || e.code === 'PGRST204') && typeof e.message === 'string' && e.message.includes('relationship_status');
+}
+
+/**
+ * Runs a profiles query with the relationship status column; if the server doesn't have it yet,
+ * once more without it (and from then on without it).
+ */
+async function profileQuery<T>(make: (withRelationship: boolean) => PromiseLike<{ data: unknown; error: unknown }>): Promise<T> {
+  if (relationshipColumn) {
+    let result: { data: unknown; error: unknown };
+    try {
+      result = await make(true);
+    } catch (error) {
+      throw toSocialError(error);
+    }
+    if (!result.error) return result.data as T;
+    if (!lacksRelationshipColumn(result.error)) throw toSocialError(result.error);
+    relationshipColumn = false;
+  }
+  return run<T>(make(false));
+}
+
+/** Only the three choices are kept; anything else is saved as blank. */
+function cleanRelationship(value: unknown): RelationshipStatus | null {
+  return RELATIONSHIP_STATUSES.some((s) => s.value === value) ? (value as RelationshipStatus) : null;
+}
+
+/** For tests: back to assuming the server has the column. */
+export function resetProfileColumnsForTests() {
+  relationshipColumn = true;
+}
 
 const myKey = 'my-profile';
 const profileKey = (id: string) => `profile.${id}`;
@@ -17,7 +71,9 @@ const profileKey = (id: string) => `profile.${id}`;
 /** The student's own profile from the server, or null if they haven't made one yet. */
 export async function fetchMyProfile(userId: string): Promise<SocialProfile | null> {
   const sb = requireSupabase();
-  const profile = await run<SocialProfile | null>(sb.from('profiles').select(PROFILE_COLUMNS).eq('id', userId).maybeSingle());
+  const profile = await profileQuery<SocialProfile | null>((withRelationship) =>
+    sb.from('profiles').select(profileColumns(withRelationship)).eq('id', userId).maybeSingle(),
+  );
   if (profile) await writeCache(myKey, profile);
   return profile;
 }
@@ -50,6 +106,8 @@ export async function saveMyProfile(userId: string, draft: ProfileDraft): Promis
     level: draft.level?.trim() || null,
     avatar_url: draft.avatar_url || null,
   };
+  // Optional: blank unless the student picked one. Clearing it saves blank.
+  const relationship = { relationship_status: cleanRelationship(draft.relationship_status) };
   // The same link rules as posts, checked on what's saved. The database checks only the text that
   // changed, so an older profile can still be updated; here the student is asked to take an
   // older link out too.
@@ -57,8 +115,19 @@ export async function saveMyProfile(userId: string, draft: ProfileDraft): Promis
   const sb = requireSupabase();
   // Update first; a student without a profile yet gets one inserted. (An upsert would also try
   // to rewrite the id, which students may not change.)
-  const updated = await run<SocialProfile | null>(sb.from('profiles').update(fields).eq('id', userId).select(PROFILE_COLUMNS).maybeSingle());
-  const profile = updated ?? (await run<SocialProfile>(sb.from('profiles').insert({ id: userId, ...fields }).select(PROFILE_COLUMNS).single()));
+  const values = (withRelationship: boolean) => (withRelationship ? { ...fields, ...relationship } : fields);
+  const updated = await profileQuery<SocialProfile | null>((withRelationship) =>
+    sb.from('profiles').update(values(withRelationship)).eq('id', userId).select(profileColumns(withRelationship)).maybeSingle(),
+  );
+  const profile =
+    updated ??
+    (await profileQuery<SocialProfile>((withRelationship) =>
+      sb
+        .from('profiles')
+        .insert({ id: userId, ...values(withRelationship) })
+        .select(profileColumns(withRelationship))
+        .single(),
+    ));
   await writeCache(myKey, profile);
   return profile;
 }
@@ -76,7 +145,9 @@ export async function checkUsername(name: string): Promise<UsernameCheck> {
 export async function fetchProfile(id: string): Promise<{ profile: SocialProfile | null; offline: boolean }> {
   try {
     const sb = requireSupabase();
-    const profile = await run<SocialProfile | null>(sb.from('profiles').select(PROFILE_COLUMNS).eq('id', id).maybeSingle());
+    const profile = await profileQuery<SocialProfile | null>((withRelationship) =>
+      sb.from('profiles').select(profileColumns(withRelationship)).eq('id', id).maybeSingle(),
+    );
     if (profile) await writeCache(profileKey(id), profile);
     return { profile, offline: false };
   } catch (error) {

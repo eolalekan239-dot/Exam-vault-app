@@ -190,6 +190,23 @@ run only the new file, the same way.
      rules as posts and chats.
 
    It needs file 15 first.
+17. [`20261228130000_study_mode.sql`](../supabase/migrations/20261228130000_study_mode.sql):
+   Study Mode, kept with the student's account.
+   - `study_mode_states` holds one row per account. Students read only their own row and write
+     it only through `study_mode_set`; `study_mode_get` reads it back with the server's clock.
+   - A break is 5 or 10 minutes, counted by the server's clock, so a phone can't make it longer.
+     A change older than the one saved doesn't undo it.
+   - While Study Mode is on, and not on a break, the server refuses the student's new posts, post
+     edits, comments, likes, room and private messages, friend requests and accepting one (hint
+     `study_mode`). Live location in a chat, reports, blocks, deletes, profile edits, Links &
+     directories and everything academic still work.
+   - Nothing is deleted: what others send the student is stored and shows when Study Mode ends.
+
+   It needs file 16 first.
+18. [`20261228140000_relationship_status.sql`](../supabase/migrations/20261228140000_relationship_status.sql):
+   adds the optional `profiles.relationship_status` (`single`, `in_relationship`,
+   `prefer_not_to_say`, or empty). Existing profiles start empty. Students set and clear their
+   own, and it's read like the rest of About you (signed-in students only). It needs file 17 first.
 
 **Tables from an older setup.** If the project already has a table with one of these names
 that came from another setup (in the SchoolVault project: `profiles`, `posts` and `chat_messages`,
