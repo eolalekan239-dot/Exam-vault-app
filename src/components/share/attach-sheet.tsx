@@ -1,12 +1,13 @@
 /**
- * The "+" in a chat: share something from the app into this chat — a place on campus, the student's
- * live location, the weekly timetable, the week's tasks, a reading plan or a PDF from the phone.
- * Picking one opens the share sheet with this chat already ticked, where a message, more chats or
- * the feed can be added. Live location goes to this chat only, after the student picks how long.
+ * The "+" in a chat: send a photo or video (from the gallery or the camera), a link card, or
+ * share something from the app into this chat — a place on campus, the student's live location,
+ * the weekly timetable, the week's tasks, a reading plan or a PDF from the phone. Picking one opens
+ * the share sheet with this chat already ticked, where a message, more chats or the feed can be
+ * added. Live location goes to this chat only, after the student picks how long.
  */
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Linking, ScrollView, View } from 'react-native';
+import { Linking, Platform, ScrollView, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
 import { useShareSheet, type ChatTarget, type ShareInput } from '@/components/share/share-sheet';
@@ -17,7 +18,9 @@ import { useNow } from '@/hooks/use-now';
 import { ensureCampusData, useCampusData } from '@/services/campusData';
 import { SHARE_LOOK } from '@/services/share/actions';
 import { pickPdf } from '@/services/share/api';
-import { placeDraft, tasksDraft, timetableDraft } from '@/services/share/drafts';
+import { pickChatMedia, type MediaSource } from '@/services/share/chat-media';
+import { linkDraft, placeDraft, tasksDraft, timetableDraft } from '@/services/share/drafts';
+import { linkRuleMessage, linkRuleOf, textLinkRule } from '@/services/social/validate';
 import { LIVE_DURATIONS, startLive, stopLive, timeLeft, useLiveSession, type LiveMinutes } from '@/services/share/live';
 import { useStore } from '@/store/app-store';
 import { useSocial } from '@/store/social-store';
@@ -33,6 +36,7 @@ import { addDays, ymd } from '@/utils/calendar';
 import { categoryInfo } from '@/utils/campus';
 import { allDestinations, searchDestinations, type Destination } from '@/utils/campus-places';
 import { haptic } from '@/utils/haptics';
+import { parseLink } from '@/utils/portal';
 
 /** How far ahead "this week's tasks" and the reading plan look. */
 const WEEK_DAYS = 7;
@@ -49,9 +53,9 @@ export function AttachSheet({ visible, onClose, to }: { visible: boolean; onClos
   const today = ymd(now);
   const live = useLiveSession();
   const sharingHere = !!live && live.chat.kind === to.kind && live.chat.id === to.id;
-  const [step, setStep] = useState<'menu' | 'place' | 'live'>('menu');
-  const [problem, setProblem] = useState<string | null>(null);
-  const [picking, setPicking] = useState(false);
+  const [step, setStep] = useState<'menu' | 'place' | 'live' | 'link'>('menu');
+  const [problem, setProblem] = useState<{ text: string; settings?: boolean } | null>(null);
+  const [picking, setPicking] = useState<MediaSource | 'pdf' | null>(null);
   // Each time it opens, it starts at the menu.
   const [shown, setShown] = useState(visible);
   if (visible !== shown) {
@@ -78,12 +82,32 @@ export function AttachSheet({ visible, onClose, to }: { visible: boolean; onClos
 
   const pdf = async () => {
     setProblem(null);
-    setPicking(true);
+    setPicking('pdf');
     const picked = await pickPdf();
-    setPicking(false);
+    setPicking(null);
     if (picked.ok) share({ pdf: picked.pdf, title: picked.title });
-    else if (picked.problem) setProblem(picked.problem);
+    else if (picked.problem) setProblem({ text: picked.problem });
   };
+
+  // Runs straight from the tap: a browser opens its file picker only then.
+  const media = async (from: MediaSource) => {
+    if (picking) return;
+    setProblem(null);
+    setPicking(from);
+    const picked = await pickChatMedia(from);
+    setPicking(null);
+    if (picked.ok) share({ media: picked.value });
+    else if ('problem' in picked) setProblem({ text: picked.problem, settings: picked.settings });
+  };
+
+  // The camera needs a phone; a computer's browser picks a file instead.
+  const tiles: Tile[] = [
+    { key: 'photos', label: 'Photo', icon: 'image', accent: 'pink', spoken: 'Send a photo from your gallery', onPress: () => void media('photos') },
+    ...(Platform.OS !== 'web' ? [{ key: 'camera', label: 'Camera', icon: 'camera', accent: 'pink', spoken: 'Take a photo and send it', onPress: () => void media('camera') } satisfies Tile] : []),
+    { key: 'video', label: 'Video', icon: 'video', accent: 'coral', spoken: 'Send a video from your gallery, up to 20 MB', onPress: () => void media('video') },
+    ...(Platform.OS !== 'web' ? [{ key: 'record', label: 'Record', icon: 'film', accent: 'coral', spoken: 'Record a video of up to 1 minute and send it', onPress: () => void media('record') } satisfies Tile] : []),
+    { key: 'link', label: 'Link', icon: 'link', accent: 'sky', spoken: 'Send a link card', onPress: () => setStep('link') },
+  ];
 
   const options: Option[] = [
     {
@@ -129,10 +153,10 @@ export function AttachSheet({ visible, onClose, to }: { visible: boolean; onClos
     },
     {
       key: 'pdf',
-      title: picking ? 'Opening your files…' : 'A PDF from this phone',
+      title: picking === 'pdf' ? 'Opening your files…' : 'A PDF from this phone',
       detail: 'Up to 10 MB. Its link works for 7 days.',
       look: 'pdf',
-      disabled: picking,
+      disabled: !!picking,
       onPress: () => void pdf(),
     },
   ];
@@ -141,8 +165,18 @@ export function AttachSheet({ visible, onClose, to }: { visible: boolean; onClos
     <BottomSheet
       visible={visible}
       onClose={onClose}
-      title={step === 'menu' ? `Share in ${to.name}` : step === 'live' ? 'Share your live location' : 'Share a place'}
-      subtitle={step === 'menu' ? 'You can add a message before it sends' : step === 'live' ? `In ${to.name} only` : school ? (school.acronym || school.name) : undefined}
+      title={step === 'menu' ? `Share in ${to.name}` : step === 'live' ? 'Share your live location' : step === 'link' ? 'Send a link' : 'Share a place'}
+      subtitle={
+        step === 'menu'
+          ? 'You can add a message before it sends'
+          : step === 'live'
+            ? `In ${to.name} only`
+            : step === 'link'
+              ? 'It shows as a card with its title'
+              : school
+                ? school.acronym || school.name
+                : undefined
+      }
       snapPoints={step === 'place' ? [0.85] : undefined}
       headerRight={
         step !== 'menu' ? (
@@ -152,16 +186,26 @@ export function AttachSheet({ visible, onClose, to }: { visible: boolean; onClos
         ) : null
       }>
       {step === 'menu' ? (
-        <View style={styles.menu}>
+        <ScrollView contentContainerStyle={styles.menu} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          <View style={styles.tiles}>
+            {tiles.map((tile) => (
+              <TileButton key={tile.key} tile={tile} busy={picking === tile.key} disabled={!!picking} />
+            ))}
+          </View>
+          {problem ? (
+            <View style={styles.problem}>
+              <AppText variant="small" color={color.danger} accessibilityLiveRegion="polite">
+                {problem.text}
+              </AppText>
+              {problem.settings ? <Button label="Open phone settings" variant="secondary" compact onPress={() => void Linking.openSettings().catch(() => {})} /> : null}
+            </View>
+          ) : null}
           {options.map((option) => (
             <OptionRow key={option.key} option={option} />
           ))}
-          {problem ? (
-            <AppText variant="small" color={color.danger} accessibilityLiveRegion="polite">
-              {problem}
-            </AppText>
-          ) : null}
-        </View>
+        </ScrollView>
+      ) : step === 'link' ? (
+        <LinkForm place={to.kind === 'friend' ? 'chat' : 'posts'} onNext={(link) => share({ draft: linkDraft(link) })} />
       ) : step === 'live' ? (
         <LiveConsent to={to} onShared={onClose} />
       ) : school ? (
@@ -276,6 +320,89 @@ function LiveConsent({ to, onShared }: { to: ChatTarget; onShared: () => void })
         onPress={() => void start()}
       />
       {problem?.settings ? <Button label="Open phone settings" variant="secondary" onPress={() => void Linking.openSettings().catch(() => {})} /> : null}
+    </View>
+  );
+}
+
+type Tile = { key: MediaSource | 'link'; label: string; icon: IconName; accent: AccentName; spoken: string; onPress: () => void };
+
+/** One of the quick buttons along the top: an icon in its colour with a short name under it. */
+function TileButton({ tile, busy, disabled }: { tile: Tile; busy: boolean; disabled: boolean }) {
+  const { color } = useTokens();
+  const styles = useStyles();
+  return (
+    <PressableScale
+      onPress={tile.onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={busy ? `${tile.spoken}. Opening…` : tile.spoken}
+      accessibilityState={{ disabled, busy }}
+      style={[styles.tile, disabled && !busy && styles.off]}>
+      <IconTile icon={tile.icon} accent={tile.accent} size={48} />
+      <AppText variant="caption" color={busy ? color.textMuted : color.text} style={styles.center}>
+        {busy ? 'Opening…' : tile.label}
+      </AppText>
+    </PressableScale>
+  );
+}
+
+/**
+ * A link card: its address and, if wanted, a title. A payment, checkout or shortened link is
+ * refused here (and by the server), in the words for this chat.
+ */
+function LinkForm({ place, onNext }: { place: 'chat' | 'posts'; onNext: (link: { url: string; title?: string }) => void }) {
+  const { color } = useTokens();
+  const styles = useStyles();
+  const [address, setAddress] = useState('');
+  const [title, setTitle] = useState('');
+  const [tried, setTried] = useState(false);
+  const url = parseLink(address);
+  const rule = url ? linkRuleOf(url) : null;
+  const titleRule = textLinkRule(title);
+  const problem = !address.trim()
+    ? tried
+      ? 'Type or paste a web address, like ug.fulokoja.edu.ng'
+      : null
+    : url === null
+      ? 'That doesn’t look like a web address. Try one like ug.fulokoja.edu.ng'
+      : rule
+        ? linkRuleMessage(rule, place)
+        : titleRule
+          ? linkRuleMessage(titleRule, place)
+          : null;
+  const next = () => {
+    setTried(true);
+    if (!url || rule || titleRule) {
+      haptic.error();
+      return;
+    }
+    onNext({ url, title: title.trim() || undefined });
+  };
+  return (
+    <View style={styles.link}>
+      <TextField
+        value={address}
+        onChangeText={setAddress}
+        placeholder="Web address, like ug.fulokoja.edu.ng"
+        icon="link"
+        accessibilityLabel="Web address"
+        autoCapitalize="none"
+        autoCorrect={false}
+        keyboardType="url"
+        returnKeyType="next"
+        maxLength={2000}
+      />
+      <TextField value={title} onChangeText={setTitle} placeholder="Title (optional)" icon="note" accessibilityLabel="Title for the link" maxLength={140} returnKeyType="done" onSubmitEditing={next} />
+      {problem ? (
+        <AppText variant="small" color={color.danger} accessibilityLiveRegion="polite">
+          {problem}
+        </AppText>
+      ) : (
+        <AppText variant="caption" color={color.textMuted}>
+          With no title, the card shows the site’s name. School-fee and portal links are fine; payment checkout and shortened links can’t be sent.
+        </AppText>
+      )}
+      <Button label="Next" icon="forward" onPress={next} disabled={!!address.trim() && !!problem} />
     </View>
   );
 }
@@ -403,6 +530,11 @@ function PlacePicker({
 const useStyles = createStyles((_c, _scheme, { color }) => ({
   flex: { flex: 1, minWidth: 0 },
   menu: { gap: space.xs, paddingBottom: space.sm },
+  tiles: { flexDirection: 'row', justifyContent: 'space-between', gap: space.xs, paddingBottom: space.sm },
+  tile: { flex: 1, minWidth: 0, alignItems: 'center', gap: space.xs, paddingVertical: space.xs, borderRadius: radius.button },
+  center: { textAlign: 'center' },
+  problem: { gap: space.sm, alignItems: 'flex-start', paddingBottom: space.xs },
+  link: { gap: space.md, paddingBottom: space.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm, paddingHorizontal: space.xs, borderRadius: radius.button },
   off: { opacity: 0.5 },
   back: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: color.card },

@@ -1,7 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { BackHandler, Keyboard, KeyboardAvoidingView, Linking, ScrollView, Share, StyleSheet, TextInput, View, type TextInputInstance } from 'react-native';
+import { BackHandler, Keyboard, KeyboardAvoidingView, Linking, ScrollView, StyleSheet, TextInput, View, type TextInputInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { openAssistant } from '@/components/ai';
@@ -26,6 +26,7 @@ import { haptic } from '@/utils/haptics';
 import { myCourseCodes } from '@/utils/my-courses';
 import { noteText, wordCount } from '@/utils/notes';
 import { voiceClock } from '@/utils/time';
+import { shareOrCopy } from '@/utils/share-or-copy';
 
 type Dispatch = ReturnType<typeof useStore>['dispatch'];
 
@@ -420,7 +421,7 @@ function Editor({ initial, course, record }: { initial?: Note; course?: string; 
                 icon="share"
                 label="Share"
                 variant="ghost"
-                onPress={() => Share.share({ message: noteText(draft) }).catch(() => {})}
+                onPress={() => void shareOrCopy(noteText(draft))}
                 disabled={!draft.title.trim() && !draft.body.trim()}
               />
               <View style={styles.flex} />

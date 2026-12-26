@@ -13,7 +13,7 @@ import { HELP_ARTICLES, type HelpArticle, type HelpCategory, type HelpRole } fro
 
 /** Small words that don't say what someone is looking for. */
 const STOP = new Set(
-  'a an and are as at be but by can could do does did for from get got had has have how i if in into is it its me my of on or our please should so that the their them then there these they this to too us was we were what when where which who why will with would you your yours am im ive cant dont doesnt isnt wont app vault schoolvault help want need use using nothing something anything still yet just also again really very thing things way kindly pls plz abeg now already even only some any all more much many here up'.split(
+  'a an and are as at be but by can could do does did for from get got had has have how i if in into is it its me my of on or our please should so that the their them then there these they this to too us was we were what when where which who why will with would you your yours am im ive cant dont doesnt isnt wont app schoolvault help want need use using nothing something anything still yet just also again really very thing things way kindly pls plz abeg now already even only some any all more much many here up'.split(
     ' ',
   ),
 );
@@ -54,7 +54,12 @@ export function queryWords(query: string): string[] {
 
 type Indexed = { article: HelpArticle; title: string[]; keys: string[]; phrases: string[]; summary: string[]; body: string[] };
 
-const wordsOf = (text: string) => normalizeHelp(text).split(' ').filter(Boolean).map(stem);
+/** A guide's words, stemmed. The app's own name is left out, as it is from a query, so "vault" means My Vault or the Mistake Vault. */
+const wordsOf = (text: string) =>
+  normalizeHelp(text.replace(/school\s*vault/gi, ' '))
+    .split(' ')
+    .filter(Boolean)
+    .map(stem);
 
 const INDEX: Indexed[] = HELP_ARTICLES.map((article) => ({
   article,
@@ -108,7 +113,8 @@ function scoreOf(entry: Indexed, words: string[], phrase: string, mode: Mode) {
   return { score, matched };
 }
 
-export type HelpFilter = { role?: HelpRole | 'all'; category?: HelpCategory | 'all' };
+/** `admin`: an admin account is signed in, so the admin guides are included. */
+export type HelpFilter = { role?: HelpRole | 'all'; category?: HelpCategory | 'all'; admin?: boolean };
 
 /**
  * The guides for a search and filters, best first. With no words, every guide that passes the
@@ -116,7 +122,10 @@ export type HelpFilter = { role?: HelpRole | 'all'; category?: HelpCategory | 'a
  */
 export function searchHelp(query: string, filter: HelpFilter = {}): HelpHit[] {
   const pool = INDEX.filter(
-    (e) => (!filter.role || filter.role === 'all' || e.article.role === filter.role) && (!filter.category || filter.category === 'all' || e.article.category === filter.category),
+    (e) =>
+      (!e.article.adminOnly || filter.admin) &&
+      (!filter.role || filter.role === 'all' || e.article.role === filter.role) &&
+      (!filter.category || filter.category === 'all' || e.article.category === filter.category),
   );
   const words = queryWords(query);
   if (!words.length) return pool.map((e) => ({ article: e.article, score: 0 }));
@@ -150,7 +159,8 @@ export function helpForQuestion(question: string, max = 3, min = 6): HelpHit[] {
   if (!words.length) return [];
   const needed = words.length <= 2 ? words.length : words.length - 1;
   const phrase = ` ${normalizeHelp(question)} `;
-  const hits = INDEX.map((e) => {
+  // The assistant answers students: the admin guides are never among its answers.
+  const hits = INDEX.filter((e) => !e.article.adminOnly).map((e) => {
     const { score, matched } = scoreOf(e, words, phrase, 'ask');
     return { article: e.article, score: matched >= needed ? score : 0 };
   })

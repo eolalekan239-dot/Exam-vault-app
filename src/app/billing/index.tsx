@@ -14,7 +14,7 @@ import { preparePack } from '@/services/applicant/bank';
 import { loadCatalogue, myReservedCodes, nameOf, type Catalogue } from '@/services/applicant/orders';
 import { refreshPacks, useApplicantAccess, type Pack } from '@/services/applicant/packs';
 import { ENTITLEMENT_LABEL, useEntitlements, type EntitlementKey } from '@/services/entitlements';
-import { BULK_KEYS, eachPrice, myCodes, myPayments, naira, productOf, PRODUCTS, type Payment, type ProductKey } from '@/services/payments';
+import { BULK_KEYS, eachPrice, myCodes, myPayments, naira, pricePer, productOf, PRODUCTS, type Payment, type ProductKey } from '@/services/payments';
 import { toSocialError } from '@/services/social/client';
 import { useSocial } from '@/store/social-store';
 import { createStyles, useTokens } from '@/theme';
@@ -292,7 +292,7 @@ function Billing() {
                 icon="verified"
                 accent={ACCENT}
                 title={tier === 'user' ? 'Verified User' : 'Verified Institution'}
-                subtitle={`${p?.priceKobo ? `${naira(p.priceKobo)} a year` : 'Not on sale yet'} · ${tier === 'user' ? 'SchoolVault confirms it’s you' : 'for schools, departments and tutorial centres'}`}
+                subtitle={`${p?.priceKobo ? pricePer(p.priceKobo, p.validityDays) : 'Not on sale yet'} · ${tier === 'user' ? 'SchoolVault confirms it’s you' : 'for schools, departments and tutorial centres'}`}
                 onPress={() => router.push({ pathname: '/billing/verify', params: { tier } })}
               />
             );

@@ -25,6 +25,8 @@ export const SCREENS: Record<AppScreen, ScreenInfo> = {
   school: { title: 'School page', icon: 'school', route: '/school/[id]' },
   social_feed: { title: 'Campus feed', icon: 'feed', route: '/feed', params: { tab: 'feed' } },
   school_news: { title: 'School news', icon: 'news', route: '/feed', params: { tab: 'news' } },
+  create_page: { title: 'Create a page', icon: 'plus', route: '/page/create' },
+  join_page: { title: 'Join a page', icon: 'key', route: '/page/join' },
   chat: { title: 'SchoolVault AI chat', icon: 'sparkles' },
   cbt_practice: { title: 'CBT practice', icon: 'quiz', route: '/cbt' },
   question_packs: { title: 'Question packs', icon: 'layers', route: '/cbt/packs' },

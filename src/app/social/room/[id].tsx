@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -20,7 +20,7 @@ import { toSocialError } from '@/services/social/client';
 import { friendName } from '@/services/social/friends';
 import { block } from '@/services/social/moderation';
 import { fetchAuthors } from '@/services/social/profiles';
-import { deleteMessage, loadMessages, loadRooms, MESSAGE_PAGE, sendMessage, subscribeToRoom } from '@/services/social/rooms';
+import { deleteMessage, loadMessages, loadRooms, MESSAGE_PAGE, roomName, sendMessage, subscribeToRoom } from '@/services/social/rooms';
 import type { AuthorSummary, ChatMessage, ReportTarget } from '@/services/social/types';
 import {
   AREA_INFO,
@@ -51,14 +51,26 @@ import { PressableScale } from '@/ui/pressable-scale';
 import { StatusPill } from '@/ui/badges';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
-import { supportMailto } from '@/utils/support';
+import { emailSupport } from '@/utils/support';
 
 /** A live chat room. New messages arrive over Supabase Realtime; older ones load on scroll. */
 function RoomScreen() {
   const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
   const social = useSocial();
+  // A room opened from a link, a shared card or a live location banner comes without its name.
+  const [found, setFound] = useState<{ id: string; name: string | null } | null>(null);
+  useEffect(() => {
+    if (name || id === SUGGESTIONS_ROOM_ID) return;
+    let alive = true;
+    void roomName(id).then((value) => {
+      if (alive) setFound({ id, name: value });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [id, name]);
   // Older links name the Suggestions room "Suggestions": it always shows its official name.
-  const title = id === SUGGESTIONS_ROOM_ID ? SUGGESTIONS_ROOM_NAME : name || 'Chat room';
+  const title = id === SUGGESTIONS_ROOM_ID ? SUGGESTIONS_ROOM_NAME : name || (found?.id === id ? found.name : null) || 'Chat room';
   if (!social.configured || !social.userId || !social.profile) {
     return (
       <Screen header={<StackHeader title={title} ai={false} />}>
@@ -395,7 +407,7 @@ function RoomChat({ id, name }: { id: string; name: string }) {
                     ))}
                     <PressableScale
                       scaleTo={0.97}
-                      onPress={() => Linking.openURL(supportMailto()).catch(() => {})}
+                      onPress={() => void emailSupport()}
                       accessibilityLabel="Email School Vault support"
                       style={styles.supportLink}>
                       <Icon name="mail" size={14} color={accents[moduleAccent.suggestions].fg} />

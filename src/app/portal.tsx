@@ -21,7 +21,9 @@ import { allowedHostsFor, buildFillScript, describeAutofill, isAllowedUrl, LOGIN
 import { buildSyncScript, describeSync, hasSyncData, mergeSnapshot, parseSyncMessage } from '@/services/portalSync';
 import { clearPortalCookies } from '@/services/portalBrowser';
 import { portalPagesFor, workspaceOf } from '@/services/roles';
+import { linkDraft } from '@/services/share/drafts';
 import { SUGGESTIONS_ROOM_HREF } from '@/services/social/suggestions';
+import { linkRuleMessage, linkRuleOf } from '@/services/social/validate';
 import { getLogin, type PortalLogin } from '@/services/vault';
 import { useStore } from '@/store/app-store';
 import { haptic } from '@/utils/haptics';
@@ -275,6 +277,15 @@ function PortalScreen() {
     (file: ReadyPdf) => shareSheet.open({ pdf: { uri: file.uri, name: file.name, bytes: file.size }, title: file.name.replace(/\.pdf$/i, ''), pages: file.pages }),
     [shareSheet],
   );
+  /** This page's address as a link card, unless it's a link that can't be sent (payment or shortened). */
+  const sendLink = (url: string, title: string) => {
+    const rule = linkRuleOf(url);
+    if (rule) {
+      setToast(linkRuleMessage(rule, 'posts'));
+      return;
+    }
+    shareSheet.open({ draft: linkDraft({ url, title }) });
+  };
   const browser = usePortalBrowser({ view, nav, reloadFresh: tryAgain, toast: setToast, isPrivate, onSharePdf: sharePdf });
 
   /* Tabs: up to five, one web view at a time. */
@@ -835,6 +846,7 @@ function PortalScreen() {
         onToggleDataSaver={toggleDataSaver}
         onHelp={() => router.push(SUGGESTIONS_ROOM_HREF)}
         onSharePdf={sharePdf}
+        onSendLink={sendLink}
       />
       <TabsSheet
         visible={tabsOpen}

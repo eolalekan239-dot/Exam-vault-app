@@ -216,6 +216,7 @@ export default function SettingsScreen() {
           <ListRow icon="paths" title="Review campus maps" subtitle="Places and paths students rated as wrong" onPress={() => router.push('/admin/map-review')} />
           <ListRow icon="link" title="Review links" subtitle="Links hidden or reported by students" onPress={() => router.push('/admin/link-review')} />
           <ListRow icon="book" title="Question bank" subtitle="Verified past papers, and reading ALOC’s list" onPress={() => router.push('/admin/question-bank')} />
+          <ListRow icon="checkCircle" title="Review questions" subtitle="Questions sent in by students’ apps and lecturers" onPress={() => router.push('/admin/question-review')} />
         </>
       ) : null}
 

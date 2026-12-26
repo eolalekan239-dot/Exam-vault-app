@@ -1,9 +1,9 @@
 /**
  * Shares made from the student's own things: a campus place, their timetable or one class, a
- * calendar item, a set of tasks or a reading plan, a PDF from a link. Each copies only what the
+ * calendar item, a set of tasks or a reading plan, a PDF from a link, a link card. Each copies only what the
  * card and the copy need, never the student's whole data.
  */
-import type { ScheduleBlock, ShareDraftOf, TaskItem } from '@/services/share/model';
+import { hostOf, type ScheduleBlock, type ShareDraftOf, type TaskItem } from '@/services/share/model';
 import type { CalendarEvent, CampusCategory, ClassEntry } from '@/store/types';
 import { KIND_LABEL, shortDate } from '@/utils/calendar';
 import { DAYS, formatTime } from '@/utils/time';
@@ -128,6 +128,17 @@ function fileNameOf(url: string) {
 }
 
 /** A PDF that's already on the web (added to the notebook from a link): no upload needed. */
+/** A link card for a web page: its address, a title (the site's name when none is given) and an optional note. */
+export function linkDraft(link: { url: string; title?: string; note?: string }): ShareDraftOf<'link'> {
+  const host = hostOf(link.url);
+  return {
+    type: 'link',
+    title: (link.title?.replace(/\s+/g, ' ').trim() || host || link.url).slice(0, 140),
+    summary: (link.note?.replace(/\s+/g, ' ').trim() ?? '').slice(0, 300),
+    payload: { url: link.url, host },
+  };
+}
+
 export function linkPdfDraft(pdf: { url: string; title: string; name?: string; bytes?: number; pages?: number }): ShareDraftOf<'pdf'> {
   const name = (pdf.name || fileNameOf(pdf.url)).slice(0, 200) || `${pdf.title}.pdf`;
   return {

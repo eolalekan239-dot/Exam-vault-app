@@ -30,6 +30,8 @@ export const APP_SCREENS = [
   'school',
   'social_feed',
   'school_news',
+  'create_page',
+  'join_page',
   'chat',
   'cbt_practice',
   'question_packs',

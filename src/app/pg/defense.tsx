@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Share, View } from 'react-native';
+import { View } from 'react-native';
 
 import { ChatText } from '@/components/ai';
 import { CopyButton } from '@/components/copy-button';
@@ -24,6 +24,7 @@ import { Chip, ChipWrap } from '@/ui/chip';
 import { ThinkingIndicator } from '@/ui/glow-mark';
 import { SegmentedPills } from '@/ui/segmented-pills';
 import { StatusBanner } from '@/ui/status-banner';
+import { shareOrCopy } from '@/utils/share-or-copy';
 
 const ACCENT = moduleAccent.postgraduate;
 
@@ -287,7 +288,7 @@ export default function DefenseScreen() {
             <View style={styles.actions}>
               <CopyButton text={transcriptText} label="Copy all" />
               <Button label="Save as note" icon="note" variant="secondary" compact onPress={() => notes.save(`Defence practice: ${defense.title || 'my study'}`, transcriptText())} />
-              <Button label="Share" icon="share" variant="ghost" compact onPress={() => Share.share({ message: transcriptText() }).catch(() => {})} />
+              <Button label="Share" icon="share" variant="ghost" compact onPress={() => void shareOrCopy(transcriptText())} />
             </View>
           </Card>
         </Reveal>
