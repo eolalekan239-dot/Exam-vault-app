@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Share, View } from 'react-native';
+import { View } from 'react-native';
 
 import { AskAiInline } from '@/components/ai';
 import { Icon } from '@/components/icon';
@@ -19,6 +19,7 @@ import { createStyles, useColors } from '@/theme';
 import { hostOf, openPortal } from '@/utils/portal';
 import { PageSkeleton } from '@/ui/skeleton';
 import { space, type as t } from '@/theme/tokens';
+import { shareOrCopy } from '@/utils/share-or-copy';
 
 type State = { key: string; item: NewsItem | null; done: boolean };
 
@@ -55,7 +56,7 @@ export default function ArticleScreen() {
   const mine = state?.key === key ? state : null;
   const item = mine?.item;
   const share = () => {
-    if (item) Share.share({ message: `${item.title}\n${item.link}` }).catch(() => {});
+    if (item) void shareOrCopy(`${item.title}\n${item.link}`);
   };
   // SchoolVault AI reads the saved copy of the story, once it has finished loading.
   const focus: AiFocus | undefined = item && mine?.done && params.school ? { kind: 'news', schoolId: params.school, id: item.id } : undefined;

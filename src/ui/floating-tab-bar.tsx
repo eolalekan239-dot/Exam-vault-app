@@ -84,6 +84,7 @@ export function FloatingTabBar({
               key={tab.key}
               accessibilityRole="tab"
               accessibilityState={{ selected: focused }}
+              aria-selected={focused}
               accessibilityLabel={tab.badge ? `${tab.label}, ${tab.badge} new` : tab.label}
               onPress={() => {
                 if (!focused) haptic.select();

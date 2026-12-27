@@ -2,7 +2,8 @@
 
 Everything we've talked about that isn't built or finished yet, in one place. Last checked
 against `main` on 26 December 2026, after pull requests #31 and #25 were merged, and updated the
-same day with your decisions.
+same day with your decisions and with the chat photos, review screens and Help Center pull
+request.
 
 How the list works:
 
@@ -41,13 +42,10 @@ These are built and working, so you can find them:
    because there are no verified past questions for them. Their drills, packs and calculators
    keep working.
 3. **Parked: more question sources besides ALOC.**
-4. **A screen to review questions sent in.** Questions and AI explanations from students' drills
-   wait in the database as "pending" (`applicant_question_submissions`). The database can approve
-   or reject them, but no screen does it yet, so they stay pending.
-5. **Paystack refunds.** Refunds don't come in from Paystack yet. Until they do, you record one
+4. **Paystack refunds.** Refunds don't come in from Paystack yet. Until they do, you record one
    with one line of SQL (see [applicant-packages.md](applicant-packages.md), "How a purchase
    works").
-6. **Each school's cut-off marks and Post-UTME dates.** Not shown, because there's no source we
+5. **Each school's cut-off marks and Post-UTME dates.** Not shown, because there's no source we
    can check for every school and course. The tab sends students to the school's news and
    admission pages instead.
 
@@ -77,8 +75,13 @@ Skip any you've already done:
 ## Your side (other things only you can do)
 
 1. **Step 3 deploy (Study Mode and relationship status).** Actions → **Supabase deploy** from
-   `main`, with **Apply the changes** off, then again with it on. It should run exactly two
-   files: `20261228130000_study_mode.sql` and `20261228140000_relationship_status.sql`.
+   `main`, with **Apply the changes** off, then again with it on. Before the chat photos pull
+   request is merged, it runs exactly two files: `20261228130000_study_mode.sql` and
+   `20261228140000_relationship_status.sql`. Once that pull request is merged, the same deploy
+   also runs `20261229120000_question_review.sql` (the review screens) and
+   `20261229130000_chat_media.sql` (photos, videos and link cards in chats). Until those two
+   have run, **Review questions** says it needs the latest database update, and sending a photo,
+   video or link card says that part is still being set up. Everything else keeps working.
 2. **Turn on the weekly backup.** It runs every Sunday and shows green, but it hasn't saved
    anything yet. It skips the backup because two GitHub secrets are missing: `SUPABASE_DB_URL` and
    `BACKUP_PASSPHRASE`. The steps are in [backups.md](backups.md), "Turn it on (once)".
@@ -126,18 +129,25 @@ in [school-vault-website-spec.md](school-vault-website-spec.md).
   reviews ads yet.
 - One account, phase 3: saving the account type on the account, not just on the phone.
 - A JIPR page that links to the journal's own website.
+- Moving the verified memberships to the monthly prices you decided. The database still has them
+  as yearly (Verified User ₦30,000 and Verified Institution ₦50,000, for 365 days), both off sale.
+  At Step 4 they change to ₦20,000 and ₦30,000 for 30 days. The app's Verify screen already
+  shows whatever price and length the database has, and the Help Center guide already gives the
+  monthly prices.
 
 ## Campus Social and chat
 
-1. **Photos and videos in room and private chats.** Not built. This needs a database change (so
-   another deploy), private storage for private chats, photos in the message bubbles with tap to
-   view, and report and hide. Video also needs a size limit, because Expo Go can't shrink videos.
-2. **Link cards in chats.** A web page is sent as a PDF card today. A link card needs a database
-   change.
-3. **Lock-screen notifications.** In-app alerts and the red badge work. Alerts on the phone's lock
+1. **Lock-screen notifications.** In-app alerts and the red badge work. Alerts on the phone's lock
    screen need a development or store build, `EXPO_PUBLIC_REMOTE_PUSH=on`, and a sender on
    Supabase, which isn't built.
-4. **A room opened from a link** is titled "Chat room" instead of its own name.
+2. **Reporting one private message.** In room chats a message can be reported. In a private chat
+   you can report or block the person, but not one message, because admins can't read private
+   chats. Reporting a message would need it copied into the report, with the sender told.
+3. **A preview frame for videos.** A video in a chat shows a play tile with its length and size,
+   not a frame from it. A frame needs `expo-video-thumbnails`, which isn't installed.
+4. **Clearing files left behind.** Deleting a photo or video share deletes its file. A file whose
+   message never sent stays in the `chat-media` storage bucket. A weekly clean-up of files that no
+   share points to would keep Supabase's free 1 GB from filling.
 
 ## Other workspaces
 
@@ -146,8 +156,8 @@ in [school-vault-website-spec.md](school-vault-website-spec.md).
 - **Parked: more Postgraduate and Lecturer tools** beyond the ones already in their hubs.
 - **Undergraduate:** syncing courses from the partner website (examvault.com.ng) waits for its API
   address and key. No build has them, so that section stays hidden.
-- **Lecturer:** questions that lecturers send to the bank wait as "pending". No screen approves
-  them. Today each one takes a line of SQL (see [social-setup.md](social-setup.md)).
+- **Lecturer:** lecturers aren't told when an admin approves or turns down a question they sent.
+  They see it in Exam papers, under **Sent to the question bank**, with the reviewer's note.
 
 ## SchoolVault AI
 
@@ -177,35 +187,18 @@ Expo Go can't run these:
 
 ## Small fixes held for a polish pass
 
-You asked to hold the first three:
-
-1. **Contact support** and **Fix a link** do nothing when no email app opens.
-2. The share buttons on Feed posts, page invites and AI results do nothing when the share screen
-   fails.
-3. When Paystack's page doesn't open, the payment panel still says "Finish paying on Paystack's
-   page".
-4. In the web version, choice chips don't tell screen readers that they're picked.
-5. Small optional Expo package updates (`npx expo install --check`).
+1. **Expo package patch updates.** `npx expo install --check` lists nine small updates within SDK
+   58: `@expo/ui` 58.2.1, `expo` 58.1.5, `expo-background-task` 58.0.16, `expo-linking` 58.0.18,
+   `expo-router` 58.1.2, `expo-sharing` 58.0.25, `expo-splash-screen` 58.0.16,
+   `expo-task-manager` 58.0.17 and `expo-updates` 58.0.25. None is needed for a feature. They go
+   in a pull request of their own (`npx expo install --fix`), then a check in Expo Go, so a
+   problem with one can't hide among other changes.
 
 ## Help Center: guides still missing
 
-Every new feature gets its guide in the same task (see `CLAUDE.md`). These were built earlier
-and still have no step-by-step guide of their own:
-
-- School news and the news reader
-- Notes
-- Pages: **New page** and **Join a page**
-- **Course storefront**
-- The **My Vault** tab
-- Sharing a place, timetable, tasks or reading plan to a chat. Live location is one step in the
-  campus map guide.
-- **Suggest a photo** of your school
-- Postgraduate: **Thesis studio**, **Concept note and proposal**, **Defence practice**, **Journal
-  checker**, **PG readiness** and **Citation helper**. The Research Hub guide only lists them.
-- Lecturer: **NRF concept note**, **Reviewer response**, **Course outline**, **Supervision** and
-  **Lecturer card**. The Faculty Hub guide only lists them.
-- The admin screens in Settings: **Question bank**, **Review links**, **Review campus maps** and
-  **Review school photos**.
+Every new feature gets its guide in the same task (see `CLAUDE.md`). None are missing right now.
+The admin screens' guides are in a **For admins** section that only admin accounts see, and
+SchoolVault AI isn't given them.
 
 ## Check on your phone
 
@@ -218,3 +211,8 @@ These couldn't be tested here:
 - A real sign-up email, and Google Password Manager saving the login
 - Printing or saving a PDF on your real school portal
 - Study Mode and relationship status, after the Step 3 deploy
+- After the deploy: sending a photo from the gallery and the camera, a video (up to 20 MB) and a
+  recorded video, opening them full size, **Save to phone**, and **Delete share**, in a room
+  chat and in a private chat
+- After the deploy: Settings → **Review questions**, approving one drill question and one
+  lecturer question, and the lecturer seeing the reviewer's note

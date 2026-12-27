@@ -24,7 +24,7 @@ export type OrderState =
   | { phase: 'idle' }
   | { phase: 'starting'; draft: OrderDraft }
   | { phase: 'refused'; draft: OrderDraft; reason: string; message: string; maxQuantity?: number }
-  | { phase: 'waiting'; draft: OrderDraft; reference: string; url: string | null; totalKobo: number | null; checking: boolean; note?: string }
+  | { phase: 'waiting'; draft: OrderDraft; reference: string; url: string | null; totalKobo: number | null; checking: boolean; note?: string; unopened?: boolean }
   | { phase: 'done'; draft: OrderDraft; reference: string; result: OrderCheck }
   | { phase: 'failed'; draft: OrderDraft; message: string; signedOut?: boolean };
 
@@ -101,14 +101,17 @@ export function useOrderCheckout() {
   const open = useCallback(
     async (reference: string, url: string) => {
       away.current = false;
-      await openCheckout({ reference, url, amountKobo: 0 });
+      const opened = await openCheckout({ reference, url, amountKobo: 0 });
+      const now = current.current;
+      if (now.phase === 'waiting' && now.reference === reference && !!now.unopened !== !opened) put({ ...now, unopened: !opened });
+      if (!opened) return;
       // iOS waits here until the page is closed; Android returns at once and AppState reports the return.
       if (!away.current && current.current.phase === 'waiting' && AppState.currentState === 'active') {
         await new Promise((resolve) => setTimeout(resolve, 400));
         if (!away.current) void check();
       }
     },
-    [check],
+    [check, put],
   );
 
   const pay = useCallback(

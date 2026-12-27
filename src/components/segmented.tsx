@@ -40,6 +40,7 @@ export function Segmented<T extends string>({
             key={o.value}
             accessibilityRole="tab"
             accessibilityState={{ selected }}
+            aria-selected={selected}
             onPress={() => {
               if (!selected) haptic.select();
               onChange(o.value);

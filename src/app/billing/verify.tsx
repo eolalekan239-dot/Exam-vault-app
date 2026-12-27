@@ -10,7 +10,7 @@ import { AppText } from '@/components/text';
 import { SectionHeader, TextField } from '@/components/ui';
 import { useOrderCheckout } from '@/hooks/use-order-checkout';
 import { loadCatalogue, myVerification, verificationConfig, type Catalogue, type MyVerification } from '@/services/applicant/orders';
-import { naira } from '@/services/payments';
+import { CHECKOUT_UNOPENED, lengthWords, naira, pricePer } from '@/services/payments';
 import { toSocialError } from '@/services/social/client';
 import { useSocial } from '@/store/social-store';
 import { createStyles, useTokens } from '@/theme';
@@ -31,12 +31,12 @@ const TIERS = {
   user: {
     key: 'verified_user',
     title: 'Verified User',
-    about: 'SchoolVault checks that the account is really you, and records it as verified for a year from approval.',
+    about: 'SchoolVault checks that the account is really you, and records it as verified once it’s approved.',
   },
   institution: {
     key: 'verified_institution',
     title: 'Verified Institution',
-    about: 'For a school, department, tutorial centre or student body: SchoolVault checks the account belongs to it, and records it as verified, with its name, for a year from approval.',
+    about: 'For a school, department, tutorial centre or student body: SchoolVault checks the account belongs to it, and records it as verified, with its name, once it’s approved.',
   },
 } as const;
 
@@ -89,6 +89,8 @@ function VerifyFlow({ tier }: { tier: 'user' | 'institution' }) {
   if (!catalogue || current === undefined) return <SkeletonList count={3} />;
   const product = catalogue.products.find((p) => p.key === info.key);
   const price = product?.priceKobo ?? null;
+  // How long one payment lasts comes from the product (the website plan is monthly), never a fixed "year".
+  const length = lengthWords(product?.validityDays);
   const active = current?.status === 'approved' && current.tier === tier && (current.expiresAt ?? 0) > now;
   const waiting = current?.status === 'pending' && current.paid;
   const otherTier = current?.status === 'approved' && current.tier !== tier && (current.expiresAt ?? 0) > now;
@@ -105,7 +107,7 @@ function VerifyFlow({ tier }: { tier: 'user' | 'institution' }) {
             Paid: your request is in
           </AppText>
           <AppText variant="small" color={color.textMuted} style={styles.centerText}>
-            SchoolVault reviews it and records your account as verified once it’s approved, for a year from then.
+            SchoolVault reviews it and records your account as verified once it’s approved{length ? `, for ${length} from then` : ''}.
           </AppText>
         </View>
         <Button label="Back to Packages & access codes" icon="arrowRight" onPress={() => router.replace('/billing')} />
@@ -117,13 +119,13 @@ function VerifyFlow({ tier }: { tier: 'user' | 'institution' }) {
     return (
       <Card style={styles.card}>
         <View style={styles.center}>
-          <Icon name="clock" size={30} color={color.textMuted} />
+          <Icon name={state.unopened ? 'warning' : 'clock'} size={30} color={state.unopened ? color.warning : color.textMuted} />
           <AppText variant="bodyStrong" style={styles.centerText}>
-            Finish paying on Paystack’s page
+            {state.unopened ? 'Paystack’s page didn’t open' : 'Finish paying on Paystack’s page'}
           </AppText>
           <AppText variant="small" color={color.textMuted} style={styles.centerText}>
             {state.totalKobo ? `${naira(state.totalKobo)} for ` : ''}
-            {info.title}. When you’re done, come back here: SchoolVault checks the payment for you.
+            {info.title}. {state.unopened ? CHECKOUT_UNOPENED : 'When you’re done, come back here: SchoolVault checks the payment for you.'}
           </AppText>
           {state.note ? <StatusBanner tone="info" label={state.note} /> : null}
         </View>
@@ -152,7 +154,7 @@ function VerifyFlow({ tier }: { tier: 'user' | 'institution' }) {
           <AppText variant="caption" color={color.textMuted}>
             The verified badge isn’t shown on profiles and posts in this version of SchoolVault yet.
           </AppText>
-          {price ? <AppText variant="heading">{naira(price)} a year</AppText> : <AppText variant="bodyStrong" color={color.textMuted}>Not on sale yet</AppText>}
+          {price ? <AppText variant="heading">{pricePer(price, product?.validityDays)}</AppText> : <AppText variant="bodyStrong" color={color.textMuted}>Not on sale yet</AppText>}
         </Card>
       </Reveal>
 
@@ -182,7 +184,7 @@ function VerifyFlow({ tier }: { tier: 'user' | 'institution' }) {
         <StatusBanner tone="info" label="Your request is paid for and waiting for review. You don't need to pay again." />
       ) : (
         <>
-          <SectionHeader title={active ? 'Renew for another year' : 'Your request'} />
+          <SectionHeader title={active ? (length ? `Renew for another ${length.replace(/^a /, '')}` : 'Renew') : 'Your request'} />
           <TextField
             icon={tier === 'institution' ? 'school' : 'person'}
             placeholder={tier === 'institution' ? 'The institution’s name' : 'Your name'}

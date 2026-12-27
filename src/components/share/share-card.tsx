@@ -2,8 +2,9 @@
  * One card for every share, in chats, the feed and the share sheet: an icon tile in the type's
  * colour, the title, one meta line, one primary action and a ⋯ menu. A place shows its map, a
  * live location a pulsing dot, a timetable up to three colour-coded blocks, a task list its
- * progress. It draws from the snapshot the message or post keeps, so it shows offline; the
- * actions open the ShareRouter, which loads the whole share.
+ * progress, a photo itself (unless Data saver is on), a video a tile with its length (it loads
+ * only when played), a link its site. It draws from the snapshot the message or post keeps, so it
+ * shows offline; the actions open the ShareRouter, which loads the whole share.
  */
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -12,12 +13,14 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-na
 
 import { Icon } from '@/components/icon';
 import { MenuSheet } from '@/components/menu-sheet';
+import { mediaRatio, PhotoThumb, VideoTile } from '@/components/share/chat-media';
 import { MapThumb } from '@/components/share/map-thumb';
 import { AppText } from '@/components/text';
 import { useNow } from '@/hooks/use-now';
 import { moreActions, primaryAction, SHARE_LOOK, type ShareActionKey } from '@/services/share/actions';
 import { ago, clock, stopLive, timeLeft, useLastKnownPosition, useLivePoint, useLiveSession } from '@/services/share/live';
 import { kindLabel, metaLine, type SharePreview } from '@/services/share/model';
+import { useStore } from '@/store/app-store';
 import { createStyles, useMotion, useTokens } from '@/theme';
 import { pulse } from '@/theme/motion';
 import { categoryAccent, quietSurface, radius, space, tint, type Category } from '@/theme/tokens';
@@ -52,6 +55,7 @@ export function ShareCard({
   onAction,
   onLongPress,
   still,
+  localUri,
   style,
 }: {
   preview: SharePreview;
@@ -73,12 +77,18 @@ export function ShareCard({
   onLongPress?: () => void;
   /** The share sheet's preview of what's about to be sent: no actions. */
   still?: boolean;
+  /** A photo still on this phone (the share sheet's preview), shown instead of asking for it. */
+  localUri?: string;
   style?: StyleProp<ViewStyle>;
 }) {
   const { accents, color, scheme } = useTokens();
   const onCard = useOnCard();
   const styles = useStyles();
+  const { data } = useStore();
   const [menu, setMenu] = useState(false);
+  // Data saver: a photo waits for a tap, which loads it here; the next tap opens it.
+  const [tapped, setTapped] = useState(false);
+  const [mediaH, setMediaH] = useState(0);
   const look = SHARE_LOOK[preview.type];
   const hue = accents[look.accent];
   const waiting = sending || !!problem;
@@ -96,10 +106,22 @@ export function ShareCard({
     }
     openShare(preview.id, key);
   };
-  const open = onPress ?? (() => openShare(preview.id));
+  const p = preview.peek;
+  const isPhoto = preview.type === 'photo';
+  const isMedia = isPhoto || preview.type === 'video';
+  const loadPhoto = !data.dataSaver || tapped;
+  const open =
+    onPress ??
+    (() => {
+      if (isPhoto && !loadPhoto) return setTapped(true);
+      // A photo, video or link opens straight into it; the rest open their preview.
+      if (isMedia) return act('view');
+      if (preview.type === 'link') return act('open');
+      openShare(preview.id);
+    });
   const meta = live?.meta ?? metaLine(preview, meters);
   const spoken = live?.spoken ?? meta;
-  const p = preview.peek;
+  const named = preview.title && preview.title !== look.noun ? `${look.noun}: ${preview.title}` : look.noun;
 
   const interactive = !still && !waiting;
   // An ended live location has nothing left to do but open (which says it ended).
@@ -107,13 +129,22 @@ export function ShareCard({
   const hasMap = preview.type === 'location' && p.lat !== undefined && p.lon !== undefined;
   // The ⋯ button sits over the card's top row, beside the part that opens it rather than inside it
   // (a button inside a button is invalid on the web and confusing to screen readers).
-  const mediaHeight = hasMap ? MAP_HEIGHT : preview.type === 'live_location' ? LIVE_HEIGHT : 0;
+  const mediaHeight = hasMap ? MAP_HEIGHT : preview.type === 'live_location' ? LIVE_HEIGHT : isMedia ? mediaH + space.sm : 0;
 
   // The part of the card that opens it.
   const top = (
     <>
       {hasMap ? <MapThumb lat={p.lat!} lon={p.lon!} category={p.category} height={MAP_HEIGHT} /> : null}
       {preview.type === 'live_location' ? <LiveHeader active={!live || live.state === 'live'} /> : null}
+      {isMedia ? (
+        <View onLayout={(e) => setMediaH(e.nativeEvent.layout.height)}>
+          {isPhoto ? (
+            <PhotoThumb path={p.path} ratio={mediaRatio(p.width, p.height)} load={loadPhoto} localUri={localUri} maxHeight={still ? 220 : 320} />
+          ) : (
+            <VideoTile ratio={mediaRatio(p.width, p.height, 16 / 9)} seconds={p.seconds} bytes={p.bytes} maxHeight={still ? 200 : 260} />
+          )}
+        </View>
+      ) : null}
       <View style={styles.head}>
         <IconTile emblem={preview.type === 'location' || preview.type === 'live_location' ? undefined : look.emblem} icon={look.icon} accent={look.accent} size={42} />
         <View style={styles.text}>
@@ -204,13 +235,13 @@ export function ShareCard({
             onLongPress={onLongPress}
             delayLongPress={350}
             scaleTo={0.985}
-            accessibilityLabel={`${look.noun}: ${preview.title}. ${spoken}`}
-            accessibilityHint={onLongPress ? 'Opens it. Long press for message options' : 'Opens it'}
+            accessibilityLabel={`${named}. ${spoken}`}
+            accessibilityHint={`${isPhoto && !loadPhoto ? 'Loads the photo' : 'Opens it'}${onLongPress ? '. Long press for message options' : ''}`}
             style={styles.top}>
             {top}
           </PressableScale>
         ) : (
-          <View style={styles.top} accessible accessibilityLabel={`${look.noun}: ${preview.title}${spoken ? `. ${spoken}` : ''}`}>
+          <View style={styles.top} accessible accessibilityLabel={`${named}${spoken ? `. ${spoken}` : ''}`}>
             {top}
           </View>
         )}

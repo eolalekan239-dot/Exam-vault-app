@@ -1,7 +1,8 @@
 /**
  * The share model: one versioned envelope for everything a student can share (a campus place,
- * their live location, a timetable, a task list or study plan, a PDF), the small snapshot that
- * messages and posts keep so a card shows offline, and the plain text that goes to other apps.
+ * their live location, a timetable, a task list or study plan, a PDF, a photo or video sent in a
+ * chat, a link card), the small snapshot that messages and posts keep so a card shows offline,
+ * and the plain text that goes to other apps.
  *
  * Shares come from other phones, so everything read here is checked and trimmed before use:
  * a malformed share is dropped, never trusted.
@@ -17,7 +18,7 @@ import { DAYS, formatTime } from '@/utils/time';
 /** The envelope version this app writes. It reads this one and every older one. */
 export const SHARE_VERSION = 1;
 
-export const SHARE_TYPES = ['location', 'live_location', 'schedule', 'task_list', 'pdf'] as const;
+export const SHARE_TYPES = ['location', 'live_location', 'schedule', 'task_list', 'pdf', 'photo', 'video', 'link'] as const;
 export type ShareType = (typeof SHARE_TYPES)[number];
 
 /** Who can open a share: the chats it was sent to, everyone who sees the post, or anyone with the link. */
@@ -72,12 +73,36 @@ export type PdfPayload = {
   pages?: number;
 };
 
+/** Photo and video files sent in chats: kept in the private chat-media bucket (see the migration). */
+export const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
+export const VIDEO_MAX_BYTES = 20 * 1024 * 1024;
+export const PHOTO_MIMES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' } as const;
+export const VIDEO_MIMES = { 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/x-m4v': 'm4v', 'video/3gpp': '3gp', 'video/webm': 'webm' } as const;
+export type PhotoMime = keyof typeof PHOTO_MIMES;
+export type VideoMime = keyof typeof VIDEO_MIMES;
+
+/**
+ * A photo sent in a chat: its file in the sender's folder of the private bucket, named after the
+ * share ("<sender id>/<share id>.jpg"). Phones ask Storage for a short-lived link to show it, and
+ * Storage gives one only to people the share was sent to.
+ */
+export type PhotoPayload = { path: string; bytes: number; mime: PhotoMime; width?: number; height?: number };
+
+/** A video sent in a chat, kept like a photo. It loads only when someone taps to play it. */
+export type VideoPayload = { path: string; bytes: number; mime: VideoMime; seconds?: number; width?: number; height?: number };
+
+/** A link card: a web page with its title, for chats and the feed. */
+export type LinkPayload = { url: string; host: string };
+
 export type PayloadOf = {
   location: LocationPayload;
   live_location: LiveLocationPayload;
   schedule: SchedulePayload;
   task_list: TaskListPayload;
   pdf: PdfPayload;
+  photo: PhotoPayload;
+  video: VideoPayload;
+  link: LinkPayload;
 };
 
 /** What a student is about to share, before it has an id or an owner. */
@@ -121,12 +146,20 @@ export type SharePeek = {
   blocks?: { title: string; kind: string; when: string }[];
   /** task_list: tasks or a study plan. */
   label?: TaskListPayload['label'];
-  /** pdf */
+  /** pdf (and the size of a photo or video) */
   name?: string;
   bytes?: number;
   pages?: number;
   /** live_location */
   until?: string;
+  /** photo and video: the file (the server copies it from the share), its shape and length. */
+  path?: string;
+  width?: number;
+  height?: number;
+  seconds?: number;
+  /** link: the address (copied from the share by the server) and its site. */
+  url?: string;
+  host?: string;
 };
 
 export type SharePreview = {
@@ -251,6 +284,53 @@ function readTask(raw: unknown, index: number): TaskItem | null {
   };
 }
 
+/** "<sender id>/<share id>.<ext>" for a photo or video, or null. */
+const MEDIA_PATH = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|jpeg|png|webp|mp4|mov|m4v|3gp|webm)$/;
+
+export function mediaPath(value: unknown, kind: 'photo' | 'video'): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const match = MEDIA_PATH.exec(value);
+  if (!match) return undefined;
+  const photo = ['jpg', 'jpeg', 'png', 'webp'].includes(match[1]!);
+  return photo === (kind === 'photo') ? value : undefined;
+}
+
+/** A web address that a link card can carry: http(s), no spaces, at most 2000 characters. */
+export function webUrl(value: unknown): string | undefined {
+  return typeof value === 'string' && /^https?:\/\/[^\s]+$/i.test(value) && value.length <= 2000 ? value : undefined;
+}
+
+/** "ug.fulokoja.edu.ng" from a link (without "www."). */
+export function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '').slice(0, 200) || url.slice(0, 60);
+  } catch {
+    return url.replace(/^https?:\/\//i, '').split(/[/?#]/)[0]?.slice(0, 200) ?? '';
+  }
+}
+
+function readPhoto(raw: Record<string, unknown>): PhotoPayload | null {
+  const path = mediaPath(raw.path, 'photo');
+  const bytes = num(raw.bytes, 1, PHOTO_MAX_BYTES);
+  if (!path || !bytes) return null;
+  const mime = (Object.keys(PHOTO_MIMES) as PhotoMime[]).find((m) => m === raw.mime) ?? 'image/jpeg';
+  return { path, bytes, mime, width: num(raw.width, 1, 20_000), height: num(raw.height, 1, 20_000) };
+}
+
+function readVideo(raw: Record<string, unknown>): VideoPayload | null {
+  const path = mediaPath(raw.path, 'video');
+  const bytes = num(raw.bytes, 1, VIDEO_MAX_BYTES);
+  if (!path || !bytes) return null;
+  const mime = (Object.keys(VIDEO_MIMES) as VideoMime[]).find((m) => m === raw.mime) ?? 'video/mp4';
+  return { path, bytes, mime, seconds: num(raw.seconds, 0, 24 * 3600), width: num(raw.width, 1, 20_000), height: num(raw.height, 1, 20_000) };
+}
+
+function readLink(raw: Record<string, unknown>): LinkPayload | null {
+  const url = webUrl(raw.url);
+  if (!url) return null;
+  return { url, host: text(raw.host, 200) ?? hostOf(url) };
+}
+
 function readPdf(raw: Record<string, unknown>): PdfPayload | null {
   const url = typeof raw.url === 'string' && /^https:\/\/[^\s]+$/.test(raw.url) && raw.url.length <= 2000 ? raw.url : null;
   const name = text(raw.name, 200);
@@ -278,6 +358,12 @@ export function readPayload(type: ShareType, raw: unknown): PayloadOf[ShareType]
     }
     case 'pdf':
       return readPdf(p);
+    case 'photo':
+      return readPhoto(p);
+    case 'video':
+      return readVideo(p);
+    case 'link':
+      return readLink(p);
   }
 }
 
@@ -344,6 +430,12 @@ export function readPreview(raw: unknown): SharePreview | null {
       bytes: num(peek.bytes, 1, 50 * 1024 * 1024),
       pages: num(peek.pages, 1, 5000),
       until: typeof peek.until === 'string' && !Number.isNaN(Date.parse(peek.until)) ? peek.until : undefined,
+      path: r.type === 'photo' || r.type === 'video' ? mediaPath(peek.path, r.type) : undefined,
+      width: num(peek.width, 1, 20_000),
+      height: num(peek.height, 1, 20_000),
+      seconds: num(peek.seconds, 0, 24 * 3600),
+      url: r.type === 'link' ? webUrl(peek.url) : undefined,
+      host: text(peek.host, 200),
     },
   };
 }
@@ -404,6 +496,12 @@ export function peekOf(share: ShareDraft): SharePeek {
     }
     case 'pdf':
       return { name: share.payload.name, bytes: share.payload.bytes, pages: share.payload.pages };
+    case 'photo':
+      return { path: share.payload.path, bytes: share.payload.bytes, width: share.payload.width, height: share.payload.height };
+    case 'video':
+      return { path: share.payload.path, bytes: share.payload.bytes, seconds: share.payload.seconds, width: share.payload.width, height: share.payload.height };
+    case 'link':
+      return { url: share.payload.url, host: share.payload.host };
   }
 }
 
@@ -422,11 +520,18 @@ const TYPE_NOUN: Record<ShareType, string> = {
   schedule: 'a timetable',
   task_list: 'a task list',
   pdf: 'a PDF',
+  photo: 'a photo',
+  video: 'a video',
+  link: 'a link',
 };
+
+/** The title a photo or video gets when the student doesn't give one. */
+export const MEDIA_TITLE = { photo: 'Photo', video: 'Video' } as const;
 
 /** The message text a share travels with when there is no caption (and what old app versions show). */
 export function autoBody(preview: Pick<SharePreview, 'type' | 'title' | 'peek'>): string {
   if (preview.type === 'live_location') return 'Sharing live location';
+  if ((preview.type === 'photo' || preview.type === 'video') && preview.title === MEDIA_TITLE[preview.type]) return `Shared ${TYPE_NOUN[preview.type]}`;
   const noun = preview.type === 'task_list' && preview.peek.label === 'study_plan' ? 'a study plan' : TYPE_NOUN[preview.type];
   return `Shared ${noun}: ${preview.title}`.slice(0, 1000);
 }
@@ -436,6 +541,16 @@ export function shareLink(id: string): string {
   // TODO(dev build): add an https://…/s/<id> universal/app link once the app has its own web
   // domain and a build with associated domains; Expo Go can only open its own links.
   return Linking.createURL(`/s/${id}`);
+}
+
+/** "0:42" or "1:05:09" for a video's length. */
+export function formatDuration(seconds?: number): string | undefined {
+  if (seconds === undefined || !Number.isFinite(seconds)) return undefined;
+  const total = Math.max(0, Math.round(seconds));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = String(total % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
 }
 
 export function formatBytes(bytes?: number): string | undefined {
@@ -465,6 +580,12 @@ export function metaLine(preview: SharePreview, meters?: number | null): string 
     }
     case 'pdf':
       return [p.pages ? `${p.pages} ${p.pages === 1 ? 'page' : 'pages'}` : null, formatBytes(p.bytes), p.pages || p.bytes ? null : 'PDF'].filter(Boolean).join(' · ');
+    case 'photo':
+      return formatBytes(p.bytes) ?? 'Photo';
+    case 'video':
+      return [formatDuration(p.seconds), formatBytes(p.bytes)].filter(Boolean).join(' · ') || 'Video';
+    case 'link':
+      return p.host ?? (p.url ? hostOf(p.url) : 'Link');
   }
 }
 
@@ -502,6 +623,16 @@ export function shareText(share: ShareDraft, link?: string): string {
       break;
     case 'pdf':
       lines.push(share.payload.name);
+      lines.push(share.payload.url);
+      break;
+    case 'photo':
+    case 'video':
+      // The file stays in the chat it was sent to: other apps get the file itself, never a link.
+      lines.push(share.title);
+      break;
+    case 'link':
+      if (share.title !== share.payload.url) lines.push(share.title);
+      if (share.summary) lines.push(share.summary);
       lines.push(share.payload.url);
       break;
   }

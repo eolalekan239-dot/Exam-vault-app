@@ -1,5 +1,6 @@
 /**
- * Photos and files for campus social. Nothing here uploads video: videos are shared as links.
+ * Photos and files for campus social. Nothing here uploads video: videos go in chats only, through
+ * src/services/share/chat-media.ts, and the feed takes video links.
  *
  * - Feed photos: picked from the gallery or taken with the camera, shrunk on the phone to at
  *   most 1600 px and saved as JPEG (expo-image-manipulator), then sent to Cloudinary with the
@@ -7,9 +8,9 @@
  *   (an image address) is stored with the post.
  * - Avatars and small files (10 MB at most) go to the Supabase Storage bucket "campus-files",
  *   in a folder named after the student's user id.
- * - Saving: feed images download to the phone, then go into its photo gallery
- *   (expo-media-library); files download, then open the share sheet so the student can keep
- *   them in Files, Drive or another app.
+ * - Saving: feed images (and chat photos and videos) download to the phone, then go into its
+ *   gallery (expo-media-library); files download, then open the share sheet so the student can
+ *   keep them in Files, Drive or another app.
  * https://docs.expo.dev/versions/v58.0.0/sdk/imagemanipulator/
  * https://docs.expo.dev/versions/v58.0.0/sdk/media-library/
  */
@@ -29,6 +30,9 @@ import { formatBytes } from '@/services/social/validate';
 export type PreparedImage = { uri: string; width: number; height: number; webBlob?: Blob };
 
 export type PickOutcome<T> = { ok: true; value: T } | { ok: false; cancelled: true } | { ok: false; cancelled?: false; problem: string; settings?: boolean };
+
+/** Why a video can't be added here (posts and their files). */
+const VIDEO_ON_FEED = "Videos can't be posted here. Send them in a chat (the + in a room or private chat), or post a YouTube or Drive link.";
 
 const FEED_MAX_EDGE = 1600;
 const FEED_QUALITY = 0.72;
@@ -68,7 +72,7 @@ export async function pickImage(from: 'photos' | 'camera', purpose: 'feed' | 'av
   const asset = result.canceled ? undefined : result.assets?.[0];
   if (!asset) return { ok: false, cancelled: true };
   if (asset.type === 'video' || asset.mimeType?.startsWith('video/')) {
-    return { ok: false, problem: 'Videos are shared as links. Post a YouTube or Drive link instead.' };
+    return { ok: false, problem: VIDEO_ON_FEED };
   }
   try {
     return { ok: true, value: await shrink(asset.uri, purpose) };
@@ -174,7 +178,7 @@ export async function pickSmallFile(): Promise<PickOutcome<PickedFile>> {
   if (!asset) return { ok: false, cancelled: true };
   const mime = asset.mimeType || 'application/octet-stream';
   if (mime.startsWith('video/') || VIDEO_EXT.test(asset.name)) {
-    return { ok: false, problem: 'Videos are shared as links. Post a YouTube or Drive link instead.' };
+    return { ok: false, problem: VIDEO_ON_FEED };
   }
   const size = asset.size ?? asset.file?.size ?? (Platform.OS !== 'web' ? new File(asset.uri).size : 0);
   const problem = sizeProblem(size);
@@ -266,26 +270,27 @@ function fileNameFromUrl(url: string, fallback: string) {
   return safeFileName(last || fallback);
 }
 
-/** Saves a feed image into the phone's photo gallery (downloaded to the phone first). */
-export async function saveImageToPhone(url: string): Promise<SaveOutcome> {
+/** Saves a feed image, or a chat photo or video, into the phone's gallery (downloaded to the phone first). */
+export async function saveImageToPhone(url: string, kind: 'photo' | 'video' = 'photo'): Promise<SaveOutcome> {
   if (Platform.OS === 'web') {
     if (typeof window !== 'undefined') window.open(url, '_blank', 'noopener');
     return { ok: true, how: 'browser' };
   }
+  const noun = kind === 'video' ? 'videos' : 'photos';
   try {
-    const permission = await requestPermissionsAsync(true, ['photo']);
+    const permission = await requestPermissionsAsync(true, [kind]);
     if (!permission.granted) {
       return permission.canAskAgain
-        ? { ok: false, problem: 'Allow SchoolVault to add photos to your gallery to save images.' }
-        : { ok: false, problem: "SchoolVault isn't allowed to save to your photos. Allow it in your phone's settings.", settings: true };
+        ? { ok: false, problem: `Allow SchoolVault to add ${noun} to your gallery to save them.` }
+        : { ok: false, problem: `SchoolVault isn't allowed to save to your ${noun}. Allow it in your phone's settings.`, settings: true };
     }
-    const target = new File(downloadsFolder(), fileNameFromUrl(url, `schoolvault-${Date.now()}.jpg`));
+    const target = new File(downloadsFolder(), fileNameFromUrl(url, `schoolvault-${Date.now()}.${kind === 'video' ? 'mp4' : 'jpg'}`));
     const file = await File.downloadFileAsync(url, target, { idempotent: true });
     await Asset.create(file.uri);
     if (file.exists) file.delete();
     return { ok: true, how: 'gallery' };
   } catch {
-    return { ok: false, problem: "The image couldn't be saved. Check your connection and try again." };
+    return { ok: false, problem: `The ${kind === 'video' ? 'video' : 'image'} couldn't be saved. Check your connection and try again.` };
   }
 }
 

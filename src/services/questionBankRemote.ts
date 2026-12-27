@@ -61,6 +61,8 @@ export type BankRow = {
   level: string | null;
   status: 'pending' | 'approved' | 'rejected';
   created_at: string;
+  /** Why an admin rejected it, shown only to its lecturer (null before that database update). */
+  review_note?: string | null;
 };
 
 const READ_COLUMNS =
@@ -189,8 +191,15 @@ export async function publishToBank(drafts: BankDraft[]): Promise<number> {
   return rows.length;
 }
 
-/** The lecturer's own questions in the bank, newest first, with their review status. */
+/** The lecturer's own questions in the bank, newest first, with their review status and any reviewer's note. */
 export async function myBankQuestions(userId: string): Promise<BankRow[]> {
   const sb = requireSupabase();
-  return run<BankRow[]>(sb.from('question_bank').select(READ_COLUMNS).eq('author_id', userId).order('created_at', { ascending: false }).limit(200));
+  const mine = (columns: string) => sb.from('question_bank').select(columns).eq('author_id', userId).order('created_at', { ascending: false }).limit(200);
+  try {
+    return await run<BankRow[]>(mine(`${READ_COLUMNS}, review_note`));
+  } catch (error) {
+    // The review_note column comes with the question-review database update; until then, list without it.
+    if (error instanceof SocialError && error.kind === 'not_ready') return run<BankRow[]>(mine(READ_COLUMNS));
+    throw error;
+  }
 }

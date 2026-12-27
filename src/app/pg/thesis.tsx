@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Share, View } from 'react-native';
+import { View } from 'react-native';
 
 import { CopyButton } from '@/components/copy-button';
 import { Reveal } from '@/components/motion';
@@ -28,6 +28,7 @@ import { Card } from '@/ui/card';
 import { Chip, ChipBar, ChipWrap } from '@/ui/chip';
 import { SegmentedPills } from '@/ui/segmented-pills';
 import { CITATION_STYLES } from '@/utils/citation';
+import { shareOrCopy } from '@/utils/share-or-copy';
 
 const ACCENT = moduleAccent.postgraduate;
 
@@ -132,7 +133,7 @@ export default function ThesisStudioScreen() {
               variant="ghost"
               compact
               disabled={!totalWords}
-              onPress={() => Share.share({ message: thesisText(thesis) }).catch(() => {})}
+              onPress={() => void shareOrCopy(thesisText(thesis))}
             />
           </View>
           <View style={styles.actions}>

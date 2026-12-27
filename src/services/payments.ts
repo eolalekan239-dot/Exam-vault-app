@@ -11,6 +11,7 @@
  */
 import { FunctionsHttpError, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js';
 import * as WebBrowser from 'expo-web-browser';
+import { Linking } from 'react-native';
 
 import type { PackageExam, SubjectRule } from '@/services/applicant/orders';
 import { refreshPacks } from '@/services/applicant/packs';
@@ -56,6 +57,21 @@ export const BULK_KEYS: ProductKey[] = ['applicant_bulk_5', 'applicant_bulk_10',
 export function naira(kobo: number) {
   const value = kobo / 100;
   return `₦${value.toLocaleString('en-NG', { maximumFractionDigits: value % 1 ? 2 : 0 })}`;
+}
+
+/** How long something bought lasts, in words: "a month", "a year" or "90 days". Null when it has no end. */
+export function lengthWords(days: number | null | undefined): string | null {
+  if (!days || days <= 0) return null;
+  if (days >= 28 && days <= 31) return 'a month';
+  if (days === 365 || days === 366) return 'a year';
+  return days === 1 ? 'a day' : `${days} days`;
+}
+
+/** A price with its length: "₦20,000 a month", "₦30,000 a year", "₦5,000 for 90 days". */
+export function pricePer(kobo: number, days: number | null | undefined): string {
+  const length = lengthWords(days);
+  if (!length) return naira(kobo);
+  return length.startsWith('a ') ? `${naira(kobo)} ${length}` : `${naira(kobo)} for ${length}`;
 }
 
 export function productOf(key: ProductKey, list: Product[] = PRODUCTS) {
@@ -143,8 +159,23 @@ export async function startCheckout(product: Product): Promise<Checkout> {
 }
 
 /** Opens Paystack's checkout page. The pass is added when Paystack confirms the payment. */
-export async function openCheckout(checkout: Checkout) {
-  await WebBrowser.openBrowserAsync(checkout.url, { dismissButtonStyle: 'close', showTitle: true, enableBarCollapsing: true }).catch(() => {});
+/** What a waiting screen says when Paystack's page didn't open at all. */
+export const CHECKOUT_UNOPENED = 'Nothing has been charged. Tap Open Paystack again. If it still doesn’t open, check your connection, then try again.';
+
+/**
+ * Opens Paystack's page in the in-app browser, or in the phone's own browser if that won't open.
+ * False when neither opened, so the screen says so instead of "Finish paying on Paystack's page".
+ */
+export async function openCheckout(checkout: Checkout): Promise<boolean> {
+  try {
+    await WebBrowser.openBrowserAsync(checkout.url, { dismissButtonStyle: 'close', showTitle: true, enableBarCollapsing: true });
+    return true;
+  } catch {
+    return Linking.openURL(checkout.url).then(
+      () => true,
+      () => false,
+    );
+  }
 }
 
 export type PaymentState = 'success' | 'pending' | 'failed' | 'abandoned' | 'unknown';

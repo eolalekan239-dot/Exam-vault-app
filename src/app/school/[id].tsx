@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Linking, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { openAssistant } from '@/components/ai';
 import { Icon, type IconName } from '@/components/icon';
@@ -18,7 +18,7 @@ import { useWorkspace } from '@/hooks/use-workspace';
 import { WORKSPACE_INFO } from '@/services/roles';
 import { StatusPill } from '@/ui/badges';
 import { useSheetFrame } from '@/utils/sheets';
-import { supportMailto } from '@/utils/support';
+import { emailSupport } from '@/utils/support';
 import { moduleAccent, softShadow, space, tint } from '@/theme/tokens';
 
 /**
@@ -67,7 +67,7 @@ export default function SchoolSheet() {
       dispatch({ type: 'activeSchool', schoolId: mine ? undefined : school.id });
     };
     const report = () =>
-      Linking.openURL(supportMailto(`School Hub link: ${school.acronym}`, `School: ${school.name} (${school.acronym})\nWhich button: \nThe right link: \n`)).catch(() => {});
+      void emailSupport(`School Hub link: ${school.acronym}`, `School: ${school.name} (${school.acronym})\nWhich button: \nThe right link: \n`);
 
     return (
       <>

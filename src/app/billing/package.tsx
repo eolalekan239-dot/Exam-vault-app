@@ -22,7 +22,7 @@ import {
   type PackageProduct,
   type Scope,
 } from '@/services/applicant/orders';
-import { naira, redeemCode, redeemMessage, scopeOfferFor, type RedeemResult } from '@/services/payments';
+import { CHECKOUT_UNOPENED, naira, redeemCode, redeemMessage, scopeOfferFor, type RedeemResult } from '@/services/payments';
 import { toSocialError } from '@/services/social/client';
 import { createStyles, useTokens } from '@/theme';
 import { moduleAccent, space } from '@/theme/tokens';
@@ -213,13 +213,13 @@ function PackageFlow({ mode, exam }: { mode: Mode; exam?: string }) {
     return (
       <Card style={styles.card}>
         <View style={styles.center}>
-          <Icon name="clock" size={30} color={color.textMuted} />
+          <Icon name={state.unopened ? 'warning' : 'clock'} size={30} color={state.unopened ? color.warning : color.textMuted} />
           <AppText variant="bodyStrong" style={styles.centerText}>
-            Finish paying on Paystack’s page
+            {state.unopened ? 'Paystack’s page didn’t open' : 'Finish paying on Paystack’s page'}
           </AppText>
           <AppText variant="small" color={color.textMuted} style={styles.centerText}>
             {state.totalKobo ? `${naira(state.totalKobo)} for ` : ''}
-            {state.draft.kind === 'codes' ? `${state.draft.quantity} ${state.draft.title} codes` : state.draft.title}. When you’re done, come back here: SchoolVault checks the payment for you.
+            {state.draft.kind === 'codes' ? `${state.draft.quantity} ${state.draft.title} codes` : state.draft.title}. {state.unopened ? CHECKOUT_UNOPENED : 'When you’re done, come back here: SchoolVault checks the payment for you.'}
           </AppText>
           {state.note ? <StatusBanner tone="info" label={state.note} /> : null}
         </View>

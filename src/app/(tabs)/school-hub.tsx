@@ -1,7 +1,7 @@
 import { BlurTargetView } from 'expo-blur';
 import { router } from 'expo-router';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentRef, type Ref } from 'react';
-import { FlatList, Keyboard, Linking, ScrollView, StyleSheet, Switch, View, type TextInputInstance } from 'react-native';
+import { FlatList, Keyboard, ScrollView, StyleSheet, Switch, View, type TextInputInstance } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -35,7 +35,7 @@ import { haptic } from '@/utils/haptics';
 import { hostOf, normalizeUrl, openPortal, parseLink } from '@/utils/portal';
 import type { SavedLinks } from '@/utils/portalResolver';
 import { searchSchools } from '@/utils/schoolSearch';
-import { supportMailto } from '@/utils/support';
+import { emailSupport } from '@/utils/support';
 import { BROWSER_HOME, SHOW_PARTNER_WEBSITE, Website } from '@/utils/website';
 import { createStyles, SchemeProvider, useColors, useTokens } from '@/theme';
 import { moduleAccent, softShadow, space } from '@/theme/tokens';
@@ -165,7 +165,7 @@ export default function SchoolHubScreen() {
     router.push({ pathname: '/school/[id]', params: { id: picked.id } });
   }, []);
   const reportLink = () =>
-    Linking.openURL(supportMailto('School Hub link', `School: ${school ? `${school.name} (${school.acronym})` : ''}\nWhich button or link: \nThe right link: \n`)).catch(() => {});
+    void emailSupport('School Hub link', `School: ${school ? `${school.name} (${school.acronym})` : ''}\nWhich button or link: \nThe right link: \n`);
 
   const renderItem = ({ item }: { item: Item }) => {
     switch (item.kind) {

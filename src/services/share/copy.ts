@@ -154,6 +154,23 @@ export async function savePdfToNotebook(share: ShareOf<'pdf'>, book: StudyNotebo
   return { ok: true, already: false, sourceId: outcome.source.id, notebookId };
 }
 
+/**
+ * Saves a shared link card's page in the Study Notebook ("Shared with me"), reading the page so it
+ * can be studied offline. Saving it again finds the copy already there.
+ */
+export async function saveLinkToNotebook(share: ShareOf<'link'>, book: StudyNotebook, dispatch: Dispatch, now = Date.now()): Promise<PdfSaveOutcome> {
+  const existing = book.sources.find((s) => s.sourceShareId === share.id);
+  if (existing) return { ok: true, already: true, sourceId: existing.id, notebookId: existing.notebookId };
+  const notebookId = notebooksByRecent(book).find((n) => n.title === SHARED_NOTEBOOK)?.id ?? createNotebook(SHARED_NOTEBOOK, dispatch, now).id;
+  const outcome = await addLink(share.payload.url, { notebookId, sources: book.sources, dispatch, now });
+  if (!outcome.ok) {
+    if (outcome.existing) return { ok: true, already: true, sourceId: outcome.existing.id, notebookId: outcome.existing.notebookId };
+    return { ok: false, problem: outcome.problem };
+  }
+  dispatch({ type: 'saveNotebookSource', source: { ...outcome.source, sourceShareId: share.id } });
+  return { ok: true, already: false, sourceId: outcome.source.id, notebookId };
+}
+
 /* ---------------------------------------------------------------- calendar file (.ics) */
 
 /** Text in an iCalendar value: backslashes, semicolons, commas and new lines escaped. */

@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Linking, View } from 'react-native';
+import { View } from 'react-native';
 
 import { openAssistant } from '@/components/ai';
 import { CopyButton } from '@/components/copy-button';
@@ -12,7 +12,7 @@ import { createStyles, useTokens } from '@/theme';
 import { moduleAccent, radius, softShadow, space, type AccentName } from '@/theme/tokens';
 import { PressableScale } from '@/ui/pressable-scale';
 import { haptic } from '@/utils/haptics';
-import { SUPPORT_EMAIL, supportMailto } from '@/utils/support';
+import { emailSupport, SUPPORT_EMAIL } from '@/utils/support';
 
 /** Each topic's icon, on its guides' rows. */
 export const CATEGORY_ICON: Record<HelpCategory, IconName> = {
@@ -22,6 +22,7 @@ export const CATEGORY_ICON: Record<HelpCategory, IconName> = {
   workspaces: 'layers',
   tools: 'grid',
   troubleshooting: 'info',
+  admin: 'shieldCheck',
 };
 
 /** Each audience's colour, the same as its workspace elsewhere in the app. */
@@ -99,7 +100,7 @@ export function ContactSupportRow() {
       <PressableScale
         onPress={() => {
           haptic.tap();
-          Linking.openURL(supportMailto()).catch(() => {});
+          void emailSupport();
         }}
         accessibilityLabel={`Contact support by email, ${SUPPORT_EMAIL}`}
         style={styles.contactMain}>

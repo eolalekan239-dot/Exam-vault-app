@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Share, View } from 'react-native';
+import { View } from 'react-native';
 
 import { ChatText } from '@/components/ai';
 import { CopyButton } from '@/components/copy-button';
@@ -20,6 +20,7 @@ import { Card } from '@/ui/card';
 import { Checklist } from '@/ui/checklist';
 import { Chip, ChipBar, ChipWrap } from '@/ui/chip';
 import { openPortal } from '@/utils/portal';
+import { shareOrCopy } from '@/utils/share-or-copy';
 
 const ACCENT = moduleAccent.faculty;
 
@@ -199,7 +200,7 @@ export default function OutlineScreen() {
             <View style={styles.actions}>
               <CopyButton text={course.outline} label="Copy" />
               <Button label="Save as note" icon="note" variant="secondary" compact onPress={() => notes.save(`Course outline: ${name}`, course.outline)} />
-              <Button label="Share" icon="share" variant="ghost" compact onPress={() => Share.share({ message: course.outline }).catch(() => {})} />
+              <Button label="Share" icon="share" variant="ghost" compact onPress={() => void shareOrCopy(course.outline)} />
             </View>
           </Card>
 
@@ -246,7 +247,7 @@ export default function OutlineScreen() {
               <View style={styles.actions}>
                 <CopyButton text={kept} label="Copy" />
                 <Button label="Save as note" icon="note" variant="secondary" compact onPress={() => notes.save(`${name}: Week ${week}`, kept)} />
-                <Button label="Share" icon="share" variant="ghost" compact onPress={() => Share.share({ message: kept }).catch(() => {})} />
+                <Button label="Share" icon="share" variant="ghost" compact onPress={() => void shareOrCopy(kept)} />
               </View>
             </Card>
           ) : null}

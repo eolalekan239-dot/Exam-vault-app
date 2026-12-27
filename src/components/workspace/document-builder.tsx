@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Share, View } from 'react-native';
+import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { CopyButton } from '@/components/copy-button';
@@ -17,6 +17,7 @@ import { Button } from '@/ui/button';
 import { Card } from '@/ui/card';
 import { PressableScale } from '@/ui/pressable-scale';
 import { haptic } from '@/utils/haptics';
+import { shareOrCopy } from '@/utils/share-or-copy';
 
 /** The draft's other sections, for the AI to keep a section consistent with them. */
 function otherSections(sections: BuilderSection[], values: Record<string, string>, except: string) {
@@ -219,7 +220,7 @@ export function DocumentBuilder({
         <View style={styles.actions}>
           <CopyButton text={whole} label="Copy all" />
           <Button label="Save as note" icon="note" variant="secondary" compact disabled={!words} onPress={() => notes.save(draft.title || docLabel, whole())} />
-          <Button label="Share" icon="share" variant="ghost" compact disabled={!words} onPress={() => Share.share({ message: whole() }).catch(() => {})} />
+          <Button label="Share" icon="share" variant="ghost" compact disabled={!words} onPress={() => void shareOrCopy(whole())} />
         </View>
       </Card>
     </>

@@ -3,7 +3,8 @@
  * through open_share() (which checks who it was sent to), deleting one, and delivering it to a
  * room, a friend or the feed as a message or post that carries its snapshot.
  *
- * The server side is supabase/migrations/20261211120000_sharing.sql.
+ * The server side is supabase/migrations/20261211120000_sharing.sql, with photos, videos and
+ * link cards added in 20261229130000_chat_media.sql (their files: src/services/share/chat-media.ts).
  */
 import { randomUUID } from 'expo-crypto';
 import * as DocumentPicker from 'expo-document-picker';
@@ -12,6 +13,7 @@ import { Platform } from 'react-native';
 
 import { readCache, writeCache } from '@/services/social/cache';
 import { NOT_READY_MESSAGE, refuseLink, requireSupabase, run, SocialError, toSocialError } from '@/services/social/client';
+import { removeChatMedia } from '@/services/share/chat-media';
 import { safeFileName, sizeProblem } from '@/services/social/media';
 import type { Topic } from '@/services/social/types';
 import { textLinkRule } from '@/services/social/validate';
@@ -94,11 +96,15 @@ export async function cachedShare(id: string): Promise<Share | null> {
   return share && share !== 'unsupported' ? share : null;
 }
 
-/** Deletes one of the student's own shares: whoever opens it afterwards sees that it was deleted. */
-export async function deleteShare(id: string): Promise<void> {
+/**
+ * Deletes one of the student's own shares: whoever opens it afterwards sees that it was deleted.
+ * A photo's or video's file goes too, once nobody can open it any more.
+ */
+export async function deleteShare(share: Share): Promise<void> {
   const sb = requireSupabase();
-  await run(sb.rpc('delete_share', { target: id }), "The share couldn't be deleted. Try again.");
-  await writeCache(`share.${id}`, null);
+  await run(sb.rpc('delete_share', { target: share.id }), "The share couldn't be deleted. Try again.");
+  await writeCache(`share.${share.id}`, null);
+  if (share.type === 'photo' || share.type === 'video') await removeChatMedia(share.payload.path);
 }
 
 /** Where a share goes: a room, a friend's private chat, or the feed. */

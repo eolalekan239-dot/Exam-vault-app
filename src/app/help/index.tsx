@@ -9,6 +9,7 @@ import { Screen, StackHeader } from '@/components/screen';
 import { AppText } from '@/components/text';
 import { EmptyState, IconButton, SectionHeader, TextField } from '@/components/ui';
 import { HELP_CATEGORIES, HELP_ROLES, type HelpCategory, type HelpRole } from '@/data/helpCenterRegistry';
+import { useIsAppAdmin } from '@/hooks/use-app-admin';
 import { createStyles, useTokens } from '@/theme';
 import { moduleAccent, space } from '@/theme/tokens';
 import { ChipBar, type ChipBarItem } from '@/ui/chip';
@@ -20,7 +21,10 @@ import { SHOW_PARTNER_WEBSITE, Website } from '@/utils/website';
 const ACCENT = moduleAccent.help;
 
 const ROLE_ITEMS: ChipBarItem<HelpRole | 'all'>[] = [{ value: 'all', label: 'All' }, ...HELP_ROLES];
-const CATEGORY_ITEMS: ChipBarItem<HelpCategory | 'all'>[] = [{ value: 'all', label: 'Every topic' }, ...HELP_CATEGORIES.map((c) => ({ value: c.value, label: c.label }))];
+const categoryItems = (admin: boolean): ChipBarItem<HelpCategory | 'all'>[] => [
+  { value: 'all', label: 'Every topic' },
+  ...HELP_CATEGORIES.filter((c) => admin || c.value !== 'admin').map((c) => ({ value: c.value, label: c.label })),
+];
 
 /**
  * The School Vault Help Center: a guide for every feature, found by search or by who it's for and
@@ -32,9 +36,11 @@ export default function HelpCenterScreen() {
   const [query, setQuery] = useState('');
   const [role, setRole] = useState<HelpRole | 'all'>('all');
   const [category, setCategory] = useState<HelpCategory | 'all'>('all');
+  // The admin guides, and their topic, show only to a signed-in admin account.
+  const admin = useIsAppAdmin();
 
   const searching = query.trim().length > 0;
-  const hits = useMemo(() => searchHelp(query, { role, category }), [query, role, category]);
+  const hits = useMemo(() => searchHelp(query, { role, category, admin }), [query, role, category, admin]);
   // With no search, the guides by topic in the registry's order; a search lists the best first.
   const groups = useMemo(
     () => (searching ? [] : HELP_CATEGORIES.map((c) => ({ ...c, articles: hits.filter((h) => h.article.category === c.value).map((h) => h.article) })).filter((g) => g.articles.length)),
@@ -58,7 +64,7 @@ export default function HelpCenterScreen() {
       </Reveal>
       <Reveal index={1} style={styles.filters}>
         <ChipBar items={ROLE_ITEMS} value={role} onChange={setRole} accent={ACCENT} inset={0} accessibilityLabel="Who the guide is for" />
-        <ChipBar items={CATEGORY_ITEMS} value={category} onChange={setCategory} accent={ACCENT} inset={0} accessibilityLabel="Topic" />
+        <ChipBar items={categoryItems(admin)} value={category} onChange={setCategory} accent={ACCENT} inset={0} accessibilityLabel="Topic" />
       </Reveal>
 
       {searching ? (

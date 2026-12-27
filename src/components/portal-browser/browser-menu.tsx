@@ -89,6 +89,7 @@ export function BrowserMenu({
   onToggleDataSaver,
   onHelp,
   onSharePdf,
+  onSendLink,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -109,6 +110,8 @@ export function BrowserMenu({
   onHelp: () => void;
   /** Sends a saved PDF to chats or the Feed. */
   onSharePdf: (file: SavedFile) => void;
+  /** Sends this page's address to chats or the Feed, as a link card. */
+  onSendLink: (url: string, title: string) => void;
 }) {
   const { color } = useTokens();
   const styles = useStyles();
@@ -387,6 +390,13 @@ export function BrowserMenu({
               onPress={() => close(() => browser.printPage('share'))}
             />
           ) : null}
+          <MenuRow
+            icon="link"
+            accent="sky"
+            title="Send the link to chats or the Feed"
+            detail="A link card with the page’s title"
+            onPress={() => close(() => onSendLink(nav.url, pageTitle))}
+          />
           <MenuRow icon="share" accent="teal" title="Share link" detail="WhatsApp, email and other apps" onPress={() => close(browser.shareLink)} />
           <MenuRow icon="copy" accent="sky" title="Copy link" onPress={() => close(browser.copyLink)} />
           <AppText variant="caption" color={color.textMuted} style={styles.lead}>

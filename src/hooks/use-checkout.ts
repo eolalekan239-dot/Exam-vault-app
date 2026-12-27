@@ -19,7 +19,7 @@ export type PendingPayment = { reference: string; productKey: string; at: number
 export type CheckoutState =
   | { phase: 'idle' }
   | { phase: 'starting'; product: Product }
-  | { phase: 'waiting'; product: Product; reference: string; url: string; checking: boolean; note?: string }
+  | { phase: 'waiting'; product: Product; reference: string; url: string; checking: boolean; note?: string; unopened?: boolean }
   | { phase: 'done'; product: Product; quantity: number }
   | { phase: 'failed'; product: Product; message: string; signedOut?: boolean };
 
@@ -93,7 +93,14 @@ export function useCheckout() {
   const open = useCallback(
     async (reference: string, url: string, product: Product) => {
       away.current = false;
-      await openCheckout({ reference, url, amountKobo: product.priceKobo });
+      const opened = await openCheckout({ reference, url, amountKobo: product.priceKobo });
+      const now = current.current;
+      if (now.phase === 'waiting' && now.reference === reference && !!now.unopened !== !opened) {
+        const next: CheckoutState = { ...now, unopened: !opened };
+        current.current = next;
+        setState(next);
+      }
+      if (!opened) return;
       // iOS waits here until the page is closed; Android returns at once and AppState reports the return.
       if (!away.current && current.current.phase === 'waiting' && AppState.currentState === 'active') {
         await new Promise((resolve) => setTimeout(resolve, 400));

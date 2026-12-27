@@ -4,6 +4,7 @@ import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanima
 
 import { createStyles, useMotion } from '@/theme';
 import { PRESS_SCALE, springTo } from '@/theme/motion';
+import { webAriaState } from '@/ui/web-aria';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -37,12 +38,14 @@ export function PressableScale({
     transform: [{ scale: 1 - (1 - scaleTo) * pressed.get() }],
   }));
   const tint = useAnimatedStyle(() => ({ opacity: pressed.get() }));
+  const aria = webAriaState(rest.role ?? rest.accessibilityRole ?? 'button', rest.accessibilityState);
 
   return (
     <AnimatedPressable
       accessibilityRole="button"
       disabled={disabled}
       {...rest}
+      {...aria}
       onPressIn={(e) => {
         pressed.set(springTo(1, 'press', reduced));
         onPressIn?.(e);
