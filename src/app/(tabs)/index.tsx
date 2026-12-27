@@ -281,6 +281,9 @@ function ReadingBanner() {
   );
 }
 
+/** The narrowest a "For you" card gets; two sit side by side only when both can be this wide. */
+const PROMO_MIN_WIDTH = 300;
+
 /** "For you" callouts: the reading streak, the newest school story not yet read, and the paper pack. */
 function ForYou({ school, workspace }: { school: Institution | undefined; workspace: Workspace | null }) {
   const styles = useStyles();
@@ -289,73 +292,106 @@ function ForYou({ school, workspace }: { school: Institution | undefined; worksp
   const { data } = useStore();
   const today = ymd(useNow());
   const story = useUnreadStory(school);
+  // The shelf's own width: on a tablet the screen's content is narrower than the window.
+  const [shelfWidth, setShelfWidth] = useState(0);
+  const [page, setPage] = useState(0);
 
   const { sessions, dailyGoal } = data.reading;
   const days = streak(readingDays(sessions), today);
   const left = Math.max(0, Math.round(dailyGoal - minutesOn(sessions, today)));
-  // Cards fill most of the row so the next one peeks in from the edge.
-  const cardWidth = Math.min(width - space.gutter * 2 - space.xxl, 420);
+  // Whole cards only, never one cut off at the screen's edge: one per screen on a phone, two side
+  // by side on a wide screen. A swipe moves one card, and the dots under the shelf show where it is.
+  const inner = (shelfWidth || width) - space.gutter * 2;
+  const perView = inner >= PROMO_MIN_WIDTH * 2 + space.gutter ? 2 : 1;
+  const cardWidth = Math.floor((inner - space.gutter * (perView - 1)) / perView);
+  const step = cardWidth + space.gutter;
+  const cards = 1 + (school && story ? 1 : 0) + (promo || SHOW_PARTNER_WEBSITE ? 1 : 0);
+  const pages = Math.max(1, cards - perView + 1);
+  const shown = Math.min(page, pages - 1);
 
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      snapToInterval={cardWidth + space.md}
-      decelerationRate="fast"
-      contentContainerStyle={styles.shelf}
-      style={styles.bleed}>
-      <PromoCard
-        eyebrow="Reading"
-        accent={moduleAccent.study}
-        emblem="book"
-        title={days > 0 ? `${days}-day reading streak` : 'Start a reading streak'}
-        body={
-          days === 0
-            ? `Read for ${dailyGoal} minutes today, then keep it up each day.`
-            : left > 0
-              ? `${left} min to go for today's goal. Keep it going.`
-              : "Today's goal is done. See you tomorrow."
-        }
-        action={left > 0 ? 'Start reading' : 'See my week'}
-        onAction={() => router.push('/reading')}
-        style={[styles.promo, { width: cardWidth }]}
-      />
-      {school && story ? (
+    <View>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        scrollEnabled={pages > 1}
+        snapToInterval={step}
+        disableIntervalMomentum
+        decelerationRate="fast"
+        scrollEventThrottle={32}
+        onScroll={(e) => {
+          const next = Math.round(e.nativeEvent.contentOffset.x / step);
+          if (next !== page) setPage(next);
+        }}
+        onLayout={(e) => setShelfWidth(Math.round(e.nativeEvent.layout.width))}
+        contentContainerStyle={styles.shelf}
+        style={styles.bleed}>
         <PromoCard
-          eyebrow={`${school.acronym || 'Campus'} news`}
-          accent={moduleAccent.promos}
-          emblem="board"
-          title={story.title}
-          body={story.date ? relativeDay(ymd(new Date(story.date)), today) : undefined}
-          action="Read"
-          onAction={() => openArticle(school.id, story.id)}
+          eyebrow="Reading"
+          accent={moduleAccent.study}
+          emblem="book"
+          title={days > 0 ? `${days}-day reading streak` : 'Start a reading streak'}
+          body={
+            days === 0
+              ? `Read for ${dailyGoal} minutes today, then keep it up each day.`
+              : left > 0
+                ? `${left} min to go for today's goal. Keep it going.`
+                : "Today's goal is done. See you tomorrow."
+          }
+          action={left > 0 ? 'Start reading' : 'See my week'}
+          onAction={() => router.push('/reading')}
           style={[styles.promo, { width: cardWidth }]}
         />
-      ) : null}
-      {promo ? (
-        <PromoCard
-          eyebrow={promo.eyebrow}
-          accent={WORKSPACE_INFO[workspace as Workspace].accent}
-          emblem={promo.emblem}
-          title={promo.title}
-          body={promo.body}
-          action={promo.action}
-          onAction={() => router.push(promo.href)}
-          style={[styles.promo, { width: cardWidth }]}
-        />
-      ) : SHOW_PARTNER_WEBSITE ? (
-        <PromoCard
-          eyebrow="Exam pack"
-          accent={moduleAccent.exams}
-          emblem="key"
-          title="Unlock a paper pack"
-          body={`₦${CODE_PRICE_NAIRA} opens ${CODE_USES} papers, marking schemes included.`}
-          action="See plans"
-          onAction={() => openPortal(Website.plans, 'Unlock papers')}
-          style={[styles.promo, { width: cardWidth }]}
-        />
-      ) : null}
-    </ScrollView>
+        {school && story ? (
+          <PromoCard
+            eyebrow={`${school.acronym || 'Campus'} news`}
+            accent={moduleAccent.promos}
+            emblem="board"
+            title={story.title}
+            body={story.date ? relativeDay(ymd(new Date(story.date)), today) : undefined}
+            action="Read"
+            onAction={() => openArticle(school.id, story.id)}
+            style={[styles.promo, { width: cardWidth }]}
+          />
+        ) : null}
+        {promo ? (
+          <PromoCard
+            eyebrow={promo.eyebrow}
+            accent={WORKSPACE_INFO[workspace as Workspace].accent}
+            emblem={promo.emblem}
+            title={promo.title}
+            body={promo.body}
+            action={promo.action}
+            onAction={() => router.push(promo.href)}
+            style={[styles.promo, { width: cardWidth }]}
+          />
+        ) : SHOW_PARTNER_WEBSITE ? (
+          <PromoCard
+            eyebrow="Exam pack"
+            accent={moduleAccent.exams}
+            emblem="key"
+            title="Unlock a paper pack"
+            body={`₦${CODE_PRICE_NAIRA} opens ${CODE_USES} papers, marking schemes included.`}
+            action="See plans"
+            onAction={() => openPortal(Website.plans, 'Unlock papers')}
+            style={[styles.promo, { width: cardWidth }]}
+          />
+        ) : null}
+      </ScrollView>
+      {pages > 1 ? <PageDots count={pages} index={shown} /> : null}
+    </View>
+  );
+}
+
+/** Which "For you" card is showing (screen readers swipe through the cards themselves). */
+function PageDots({ count, index }: { count: number; index: number }) {
+  const styles = useStyles();
+  return (
+    <View style={styles.dots} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+      {Array.from({ length: count }, (_, i) => (
+        <View key={i} style={[styles.dot, i === index && styles.dotOn]} />
+      ))}
+    </View>
   );
 }
 
@@ -563,10 +599,16 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
   section: { gap: space.lg },
   flex: { flex: 1 },
 
-  // The promo shelf runs edge to edge; the screen's gutter becomes its inner padding.
-  bleed: { marginHorizontal: -space.gutter },
-  shelf: { paddingHorizontal: space.gutter, gap: space.md },
+  // The promo shelf runs edge to edge; the screen's gutter becomes its inner padding, and the gap
+  // between cards, so the next card starts just past the screen's edge. Room above and below
+  // keeps the cards' soft shadow from being cut off by the shelf; the negative margin keeps the
+  // section's spacing as it was.
+  bleed: { marginHorizontal: -space.gutter, marginVertical: -space.sm },
+  shelf: { paddingHorizontal: space.gutter, paddingVertical: space.sm, gap: space.gutter },
   promo: { minHeight: 156 },
+  dots: { flexDirection: 'row', justifyContent: 'center', gap: space.xs + space.xxs, paddingTop: space.md },
+  dot: { width: 6, height: 6, borderRadius: radius.pill, backgroundColor: color.borderStrong },
+  dotOn: { width: 18, backgroundColor: color.accent },
 
   hero: { gap: space.lg, minHeight: 188 },
   heroTop: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
