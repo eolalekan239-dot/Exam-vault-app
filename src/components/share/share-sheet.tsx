@@ -11,8 +11,8 @@
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import * as Sharing from 'expo-sharing';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Platform, ScrollView, Share, View } from 'react-native';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Platform, ScrollView, Share, View, type ScrollViewInstance } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { ShareCard } from '@/components/share/share-card';
@@ -27,7 +27,7 @@ import type { Topic } from '@/services/social/types';
 import { linkRuleMessage, textLinkRule } from '@/services/social/validate';
 import { SHARE_LOOK } from '@/services/share/actions';
 import { saveShare, targetKey, uploadSharedPdf, type LocalPdf, type ShareTarget } from '@/services/share/api';
-import { mediaDraft, uploadChatMedia, type LocalMedia } from '@/services/share/chat-media';
+import { CHAT_MEDIA_PENDING, checkChatMediaServer, knownChatMediaServer, markChatMediaMissing, mediaDraft, uploadChatMedia, type ChatMediaServer, type LocalMedia } from '@/services/share/chat-media';
 import { draftPreview, newShareId, shareLink, shareText, toShare, type ShareDraft, type ShareType } from '@/services/share/model';
 import { enqueueShare } from '@/services/share/outbox';
 import { useStudyMode } from '@/services/studyMode';
@@ -101,6 +101,13 @@ function pdfDraft(input: { pdf: LocalPdf; title: string; pages?: number }, url =
 
 type ChatOption = { target: ChatTarget; name: string; detail: string; avatar?: string | null };
 
+/** What the footer says when a photo, video or link card was refused for the chat media update. */
+const NOT_SENT: Partial<Record<ShareType, string>> = {
+  photo: 'Not sent. Send the photo to other apps below for now.',
+  video: 'Not sent. Send the video to other apps below for now.',
+  link: 'Not sent. Paste the link into a chat, or send it to other apps below.',
+};
+
 function optionFor(target: ChatTarget): ChatOption {
   return { target, name: target.name, detail: target.kind === 'friend' ? 'Friend' : 'Room' };
 }
@@ -138,6 +145,37 @@ function ShareSheet({ input, onClose }: { input: ShareInput; onClose: () => void
   const [done, setDone] = useState<string | null>(null);
   /** On the web without a share sheet: the text to copy. */
   const [copyText, setCopyText] = useState<string | null>(null);
+
+  // Photos, videos and link cards need the server's chat media update: until it has run, chats
+  // (and the feed, for a link) aren't offered for them, and the Chats section says why. Until the
+  // server has answered, the chats stay on "Loading…" so the list doesn't show and then go; if it
+  // can't answer (a bad connection), the chats show and a refused send says why.
+  const afterUpdate = CHAT_MEDIA_PENDING[draft.type] ?? null;
+  const [mediaServer, setMediaServer] = useState<ChatMediaServer | 'unknown' | null>(() => (afterUpdate ? knownChatMediaServer() : 'ready'));
+  const online = social.online;
+  const waiting = !!afterUpdate && mediaServer === 'missing';
+  const checking = !!afterUpdate && mediaServer === null && ready && online;
+  const holding = waiting || checking;
+  useEffect(() => {
+    if (!afterUpdate || !ready || !online) return;
+    let alive = true;
+    checkChatMediaServer().then((found) => {
+      if (alive) setMediaServer((was) => found ?? was ?? 'unknown');
+    });
+    return () => {
+      alive = false;
+    };
+  }, [afterUpdate, ready, online]);
+
+  // When the keyboard comes up, the sheet gets shorter: the text box being typed in moves to the
+  // top of what's left, with the chats under it.
+  const scroll = useRef<ScrollViewInstance>(null);
+  const fieldAt = useRef({ caption: 0, search: 0 });
+  const typing = useRef<'caption' | 'search' | null>(null);
+  const keepTypingInView = () => {
+    const field = typing.current;
+    if (field) scroll.current?.scrollTo({ y: Math.max(0, fieldAt.current[field] - space.sm), animated: true });
+  };
 
   const schoolId = social.profile?.school_id ?? null;
   const schoolName = getInstitution(schoolId ?? undefined)?.acronym ?? social.profile?.school_name ?? null;
@@ -189,7 +227,7 @@ function ShareSheet({ input, onClose }: { input: ShareInput; onClose: () => void
   // the words for a public room or the feed when it goes to one, else for a private chat.
   const captionRule = textLinkRule(caption);
   const captionPlace = feedOn || chosen.some((o) => o.target.kind === 'room') ? 'posts' : 'chat';
-  const canSend = ready && count > 0 && !busy && !done && !captionRule;
+  const canSend = ready && !holding && count > 0 && !busy && !done && !captionRule;
 
   const toggle = (option: ChatOption) => {
     haptic.select();
@@ -226,7 +264,13 @@ function ShareSheet({ input, onClose }: { input: ShareInput; onClose: () => void
       setTimeout(onClose, social.online ? 900 : 1800);
     } catch (error) {
       haptic.error();
-      setProblem(toSocialError(error, "That couldn't be shared. Try again.").message);
+      const failure = toSocialError(error, "That couldn't be shared. Try again.");
+      if (afterUpdate && failure.kind === 'not_ready') {
+        // The server hasn't had the chat media update: the Chats section says so from now on.
+        markChatMediaMissing();
+        setMediaServer('missing');
+        setProblem(NOT_SENT[draft.type] ?? afterUpdate);
+      } else setProblem(failure.message);
     } finally {
       setBusy(null);
     }
@@ -307,7 +351,7 @@ function ShareSheet({ input, onClose }: { input: ShareInput; onClose: () => void
               </AppText>
             </View>
           ) : null}
-          {ready && !chatsPaused ? (
+          {ready && !chatsPaused && !holding ? (
             <Button
               label={count ? `Send${count > 1 ? ` to ${count}` : ''}` : feedPaused ? 'Pick a chat' : 'Pick a chat or the feed'}
               icon="send"
@@ -319,21 +363,32 @@ function ShareSheet({ input, onClose }: { input: ShareInput; onClose: () => void
           ) : null}
         </View>
       }>
-      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={scroll} onLayout={keepTypingInView} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         <ShareCard preview={draftPreview(draft)} still localUri={media?.kind === 'photo' ? media.uri : undefined} />
 
-        {ready && !chatsPaused ? (
-          <TextField
-            value={caption}
-            onChangeText={setCaption}
-            placeholder="Add a message (optional)"
-            icon="chat"
-            multiline
-            maxLength={500}
-            accessibilityLabel="Message to send with it"
-          />
+        {ready && !chatsPaused && !holding ? (
+          <View
+            onLayout={(e) => {
+              fieldAt.current.caption = e.nativeEvent.layout.y;
+            }}>
+            <TextField
+              value={caption}
+              onChangeText={setCaption}
+              placeholder="Add a message (optional)"
+              icon="chat"
+              multiline
+              maxLength={500}
+              accessibilityLabel="Message to send with it"
+              onFocus={() => {
+                typing.current = 'caption';
+              }}
+              onBlur={() => {
+                if (typing.current === 'caption') typing.current = null;
+              }}
+            />
+          </View>
         ) : null}
-        {ready && !chatsPaused && captionRule ? (
+        {ready && !chatsPaused && !holding && captionRule ? (
           <AppText variant="caption" color={color.danger} accessibilityLiveRegion="polite">
             {linkRuleMessage(captionRule, captionPlace)}
           </AppText>
@@ -354,11 +409,32 @@ function ShareSheet({ input, onClose }: { input: ShareInput; onClose: () => void
           </View>
         ) : social.server === 'not_ready' ? (
           <Note text={NOT_READY_MESSAGE} />
-        ) : options === null ? (
+        ) : waiting && afterUpdate ? (
+          <Note text={afterUpdate} />
+        ) : options === null || checking ? (
           <Note text="Loading your friends and rooms…" />
         ) : (
           <>
-            {options.length > 8 ? <TextField value={query} onChangeText={setQuery} placeholder="Search friends and rooms" icon="search" accessibilityLabel="Search friends and rooms" /> : null}
+            {options.length > 8 ? (
+              <View
+                onLayout={(e) => {
+                  fieldAt.current.search = e.nativeEvent.layout.y;
+                }}>
+                <TextField
+                  value={query}
+                  onChangeText={setQuery}
+                  placeholder="Search friends and rooms"
+                  icon="search"
+                  accessibilityLabel="Search friends and rooms"
+                  onFocus={() => {
+                    typing.current = 'search';
+                  }}
+                  onBlur={() => {
+                    if (typing.current === 'search') typing.current = null;
+                  }}
+                />
+              </View>
+            ) : null}
             {chatsProblem ? <Note text={chatsProblem} /> : null}
             {!options.length && !chatsProblem ? <Note text="Add friends or join a room to share in chats." /> : null}
             {shown.map((option) => {
@@ -408,7 +484,7 @@ function ShareSheet({ input, onClose }: { input: ShareInput; onClose: () => void
             <Section title="Social Feed" icon="feed" fg={accents[moduleAccent.feed].fg} />
             <Note text="Posting on the feed is paused while Study Mode is on. Your live location still goes to the chats you pick." />
           </>
-        ) : ready && !feedPaused ? (
+        ) : ready && !feedPaused && !holding ? (
           <>
             <Section title="Social Feed" icon="feed" fg={accents[moduleAccent.feed].fg} />
             <PressableScale

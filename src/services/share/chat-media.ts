@@ -29,6 +29,7 @@ import {
   VIDEO_MIMES,
   type PhotoMime,
   type ShareDraftOf,
+  type ShareType,
   type VideoMime,
 } from '@/services/share/model';
 
@@ -177,6 +178,49 @@ export async function uploadChatMedia(userId: string, shareId: string, media: Lo
     throw new SocialError('upload', `The ${noun} couldn't be uploaded. Try again.`);
   }
   return path;
+}
+
+/**
+ * Whether the server takes photos, videos and link cards in chats yet: they come with a database
+ * update (20261229130000_chat_media.sql), and until it has run, sending one fails. 'ready' is kept
+ * until the app closes; 'missing' is asked again each time, so the update counts without a restart.
+ */
+export type ChatMediaServer = 'ready' | 'missing';
+let chatMediaServer: ChatMediaServer | null = null;
+
+/** What the Share sheet's Chats section, and a share left waiting, say until the update has run. */
+export const CHAT_MEDIA_PENDING: Partial<Record<ShareType, string>> = {
+  photo: 'Photos can’t be sent to chats yet: the School Vault server is waiting for an update. Text chats and everything else work as usual.',
+  video: 'Videos can’t be sent to chats yet: the School Vault server is waiting for an update. Text chats and everything else work as usual.',
+  link: 'Link cards can’t be sent to chats or the feed yet: the School Vault server is waiting for an update. You can paste the link into a chat message instead.',
+};
+
+/** What the server was last found to have; null before it has been asked. */
+export function knownChatMediaServer(): ChatMediaServer | null {
+  return chatMediaServer;
+}
+
+/** A photo, video or link card was refused because the update hasn't run. */
+export function markChatMediaMissing() {
+  chatMediaServer = 'missing';
+}
+
+/**
+ * Asks the server. can_open_chat_media comes with the update and says no to an empty file name at
+ * once, reading nothing. null when it can't tell (offline, signed out, any other error).
+ */
+export async function checkChatMediaServer(): Promise<ChatMediaServer | null> {
+  if (chatMediaServer === 'ready') return 'ready';
+  let error: unknown;
+  try {
+    error = (await requireSupabase().rpc('can_open_chat_media', { object_name: '' })).error;
+  } catch (thrown) {
+    error = thrown;
+  }
+  if (!error) chatMediaServer = 'ready';
+  else if (toSocialError(error).kind === 'not_ready') chatMediaServer = 'missing';
+  else return null;
+  return chatMediaServer;
 }
 
 /** Links already made on this phone, by file: reused until five minutes before they stop working. */

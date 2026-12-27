@@ -13,6 +13,7 @@ import { useSyncExternalStore } from 'react';
 
 import { toSocialError } from '@/services/social/client';
 import { deliverShare, newMessageId, saveShare, targetKey, type ShareTarget } from '@/services/share/api';
+import { CHAT_MEDIA_PENDING, markChatMediaMissing } from '@/services/share/chat-media';
 import { readShare, type Share } from '@/services/share/model';
 
 const KEY = 'examvault.share.outbox.v1';
@@ -206,7 +207,11 @@ async function send(job: OutboxJob): Promise<'sent' | 'stop' | 'held' | 'failed'
     }
     const tries = current.tries + 1;
     const lasting = problem.kind !== 'unknown' || tries >= MAX_TRIES;
-    update(current.id, (j) => ({ ...j, tries, error: lasting ? problem.message : undefined }));
+    // A photo, video or link card the server can't take until its chat media update: said
+    // plainly, and the Share sheet stops offering chats for them.
+    const pending = problem.kind === 'not_ready' ? CHAT_MEDIA_PENDING[current.share.type] : undefined;
+    if (pending) markChatMediaMissing();
+    update(current.id, (j) => ({ ...j, tries, error: lasting ? (pending ?? problem.message) : undefined }));
     return 'failed';
   }
 }
