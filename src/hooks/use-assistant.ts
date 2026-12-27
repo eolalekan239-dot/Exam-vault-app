@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
+import { admissionChoiceNow } from '@/services/admissionChoice';
 import { describeFailure, runTurn } from '@/services/ai/agent';
 import { chatSize, clearChat, FULL_CHAT, LONG_CHAT, loadChat, saveChat } from '@/services/ai/chat-store';
 import { contextMessage, type FocusContent } from '@/services/ai/context';
@@ -150,7 +151,7 @@ export function useAssistant() {
     const sent = itemsRef.current;
     const untold = new Set(sent.filter((i) => i.type === 'action' && i.action.undone && !i.action.undoTold).map((i) => i.id));
     const tapped = new Set(sent.filter((i) => i.type === 'app' && i.tapped).map((i) => i.id));
-    let context = contextMessage(dataRef.current, new Date(), screen, studyModeNow());
+    let context = contextMessage(dataRef.current, new Date(), screen, studyModeNow(), admissionChoiceNow());
     if (untold.size) {
       const what = sent.flatMap((i) => (untold.has(i.id) && i.type === 'action' ? [`${i.action.title} (${i.action.detail})`] : []));
       context += `\n- Since the last message the student pressed Undo on: ${what.join('; ')}`;
