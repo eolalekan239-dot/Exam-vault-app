@@ -1,11 +1,12 @@
-import { useState } from 'react';
+import { useEffect } from 'react';
 import { View } from 'react-native';
 
+import { courseNeeds, MyCourseRow } from '@/components/applicant/course-picker';
 import { Icon } from '@/components/icon';
 import { Reveal } from '@/components/motion';
 import { Screen, StackHeader } from '@/components/screen';
 import { AppText } from '@/components/text';
-import { ListRow, SectionHeader, TextField } from '@/components/ui';
+import { ListRow, SectionHeader } from '@/components/ui';
 import {
   checkDirectEntry,
   DE_LINKS,
@@ -20,6 +21,7 @@ import {
   type SubjectGrade,
 } from '@/data/directEntry';
 import { useSaveNote } from '@/hooks/use-save-note';
+import { useAdmissionChoice } from '@/services/admissionChoice';
 import { savedStore, useSaved } from '@/services/workspaceStore';
 import { createStyles, useTokens } from '@/theme';
 import { moduleAccent, space } from '@/theme/tokens';
@@ -29,11 +31,12 @@ import { Card } from '@/ui/card';
 import { Checklist } from '@/ui/checklist';
 import { Chip, ChipBar, ChipWrap } from '@/ui/chip';
 import { StatusBanner } from '@/ui/status-banner';
+import { aLevelSubjects, courseById, namesList, olevelSubjects, subjectLabel, withCourse } from '@/utils/admissionChoice';
 import { openPortal } from '@/utils/portal';
-import { COURSES, describeRule } from '@/utils/utme';
 
 const ACCENT = moduleAccent.admission;
 
+/** courseId: the course picked here before Course & subjects; moved there on first open. */
 type Saved = Omit<DeInput, 'grades'> & { grades: (SubjectGrade | null)[]; courseId?: string };
 
 const START: Saved = {
@@ -50,28 +53,40 @@ const store = savedStore<Saved>('direct-entry', START, (raw) => (raw && typeof r
 /**
  * Direct Entry into 200 level: checks O'Level credits, A-Level, IJMB or JUPEB passes (with
  * points) or an ND, HND, NCE or degree grade against the general minimum, and shows the subjects
- * a course usually needs. Each university can ask for more, so it always points to the brochure.
+ * a course usually needs. The course comes from Course & subjects and labels the grade rows with the
+ * A-Level subjects it usually needs. Each university can ask for more, so it always points to the brochure.
  */
 export default function DirectEntryScreen() {
   const { accents, color } = useTokens();
   const styles = useStyles();
   const notes = useSaveNote();
   const [value, setValue, loaded] = useSaved(store);
-  const [query, setQuery] = useState('');
+  const { choice, loaded: choiceLoaded, update } = useAdmissionChoice();
+
+  // A course picked here before moves to Course & subjects, unless one is already chosen there.
+  useEffect(() => {
+    if (!loaded || !choiceLoaded || !value.courseId) return;
+    const old = value.courseId;
+    if (!choice.courseId && courseById(old)) update((current) => withCourse(current, old).choice);
+    setValue((v) => ({ ...v, courseId: undefined }));
+    // Once, when both have loaded.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, choiceLoaded]);
 
   const set = (patch: Partial<Saved>) => setValue((v) => ({ ...v, ...patch }));
   const subjects = isSubjectRoute(value.route);
   const graded = value.grades.filter((g): g is SubjectGrade => !!g);
   const result = checkDirectEntry({ ...value, grades: graded });
-  const course = COURSES.find((c) => c.id === value.courseId);
-  const words = query.trim().toLowerCase();
-  const courses = COURSES.filter((c) => !words || c.name.toLowerCase().includes(words) || c.field.toLowerCase().includes(words)).slice(0, 18);
+  const course = courseById(choice.courseId);
+  /** The A-Level subjects the course usually needs, as labels for the grade rows. */
+  const usual = aLevelSubjects(choice);
+  const olevel = olevelSubjects(choice);
   const started = subjects ? graded.length > 0 : !!value.diplomaGrade;
 
   const summary = () =>
     [
       `Direct Entry check (${labelOf(value.route)})`,
-      course ? `Course: ${course.name} (${describeRule(course)})` : '',
+      course ? `Course: ${course.name} (${courseNeeds(course)})` : '',
       result.points !== undefined ? `Points: ${result.points} from ${graded.length} subjects` : value.diplomaGrade ? `Grade: ${value.diplomaGrade}` : '',
       ...result.good.map((g) => `✓ ${g}`),
       ...result.problems.map((p) => `✗ ${p}`),
@@ -114,10 +129,15 @@ export default function DirectEntryScreen() {
         {subjects ? (
           <>
             <AppText variant="bodyStrong">Your {labelOf(value.route)} grades</AppText>
+            {course && usual.length ? (
+              <AppText variant="caption" color={color.textMuted}>
+                Labelled with the subjects {course.name} usually needs. Grade the subjects you passed, in any order.
+              </AppText>
+            ) : null}
             {value.grades.map((grade, i) => (
               <View key={i} style={styles.gradeRow}>
                 <AppText variant="small" color={color.textMuted} style={styles.gradeLabel}>
-                  Subject {i + 1}
+                  {usual[i] ? subjectLabel(usual[i]) : `Subject ${i + 1}`}
                 </AppText>
                 <View style={styles.grades}>
                   {SUBJECT_GRADES.map((g) => (
@@ -171,6 +191,11 @@ export default function DirectEntryScreen() {
           ]}
           onToggle={(id, done) => set({ [id]: done } as Partial<Saved>)}
         />
+        {course && olevel.length ? (
+          <AppText variant="caption" color={color.textMuted}>
+            For {course.name}, these are usually {namesList(olevel, 'ssce')}.
+          </AppText>
+        ) : null}
       </Card>
 
       {started ? (
@@ -199,24 +224,17 @@ export default function DirectEntryScreen() {
       <Reveal>
         <SectionHeader title="Subjects your course needs" />
       </Reveal>
-      <Card style={styles.card}>
-        <TextField icon="search" placeholder="Find a course, e.g. Law or Nursing" value={query} onChangeText={setQuery} accessibilityLabel="Find a course" />
-        <ChipWrap>
-          {courses.map((c) => (
-            <Chip key={c.id} label={c.name} selected={value.courseId === c.id} accent={ACCENT} onPress={() => set({ courseId: value.courseId === c.id ? undefined : c.id })} />
-          ))}
-        </ChipWrap>
-        {course ? (
-          <>
-            <AppText variant="bodyStrong">{course.name}</AppText>
-            <AppText variant="small">{describeRule(course)}</AppText>
-            <AppText variant="caption" color={color.textMuted}>
-              These are the UTME subjects for the course. Direct Entry candidates usually need their A-Level, IJMB or JUPEB passes in related subjects;
-              the JAMB brochure gives each university&apos;s exact rule.
-            </AppText>
-          </>
-        ) : null}
-      </Card>
+      <MyCourseRow choice={choice} hint="Choose it to see the subjects it usually needs" />
+      {course ? (
+        <Card style={styles.card}>
+          <AppText variant="bodyStrong">{course.name}</AppText>
+          <AppText variant="small">{courseNeeds(course)}</AppText>
+          <AppText variant="caption" color={color.textMuted}>
+            These are the UTME subjects for the course. Direct Entry candidates usually need their A-Level, IJMB or JUPEB passes in related subjects;
+            the JAMB brochure gives each university&apos;s exact rule.
+          </AppText>
+        </Card>
+      ) : null}
 
       <Reveal>
         <SectionHeader title="Official sites" />

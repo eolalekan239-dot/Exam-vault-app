@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { View } from 'react-native';
 
 import { DrillAccess, MistakeVaultBadge, useFreeDrill } from '@/components/applicant/access';
+import { MyChoiceRow } from '@/components/applicant/course-picker';
 import { Reveal } from '@/components/motion';
 import { AppText } from '@/components/text';
 import { ListRow, SectionHeader } from '@/components/ui';
@@ -9,6 +10,7 @@ import { openUnlock } from '@/components/unlock-feature-modal';
 import { HubHero, HubScreen, ShortcutRows, Steps } from '@/components/workspace/hub';
 import { getInstitution } from '@/data/institutions';
 import { useActiveSchool } from '@/hooks/use-active-school';
+import { useAdmissionChoice } from '@/services/admissionChoice';
 import { useStore } from '@/store/app-store';
 import { createStyles, useTokens } from '@/theme';
 import { moduleAccent, space } from '@/theme/tokens';
@@ -42,6 +44,7 @@ export function AdmissionHub({ tab }: { tab?: boolean }) {
   const school = getInstitution(data.profile.schoolId) ?? active;
   const name = school ? school.acronym || school.name : null;
   const free = useFreeDrill();
+  const { choice } = useAdmissionChoice();
   const practiceLabel = free.paid || free.settingUp ? 'Exam practice' : free.left === 0 ? (STORE_BUILD ? 'Exam practice' : 'Unlock unlimited CBT') : "Start today's free drill";
 
   return (
@@ -65,6 +68,9 @@ export function AdmissionHub({ tab }: { tab?: boolean }) {
         </View>
       </HubHero>
 
+      <Reveal index={1}>
+        <MyChoiceRow choice={choice} />
+      </Reveal>
       <Reveal index={1}>
         <Card style={styles.card}>
           <AppText variant="bodyStrong">Practice today</AppText>

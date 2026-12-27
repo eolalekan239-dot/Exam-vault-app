@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
+import { CourseLine } from '@/components/applicant/course-picker';
 import { subjectShort } from '@/components/cbt';
 import { Icon } from '@/components/icon';
 import { Reveal } from '@/components/motion';
@@ -11,6 +12,7 @@ import { Card, Chip, GhostButton, PrimaryButton, ListRow, SectionHeader, Tile } 
 import { Spacing } from '@/constants/theme';
 import { useQuestionBank } from '@/hooks/use-question-bank';
 import { useWorkspace } from '@/hooks/use-workspace';
+import { useAdmissionChoice } from '@/services/admissionChoice';
 import { examPlan, subjectName, SUBJECTS } from '@/services/questionBank';
 import { useStore } from '@/store/app-store';
 import { createStyles, useColors, useTokens } from '@/theme';
@@ -18,6 +20,7 @@ import { clock, duration, paceMinutes } from '@/utils/cbtSession';
 import { haptic } from '@/utils/haptics';
 import { openPortal } from '@/utils/portal';
 import { timeAgo } from '@/utils/time';
+import { courseById, namesList, utmeSubjectsOf } from '@/utils/admissionChoice';
 import { SHOW_PARTNER_WEBSITE, Website } from '@/utils/website';
 import { PageSkeleton } from '@/ui/skeleton';
 import { moduleAccent, space } from '@/theme/tokens';
@@ -44,6 +47,19 @@ export default function CbtHubScreen() {
       .filter((s) => s && s !== 'english' && SUBJECTS.some((x) => x.slug === s))
       .slice(0, 3),
   );
+  // With no subjects passed in, the student's course fills in the three, again whenever it changes.
+  const { choice, loaded: choiceLoaded } = useAdmissionChoice();
+  const course = courseById(choice.courseId);
+  const courseThree = course ? utmeSubjectsOf(choice) : [];
+  const simulated = courseThree.filter((s) => SUBJECTS.some((x) => x.slug === s));
+  const missing = courseThree.filter((s) => !simulated.includes(s));
+  const courseKey = course ? `${course.id}:${simulated.join(',')}` : '';
+  const [lastKey, setLastKey] = useState<string | null>(null);
+  if (choiceLoaded && lastKey !== courseKey) {
+    setLastKey(courseKey);
+    // Subjects passed in (from the subject checker) are kept the first time.
+    if (!(lastKey === null && params.subjects) && simulated.length) setElectives(simulated);
+  }
   const [subject, setSubject] = useState<string>();
   const [topic, setTopic] = useState<string>();
   const [count, setCount] = useState(20);
@@ -81,6 +97,12 @@ export default function CbtHubScreen() {
               </AppText>
             </View>
             <AppText variant="small">Use of English and three subjects, timed at the UTME&apos;s pace, with a calculator and a question grid.</AppText>
+            <CourseLine choice={choice} accent={moduleAccent.cbt} prompt="Choose your course and its three subjects are picked for you" />
+            {missing.length ? (
+              <AppText variant="caption" color={colors.textMuted}>
+                {namesList(missing)} {missing.length === 1 ? 'has' : 'have'} no questions in the simulator yet: pick another subject to practise with.
+              </AppText>
+            ) : null}
             <AppText variant="caption" color={colors.textMuted}>
               Your three subjects {electives.length ? `(${electives.length}/3)` : ''}
             </AppText>
