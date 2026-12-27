@@ -9,7 +9,8 @@ First saved on 25 December 2026, after [Step 2 of the applicant packages](applic
 Updated the same day with the institutional email directory, the communications centre, emails
 to users, the full `/admin` portal, the support inbox and the entitlement engine. Updated on
 26 December 2026 with the decision on verified memberships, and a default for each open
-question (see the last two sections).
+question (see the last two sections). Updated on 27 December 2026 with the Subject, Course &
+Stream Picker (section 14).
 
 ## 0. Rules for Step 4
 
@@ -66,6 +67,10 @@ Nothing is copied from Netflix's name, logo, colours or artwork.
    active in the app straight away.
 
 Free access stays for the tiers that have it: no account type has to buy a plan.
+
+An Applicant picks their course and subjects right after choosing the account type, with the
+Subject, Course & Stream Picker (section 14). It can be skipped and done later from the
+dashboard.
 
 ## 3. Plans and prices (set on the server)
 
@@ -141,7 +146,8 @@ Admins set up every current and future feature on the server with these fields:
 ## 7. Dashboards and bulk codes
 
 - **User dashboard:** account type, verification status, active memberships and packages, end
-  dates, and payment history.
+  dates, and payment history. Applicants also see their course and subjects there, with the
+  picker to change them (section 14).
 - **Institution dashboard**, after verification and the ₦30,000 monthly payment: the
   institution's profile, authorised staff, members, announcements, renewal, and buying and
   tracking bulk access codes.
@@ -265,6 +271,59 @@ One ticket queue for the app's Suggestions room and for support email. A ticket'
   records.
 - Never sent from a personal Gmail account, and no keys in the website's or the app's code.
 
+## 14. Subject, Course & Stream Picker
+
+The website gets the same picker as the app's **Course & subjects** screen (on the Admission
+tab), so a student's choice is the same everywhere.
+
+**Where it shows**
+
+- **Sign-up**, for Applicants, right after the account type (section 2). It can be skipped.
+- **The student dashboard:** a Course & subjects card that shows the course and the class, and
+  opens the picker.
+- **Anywhere the website asks for subjects:** choosing a package's exams, subjects and years,
+  redeeming a package code, and the calculators start from the saved choice, as the app does.
+  The student can still change them there.
+
+**What it offers (the app's model)**
+
+- **Course:** search the courses by name or field, or pick **Another course** for any three
+  subjects. Picking one fills in Use of English and the course's usual three UTME subjects. The
+  student can swap in any subject the course accepts, and the picker says whether the three fit
+  the course. The rules are the ones in `applicant_jamb_courses`, which match `COURSES` in
+  `src/utils/utme.ts`.
+- **Post-UTME** uses the course's UTME subjects, with a reminder to check the school's
+  screening brief.
+- **Class (stream) for WAEC and NECO:** Science, Arts or Commercial (Business). Each fills in
+  its usual subjects: English Language, Mathematics and Civic Education, with the class's main
+  subjects. The student adds or takes out any of that class's subjects (from
+  `applicant_track_subjects`), up to 9.
+- **Course-linked defaults:** the Direct Entry checker and the calculators label their A-Level
+  and O'Level rows with the subjects the course usually needs, as the app does.
+
+**Saved on the account, not the phone**
+
+- **Today** the app keeps the choice on the phone only, under
+  `examvault:workspace:admission-choice:v1`, as `courseId`, `utme` (the three subjects besides
+  Use of English), `stream`, `ssce` (up to 9) and `updatedAt`. A new phone starts without it.
+- **Step 4** saves it on the School Vault account, so a pick on the website shows in the app's
+  Admission tab and calculators, and a pick in the app shows on the website.
+- **Proposed storage, for approval with the other migrations:** an `admission_choice` jsonb
+  column on `profiles`, holding `{ course_id, utme_subjects, stream, ssce_subjects,
+  updated_at }`. Only its owner can read or change it (RLS). A server check refuses an unknown
+  course, a subject the course or class doesn't allow, or more than 9 WAEC/NECO subjects, with
+  the same rules as `readAdmissionChoice` in `src/utils/admissionChoice.ts`. Rollback: drop the
+  column; the app falls back to its phone copy.
+- **Proposed sync rule:** the newest `updated_at` wins. When a signed-in student opens the app
+  after Step 4, it sends its phone copy up if the account has none or the phone's is newer.
+  Otherwise it takes the account's copy. It checks again on sign-in and when the app comes back
+  to the front. A signed-out student keeps the phone copy.
+- **It is a preference, not an entitlement.** It never opens a paper or changes a price. A
+  package keeps the subjects and years fixed when it was paid for.
+
+**Not part of this:** IJMB, JUPEB and Direct Entry packages, more question sources besides
+ALOC, and the heavy paid workspaces stay parked.
+
 ## What exists today
 
 Checked on 25 December 2026, on `main` after Step 2:
@@ -278,6 +337,7 @@ Checked on 25 December 2026, on `main` after Step 2:
 | Verified Institution | `verified_institution`: ₦50,000 on the same rules, with the institution's name and, optionally, its school | ₦30,000 a month after verification, with institutional permissions and a dashboard |
 | Account types | Four workspaces, chosen in the app and kept on the phone: Applicant, Undergraduate, Postgraduate and Lecturer. "Institution" is only a verification tier (`account_verifications.tier`). | Five account types at sign-up, Institution included, each with its own verification |
 | Account | One Supabase account for packages, codes and Campus Social, titled "School Vault account" in the app. Setup ends with an optional step to sign in, and Settings has Sign out. | The same account on the website |
+| Course & subjects | Built in the app on 27 December 2026: the Admission tab's Course & subjects screen, with the course (UTME subjects and allowed swaps) and the WAEC/NECO class. Exam practice, the UTME simulator, packages, the Direct Entry checker and the calculators fill in subjects from it. Saved on the phone only. | Saved on the account and shared with the website (section 14) |
 | Payments | One-off Paystack payments: `paystack-init` (`quote`, `checkout` and `verify`) and `paystack-webhook` (signature check, fulfils once). No recurring billing anywhere in the repo. | Monthly memberships, and everything in section 4 |
 | Bulk codes | As in section 7 | No change expected |
 | Points | None. The app's Points Calculator works out admission points, which is something else. | `user_point_ledger` |

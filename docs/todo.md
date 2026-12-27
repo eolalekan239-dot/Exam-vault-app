@@ -3,7 +3,7 @@
 Everything we've talked about that isn't built or finished yet, in one place. Last checked
 against `main` on 26 December 2026, after pull requests #31 and #25 were merged, and updated the
 same day with your decisions and with the chat photos, review screens and Help Center pull
-request.
+request. Updated on 27 December 2026 with the Course & subjects picker.
 
 How the list works:
 
@@ -24,6 +24,10 @@ How the list works:
 These are built and working, so you can find them:
 
 - At the top: **Admission portal** and **Change school**, or **Pick a target school**.
+- **Course & subjects**, the row under the top card: your course, with its UTME subjects and the
+  swaps it allows, and your WAEC and NECO class (Science, Arts or Commercial) with its subjects.
+  Exam practice, the UTME simulator, packages, the Direct Entry checker and the calculators fill
+  in your subjects from it. It's saved on the phone for now.
 - **Practice today**: the free 10-question drill, and practice for JAMB UTME, WAEC, NECO and
   Post-UTME. **Pre-degree packs** opens the IJMB, JUPEB, NCE and Pre-Degree packs.
 - **Practise and check**: Exam practice, the IJMB, JUPEB, NCE and Pre-Degree packs, Mistake Vault,
@@ -58,6 +62,11 @@ These are built and working, so you can find them:
   unused codes and see who redeemed them.
 - Admin tools: which papers the bank has, switching each package on or off, and reported
   question errors.
+- **The Subject, Course & Stream Picker on the website**, in sign-up and on the student
+  dashboard, matching the app's Course & subjects screen. The choice is saved on the School Vault
+  account, so a pick on the website shows in the app's Admission tab and calculators, and the
+  other way round. Until then the app keeps it on the phone. The plan is section 14 of
+  [school-vault-website-spec.md](school-vault-website-spec.md).
 
 ### Your side, to start selling packages
 
@@ -71,6 +80,12 @@ Skip any you've already done:
    but no package appears, check the webhook URL in Paystack's **Test mode** field.
 5. For real sales: put your live key (`sk_live_…`) in Supabase → Edge Functions → Secrets, and
    set the webhook URL in Paystack's **Live mode** too.
+
+### Check on your phone
+
+- **Course & subjects:** pick a course, swap a subject and pick a class. Then check that Exam
+  practice, the UTME simulator and a package's course start from them, and that the course list
+  in a package scrolls to the last course.
 
 ## Your side (other things only you can do)
 
