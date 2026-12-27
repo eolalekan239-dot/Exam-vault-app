@@ -12,7 +12,8 @@ import { refreshEntitlements } from '@/services/entitlements';
 import { callFunction, replyMessage } from '@/services/functions';
 import { subjectName } from '@/services/questionBank';
 import { getSupabase, requireSupabase, run, SocialError, toSocialError } from '@/services/social/client';
-import { checkCombination, COURSES, type CourseRule } from '@/utils/utme';
+import { JAMB_COURSES, OTHER_COURSE, STREAM_SUBJECTS, STREAMS, type Stream } from '@/utils/admissionChoice';
+import { checkCombination } from '@/utils/utme';
 import { STORE_BUILD, STORE_BUILD_NOTE } from '@/utils/storeBuild';
 
 import { refreshPacks, type Feature } from './packs';
@@ -118,24 +119,12 @@ export const PACKAGE_EXAMS: PackageExam[] = [
   { exam: 'DIRECT_ENTRY', title: 'Direct Entry', available: false, reason: 'Not available yet.', minSubjects: 1, maxSubjects: 3, required: [], rule: 'any' },
 ];
 
-export type Track = 'science' | 'arts' | 'commercial';
-export const TRACKS: { value: Track; label: string }[] = [
-  { value: 'science', label: 'Science' },
-  { value: 'arts', label: 'Arts' },
-  { value: 'commercial', label: 'Commercial' },
-];
-
-const EVERY_TRACK = ['english', 'mathematics', 'civic-education', 'economics', 'biology', 'agriculture', 'geography', 'computer-studies'];
+/** A WAEC / NECO class; the lists live with the student's saved choice (utils/admissionChoice.ts). */
+export type Track = Stream;
+export const TRACKS = STREAMS;
 /** WAEC and NECO subjects by track, as applicant_track_subjects lists them (an admin can edit those). */
-export const TRACK_SUBJECTS: Record<Track, string[]> = {
-  science: [...EVERY_TRACK, 'physics', 'chemistry', 'further-mathematics'],
-  arts: [...EVERY_TRACK, 'literature', 'crs', 'irs', 'history', 'government', 'french', 'music', 'art', 'yoruba', 'igbo', 'hausa', 'arabic'],
-  commercial: [...EVERY_TRACK, 'commerce', 'accounting', 'government'],
-};
-
-/** "Another course": any three subjects besides Use of English. */
-export const OTHER_COURSE: CourseRule = { id: 'other', name: 'Another course', field: 'Any', required: [] };
-export const JAMB_COURSES: CourseRule[] = [...COURSES, OTHER_COURSE];
+export const TRACK_SUBJECTS = STREAM_SUBJECTS;
+export { JAMB_COURSES, OTHER_COURSE };
 
 export type BulkTier = { minQuantity: number; discountKobo: number };
 export const BULK_TIERS: BulkTier[] = [

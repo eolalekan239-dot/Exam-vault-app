@@ -121,7 +121,7 @@ export const COURSES: CourseRule[] = [
 export type CombinationCheck = { ok: boolean; problems: string[] };
 
 /** The best way to fill the slots from the subjects on hand: most slots filled. */
-function matchSlots(slots: string[][], subjects: string[]): { filled: (string | null)[]; used: Set<string> } {
+export function matchSlots(slots: string[][], subjects: string[]): { filled: (string | null)[]; used: Set<string> } {
   let best: (string | null)[] = slots.map(() => null);
   let bestCount = -1;
   const walk = (i: number, chosen: (string | null)[], used: Set<string>) => {
