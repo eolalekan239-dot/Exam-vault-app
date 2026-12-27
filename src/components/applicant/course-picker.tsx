@@ -41,6 +41,7 @@ import {
   type Stream,
 } from '@/utils/admissionChoice';
 import { haptic } from '@/utils/haptics';
+import { STORE_BUILD } from '@/utils/storeBuild';
 import { checkCombination, describeRule, UTME_SUBJECTS, type CourseRule } from '@/utils/utme';
 
 const ACCENT = moduleAccent.admission;
@@ -409,7 +410,7 @@ export function MyChoiceRow({ choice }: { choice: AdmissionChoice }) {
       icon="school"
       accent={ACCENT}
       title={parts.length ? parts.join(' · ') : 'Choose your course & subjects'}
-      subtitle={rule && utme.length ? `UTME: Use of English, ${namesList(utme)}` : choice.stream ? namesList(ssceSubjectsOf(choice), 'ssce') : 'Practice, the UTME mock, packages and calculators fill in your subjects from it'}
+      subtitle={rule && utme.length ? `UTME: Use of English, ${namesList(utme)}` : choice.stream ? namesList(ssceSubjectsOf(choice), 'ssce') : `Practice, the UTME mock, ${STORE_BUILD ? '' : 'packages '}and calculators fill in your subjects from it`}
       onPress={() => openCoursePicker(rule || !choice.stream ? 'course' : 'class')}
     />
   );

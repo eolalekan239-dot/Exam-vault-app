@@ -3,7 +3,8 @@
 Everything we've talked about that isn't built or finished yet, in one place. Last checked
 against `main` on 26 December 2026, after pull requests #31 and #25 were merged, and updated the
 same day with your decisions and with the chat photos, review screens and Help Center pull
-request. Updated on 27 December 2026 with the Course & subjects picker.
+request. Updated on 27 December 2026 with the Course & subjects picker, then with the Share sheet,
+keyboard and Home "For you" fixes.
 
 How the list works:
 
@@ -89,14 +90,13 @@ Skip any you've already done:
 
 ## Your side (other things only you can do)
 
-1. **Step 3 deploy (Study Mode and relationship status).** Actions → **Supabase deploy** from
-   `main`, with **Apply the changes** off, then again with it on. Before the chat photos pull
-   request is merged, it runs exactly two files: `20261228130000_study_mode.sql` and
-   `20261228140000_relationship_status.sql`. Once that pull request is merged, the same deploy
-   also runs `20261229120000_question_review.sql` (the review screens) and
-   `20261229130000_chat_media.sql` (photos, videos and link cards in chats). Until those two
-   have run, **Review questions** says it needs the latest database update, and sending a photo,
-   video or link card says that part is still being set up. Everything else keeps working.
+1. **Step 3 deploy (Study Mode, relationship status, review screens and chat photos).** Actions →
+   **Supabase deploy** from `main`, with **Apply the changes** off, then again with it on. It runs
+   four files: `20261228130000_study_mode.sql`, `20261228140000_relationship_status.sql`,
+   `20261229120000_question_review.sql` (the review screens) and `20261229130000_chat_media.sql`
+   (photos, videos and link cards in chats). Until they have run, **Review questions** says it
+   needs the latest database update, and the Share sheet says photos, videos and link cards
+   can't be sent to chats yet, with Other apps still working. Everything else keeps working.
 2. **Turn on the weekly backup.** It runs every Sunday and shows green, but it hasn't saved
    anything yet. It skips the backup because two GitHub secrets are missing: `SUPABASE_DB_URL` and
    `BACKUP_PASSPHRASE`. The steps are in [backups.md](backups.md), "Turn it on (once)".
@@ -231,3 +231,14 @@ These couldn't be tested here:
   chat and in a private chat
 - After the deploy: Settings → **Review questions**, approving one drill question and one
   lecturer question, and the lecturer seeing the reviewer's note
+- The Share sheet with the keyboard up: in a room, tap +, pick A place and a place, then type in
+  **Add a message (optional)**. The sheet should sit just above the keyboard with no blank gap,
+  the message box in view and Send at the bottom. The same for the other sheets with a text box:
+  Report, Send a link, Keep for a student, and the Access code box in a package or pass sheet
+- Before the deploy, + → Photo in a room (or Link, then type a web address and tap Next): the
+  Share sheet says it can't be sent to chats yet and offers Other apps, without showing the rooms
+  first. After the deploy, the rooms and Send show and it sends
+- Home → **For you**: each card whole (none cut off at the edge or the bottom), a swipe moves
+  one card and the dots follow
+- The + button in the middle of the tab bar (a note, a task or a question for the AI): its box
+  sits just above the keyboard, with no gap

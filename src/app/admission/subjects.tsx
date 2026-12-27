@@ -15,6 +15,7 @@ import { Button } from '@/ui/button';
 import { Card } from '@/ui/card';
 import { courseById, EMPTY_CHOICE, STREAM_PRESETS, toggleSsce, withCourse, withStream, type Stream } from '@/utils/admissionChoice';
 import { confirmAction } from '@/utils/confirm';
+import { STORE_BUILD } from '@/utils/storeBuild';
 
 const ACCENT = moduleAccent.admission;
 
@@ -109,8 +110,8 @@ export default function CourseAndSubjectsScreen() {
           </AppText>
           <AppText variant="title">Your course and subjects</AppText>
           <AppText variant="small" color={color.textMuted}>
-            Exam practice, the UTME mock and simulator, packages, the Direct Entry checker and the calculators fill in your subjects from here. It&apos;s
-            saved on this phone.
+            Exam practice, the UTME mock and simulator, {STORE_BUILD ? '' : 'packages, '}the Direct Entry checker and the calculators fill in your
+            subjects from here. It&apos;s saved on this phone.
           </AppText>
         </Card>
       </Reveal>

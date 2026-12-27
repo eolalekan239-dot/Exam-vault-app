@@ -104,6 +104,28 @@ const ALL_ARTICLES: HelpArticle[] = [
     related: ['switch-role', 'campus-account', 'choose-school'],
   },
   {
+    id: 'home-for-you',
+    title: 'The For you cards on Home',
+    role: 'universal',
+    category: 'getting-started',
+    keywords: ['home', 'for you', 'cards', 'card', 'swipe', 'dots', 'reading streak', 'streak', 'daily goal', 'school news', 'unread news', 'shortcut', 'carousel', 'cut off'],
+    summary: 'Under For you on Home, one card at a time shows your reading streak, your school’s newest story and a shortcut for your workspace. Swipe to see the next one.',
+    steps: [
+      'On Home, scroll down to For you.',
+      'Swipe left on the card to see the next one. The dots under the cards show which one you are on.',
+      'The Reading card shows your reading streak and the minutes left for today’s goal. Tap Start reading to open the Reading timer, or See my week once today’s goal is done.',
+      'When your school has a story you haven’t opened, its news card (like FUL news) shows the title. Tap Read.',
+      `The last card is for your workspace: Sit a full UTME simulation (Start practising) for applicants, Scholarships and fellowships (See what to apply for) for postgraduates and Track your promotion points (Open the calculator) for lecturers.${STORE_BUILD ? '' : ' Undergraduates get Unlock a paper pack (See plans).'}`,
+    ],
+    notes: [
+      'On a tablet, two cards show side by side. With only one card there is nothing to swipe, so there are no dots.',
+      'The news card shows stories already saved on your phone. Open News on the Feed to check for new ones.',
+    ],
+    relatedScreenRoute: '/',
+    relatedScreenLabel: 'Open Home',
+    related: ['reading-timer', 'school-news', 'switch-role'],
+  },
+  {
     id: 'switch-role',
     title: 'Switch between Applicant, Undergraduate, Postgraduate and Lecturer',
     role: 'universal',
@@ -373,7 +395,7 @@ const ALL_ARTICLES: HelpArticle[] = [
     ],
     relatedScreenRoute: { pathname: '/feed', params: { tab: 'news' } },
     relatedScreenLabel: 'Open school news',
-    related: ['choose-school', 'notifications', 'portal-reading-mode'],
+    related: ['choose-school', 'notifications', 'portal-reading-mode', 'home-for-you'],
   },
   {
     id: 'suggest-school-photo',
@@ -1177,7 +1199,7 @@ const ALL_ARTICLES: HelpArticle[] = [
     role: 'applicant',
     category: 'workspaces',
     keywords: ['course', 'my course', 'choose course', 'change course', 'subjects', 'my subjects', 'which subjects', 'subject combination', 'utme subjects', 'jamb subjects', 'post-utme subjects', 'swap', 'stream', 'class', 'science', 'arts', 'commercial', 'business', 'waec subjects', 'neco subjects', 'ssce', "o'level", 'olevel', 'department', 'nursing', 'law', 'medicine', 'pharmacy', 'engineering', 'course and subjects'],
-    summary: 'Pick the course you want to study and your WAEC and NECO class once. Exam practice, the UTME simulator, packages, the Direct Entry checker and the calculators then fill in your subjects for you.',
+    summary: `Pick the course you want to study and your WAEC and NECO class once. Exam practice, the UTME simulator, ${STORE_BUILD ? '' : 'packages, '}the Direct Entry checker and the calculators then fill in your subjects for you.`,
     steps: [
       'Open the Admission tab and tap Choose your course & subjects. Once you have chosen, the row shows your course and class: tap it to change them.',
       'Under UTME & Post-UTME: your course, search for it, like Law or Nursing, and tap its card. Use of English and its usual three subjects are filled in.',
@@ -1188,7 +1210,7 @@ const ALL_ARTICLES: HelpArticle[] = [
     ],
     notes: [
       'It is saved on this phone, so it works offline. It isn’t on your School Vault account yet, so a new phone starts without it.',
-      'Exam practice lists your course’s or class’s subjects first, with the rest under Other subjects. The UTME simulator picks your three subjects, and packages start with your course or class filled in.',
+      `Exam practice lists your course’s or class’s subjects first, with the rest under Other subjects. The UTME simulator picks your three subjects${STORE_BUILD ? '' : ', and packages start with your course or class filled in'}.`,
       'The Direct Entry checker, the Points calculator and the Aggregate calculator label their grade rows with the subjects your course usually needs.',
       'Changed your class’s subjects? Tap Back to the usual Science subjects (or Arts, or Commercial) to put its usual list back. Clear my course and subjects, at the bottom, starts again.',
       'In Subject combination, tap Save as my course & subjects to keep the subjects you checked there.',
@@ -1920,6 +1942,8 @@ const ALL_ARTICLES: HelpArticle[] = [
       'Only you and the people in that chat can open what you send. Deleting it removes the file too.',
       'The campus feed takes photos from the Photo button in New post. Videos can’t be posted on the feed.',
       'Photos and videos are paused with the rest of chat in Study Mode.',
+      'If the Share sheet says Photos can’t be sent to chats yet (or Videos), the School Vault server is waiting for an update. Text chats and everything else work as usual, and Other apps still sends it to WhatsApp, Telegram and more.',
+      'If the server isn’t ready for it when you tap Send, the Share sheet says Not sent and offers Other apps. If it is turned down after it has left the Share sheet, it stays in the chat with the reason under it: tap Try again, or Remove to take it out.',
     ],
     relatedScreenRoute: '/social/rooms',
     relatedScreenLabel: 'Open chat rooms',
@@ -1942,6 +1966,7 @@ const ALL_ARTICLES: HelpArticle[] = [
     notes: [
       'With no title, the card shows the site’s name.',
       'School-fee, Remita and portal links are fine. Payment checkout and shortened links can’t be sent.',
+      'If the Share sheet says Link cards can’t be sent to chats or the feed yet, the School Vault server is waiting for an update. Paste the link into a chat message instead, or send it with Other apps.',
     ],
     relatedScreenRoute: '/social/rooms',
     relatedScreenLabel: 'Open chat rooms',
@@ -1965,6 +1990,8 @@ const ALL_ARTICLES: HelpArticle[] = [
       'A PDF can be up to 10 MB, and its link works for 7 days.',
       'A live location runs for 15 minutes, 1 hour or 8 hours. Stop it from the chat or the bar at the top.',
       'Delete share, under ⋯ on a card you sent, takes it back.',
+      'While you type a message, the Share sheet sits just above the keyboard: the box you are typing in stays in view, the chats scroll under it and Send stays at the bottom.',
+      'With no connection, Send saves it on your phone and it goes when you’re back online. A photo, video or PDF needs a connection, as it is uploaded first. If it then can’t be sent, it stays in the chat with the reason under it, with Try again and Remove.',
     ],
     relatedScreenRoute: '/social/rooms',
     relatedScreenLabel: 'Open chat rooms',
@@ -2236,7 +2263,7 @@ const ALL_ARTICLES: HelpArticle[] = [
     notes: ['To pause the feed, chats and friend requests while you read, tap Study Mode on the Reading timer.'],
     relatedScreenRoute: '/reading',
     relatedScreenLabel: 'Open the Reading timer',
-    related: ['timetable', 'study-mode-start'],
+    related: ['timetable', 'study-mode-start', 'home-for-you'],
   },
   {
     id: 'study-mode-start',
@@ -2751,8 +2778,17 @@ const ALL_ARTICLES: HelpArticle[] = [
   },
 ];
 
-/** The guides this build shows: a store build leaves out the ones about buying and redeeming. */
-export const HELP_ARTICLES: HelpArticle[] = STORE_BUILD ? ALL_ARTICLES.filter((a) => !a.storeHidden) : ALL_ARTICLES;
+const STORE_HIDDEN = new Set(ALL_ARTICLES.filter((a) => a.storeHidden).map((a) => a.id));
+
+/**
+ * The guides this build shows: a store build leaves out the ones about buying and redeeming, and
+ * the links to them from other guides (which SchoolVault AI is also given).
+ */
+export const HELP_ARTICLES: HelpArticle[] = STORE_BUILD
+  ? ALL_ARTICLES.filter((a) => !a.storeHidden).map((a) =>
+      a.related?.some((id) => STORE_HIDDEN.has(id)) ? { ...a, related: a.related.filter((id) => !STORE_HIDDEN.has(id)) } : a,
+    )
+  : ALL_ARTICLES;
 
 const BY_ID = new Map(HELP_ARTICLES.map((a) => [a.id, a]));
 
