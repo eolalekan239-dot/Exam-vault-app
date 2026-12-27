@@ -6,7 +6,7 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { Linking, View } from 'react-native';
+import { Linking, ScrollView, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { Icon, type IconName } from '@/components/icon';
@@ -530,7 +530,7 @@ export function ReportSheet({ target, onClose }: { target: { kind: ReportTarget;
           <GhostButton label="Done" onPress={close} />
         </View>
       ) : (
-        <View style={styles.menu}>
+        <ScrollView contentContainerStyle={styles.menu} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <AppText variant="small">What&apos;s wrong with it?</AppText>
           <View style={styles.reasons}>
             {REPORT_REASONS.map((r) => (
@@ -552,7 +552,7 @@ export function ReportSheet({ target, onClose }: { target: { kind: ReportTarget;
           <TextField value={details} onChangeText={setDetails} placeholder="Anything moderators should know (optional)" maxLength={500} multiline />
           {state.status === 'error' ? <ErrorNote message={state.text} /> : null}
           <PrimaryButton label="Send report" icon="flag" disabled={!reason} loading={state.status === 'busy'} onPress={send} />
-        </View>
+        </ScrollView>
       )}
     </Sheet>
   );

@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Platform, View } from 'react-native';
+import { Linking, Platform, ScrollView, View } from 'react-native';
 
 import { CopyButton } from '@/components/copy-button';
 import { Reveal } from '@/components/motion';
@@ -312,7 +312,8 @@ function KeepSheet({ code, onClose, onKept }: { code: AccessCode | null; onClose
       title="Keep for a student"
       subtitle={code ? `${code.code}: only the student you choose can redeem it. You can stop keeping it while it's unused.` : undefined}
       snapPoints={[0.8]}>
-      <View style={styles.list}>
+      {/* The matches scroll under the search box, above the keyboard; a tap on one works with the keyboard up. */}
+      <ScrollView contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <TextField icon="search" placeholder="Their @username or name" value={text} onChangeText={setText} autoCapitalize="none" autoCorrect={false} accessibilityLabel="Find a student" />
         {problem ? <StatusBanner tone="warning" label={problem} /> : null}
         {text.trim().length >= 2 && found.term === text.trim() && !found.list.length ? (
@@ -333,7 +334,7 @@ function KeepSheet({ code, onClose, onKept }: { code: AccessCode | null; onClose
             {busy === student.id ? <AppText variant="caption">Keeping…</AppText> : null}
           </PressableScale>
         ))}
-      </View>
+      </ScrollView>
     </BottomSheet>
   );
 }

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
-  KeyboardAvoidingView,
   Modal,
   Pressable,
   StyleSheet,
@@ -16,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { AppText } from '@/components/text';
+import { useModalKeyboard } from '@/hooks/use-keyboard-inset';
 import { createStyles, useMotion } from '@/theme';
 import { springs, timing } from '@/theme/motion';
 import { alpha, radius, size, space } from '@/theme/tokens';
@@ -79,6 +79,9 @@ export function useModalMount(visible: boolean) {
   const unmount = useCallback(() => setMounted(false), []);
   return { mounted, unmount };
 }
+
+/** The shortest a sheet is made for the keyboard: its handle, title and a row or two. */
+const MIN_ROOM = 160;
 
 /** Fraction of the window (≤ 1) or points (> 1). */
 export type SnapPoint = number;
@@ -167,6 +170,7 @@ function SheetBody({
   const styles = useStyles();
   const reduced = useMotion() === 'reduced';
   const insets = useSafeAreaInsets();
+  const keyboard = useModalKeyboard();
   const { height: windowHeight } = useWindowDimensions();
   const maxHeight = windowHeight * 0.9;
   const points = (snapPoints?.length ? snapPoints.map((p) => Math.min(resolve(p, windowHeight), maxHeight)) : []).sort(
@@ -235,8 +239,13 @@ function SheetBody({
     opacity: Math.max(0, Math.min(1, 1 - y.get() / Math.max(1, sheetHeight))),
   }));
 
+  // With the keyboard up, the sheet sits on top of it (the keyboard covers the navigation bar too)
+  // and is never taller than the room left above it: its content scrolls instead.
+  const safeBottom = keyboard.open ? 0 : insets.bottom;
+  const tallest = Math.max(MIN_ROOM, keyboard.room - space.sm);
+
   return (
-    <KeyboardAvoidingView behavior="padding" style={styles.root}>
+    <View style={styles.root} onLayout={keyboard.onLayout}>
       <Animated.View style={[StyleSheet.absoluteFill, styles.scrim, scrim]}>
         <Pressable style={styles.flex} onPress={onClose} accessibilityLabel="Close" accessibilityRole="button" />
       </Animated.View>
@@ -244,8 +253,8 @@ function SheetBody({
         accessibilityViewIsModal
         style={[
           styles.sheet,
-          points.length ? { height: sheetHeight + insets.bottom } : { maxHeight: maxHeight + insets.bottom },
-          { paddingBottom: Math.max(insets.bottom, space.lg) },
+          points.length ? { height: Math.min(sheetHeight + safeBottom, tallest) } : { maxHeight: Math.min(maxHeight + safeBottom, tallest) },
+          { paddingBottom: Math.max(safeBottom, space.lg), marginBottom: keyboard.lift },
           sheet,
         ]}
         onLayout={(e: LayoutChangeEvent) => {
@@ -276,7 +285,7 @@ function SheetBody({
         </OnCard>
         <View style={styles.skirt} pointerEvents="none" />
       </Animated.View>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
