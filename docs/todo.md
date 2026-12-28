@@ -4,7 +4,8 @@ Everything we've talked about that isn't built or finished yet, in one place. La
 against `main` on 26 December 2026, after pull requests #31 and #25 were merged, and updated the
 same day with your decisions and with the chat photos, review screens and Help Center pull
 request. Updated on 27 December 2026 with the Course & subjects picker, then with the Share sheet,
-keyboard and Home "For you" fixes.
+keyboard and Home "For you" fixes. Updated on 28 December 2026 with the Admission tab, Question
+packs and Pre-degree packs clean-up, and what the WAEC and NECO package check found.
 
 How the list works:
 
@@ -29,14 +30,18 @@ These are built and working, so you can find them:
   swaps it allows, and your WAEC and NECO class (Science, Arts or Commercial) with its subjects.
   Exam practice, the UTME simulator, packages, the Direct Entry checker and the calculators fill
   in your subjects from it. It's saved on the phone for now.
-- **Practice today**: the free 10-question drill, and practice for JAMB UTME, WAEC, NECO and
-  Post-UTME. **Pre-degree packs** opens the IJMB, JUPEB, NCE and Pre-Degree packs.
+- **Practice today**: today's free 10-question drill and when the next one opens, with
+  **Start today's free drill**, or **Unlock unlimited CBT** once it's used (store builds show no
+  Unlock button). Paid students see what their package covers. Exam practice and the IJMB,
+  JUPEB, NCE and Pre-Degree packs are in the rows below, so the card doesn't repeat them.
 - **Practise and check**: Exam practice, the IJMB, JUPEB, NCE and Pre-Degree packs, Mistake Vault,
   Points calculator, UTME simulator and Direct Entry checker.
 - **Getting into (your school)**: the admission steps, with **School news** and **JAMB**.
-- **Cut-off marks**: Aggregate calculator, Subject combination and Points calculator.
-- **More for applicants**: Search past questions, Question packs, Study Notebook, and Packages &
-  access codes (called My packages in store builds).
+- **Cut-off marks**: Aggregate calculator and Subject combination (the Points calculator is in
+  Practise and check).
+- **More for applicants**: Search past questions, Question packs (the packs you added from a link
+  or a file; the starter pack is in the UTME simulator), Study Notebook, and Packages & access
+  codes (called My packages in store builds).
 
 ### Still to build
 
@@ -53,6 +58,26 @@ These are built and working, so you can find them:
 5. **Each school's cut-off marks and Post-UTME dates.** Not shown, because there's no source we
    can check for every school and course. The tab sends students to the school's news and
    admission pages instead.
+6. **Unlock sheet on the parked exams (needs your decision).** From a JUPEB (or IJMB, NCE,
+   Pre-Degree) drill, the Unlock full solutions sheet offers only the JAMB, WAEC and NECO
+   packages, and Unlock unlimited CBT on Pre-degree packs offers the Complete package. None of
+   them covers those exams yet, so a student could pay and still not get them. Decide what the
+   sheet should say there instead, for example "Not available yet".
+7. **Exam practice and Pre-degree packs say "Unlock unlimited CBT" twice** once the free drill is
+   used: in the status box and on the button. The Admission tab was fixed on 28 December 2026;
+   the same one-line fix can go on these two screens.
+8. **Store builds: the status box still says "Unlock unlimited CBT"** once the free drill is used
+   (it opens the "can't be bought in this version" note), while the buttons say "Today's free
+   drill is done". It should say the same as the buttons.
+9. **WAEC and NECO packages: 9 subjects × 4 years (36 papers) for ₦1,150.** The app and the
+   server already allow it. Follow-ups, each only with your go-ahead: say the subject limit on
+   the package card; make sure a first buyer's 36 papers are all copied from ALOC (nothing
+   retries on a schedule yet); and decide what "full worked solutions" promises when a question
+   has no saved solution and the student hasn't set up SchoolVault AI.
+10. **Small wording fixes.** CBT practice still counts the starter pack in "N packs", while
+    Question packs now lists only the packs you added. The drill says an AI worked solution is
+    "shared with other students", but it's shared only after an admin approves it in Question
+    review.
 
 ### On the School Vault website (Step 4, waits for your go-ahead)
 

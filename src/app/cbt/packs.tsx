@@ -10,7 +10,7 @@ import { Screen, StackHeader } from '@/components/screen';
 import { AppText } from '@/components/text';
 import { Badge, Card, IconButton, ListRow, PrimaryButton, SectionHeader, TextField } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
-import { deleteQuestions, fetchPackFromUrl, loadQuestions, makePackMeta, pickPackFile, saveQuestions, starterPack, type BankQuestion } from '@/services/questionBank';
+import { deleteQuestions, fetchPackFromUrl, loadQuestions, makePackMeta, pickPackFile, saveQuestions, type BankQuestion } from '@/services/questionBank';
 import { addPickedFile } from '@/services/notebook/add';
 import { notebookToAddTo } from '@/services/notebook/notebooks';
 import { isOtherDocument, shareJsonFile } from '@/services/sharing';
@@ -50,8 +50,10 @@ export default function PacksScreen() {
   const { data, dispatch } = useStore();
   // JAMB, WAEC, NECO and Post-UTME past questions are the Applicant workspace's (and everyone's before one is picked).
   const entry = useWorkspace().can('entryExams');
-  const starter = starterPack().meta;
-  const packs = [starter, ...data.packs];
+  // Only the packs the student added. The starter pack that ships with the app isn't listed: it's
+  // practised in the UTME simulator and Exam practice, and its questions stay on the phone.
+  const packs = data.packs;
+  const questionCount = packs.reduce((n, p) => n + p.count, 0);
 
   const [link, setLink] = useState('');
   const [busy, setBusy] = useState<'link' | 'file' | null>(null);
@@ -126,7 +128,13 @@ export default function PacksScreen() {
   };
 
   return (
-    <Screen header={<StackHeader title="Question packs" subtitle={`${packs.reduce((n, p) => n + p.count, 0)} questions on this phone`} />}>
+    <Screen
+      header={
+        <StackHeader
+          title="Question packs"
+          subtitle={packs.length ? `${questionCount} question${questionCount === 1 ? '' : 's'} in your packs` : undefined}
+        />
+      }>
       {status ? (
         <Reveal>
           <View style={[styles.status, { backgroundColor: status.tone === 'success' ? colors.successSoft : colors.dangerSoft }]}>
@@ -138,7 +146,7 @@ export default function PacksScreen() {
         </Reveal>
       ) : null}
 
-      <SectionHeader title="On this phone" />
+      {packs.length ? <SectionHeader title="On this phone" /> : null}
       {packs.map((pack, i) => (
         <Reveal key={pack.id} index={i}>
           <View style={styles.pack}>
