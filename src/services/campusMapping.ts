@@ -17,7 +17,18 @@ import { Platform } from 'react-native';
 import { SocialError, getSupabase, requireSupabase, toSocialError, type SocialErrorKind } from '@/services/social/client';
 import type { CampusCategory } from '@/store/types';
 import { CAMPUS_CATEGORIES } from '@/utils/campus';
-import { NEAR_ENOUGH, PATH_TYPES, makeRoute, type NoRouteReason, type PathType, type RouteLeg, type RoutePlan } from '@/utils/campus-route';
+import {
+  BARRIER_KINDS,
+  NEAR_ENOUGH,
+  NO_ROUTE_REASONS,
+  PATH_TYPES,
+  makeRoute,
+  type BarrierKind,
+  type NoRouteReason,
+  type PathType,
+  type RouteLeg,
+  type RoutePlan,
+} from '@/utils/campus-route';
 import { distanceMeters, isValidPoint, type GeoPoint } from '@/utils/geo';
 
 /* ------------------------------------------------------------ what the server sends */
@@ -46,6 +57,8 @@ export type CommunityPlace = {
 export type CommunityPath = {
   id: number;
   type: PathType;
+  /** Walked and recorded by a student, or drawn on the map by a School Vault admin. */
+  source: 'walked' | 'drawn';
   /** Not open to everyone (staff only, locked at night…): shown on the map, never routed along. */
   restricted: boolean;
   restriction: string;
@@ -61,6 +74,17 @@ export type CommunityPath = {
   mine: boolean;
   myReview: boolean | null;
   updatedAt: string;
+};
+
+/** A wall, fence, stretch of water, building or private area a School Vault admin drew: directions never walk across it to reach a path. */
+export type MapBarrier = {
+  id: number;
+  kind: BarrierKind;
+  /** An area (a building, a pond, a private compound), not a line (a wall, a fence, a stream). */
+  area: boolean;
+  note: string;
+  /** A line's points, or an area's outline (without its closing point). */
+  points: GeoPoint[];
 };
 
 export type MapRequestKind = 'missing_place' | 'missing_path' | 'wrong_place' | 'wrong_path' | 'blocked_path';
@@ -110,6 +134,10 @@ export type CommunityMap = {
   schoolId: string;
   places: CommunityPlace[];
   paths: CommunityPath[];
+  /** Walls, fences, water, buildings and private areas admins drew (none before the server's routing update). */
+  barriers: MapBarrier[];
+  /** Whether the server has the admin drawing tools (they came with its routing update, with `barriers`). */
+  drawable: boolean;
   requests: MapRequest[];
   status: MapStatus;
   /** When this copy came from the server (ms). */
@@ -159,6 +187,7 @@ const maybeBool = (v: unknown) => (typeof v === 'boolean' ? v : null);
 
 const KINDS = new Set<string>(CAMPUS_CATEGORIES.map((c) => c.value));
 const TYPES = new Set<string>(PATH_TYPES);
+const BARRIERS = new Set<string>(BARRIER_KINDS);
 const REQUEST_KINDS = new Set<string>(Object.keys(REQUEST_WORDS));
 const STATUS_LABELS = new Set<string>(Object.keys(STATUS_WORDS));
 
@@ -205,6 +234,8 @@ export function readPath(v: unknown): CommunityPath | null {
   return {
     id,
     type: (TYPES.has(text(v.type)) ? text(v.type) : 'footpath') as PathType,
+    // Before the server's routing update every path was walked.
+    source: v.source === 'drawn' ? 'drawn' : 'walked',
     restricted: yes(v.restricted),
     restriction: text(v.restriction),
     meters: num(v.meters),
@@ -219,6 +250,16 @@ export function readPath(v: unknown): CommunityPath | null {
     myReview: maybeBool(v.my_review),
     updatedAt: text(v.updated_at),
   };
+}
+
+export function readBarrier(v: unknown): MapBarrier | null {
+  if (!isObject(v)) return null;
+  const id = num(v.id, NaN);
+  const points = readCoords(v.coords);
+  const kind = text(v.kind);
+  const area = yes(v.area);
+  if (!Number.isFinite(id) || !BARRIERS.has(kind) || !points || points.length < (area ? 3 : 2)) return null;
+  return { id, kind: kind as BarrierKind, area, note: text(v.note), points };
 }
 
 export function readRequest(v: unknown): MapRequest | null {
@@ -277,6 +318,8 @@ export function readMap(v: unknown, schoolId: string, now = Date.now()): Communi
     schoolId,
     places: list(data.places, readPlace),
     paths: list(data.paths, readPath),
+    barriers: list(data.barriers, readBarrier),
+    drawable: Array.isArray(data.barriers),
     requests: list(data.requests, readRequest),
     status: readStatus(data.status),
     savedAt: now,
@@ -324,6 +367,14 @@ const HINT_KINDS: Record<string, SocialErrorKind> = {
   not_near: 'invalid',
   not_claimer: 'not_allowed',
   not_reporter: 'not_allowed',
+  // Drawing on the map (admins only).
+  not_admin: 'not_allowed',
+  long_stretch: 'invalid',
+  length: 'invalid',
+  self_cross: 'invalid',
+  not_joined: 'invalid',
+  crosses_barrier: 'invalid',
+  size: 'invalid',
 };
 
 export function toMapError(error: unknown, fallback?: string): MapError {
@@ -377,7 +428,7 @@ export async function fetchRoute(schoolId: string, from: GeoPoint, to: GeoPoint)
   return readRoute(data, straight);
 }
 
-const NO_ROUTE_REASONS = new Set<string>(['no_paths', 'start_far', 'end_far', 'not_connected']);
+const REASONS = new Set<string>(NO_ROUTE_REASONS);
 
 export function readRoute(v: unknown, straight: number): RoutePlan {
   const data = isObject(v) ? v : {};
@@ -404,7 +455,7 @@ export function readRoute(v: unknown, straight: number): RoutePlan {
     }
   }
   const reason = text(data.reason);
-  return { kind: 'none', reason: (NO_ROUTE_REASONS.has(reason) ? reason : 'not_connected') as NoRouteReason, meters: num(data.straight, straight) };
+  return { kind: 'none', reason: (REASONS.has(reason) ? reason : 'not_connected') as NoRouteReason, meters: num(data.straight, straight) };
 }
 
 /* ------------------------------------------------------------ changing the map (signed in) */
@@ -477,7 +528,7 @@ export async function submitPath(input: PathInput): Promise<PathResult> {
     'campus_path_submit',
     {
       school: input.schoolId,
-      points: input.points.map((p) => [Math.round(p.lat * 1e7) / 1e7, Math.round(p.lon * 1e7) / 1e7]),
+      points: roundPoints(input.points),
       path_type: input.type,
       restricted: input.restricted,
       restriction_note: (input.restrictionNote ?? '').trim(),
@@ -488,8 +539,12 @@ export async function submitPath(input: PathInput): Promise<PathResult> {
     },
     'The path could not be added.',
   );
-  const v = isObject(data) ? data : {};
   await refreshCommunityMap(input.schoolId);
+  return readPathResult(data);
+}
+
+function readPathResult(data: unknown): PathResult {
+  const v = isObject(data) ? data : {};
   return {
     ids: Array.isArray(v.ids) ? v.ids.map((id) => num(id)).filter((id) => id > 0) : [],
     meters: num(v.meters),
@@ -500,8 +555,72 @@ export async function submitPath(input: PathInput): Promise<PathResult> {
   };
 }
 
+const roundPoints = (points: GeoPoint[]) => points.map((p) => [Math.round(p.lat * 1e7) / 1e7, Math.round(p.lon * 1e7) / 1e7]);
+
 export async function hidePath(schoolId: string, pathId: number) {
   await call<unknown>('campus_path_hide', { path: pathId }, 'The path could not be removed.');
+  await refreshCommunityMap(schoolId);
+}
+
+/* ------------------------------------------------------------ drawing on the map (admins only) */
+
+export type DrawPathInput = {
+  schoolId: string;
+  /** The points tapped on the map, in order: at least one every 150 m, at each bend. */
+  points: GeoPoint[];
+  type: PathType;
+  restricted: boolean;
+  restrictionNote?: string;
+};
+
+/**
+ * Draws a path on the map from points tapped on it (School Vault admins only, checked on the
+ * server). It must start or end on a mapped path, or cross one, unless it's the campus's first;
+ * it can't cross a wall, a fence or water (a bridge can cross water). It's joined to the paths it
+ * meets, like a walked one.
+ */
+export async function drawPath(input: DrawPathInput): Promise<PathResult> {
+  const data = await call<unknown>(
+    'campus_path_draw',
+    {
+      school: input.schoolId,
+      points: roundPoints(input.points),
+      path_type: input.type,
+      restricted: input.restricted,
+      restriction_note: (input.restrictionNote ?? '').trim(),
+    },
+    'The path could not be added.',
+  );
+  await refreshCommunityMap(input.schoolId);
+  return readPathResult(data);
+}
+
+export type BarrierInput = {
+  schoolId: string;
+  kind: BarrierKind;
+  /** A line's points, or an area's corners (at least three; it's closed for you). */
+  points: GeoPoint[];
+  /** Walls and fences are lines and buildings and private areas are areas, whatever this says; water can be either. */
+  area: boolean;
+  note?: string;
+};
+
+/** Adds a wall, fence, stretch of water, building or private area (School Vault admins only): directions won't walk across it to reach a path. */
+export async function addBarrier(input: BarrierInput): Promise<MapBarrier> {
+  const data = await call<unknown>(
+    'campus_barrier_add',
+    { school: input.schoolId, kind: input.kind, points: roundPoints(input.points), area: input.area, note: (input.note ?? '').trim() },
+    'It could not be added to the map.',
+  );
+  const barrier = readBarrier(data);
+  if (!barrier) throw new MapError('unknown', 'It could not be added to the map.');
+  await refreshCommunityMap(input.schoolId);
+  return barrier;
+}
+
+/** Takes a wall, fence, stretch of water, building or private area off the map (School Vault admins only). */
+export async function hideBarrier(schoolId: string, barrierId: number) {
+  await call<unknown>('campus_barrier_hide', { barrier: barrierId }, 'It could not be removed.');
   await refreshCommunityMap(schoolId);
 }
 
@@ -677,7 +796,14 @@ async function loadCopy(schoolId: string): Promise<CommunityMap | null> {
     return {
       schoolId,
       places: saved.places.filter((p) => isValidPoint(p)),
-      paths: saved.paths.filter((p) => Array.isArray(p.points) && p.points.length >= 2 && p.points.every(isValidPoint)),
+      paths: saved.paths
+        .filter((p) => Array.isArray(p.points) && p.points.length >= 2 && p.points.every(isValidPoint))
+        .map((p) => (p.source === 'drawn' || p.source === 'walked' ? p : { ...p, source: 'walked' as const })),
+      // A copy saved before the routing update has none; it's loaded again within minutes.
+      barriers: Array.isArray(saved.barriers)
+        ? saved.barriers.filter((b) => BARRIERS.has(b?.kind) && Array.isArray(b.points) && b.points.length >= (b.area ? 3 : 2) && b.points.every(isValidPoint))
+        : [],
+      drawable: saved.drawable === true,
       requests: Array.isArray(saved.requests) ? saved.requests : [],
       status: saved.status ?? EMPTY_STATUS,
       savedAt: typeof saved.savedAt === 'number' ? saved.savedAt : 0,

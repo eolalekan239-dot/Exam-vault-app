@@ -1,7 +1,8 @@
 /**
- * Turning a walk into a path for the shared campus map: which GPS fixes to keep, simplifying
- * the line, and the same checks the server makes before it accepts a path (so the student
- * hears why before sending it). Plain maths, the same on every platform.
+ * Turning a walk into a path for the shared campus map: which GPS fixes to keep, where the GPS
+ * lost the student (the walk splits there, and the stretch it missed is never saved), simplifying
+ * the line, and the same checks the server makes before it accepts a path (so the student hears
+ * why before sending it). Plain maths, the same on every platform.
  */
 import { distanceMeters, type GeoPoint } from '@/utils/geo';
 
@@ -32,9 +33,21 @@ export const MAX_PATH = 5000;
 /** The server's limit for the walk's typical GPS margin (metres). */
 export const MAX_WALK_ACCURACY = 35;
 
-export type FixVerdict = 'keep' | 'rough' | 'jump' | 'still';
+/**
+ * A GPS dropout: no usable fix for longer than this (seconds) while the student walked further
+ * than GAP_METERS. A line across it would be a guess, so the walk splits there.
+ */
+export const GAP_SECONDS = 15;
+export const GAP_METERS = 30;
+/** The most fixes kept for one walk (about two hours). */
+export const MAX_FIXES = 8000;
 
-/** Whether a new fix belongs in the walk: it's rough, a jump, or the student hasn't moved. */
+export type FixVerdict = 'keep' | 'rough' | 'jump' | 'still' | 'gap';
+
+/**
+ * Whether a new fix belongs in the walk: it's rough, a jump, the student hasn't moved, or it
+ * comes after a GPS dropout (the start of a new part of the walk).
+ */
 export function judgeFix(last: RecordedFix | null, fix: RecordedFix): FixVerdict {
   if (fix.accuracy === null || fix.accuracy > MAX_FIX_ACCURACY) return 'rough';
   if (!last) return 'keep';
@@ -43,7 +56,58 @@ export function judgeFix(last: RecordedFix | null, fix: RecordedFix): FixVerdict
   const seconds = Math.max(0.5, (fix.at - last.at) / 1000);
   // A jump: further than the GPS margins explain, faster than anyone walks.
   if (meters > Math.max(15, fix.accuracy) && meters / seconds > MAX_SPEED) return 'jump';
+  // Walking pace, but nothing usable from the GPS for a while: it didn't see where they went.
+  if (seconds > GAP_SECONDS && meters > GAP_METERS) return 'gap';
   return 'keep';
+}
+
+/** One stretch of a walk that the GPS followed the whole way. */
+export type WalkPart = {
+  fixes: RecordedFix[];
+  /** Usable fixes received while walking this part, kept or not (the server checks there were enough). */
+  usable: number;
+  /** The walking clock (ms, pauses left out) at the part's first fix and at its latest one. */
+  from: number;
+  to: number;
+};
+
+/** A walk as it's recorded: the parts the GPS followed, and where it lost the student between them. */
+export type WalkTrack = {
+  parts: WalkPart[];
+  /** From the end of one part to the start of the next: only ever shown (dotted), never saved. */
+  gaps: [GeoPoint, GeoPoint][];
+  /** Fixes kept, all parts together. */
+  kept: number;
+};
+
+export const newTrack = (): WalkTrack => ({ parts: [], gaps: [], kept: 0 });
+
+const pointOf = (fix: RecordedFix): GeoPoint => ({ lat: fix.lat, lon: fix.lon });
+
+/**
+ * Adds a GPS fix to the walk (changing `track`), taken at `clock` on the walking clock, and says
+ * what became of it. After a dropout ('gap') the fix starts a new part. Once the walk holds
+ * MAX_FIXES fixes, more are counted but not kept, as 'still'.
+ */
+export function addFix(track: WalkTrack, fix: RecordedFix, clock: number): FixVerdict {
+  const part = track.parts[track.parts.length - 1];
+  const last = part ? part.fixes[part.fixes.length - 1] : null;
+  const verdict = judgeFix(last, fix);
+  if (verdict === 'rough' || verdict === 'jump') return verdict;
+  if (part && (verdict === 'still' || track.kept >= MAX_FIXES)) {
+    part.usable += 1;
+    return 'still';
+  }
+  track.kept += 1;
+  if (!part || !last || verdict === 'gap') {
+    if (last) track.gaps.push([pointOf(last), pointOf(fix)]);
+    track.parts.push({ fixes: [fix], usable: 1, from: clock, to: clock });
+    return verdict;
+  }
+  part.fixes.push(fix);
+  part.usable += 1;
+  part.to = clock;
+  return verdict;
 }
 
 /** Metres along a line. */
@@ -143,6 +207,61 @@ export function checkWalk(walk: Walk): WalkProblem | null {
   if (walk.seconds < walk.meters / 3.5 || walk.fixes < Math.max(3, Math.ceil(walk.meters / 40))) return 'not_walked';
   if (walk.accuracy === null || walk.accuracy > MAX_WALK_ACCURACY) return 'gps_rough';
   return null;
+}
+
+/** A finished walk: each part the GPS followed, as a path to check and send, and where it lost the student. */
+export type RecordedWalk = {
+  parts: Walk[];
+  /** Where the GPS lost the student: shown dotted so they can walk it again, never sent. */
+  gaps: [GeoPoint, GeoPoint][];
+  /** The whole walk, for its summary: walking time (pauses left out) and typical GPS margin. */
+  seconds: number;
+  accuracy: number | null;
+};
+
+/** One part of a walk as a path to send: its fixes simplified, measured and timed. */
+export function walkOf(fixes: RecordedFix[], seconds: number, usable: number): Walk {
+  const raw = fixes.map(pointOf);
+  let points = raw.length < 2 ? raw : simplifyTrack(raw);
+  // A very long walk: simplify harder until it fits what the server takes.
+  for (let tolerance = 5; points.length > MAX_POINTS && tolerance <= 20; tolerance += 5) points = simplifyTrack(raw, tolerance);
+  return { points, meters: trackMeters(points), seconds: Math.round(seconds), fixes: usable, accuracy: typicalAccuracy(fixes) };
+}
+
+/**
+ * The walk once the student taps Finish, `walkedMs` into it on the walking clock. The first part's
+ * time runs from Start and the last part's to Finish, as for a walk in one piece; time spent
+ * where the GPS lost the student counts for neither part.
+ */
+export function finishTrack(track: WalkTrack, walkedMs: number): RecordedWalk {
+  const last = track.parts.length - 1;
+  const parts = track.parts.map((part, i) =>
+    walkOf(part.fixes, Math.max(0, (i === last ? walkedMs : part.to) - (i === 0 ? 0 : part.from)) / 1000, part.usable),
+  );
+  return { parts, gaps: track.gaps.slice(), seconds: Math.round(walkedMs / 1000), accuracy: typicalAccuracy(track.parts.flatMap((p) => p.fixes)) };
+}
+
+/** Metres along every part of a walk. */
+export const walkMeters = (walk: RecordedWalk) => walk.parts.reduce((total, part) => total + part.meters, 0);
+
+export type LeftPart = { walk: Walk; problem: WalkProblem };
+
+/** A finished walk, checked: the parts that can be sent, those left out and why, and the problem when none can go. */
+export type WalkCheck = { send: Walk[]; left: LeftPart[]; problem: WalkProblem | null };
+
+export function checkParts(walk: RecordedWalk): WalkCheck {
+  const send: Walk[] = [];
+  const left: LeftPart[] = [];
+  for (const part of walk.parts) {
+    const problem = checkWalk(part);
+    if (problem) left.push({ walk: part, problem });
+    else send.push(part);
+  }
+  if (send.length) return { send, left, problem: null };
+  // Nothing can go: why the longest part can't. Parts all too short because the GPS kept losing the student say so.
+  const longest = left.reduce<LeftPart | null>((best, l) => (!best || l.walk.meters > best.walk.meters ? l : best), null);
+  const problem: WalkProblem = !longest ? 'too_short' : longest.problem === 'too_short' && walk.gaps.length ? 'gps_gap' : longest.problem;
+  return { send, left, problem };
 }
 
 /** How far a point is from a line (metres), and the nearest point on it. */

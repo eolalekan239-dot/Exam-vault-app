@@ -1,6 +1,7 @@
 /**
- * A campus's named places and walkways from OpenStreetMap, through the public Overpass API,
- * saved on the phone: after the first download, search and walking directions work offline.
+ * A campus's named places, walkways, and walls, fences and water from OpenStreetMap, through the
+ * public Overpass API, saved on the phone: after the first download, search and walking
+ * directions work offline.
  *
  * Overpass servers are run by volunteers and are sometimes busy or down, so several are tried
  * in turn. The data is © OpenStreetMap contributors (Open Database Licence); the campus map
@@ -12,7 +13,7 @@ import { useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 
 import { placesFromOsm, refineCategory, type MapPlace, type OsmElement } from '@/utils/campus-places';
-import { EMPTY_NETWORK, networkFromOsm, type PathNetwork } from '@/utils/campus-route';
+import { EMPTY_BARRIERS, EMPTY_NETWORK, barriersFromOsm, networkFromOsm, type BarrierNetwork, type PathNetwork } from '@/utils/campus-route';
 import { distanceMeters, isValidPoint, type GeoPoint } from '@/utils/geo';
 
 export const OVERPASS_SERVERS = [
@@ -22,7 +23,8 @@ export const OVERPASS_SERVERS = [
   'https://overpass.kumi.systems/api/interpreter',
 ];
 
-const DATA_VERSION = 1;
+/** 2: walls, fences and water, and walkways without private ones. A copy saved by version 1 still works, and is refreshed. */
+const DATA_VERSION = 2;
 /** How far around the campus's middle places and paths are loaded (metres), at least. */
 export const CAMPUS_RADIUS = 1500;
 const MAX_RADIUS = 4000;
@@ -39,8 +41,12 @@ export type CampusData = {
   fetchedAt: number;
   places: MapPlace[];
   network: PathNetwork;
+  /** Walls, fences, rivers, streams and ponds: the walk to a path never crosses them. */
+  barriers?: BarrierNetwork;
   /** The walkways couldn't be loaded with the places: directions use the shared campus map's paths only, until they are. */
   pathsMissing?: boolean;
+  /** The walls and water couldn't be loaded: directions don't check OpenStreetMap's until they are. */
+  barriersMissing?: boolean;
 };
 
 export type CampusDataState =
@@ -73,12 +79,42 @@ area.inside[~"^(amenity|landuse)$"~"^(university|college|education)$"]->.campus;
 out center tags qt 2000;`;
 }
 
-/** Everything a student can walk along within the radius: footpaths, walkways, steps and roads. */
+/**
+ * Everything a student can walk along within the radius: footpaths, walkways, steps and roads,
+ * but not private ones (access or foot private or no), unless they're open on foot (foot=yes,
+ * designated or permissive). Then the ids of those that are bridges or tunnels, so a path that
+ * crosses one isn't joined to it, and the nodes.
+ */
 export function pathsQuery(centre: GeoPoint, radius: number) {
+  const around = `around:${radius},${at(centre)}`;
   return `[out:json][timeout:50];
-way(around:${radius},${at(centre)})[highway~"${WALKABLE}"][foot!~"^no$"][access!~"^no$"];
-out skel qt;
->;
+(
+  way(${around})[highway~"${WALKABLE}"][foot!~"^(no|private)$"][access!~"^(no|private)$"];
+  way(${around})[highway~"${WALKABLE}"][access~"^(no|private)$"][foot~"^(yes|designated|permissive)$"];
+)->.w;
+.w out skel qt;
+way.w[~"^(bridge|tunnel)$"~"."][bridge!~"^no$"][tunnel!~"^no$"];
+out ids qt;
+node(w.w);
+out skel qt;`;
+}
+
+/**
+ * Walls, fences, rivers, streams, canals, ponds, lakes and the shore within the radius, with
+ * their tags and nodes. Not drains, ditches or hedges: drains run beside most roads and are
+ * stepped over, and hedges have gaps, so they would block walks that are fine. Streams in a
+ * culvert are left out too (they're walked over).
+ */
+export function barriersQuery(centre: GeoPoint, radius: number) {
+  const around = `around:${radius},${at(centre)}`;
+  return `[out:json][timeout:40];
+(
+  way(${around})[barrier~"^(wall|fence|city_wall|retaining_wall)$"][!highway];
+  way(${around})[waterway~"^(river|stream|canal)$"][tunnel!~"^(yes|culvert)$"];
+  way(${around})[natural~"^(water|coastline)$"];
+)->.b;
+.b out body qt;
+node(w.b);
 out skel qt;`;
 }
 
@@ -135,8 +171,10 @@ export function campusArea(centre: GeoPoint, pins: GeoPoint[] = []) {
 }
 
 /**
- * Downloads a campus's places, then its walkways. Places are what search needs, so a failure
- * there fails the download; without walkways, directions are straight lines (`pathsMissing`).
+ * Downloads a campus's places, then its walkways, then its walls, fences and water. Places are
+ * what search needs, so a failure there fails the download. Without walkways, directions use
+ * only the shared campus map's paths (`pathsMissing`); without walls and water, they don't
+ * check OpenStreetMap's (`barriersMissing`).
  */
 export async function downloadCampusData(
   school: { id: string; name: string; acronym?: string },
@@ -154,6 +192,17 @@ export async function downloadCampusData(
     if (options.signal?.aborted) throw error;
     pathsMissing = true;
   }
+  let barriers = EMPTY_BARRIERS;
+  // When the walkways didn't load the servers are busy or out of reach: the walls aren't asked for too.
+  let barriersMissing = pathsMissing;
+  if (!pathsMissing) {
+    try {
+      barriers = barriersFromOsm(await overpass(barriersQuery(area.centre, area.radius), fetchImpl, options.signal));
+    } catch (error) {
+      if (options.signal?.aborted) throw error;
+      barriersMissing = true;
+    }
+  }
   return {
     version: DATA_VERSION,
     schoolId: school.id,
@@ -162,7 +211,9 @@ export async function downloadCampusData(
     fetchedAt: options.now ?? Date.now(),
     places,
     network,
+    barriers,
     ...(pathsMissing ? { pathsMissing } : null),
+    ...(barriersMissing ? { barriersMissing } : null),
   };
 }
 
@@ -205,8 +256,10 @@ export async function loadCampusData(schoolId: string): Promise<CampusData | nul
     }
     if (!text) return null;
     const data = JSON.parse(text) as CampusData;
-    if (data.version !== DATA_VERSION || data.schoolId !== schoolId || !Array.isArray(data.places) || !isValidPoint(data.centre)) return null;
+    if ((data.version !== DATA_VERSION && data.version !== 1) || data.schoolId !== schoolId || !Array.isArray(data.places) || !isValidPoint(data.centre)) return null;
     if (!data.network || !Array.isArray(data.network.coords) || !Array.isArray(data.network.ways)) data.network = EMPTY_NETWORK;
+    if (!data.barriers || !Array.isArray(data.barriers.coords) || !Array.isArray(data.barriers.ways) || !Array.isArray(data.barriers.kinds)) data.barriers = EMPTY_BARRIERS;
+    // A copy saved before walls and water were loaded (version 1) is still used, and refreshed (isStale).
     // Places saved before banks, clinics, gates and the like had categories of their own.
     data.places = data.places.map((p) => {
       const category = refineCategory(p.category, p.kind);
@@ -254,6 +307,9 @@ export function useCampusData(schoolId: string): CampusDataState {
 
 const dataOf = (state: CampusDataState) => (state.status === 'idle' ? undefined : state.data);
 
+/** Old, or saved by an earlier version of the app (without walls and water): refreshed when the map opens; it works meanwhile. */
+const isStale = (data: CampusData, now: number) => data.version !== DATA_VERSION || now - data.fetchedAt > STALE_AFTER;
+
 /**
  * Makes sure a school's campus data is on hand: reads what's saved (once per app run), and
  * downloads it when there's none, it's old, or `force` (the student asked, maybe for another
@@ -270,14 +326,14 @@ export async function ensureCampusData(
   let read = reads.get(id);
   if (!read) {
     read = loadCampusData(id).then((saved) => {
-      if (saved && !running.has(id) && getCampusData(id).status === 'idle') publish(id, { status: 'ready', data: saved, stale: now - saved.fetchedAt > STALE_AFTER });
+      if (saved && !running.has(id) && getCampusData(id).status === 'idle') publish(id, { status: 'ready', data: saved, stale: isStale(saved, now) });
     });
     reads.set(id, read);
   }
   await read;
   const current = getCampusData(id);
   const saved = dataOf(current);
-  const due = options.force || !saved || now - saved.fetchedAt > STALE_AFTER;
+  const due = options.force || !saved || isStale(saved, now);
   if (!due || running.has(id)) return;
   // A failed try isn't repeated on its own: the student taps Try again.
   if (current.status === 'failed' && !options.force) return;
@@ -289,12 +345,13 @@ export async function ensureCampusData(
   publish(id, { status: 'loading', data: saved });
   try {
     const data = await downloadCampusData(school, where, { fetch: options.fetch, signal: controller.signal, now });
-    // Keep earlier walkways when only the new ones failed to load.
-    const merged = data.pathsMissing && saved?.network.ways.length ? { ...data, network: saved.network } : data;
+    // Keep earlier walkways, walls and water when only the new ones failed to load.
+    let merged = data.pathsMissing && saved?.network.ways.length ? { ...data, network: saved.network } : data;
+    if (merged.barriersMissing && saved?.barriers?.ways.length) merged = { ...merged, barriers: saved.barriers };
     await saveCampusData(merged);
     publish(id, { status: 'ready', data: merged, stale: false });
   } catch (error) {
-    if (controller.signal.aborted) publish(id, saved ? { status: 'ready', data: saved, stale: now - saved.fetchedAt > STALE_AFTER } : IDLE);
+    if (controller.signal.aborted) publish(id, saved ? { status: 'ready', data: saved, stale: isStale(saved, now) } : IDLE);
     else publish(id, { status: 'failed', data: saved, problem: error instanceof Error ? error.message : 'Campus places could not be loaded.' });
   } finally {
     running.delete(id);

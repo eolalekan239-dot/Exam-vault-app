@@ -2,7 +2,9 @@
  * Map your campus: the campus map students build together. Drop a pin on a building (where you
  * stand, or on the map), record a path by walking it, rate what classmates added, and claim map
  * requests from the Suggestions & App Reports room. Directions on the Campus Map follow only the
- * paths mapped here (or OpenStreetMap's walkways), never a made-up straight line.
+ * paths mapped here (or OpenStreetMap's walkways), never a made-up straight line. School Vault
+ * admins can also draw paths point by point, and the walls, fences, water, buildings and private
+ * areas directions must go around.
  *
  * Params: `school` (else the active school); `mode` 'record' with `to`, `lat`, `lon` (record the
  * path to a place) or 'pin' (add a place); `request` (a map request to show); `go` (new each time).
@@ -13,10 +15,12 @@ import { BackHandler, ScrollView, View, useWindowDimensions } from 'react-native
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CAN_PICK_ON_MAP, CampusMap, MAPS_READY } from '@/components/campus/campus-map';
+import { barrierColor } from '@/components/campus/barrier-color';
 import { AccuracyPrompt, MapStatusCard, ReportForm, RequestRow, type ReportDraft } from '@/components/campus/community';
+import { BARRIER_WORDS, DrawForm, DrawPanel, barrierEffect, barrierName } from '@/components/campus/draw-panel';
 import { PlaceForm, pointOf, type PlaceDraft } from '@/components/campus/place-form';
 import { PATH_WORDS, PathForm, RecorderPanel, type PathDraft } from '@/components/campus/recorder';
-import type { CampusMapHandle, MapMark, MapPath } from '@/components/campus/types';
+import type { CampusMapHandle, MapBarrierShape, MapMark, MapPath } from '@/components/campus/types';
 import { Icon, type IconName } from '@/components/icon';
 import { Backdrop, Screen, StackHeader } from '@/components/screen';
 import { Sheet } from '@/components/sheet';
@@ -32,11 +36,14 @@ import { useCampusData } from '@/services/campusData';
 import {
   EMPTY_STATUS,
   REQUEST_WORDS,
+  addBarrier,
   claimRequest,
   createRequest,
   deletePlace,
+  drawPath,
   ensureCommunityMap,
   fetchRequest,
+  hideBarrier,
   hidePath,
   mapOf,
   resolveRequest,
@@ -46,6 +53,7 @@ import {
   useCommunityMap,
   type CommunityPath,
   type CommunityPlace,
+  type MapBarrier,
   type MapRequest,
   type MapRequestKind,
   type PathResult,
@@ -59,20 +67,24 @@ import { Button, IconButton } from '@/ui/button';
 import { OnCard } from '@/ui/on-card';
 import { SkeletonCard } from '@/ui/skeleton';
 import { categoryInfo } from '@/utils/campus';
+import { DRAW_MAX_POINTS, areaText, barrierIsArea, checkDrawing, drawingIsArea, shapeSize, type BarrierDrawing, type Drawing, type PathDrawing } from '@/utils/campus-draw';
 import { COMMUNITY_PREFIX, communityDestination } from '@/utils/campus-places';
+import { barrierList } from '@/utils/campus-route';
 import { confirmAction } from '@/utils/confirm';
 import { NIGERIA_REGION, distanceMeters, formatDistance, isValidPoint, regionAround, regionFor, type GeoPoint, type MapRegion } from '@/utils/geo';
 import { haptic } from '@/utils/haptics';
-import { checkWalk, previewJoins, type Walk } from '@/utils/path-recorder';
+import { checkParts, previewJoins, walkMeters, type RecordedWalk } from '@/utils/path-recorder';
 
-type Mode = 'home' | 'pick' | 'record' | 'review';
-type Selection = { kind: 'place'; id: string } | { kind: 'path'; id: number } | { kind: 'request'; id: string } | null;
+type Mode = 'home' | 'pick' | 'record' | 'review' | 'draw';
+type Selection = { kind: 'place'; id: string } | { kind: 'path'; id: number } | { kind: 'request'; id: string } | { kind: 'barrier'; id: number } | null;
 /** Where a path being recorded should lead. */
 type Target = { name: string; point: GeoPoint };
 /** A form parked while the student moves the map under the cross. */
 type Picking = { for: 'place'; draft: PlaceDraft } | { for: 'report'; draft: ReportDraft; kinds: MapRequestKind[] };
 
 const REQUEST_PREFIX = 'req:';
+/** A wall or area the admins drew, on the map (OpenStreetMap's can't be tapped). */
+const BARRIER_PREFIX = 'barrier:';
 const TARGET_ID = 'target';
 const REQUESTS_PAGE = 4;
 const NOTICE_FOR = 7000;
@@ -86,6 +98,13 @@ const NEAR_REQUEST = 150;
 const isRequestId = (v?: string) => !!v && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const isPathRequest = (kind: MapRequestKind) => kind === 'missing_path' || kind === 'wrong_path' || kind === 'blocked_path';
 const NEW_PATH: PathDraft = { type: 'footpath', restricted: false, note: '' };
+const NEW_DRAWN_PATH: PathDrawing = { for: 'path', points: [], type: 'footpath', restricted: false, note: '' };
+const NEW_BARRIER: BarrierDrawing = { for: 'barrier', points: [], kind: 'wall', area: false, note: '' };
+/** A point this close to the last one (metres) is the same spot: the map wasn't moved. */
+const SAME_SPOT = 1;
+/** An area's corner this close to the first one (metres) would close the outline, which closes by itself. */
+const CLOSES_AT = 3;
+const DRAW_NOT_READY = 'The School Vault server doesn’t have the drawing tools yet. They come with its campus routing update.';
 
 type Asked = { mode?: string; to?: string; lat?: string; lon?: string; request?: string; go?: string };
 
@@ -110,6 +129,14 @@ function pathNotice(result: PathResult, forRequest: boolean) {
   return `Added a ${formatDistance(result.meters)} path. ${joins}${crossed}${request}`;
 }
 
+/** What the student hears after adding a walk the GPS lost part of the way, as several paths. */
+function partsNotice(results: PathResult[], forRequest: boolean) {
+  const meters = results.reduce((total, r) => total + r.meters, 0);
+  const mapped = results.some((r) => r.requestMapped);
+  const request = forRequest ? (mapped ? ' The map request is marked as mapped.' : ' The map request stays open: these paths are over 150 m from it.') : '';
+  return `Added ${results.length} paths (${formatDistance(meters)} in all). Where the GPS lost you isn’t on the map: walk that stretch again so the paths join.${request}`;
+}
+
 export default function MapYourCampusScreen() {
   const { school: schoolParam } = useLocalSearchParams<{ school?: string }>();
   const active = useActiveSchool();
@@ -132,7 +159,7 @@ export default function MapYourCampusScreen() {
 }
 
 function Mapping({ school }: { school: Institution }) {
-  const { accents, color } = useTokens();
+  const { accents, color, mapColor } = useTokens();
   const MAP = accents[moduleAccent.map];
   const styles = useStyles();
   const insets = useSafeAreaInsets();
@@ -149,12 +176,15 @@ function Mapping({ school }: { school: Institution }) {
   const community = mapOf(state);
   const places = community?.places ?? [];
   const paths = community?.paths ?? [];
+  const adminBarriers = community?.barriers ?? [];
   const requests = (community?.requests ?? []).filter((r) => r.status === 'open' || r.status === 'claimed');
   useEffect(() => {
     void ensureCommunityMap(school.id);
   }, [school.id]);
   const campus = useCampusData(school.id);
   const centre = data.campusCenters[school.id] ?? (campus.status === 'idle' ? undefined : campus.data?.centre);
+  /** Walls, fences and water from OpenStreetMap (shown to admins, and checked when they draw). */
+  const osmBarriers = barrierList(campus.status === 'idle' ? undefined : campus.data?.barriers);
 
   const location = useLiveLocation();
   const fix = location.fix;
@@ -174,7 +204,7 @@ function Mapping({ school }: { school: Institution }) {
   const [reportKinds, setReportKinds] = useState<MapRequestKind[]>([]);
   const [reportBusy, setReportBusy] = useState(false);
   const [reportError, setReportError] = useState<string | null>(null);
-  const [walk, setWalk] = useState<Walk | null>(null);
+  const [walk, setWalk] = useState<RecordedWalk | null>(null);
   const [pathDraft, setPathDraft] = useState<PathDraft>(NEW_PATH);
   const [pathBusy, setPathBusy] = useState(false);
   const [pathError, setPathError] = useState<string | null>(null);
@@ -190,11 +220,18 @@ function Mapping({ school }: { school: Institution }) {
   /** Where the map should move next (a new object each time, so the same spot can be shown again). */
   const [focus, setFocus] = useState<{ point: GeoPoint; delta?: number } | null>(null);
   const [leaving, setLeaving] = useState(false);
+  /** What an admin is drawing on the map, and whether its form is open. */
+  const [drawing, setDrawing] = useState<Drawing | null>(null);
+  const [drawForm, setDrawForm] = useState(false);
+  const [drawBusy, setDrawBusy] = useState(false);
+  const [drawError, setDrawError] = useState<string | null>(null);
 
   // Signed in with a School Vault account: adding, rating and reporting have a classmate behind them.
   const signedIn = social.configured && !!social.userId;
   const needsProfile = signedIn && social.profileChecked && !social.profile;
   const canEdit = signedIn && !needsProfile;
+  /** School Vault admins draw paths, walls and areas on the real map (not the plan view), once the server can take them. */
+  const canDraw = admin && canEdit && CAN_PICK_ON_MAP && !!community?.drawable;
   const signIn = () => router.push({ pathname: '/social/account', params: { next: 'back' } });
   /** True when the student can change the map; otherwise sends them to sign in (or finish their profile). */
   const ensureAccount = () => {
@@ -310,10 +347,14 @@ function Mapping({ school }: { school: Institution }) {
     },
   };
 
-  // Leaving with a walk that isn't added yet asks first.
-  const unsaved = ((recorder.state === 'recording' || recorder.state === 'paused') && recorder.points.length > 1) || (mode === 'review' && !!walk);
+  // Leaving with a walk or a drawing that isn't added yet asks first.
+  const drawn = mode === 'draw' && !!drawing && drawing.points.length > 1;
+  const unsaved = ((recorder.state === 'recording' || recorder.state === 'paused') && recorder.kept > 1) || (mode === 'review' && !!walk) || drawn;
   usePreventRemove(unsaved && !leaving, ({ repeat }) => {
-    confirmAction('Discard this walk?', 'The path you recorded won’t be added to the campus map.', 'Discard').then((ok) => {
+    const [title, text] = drawn
+      ? ['Discard this drawing?', 'What you drew won’t be added to the campus map.']
+      : ['Discard this walk?', 'The path you recorded won’t be added to the campus map.'];
+    confirmAction(title, text, 'Discard').then((ok) => {
       if (!ok) return;
       setLeaving(true);
       recorder.reset();
@@ -325,13 +366,15 @@ function Mapping({ school }: { school: Institution }) {
   const selectedPath = selection?.kind === 'path' ? paths.find((p) => p.id === selection.id) : undefined;
   const selectedRequest =
     selection?.kind === 'request' ? (requests.find((r) => r.id === selection.id) ?? (linked?.id === selection.id ? linked : undefined)) : undefined;
+  const selectedBarrier = selection?.kind === 'barrier' ? adminBarriers.find((b) => b.id === selection.id) : undefined;
 
   // Android's back button closes what's open before leaving the screen.
-  const backCloses = mode === 'pick' || (mode === 'record' && (recorder.state === 'idle' || recorder.state === 'starting')) || (mode === 'home' && !!selection);
+  const backCloses = mode === 'pick' || mode === 'draw' || (mode === 'record' && (recorder.state === 'idle' || recorder.state === 'starting')) || (mode === 'home' && !!selection);
   useEffect(() => {
     if (!backCloses) return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       if (mode === 'pick') cancelPick();
+      else if (mode === 'draw') void stopDrawing();
       else if (mode === 'record') leaveRecording();
       else setSelection(null);
       return true;
@@ -344,6 +387,14 @@ function Mapping({ school }: { school: Institution }) {
   const away = (point: GeoPoint) => (fix ? distanceMeters(fix, point) : null);
   const placeMarkers = places.map(communityDestination);
   const mapPaths: MapPath[] = paths.map((p) => ({ id: p.id, points: p.points, restricted: p.restricted, flagged: p.needsReview }));
+  // Admins see the walls, fences, water, buildings and private areas directions go around: the
+  // ones admins drew (tap one to remove it) and OpenStreetMap's.
+  const mapBarriers: MapBarrierShape[] | undefined = admin
+    ? [
+        ...osmBarriers.map((b, i) => ({ id: `osm:${i}`, kind: b.kind, area: b.area, points: b.points, removable: false })),
+        ...adminBarriers.map((b) => ({ id: `${BARRIER_PREFIX}${b.id}`, kind: b.kind, area: b.area, points: b.points, removable: true })),
+      ]
+    : undefined;
   const requestMark = (r: MapRequest): MapMark => ({
     id: `${REQUEST_PREFIX}${r.id}`,
     point: r.point,
@@ -357,7 +408,12 @@ function Mapping({ school }: { school: Institution }) {
     ...(target && mode !== 'home' ? [{ id: TARGET_ID, point: target.point, title: target.name, description: 'Where this path should lead', color: MAP.solid }] : []),
   ];
   const selectedMapId = selection?.kind === 'place' ? `${COMMUNITY_PREFIX}${selection.id}` : selection?.kind === 'request' ? `${REQUEST_PREFIX}${selection.id}` : undefined;
-  const line = mode === 'record' ? recorder.points : mode === 'review' && walk ? walk.points : null;
+  const walked =
+    mode === 'record'
+      ? { lines: recorder.lines, gaps: recorder.gaps }
+      : mode === 'review' && walk
+        ? { lines: walk.parts.map((part) => part.points), gaps: walk.gaps }
+        : null;
   const sortedRequests = [...requests].sort((a, b) =>
     fix ? distanceMeters(fix, a.point) - distanceMeters(fix, b.point) : Date.parse(b.createdAt) - Date.parse(a.createdAt),
   );
@@ -378,6 +434,13 @@ function Mapping({ school }: { school: Institution }) {
     if (mode !== 'home') return;
     haptic.select();
     setSelection({ kind: 'path', id });
+  };
+
+  const onBarrierPress = (id: string) => {
+    const barrierId = Number(id.startsWith(BARRIER_PREFIX) ? id.slice(BARRIER_PREFIX.length) : NaN);
+    if (mode !== 'home' || !Number.isInteger(barrierId)) return;
+    haptic.select();
+    setSelection({ kind: 'barrier', id: barrierId });
   };
 
   const showMe = async () => {
@@ -521,7 +584,7 @@ function Mapping({ school }: { school: Institution }) {
 
   const cancelWalk = async () => {
     const started = recorder.state === 'recording' || recorder.state === 'paused';
-    if (started && recorder.points.length > 1 && !(await confirmAction('Discard this walk?', 'The path you recorded so far won’t be added to the map.', 'Discard'))) return;
+    if (started && recorder.kept > 1 && !(await confirmAction('Discard this walk?', 'The path you recorded so far won’t be added to the map.', 'Discard'))) return;
     leaveRecording();
   };
 
@@ -532,7 +595,8 @@ function Mapping({ school }: { school: Institution }) {
     setPathDraft(NEW_PATH);
     setPathError(null);
     setMode('review');
-    if (done && done.points.length > 1) map.current?.fit(done.points);
+    const points = done.parts.flatMap((part) => part.points);
+    if (points.length > 1) map.current?.fit(points);
   };
 
   const discardWalk = async () => {
@@ -547,28 +611,43 @@ function Mapping({ school }: { school: Institution }) {
     setMode('record');
   };
 
+  /** Adds the walk to the map: one path for each part the GPS followed (never the stretch it missed). */
   const sendWalk = async () => {
     if (!walk || pathBusy || !ensureAccount()) return;
+    const parts = checkParts(walk).send;
+    if (!parts.length) return;
     setPathBusy(true);
     setPathError(null);
+    const results: PathResult[] = [];
     try {
-      const result = await submitPath({
-        schoolId: school.id,
-        points: walk.points,
-        type: pathDraft.type,
-        restricted: pathDraft.restricted,
-        restrictionNote: pathDraft.restricted ? pathDraft.note : '',
-        accuracy: walk.accuracy ?? 99,
-        seconds: walk.seconds,
-        fixes: walk.fixes,
-        requestId: requestId ?? undefined,
-      });
+      for (const part of parts) {
+        results.push(
+          await submitPath({
+            schoolId: school.id,
+            points: part.points,
+            type: pathDraft.type,
+            restricted: pathDraft.restricted,
+            restrictionNote: pathDraft.restricted ? pathDraft.note : '',
+            accuracy: part.accuracy ?? 99,
+            seconds: part.seconds,
+            fixes: part.fixes,
+            requestId: requestId ?? undefined,
+          }),
+        );
+      }
       haptic.success();
-      setNotice(pathNotice(result, !!requestId));
+      setNotice(results.length === 1 ? pathNotice(results[0], !!requestId) : partsNotice(results, !!requestId));
       setWalk(null);
       leaveRecording();
-      if (result.ids[0]) setSelection({ kind: 'path', id: result.ids[0] });
+      const first = results[0]?.ids[0];
+      if (first) setSelection({ kind: 'path', id: first });
     } catch (e) {
+      // Parts already added stay on the map: only the rest is left to send again.
+      if (results.length) {
+        const sent = new Set(parts.slice(0, results.length));
+        setWalk({ ...walk, parts: walk.parts.filter((part) => !sent.has(part)) });
+        setNotice(`Added ${results.length} of the ${parts.length} paths. The rest didn’t go: see below.`);
+      }
       setPathError(toMapError(e).message);
     } finally {
       setPathBusy(false);
@@ -583,6 +662,117 @@ function Mapping({ school }: { school: Institution }) {
       haptic.success();
       setSelection(null);
       setNotice('Removed the path from the campus map.');
+    } catch (e) {
+      setNotice(toMapError(e).message);
+    } finally {
+      setWorking(false);
+    }
+  };
+
+  /* ------------------------------------------------------------ drawing on the map (admins) */
+
+  const drawCheck = drawing ? checkDrawing(drawing, paths, adminBarriers, osmBarriers) : null;
+
+  const startDrawing = (next: Drawing) => {
+    if (!ensureAccount() || !canDraw) return;
+    haptic.tap();
+    setSelection(null);
+    setDrawing(next);
+    setDrawForm(false);
+    setDrawError(null);
+    setMode('draw');
+    if (fix) map.current?.focus(fix, PICK_DELTA);
+  };
+
+  /** Adds a point to the drawing: the one under the cross, or where the map was tapped. */
+  const addPoint = (point: GeoPoint | null | undefined) => {
+    if (!drawing || !point || drawForm) return;
+    const points = drawing.points;
+    const last = points[points.length - 1];
+    if (last && distanceMeters(last, point) < SAME_SPOT) {
+      setNotice('That’s the same spot as the last point: move the map first.');
+      return;
+    }
+    if (drawingIsArea(drawing) && points.length >= 3 && distanceMeters(points[0], point) < CLOSES_AT) {
+      setNotice('The outline closes back to the first corner by itself: tap Done.');
+      return;
+    }
+    if (points.length >= DRAW_MAX_POINTS) return;
+    haptic.select();
+    setDrawing({ ...drawing, points: [...points, { lat: point.lat, lon: point.lon }] });
+  };
+
+  const undoPoint = () => {
+    if (!drawing?.points.length) return;
+    haptic.tap();
+    setDrawing({ ...drawing, points: drawing.points.slice(0, -1) });
+  };
+
+  const clearDrawing = async () => {
+    if (!drawing?.points.length) return;
+    if (drawing.points.length > 2 && !(await confirmAction('Clear the drawing?', 'All its points go, and you start it again.', 'Clear'))) return;
+    setDrawing({ ...drawing, points: [] });
+  };
+
+  function endDrawing() {
+    setDrawForm(false);
+    setDrawing(null);
+    setDrawError(null);
+    setMode('home');
+  }
+
+  async function stopDrawing() {
+    if (drawing && drawing.points.length > 1 && !(await confirmAction('Stop drawing?', 'What you drew won’t be added to the campus map.', 'Discard'))) return;
+    endDrawing();
+  }
+
+  const saveDrawing = async () => {
+    if (!drawing || drawBusy || !ensureAccount()) return;
+    const problem = checkDrawing(drawing, paths, adminBarriers, osmBarriers).problem;
+    if (problem) {
+      setDrawError(problem);
+      return;
+    }
+    setDrawBusy(true);
+    setDrawError(null);
+    try {
+      if (drawing.for === 'path') {
+        const added = await drawPath({
+          schoolId: school.id,
+          points: drawing.points,
+          type: drawing.type,
+          restricted: drawing.restricted,
+          restrictionNote: drawing.restricted ? drawing.note : '',
+        });
+        haptic.success();
+        endDrawing();
+        setNotice(pathNotice(added, false));
+        const first = added.ids[0];
+        if (first) setSelection({ kind: 'path', id: first });
+      } else {
+        const added = await addBarrier({ schoolId: school.id, kind: drawing.kind, points: drawing.points, area: barrierIsArea(drawing.kind, drawing.area), note: drawing.note });
+        haptic.success();
+        endDrawing();
+        setNotice(`Added the ${barrierName(added.kind, added.area)} to the map. Directions now go around it to reach the paths.`);
+        setSelection({ kind: 'barrier', id: added.id });
+      }
+    } catch (e) {
+      const failed = toMapError(e);
+      setDrawError(failed.kind === 'not_ready' ? DRAW_NOT_READY : failed.message);
+    } finally {
+      setDrawBusy(false);
+    }
+  };
+
+  const removeBarrier = async (barrier: MapBarrier) => {
+    const name = barrierName(barrier.kind, barrier.area);
+    if (working || !(await confirmAction(`Remove this ${name}?`, 'Directions will be free to cross it again.', 'Remove'))) return;
+    setWorking(true);
+    try {
+      await hideBarrier(school.id, barrier.id);
+      haptic.success();
+      setSelection(null);
+      setNotice(`Removed the ${name} from the map.`);
     } catch (e) {
       setNotice(toMapError(e).message);
     } finally {
@@ -738,6 +928,35 @@ function Mapping({ school }: { school: Institution }) {
       );
     }
 
+    if (mode === 'draw' && drawing && drawCheck) {
+      if (!canDraw) {
+        return (
+          <Message
+            icon="lock"
+            title="Drawing is for School Vault admins"
+            text="Sign in with an admin account to draw paths, walls and areas. Anyone with an account can record a path by walking it."
+            action={{ label: 'Back', icon: 'back', onPress: endDrawing }}
+          />
+        );
+      }
+      return (
+        <DrawPanel
+          drawing={drawing}
+          check={drawCheck}
+          onChange={setDrawing}
+          onAdd={() => addPoint(map.current?.centre())}
+          onUndo={undoPoint}
+          onClear={() => void clearDrawing()}
+          onDone={() => {
+            haptic.tap();
+            setDrawError(null);
+            setDrawForm(true);
+          }}
+          onCancel={() => void stopDrawing()}
+        />
+      );
+    }
+
     if (mode === 'record' || mode === 'review') {
       if (!canEdit) {
         return (
@@ -754,7 +973,13 @@ function Mapping({ school }: { school: Institution }) {
           <Message
             icon="paths"
             title="Check the line you walked"
-            text={walk ? `${formatDistance(walk.meters)} recorded. The red line on the map is your walk: describe it below, then add it.` : 'Describe the path below.'}
+            text={
+              !walk
+                ? 'Describe the path below.'
+                : walk.gaps.length
+                  ? `${formatDistance(walkMeters(walk))} recorded. The red lines on the map are your walk; the dotted line is where the GPS lost you, which isn’t saved. Describe it below, then add it.`
+                  : `${formatDistance(walkMeters(walk))} recorded. The red line on the map is your walk: describe it below, then add it.`
+            }
           />
         );
       }
@@ -804,7 +1029,7 @@ function Mapping({ school }: { school: Institution }) {
             icon={words.icon}
             tint={path.restricted ? color.danger : MAP.solid}
             title={words.label}
-            subtitle={`${formatDistance(path.meters)} · ${path.restricted ? 'Restricted' : 'Open to everyone'}`}
+            subtitle={[formatDistance(path.meters), path.restricted ? 'Restricted' : 'Open to everyone', path.source === 'drawn' ? 'Drawn by an admin' : null].filter(Boolean).join(' · ')}
             onClose={() => setSelection(null)}
           />
           <Standing verified={path.verified} needsReview={path.needsReview} mine={path.mine} accuracy={path.accuracy} reviews={path.reviews} />
@@ -818,6 +1043,32 @@ function Mapping({ school }: { school: Institution }) {
             <Button label="Report a problem" icon="flag" variant="secondary" compact onPress={() => reportPath(path)} style={styles.flex} />
             {path.mine ? <Button label="Remove" icon="trash" variant="ghost" compact loading={working} onPress={() => void removePath(path)} style={styles.flex} /> : null}
           </View>
+        </View>
+      );
+    }
+
+    if (selectedBarrier) {
+      const barrier = selectedBarrier;
+      const name = barrierName(barrier.kind, barrier.area);
+      const size = shapeSize(barrier.points, barrier.area);
+      return (
+        <View style={styles.block}>
+          <Head
+            icon={BARRIER_WORDS[barrier.kind].icon}
+            tint={barrierColor(barrier.kind, mapColor)}
+            title={name.charAt(0).toUpperCase() + name.slice(1)}
+            subtitle={`${size.squareMeters !== null ? areaText(size.squareMeters) : formatDistance(size.meters)} · Drawn by a School Vault admin`}
+            onClose={() => setSelection(null)}
+          />
+          {barrier.note ? (
+            <AppText variant="caption" color={color.textMuted}>
+              {barrier.note}
+            </AppText>
+          ) : null}
+          <AppText variant="caption" color={color.textMuted}>
+            {barrierEffect(barrier.kind)}
+          </AppText>
+          {admin ? <Button label="Remove" icon="trash" variant="secondary" compact loading={working} onPress={() => void removeBarrier(barrier)} /> : null}
         </View>
       );
     }
@@ -902,12 +1153,35 @@ function Mapping({ school }: { school: Institution }) {
           </>
         ) : null}
         <HowItWorks />
-        {admin ? <Button label="Review flagged places and paths" icon="flagged" variant="secondary" compact onPress={() => router.push('/admin/map-review')} /> : null}
+        {admin ? (
+          <View style={styles.gate}>
+            <AppText variant="label">Admin tools</AppText>
+            {canDraw ? (
+              <>
+                <AppText variant="caption" color={color.textMuted}>
+                  Draw a path from the satellite view, or a wall, fence, water, building or private area that directions must go around.
+                </AppText>
+                <Button label="Draw a path" icon="draw" variant="secondary" compact onPress={() => startDrawing(NEW_DRAWN_PATH)} />
+                <Button label="Draw a wall or area" icon="wall" variant="secondary" compact onPress={() => startDrawing(NEW_BARRIER)} />
+              </>
+            ) : !CAN_PICK_ON_MAP ? (
+              <AppText variant="caption" color={color.textMuted}>
+                Drawing paths, walls and areas works in the School Vault app on a phone.
+              </AppText>
+            ) : community && !community.drawable ? (
+              <AppText variant="caption" color={color.textMuted}>
+                Drawing paths, walls and areas arrives with the School Vault server’s campus routing update.
+              </AppText>
+            ) : null}
+            <Button label="Review flagged places and paths" icon="flagged" variant="ghost" compact onPress={() => router.push('/admin/map-review')} />
+          </View>
+        ) : null}
       </View>
     );
   };
 
-  const joins = walk ? previewJoins(walk.points, paths) : null;
+  const check = walk ? checkParts(walk) : null;
+  const joins = check ? check.send.map((part) => previewJoins(part.points, paths)) : [];
 
   return (
     <Backdrop>
@@ -927,21 +1201,27 @@ function Mapping({ school }: { school: Institution }) {
                 route={null}
                 paths={mapPaths}
                 selectedPathId={selection?.kind === 'path' ? selection.id : undefined}
-                recording={line}
+                recording={walked}
                 marks={marks}
+                barriers={mapBarriers}
+                drawing={mode === 'draw' && drawing ? { points: drawing.points, area: drawingIsArea(drawing) } : null}
                 initialRegion={start.region}
                 satellite={satellite}
                 showsUser={location.access === 'granted'}
                 onSelect={onMapSelect}
-                onPathPress={onPathPress}
+                // While drawing, a tap on a mapped path or a wall adds a point there instead of opening it.
+                onPathPress={mode === 'home' ? onPathPress : undefined}
+                onBarrierPress={mode === 'home' ? onBarrierPress : undefined}
+                onMapPress={mode === 'draw' ? addPoint : undefined}
                 onLongPress={(point) => {
                   if (mode === 'home') openAdd({ where: 'picked', point });
+                  else if (mode === 'draw') addPoint(point);
                 }}
                 onPan={() => {
                   if (recording && following) setFollowing(false);
                 }}
               />
-              {mode === 'pick' ? (
+              {mode === 'pick' || mode === 'draw' ? (
                 <View style={styles.cross} pointerEvents="none">
                   <View style={styles.crossH} />
                   <View style={styles.crossV} />
@@ -1022,10 +1302,10 @@ function Mapping({ school }: { school: Institution }) {
       </Sheet>
 
       <Sheet visible={mode === 'review' && !!walk && canEdit} onClose={() => void discardWalk()} title="Add this path">
-        {walk && joins ? (
+        {walk && check ? (
           <PathForm
             walk={walk}
-            problem={checkWalk(walk)}
+            check={check}
             joins={joins}
             draft={pathDraft}
             busy={pathBusy}
@@ -1034,6 +1314,23 @@ function Mapping({ school }: { school: Institution }) {
             onSubmit={() => void sendWalk()}
             onRetry={recordAgain}
             onDiscard={() => void discardWalk()}
+          />
+        ) : null}
+      </Sheet>
+
+      <Sheet
+        visible={mode === 'draw' && drawForm && !!drawing && canDraw}
+        onClose={() => setDrawForm(false)}
+        title={drawing?.for === 'barrier' ? `Add this ${barrierName(drawing.kind, drawingIsArea(drawing))}` : 'Add this path'}>
+        {drawing && drawCheck ? (
+          <DrawForm
+            drawing={drawing}
+            check={drawCheck}
+            busy={drawBusy}
+            error={drawError}
+            onChange={setDrawing}
+            onSubmit={() => void saveDrawing()}
+            onBack={() => setDrawForm(false)}
           />
         ) : null}
       </Sheet>

@@ -1,12 +1,15 @@
 /**
- * Walking routes across a campus, worked out on the phone: along the paths students walked and
- * recorded for School Vault's shared campus map (from the copy saved on the phone, so directions
- * keep working offline), or along OpenStreetMap's footpaths, walkways and roads.
+ * Walking routes across a campus, worked out on the phone along one network: the paths students
+ * walked and recorded, or School Vault admins drew, for the shared campus map (from the copy saved
+ * on the phone, so directions keep working offline), and OpenStreetMap's footpaths, walkways and
+ * roads, joined where they cross or come within 10 m of each other.
  *
  * A route only ever follows mapped paths. When no mapped path joins the two points there is no
  * route, and the app says so ("Walking path not mapped yet") rather than drawing a straight line.
  * The few metres from the student to the nearest path, and from the path to the place, are
- * counted and named in the steps but never drawn.
+ * counted and named in the steps, and drawn only as a thin dotted line. They never cross a wall,
+ * a fence or water, or go into a building or a private area: the nearest path that can be reached
+ * without that is used, or the app says what's in the way.
  */
 import type { OsmElement } from '@/utils/campus-places';
 import { WALK_SPEED, bearingDegrees, compassWord, distanceMeters, isValidPoint, type GeoPoint } from '@/utils/geo';
@@ -23,6 +26,8 @@ export type WayInfo = {
   type?: PathType;
   /** Students reported it wrong or blocked, and an admin hasn't checked it yet. */
   flagged?: boolean;
+  /** A few metres joining a shared-map path to an OpenStreetMap way: walked as part of the path next to it. */
+  link?: boolean;
 };
 
 /** A campus's walkable ways, compact enough to save: each node's coordinates, and each way as node numbers. */
@@ -32,24 +37,18 @@ export type PathNetwork = {
   ways: number[][];
   /** What each way is (the same order as `ways`): only for the shared campus map's paths. */
   info?: WayInfo[];
+  /** OpenStreetMap ways that are bridges or tunnels (their numbers in `ways`): paths that cross them pass over or under, so they aren't joined there. */
+  layered?: number[];
 };
 
 export const EMPTY_NETWORK: PathNetwork = { coords: [], ways: [] };
 
 const round6 = (n: number) => Math.round(n * 1e6) / 1e6;
 
-/**
- * The walkable network in an Overpass answer: ways with their nodes' coordinates (`out geom`),
- * or ways plus their nodes (`out skel; >; out skel;`). Ways that share a node join there.
- */
-export function networkFromOsm(elements: OsmElement[]): PathNetwork {
-  const nodePoints = new Map<number, GeoPoint>();
-  for (const e of elements) {
-    if (e.type === 'node' && isValidPoint({ lat: e.lat, lon: e.lon })) nodePoints.set(e.id, { lat: e.lat as number, lon: e.lon as number });
-  }
+/** Numbers points as they're first seen by key, writing each one's coordinates (to 6 places) once. */
+function numbering(coords: number[]) {
   const index = new Map<string, number>();
-  const coords: number[] = [];
-  const numberOf = (key: string, point: GeoPoint) => {
+  return (key: string, point: GeoPoint) => {
     let i = index.get(key);
     if (i === undefined) {
       i = coords.length / 2;
@@ -58,9 +57,70 @@ export function networkFromOsm(elements: OsmElement[]): PathNetwork {
     }
     return i;
   };
+}
+
+/** An OpenStreetMap node by id, or a point given with the way (`out geom`), as a key and a point. */
+const pointKey = (id: number | undefined, point: GeoPoint) => (id !== undefined ? `n${id}` : `p${round6(point.lat)},${round6(point.lon)}`);
+
+/* ------------------------------------------------------------ walls, fences and water */
+
+/** What can stand between a student and a path: a wall or fence, water, a building or a private area. */
+export type BarrierKind = 'wall' | 'fence' | 'water' | 'building' | 'private';
+
+export const BARRIER_KINDS: BarrierKind[] = ['wall', 'fence', 'water', 'building', 'private'];
+
+/** A campus's walls, fences and water from OpenStreetMap, compact enough to save. */
+export type BarrierNetwork = {
+  /** lat, lon, lat, lon… */
+  coords: number[];
+  /** Each one as node numbers: a line, or an area (a pond, a lake) whose last node is its first. */
+  ways: number[][];
+  /** What each one is (the same order as `ways`). */
+  kinds: BarrierKind[];
+  /** Which of them are areas (their numbers in `ways`). */
+  areas?: number[];
+};
+
+export const EMPTY_BARRIERS: BarrierNetwork = { coords: [], ways: [], kinds: [] };
+
+/** A wall, fence, stretch of water, building or private area, as directions need it. */
+export type RouteBarrier = {
+  kind: BarrierKind;
+  /** An area (a pond, a building): the walk to a path mustn't go into it. A line (a wall, a stream): it mustn't cross it. */
+  area: boolean;
+  points: GeoPoint[];
+};
+
+/** OpenStreetMap keys that make a way something in the way, not something to walk along. */
+const NOT_WALKWAY = ['barrier', 'waterway', 'natural'];
+
+/**
+ * The walkable network in an Overpass answer: ways with their nodes' coordinates (`out geom`),
+ * or ways plus their nodes (`out skel; >; out skel;`). Ways that share a node join there. A way
+ * that comes with nothing but its id (`out ids`) is a bridge or a tunnel: it's listed in
+ * `layered`, so paths that cross it aren't joined to it. Walls, fences and water are left out.
+ */
+export function networkFromOsm(elements: OsmElement[]): PathNetwork {
+  const nodePoints = new Map<number, GeoPoint>();
+  const layeredIds = new Set<number>();
+  for (const e of elements) {
+    if (e.type === 'node' && isValidPoint({ lat: e.lat, lon: e.lon })) nodePoints.set(e.id, { lat: e.lat as number, lon: e.lon as number });
+    else if (e.type === 'way' && !e.nodes?.length && !e.geometry?.length && !e.tags) layeredIds.add(e.id);
+  }
+  const coords: number[] = [];
+  const numberOf = numbering(coords);
   const ways: number[][] = [];
+  const layered: number[] = [];
   for (const e of elements) {
     if (e.type !== 'way') continue;
+    const tags = e.tags;
+    if (tags && !tags.highway && NOT_WALKWAY.some((key) => key in tags)) continue;
+    const overOrUnder = layeredIds.has(e.id);
+    const keep = (way: number[]) => {
+      if (way.length < 2) return;
+      if (overOrUnder) layered.push(ways.length);
+      ways.push(way);
+    };
     const length = e.nodes?.length ?? e.geometry?.length ?? 0;
     let way: number[] = [];
     for (let k = 0; k < length; k++) {
@@ -68,16 +128,89 @@ export function networkFromOsm(elements: OsmElement[]): PathNetwork {
       const point = e.geometry?.[k] ?? (id !== undefined ? nodePoints.get(id) : undefined);
       if (!point || !isValidPoint(point)) {
         // A node the answer left out: the way is cut there.
-        if (way.length >= 2) ways.push(way);
+        keep(way);
         way = [];
         continue;
       }
-      const i = numberOf(id !== undefined ? `n${id}` : `p${round6(point.lat)},${round6(point.lon)}`, point);
+      const i = numberOf(pointKey(id, point), point);
       if (way[way.length - 1] !== i) way.push(i);
     }
-    if (way.length >= 2) ways.push(way);
+    keep(way);
   }
-  return { coords, ways };
+  return layered.length ? { coords, ways, layered } : { coords, ways };
+}
+
+/** What an OpenStreetMap way is in the way of walking, from its tags: a wall or fence, or water; null for anything else. */
+export function barrierKindOf(tags: Record<string, string> | undefined): BarrierKind | null {
+  if (!tags || tags.highway) return null;
+  const barrier = tags.barrier ?? '';
+  if (/^(wall|city_wall|retaining_wall)$/.test(barrier)) return 'wall';
+  if (barrier === 'fence') return 'fence';
+  // A stream in a culvert runs under the ground: it's walked over.
+  if (/^(river|stream|canal)$/.test(tags.waterway ?? '')) return /^(yes|culvert)$/.test(tags.tunnel ?? '') ? null : 'water';
+  if (/^(water|coastline)$/.test(tags.natural ?? '')) return 'water';
+  return null;
+}
+
+/**
+ * The walls, fences and water in an Overpass answer (ways with their tags, and their nodes):
+ * rivers, streams, canals and the shore as lines, and ponds and lakes drawn as one closed way
+ * (natural=water) as areas.
+ */
+export function barriersFromOsm(elements: OsmElement[]): BarrierNetwork {
+  const nodePoints = new Map<number, GeoPoint>();
+  for (const e of elements) {
+    if (e.type === 'node' && isValidPoint({ lat: e.lat, lon: e.lon })) nodePoints.set(e.id, { lat: e.lat as number, lon: e.lon as number });
+  }
+  const coords: number[] = [];
+  const numberOf = numbering(coords);
+  const ways: number[][] = [];
+  const kinds: BarrierKind[] = [];
+  const areas: number[] = [];
+  for (const e of elements) {
+    if (e.type !== 'way') continue;
+    const kind = barrierKindOf(e.tags);
+    if (!kind) continue;
+    const keep = (way: number[], area: boolean) => {
+      if (way.length < 2) return;
+      if (area) areas.push(ways.length);
+      ways.push(way);
+      kinds.push(kind);
+    };
+    const length = e.nodes?.length ?? e.geometry?.length ?? 0;
+    let way: number[] = [];
+    let whole = true;
+    for (let k = 0; k < length; k++) {
+      const id = e.nodes?.[k];
+      const point = e.geometry?.[k] ?? (id !== undefined ? nodePoints.get(id) : undefined);
+      if (!point || !isValidPoint(point)) {
+        // A node the answer left out: the line is cut there, and an area is only its edges.
+        whole = false;
+        keep(way, false);
+        way = [];
+        continue;
+      }
+      const i = numberOf(pointKey(id, point), point);
+      if (way[way.length - 1] !== i) way.push(i);
+    }
+    const closed = whole && way.length >= 4 && way[0] === way[way.length - 1];
+    keep(way, closed && kind === 'water' && e.tags?.natural === 'water');
+  }
+  return areas.length ? { coords, ways, kinds, areas } : { coords, ways, kinds };
+}
+
+/** Saved walls, fences and water as a list, for directions. */
+export function barrierList(network: BarrierNetwork | null | undefined): RouteBarrier[] {
+  if (!network || !Array.isArray(network.ways) || !Array.isArray(network.coords) || !Array.isArray(network.kinds)) return [];
+  const areas = new Set(Array.isArray(network.areas) ? network.areas : []);
+  const list: RouteBarrier[] = [];
+  network.ways.forEach((way, i) => {
+    const kind = network.kinds[i];
+    if (!BARRIER_KINDS.includes(kind) || !Array.isArray(way)) return;
+    const points = way.map((n) => ({ lat: network.coords[2 * n], lon: network.coords[2 * n + 1] })).filter(isValidPoint);
+    if (points.length === way.length && points.length >= 2) list.push({ kind, area: areas.has(i), points });
+  });
+  return list;
 }
 
 /** A path from the shared campus map, as routing needs it. */
@@ -120,10 +253,442 @@ export function networkFromPaths(paths: RoutablePath[]): PathNetwork {
   return { coords, ways, info };
 }
 
-/* ------------------------------------------------------------ the graph */
+/* ------------------------------------------------------------ flat metres, and a grid to search them */
 
 const EARTH_RADIUS = 6_371_000;
 const RAD = Math.PI / 180;
+
+/** Metres east (x) and north (y) of a middle point: flat enough at campus scale. */
+type Frame = { lat0: number; lon0: number; kx: number; ky: number };
+
+/** A flat frame around the middle of some points (lat, lon, lat, lon…). */
+function frameOf(coords: number[]): Frame {
+  const count = Math.floor(coords.length / 2);
+  let latSum = 0;
+  let lonSum = 0;
+  for (let i = 0; i < count; i++) {
+    latSum += coords[2 * i];
+    lonSum += coords[2 * i + 1];
+  }
+  const lat0 = count ? latSum / count : 0;
+  const lon0 = count ? lonSum / count : 0;
+  const ky = EARTH_RADIUS * RAD;
+  return { lat0, lon0, ky, kx: ky * Math.cos(lat0 * RAD) };
+}
+
+/** How wide each square of the search grid is (metres). */
+const CELL = 40;
+const cellKey = (ix: number, iy: number) => (ix + 50_000) * 100_000 + (iy + 50_000);
+
+/** Items (stretches of path, edges of walls) filed in squares CELL metres across, to find the ones near a spot quickly. */
+class Grid {
+  private readonly cells = new Map<number, number[]>();
+  private readonly marks: Int32Array;
+  private round = 0;
+
+  constructor(items: number) {
+    this.marks = new Int32Array(items);
+  }
+
+  private put(item: number, ix: number, iy: number) {
+    const key = cellKey(ix, iy);
+    const list = this.cells.get(key);
+    if (list) list.push(item);
+    else this.cells.set(key, [item]);
+  }
+
+  /** Files a straight stretch (flat metres) in every square it passes through. */
+  add(item: number, ax: number, ay: number, bx: number, by: number) {
+    let ix = Math.floor(ax / CELL);
+    let iy = Math.floor(ay / CELL);
+    const endX = Math.floor(bx / CELL);
+    const endY = Math.floor(by / CELL);
+    let left = Math.abs(endX - ix) + Math.abs(endY - iy);
+    // A point far off by mistake would file it in a vast number of squares: it's left out.
+    if (left > 2_500) return;
+    const dx = bx - ax;
+    const dy = by - ay;
+    // How far along the stretch (0 to 1) it next goes into a new column or row, and how far one square is.
+    let nextX = dx ? (dx > 0 ? (ix + 1) * CELL - ax : ax - ix * CELL) / Math.abs(dx) : Infinity;
+    let nextY = dy ? (dy > 0 ? (iy + 1) * CELL - ay : ay - iy * CELL) / Math.abs(dy) : Infinity;
+    const acrossX = dx ? CELL / Math.abs(dx) : Infinity;
+    const acrossY = dy ? CELL / Math.abs(dy) : Infinity;
+    this.put(item, ix, iy);
+    while (left-- > 0 && (ix !== endX || iy !== endY)) {
+      if (nextX < nextY) {
+        nextX += acrossX;
+        ix += dx > 0 ? 1 : -1;
+      } else {
+        nextY += acrossY;
+        iy += dy > 0 ? 1 : -1;
+      }
+      this.put(item, ix, iy);
+    }
+    if (ix !== endX || iy !== endY) this.put(item, endX, endY);
+  }
+
+  /** Calls `visit` once for each item filed in the squares a box touches, until it returns true; returns whether one did. */
+  search(x0: number, y0: number, x1: number, y1: number, visit: (item: number) => boolean | void): boolean {
+    const round = ++this.round;
+    const lastX = Math.floor(x1 / CELL);
+    const lastY = Math.floor(y1 / CELL);
+    for (let ix = Math.floor(x0 / CELL); ix <= lastX; ix++) {
+      for (let iy = Math.floor(y0 / CELL); iy <= lastY; iy++) {
+        const list = this.cells.get(cellKey(ix, iy));
+        if (!list) continue;
+        for (const item of list) {
+          if (this.marks[item] === round) continue;
+          this.marks[item] = round;
+          if (visit(item) === true) return true;
+        }
+      }
+    }
+    return false;
+  }
+}
+
+/** Where two straight stretches cross (flat metres): how far along each (0 to 1), and the point; null when they don't. */
+function intersect(ax: number, ay: number, bx: number, by: number, cx: number, cy: number, dx: number, dy: number) {
+  const rx = bx - ax;
+  const ry = by - ay;
+  const sx = dx - cx;
+  const sy = dy - cy;
+  const across = rx * sy - ry * sx;
+  if (Math.abs(across) < 1e-9) return null;
+  const wx = cx - ax;
+  const wy = cy - ay;
+  const t = (wx * sy - wy * sx) / across;
+  const u = (wx * ry - wy * rx) / across;
+  if (t < 0 || t > 1 || u < 0 || u > 1) return null;
+  return { t, u, x: ax + t * rx, y: ay + t * ry };
+}
+
+/* ------------------------------------------------------------ walls and water in the way */
+
+/** Closer than this, two points are one junction, and a walk this short needs no checking (metres). */
+const SAME_POINT = 0.5;
+/** A walk that ends this close to a wall (metres) touches it, as at a gate, rather than crossing it. */
+const TOUCH = 0.1;
+
+/** The walls, fences, water, buildings and private areas near a campus, in flat metres, to check the walk to a path against. */
+type BarrierIndex = {
+  x: Float64Array;
+  y: Float64Array;
+  /** Pairs of corners: one pair for each stretch of wall, or edge of an area. */
+  edges: Int32Array;
+  /** The barrier each stretch belongs to. */
+  owner: Int32Array;
+  /** For each barrier: whether it's an area, and its corners (from `start` up to `end`). */
+  area: Uint8Array;
+  start: Int32Array;
+  end: Int32Array;
+  grid: Grid;
+};
+
+function indexBarriers(barriers: RouteBarrier[], frame: Frame): BarrierIndex | null {
+  const xs: number[] = [];
+  const ys: number[] = [];
+  const edges: number[] = [];
+  const owner: number[] = [];
+  const area: number[] = [];
+  const start: number[] = [];
+  const end: number[] = [];
+  for (const barrier of barriers) {
+    if (!barrier || !BARRIER_KINDS.includes(barrier.kind) || !Array.isArray(barrier.points)) continue;
+    const isArea = barrier.area === true;
+    let points = barrier.points.filter(isValidPoint);
+    if (points.length !== barrier.points.length) continue;
+    const last = points[points.length - 1];
+    if (isArea && points.length > 1 && last.lat === points[0].lat && last.lon === points[0].lon) points = points.slice(0, -1);
+    if (points.length < (isArea ? 3 : 2)) continue;
+    const o = start.length;
+    const first = xs.length;
+    for (const point of points) {
+      xs.push((point.lon - frame.lon0) * frame.kx);
+      ys.push((point.lat - frame.lat0) * frame.ky);
+    }
+    const after = xs.length;
+    for (let i = first + 1; i < after; i++) {
+      edges.push(i - 1, i);
+      owner.push(o);
+    }
+    if (isArea) {
+      edges.push(after - 1, first);
+      owner.push(o);
+    }
+    area.push(isArea ? 1 : 0);
+    start.push(first);
+    end.push(after);
+  }
+  if (!owner.length) return null;
+  const grid = new Grid(owner.length);
+  for (let e = 0; e < owner.length; e++) grid.add(e, xs[edges[2 * e]], ys[edges[2 * e]], xs[edges[2 * e + 1]], ys[edges[2 * e + 1]]);
+  return {
+    x: Float64Array.from(xs),
+    y: Float64Array.from(ys),
+    edges: Int32Array.from(edges),
+    owner: Int32Array.from(owner),
+    area: Uint8Array.from(area),
+    start: Int32Array.from(start),
+    end: Int32Array.from(end),
+    grid,
+  };
+}
+
+/** Whether a point (flat metres) is inside one of the areas. */
+function inArea(index: BarrierIndex, o: number, px: number, py: number) {
+  const { x: X, y: Y } = index;
+  const last = index.end[o];
+  let inside = false;
+  for (let i = index.start[o], j = last - 1; i < last; j = i++) {
+    if (Y[i] > py !== Y[j] > py && px < ((X[j] - X[i]) * (py - Y[i])) / (Y[j] - Y[i]) + X[i]) inside = !inside;
+  }
+  return inside;
+}
+
+/**
+ * Whether a short straight walk (flat metres) is clear: it crosses no wall, fence or stretch of
+ * water, and goes into no pond, building or private area, unless it starts or ends inside that
+ * one (a student in a building walks out of it). The same rule as on the server
+ * (campus_clear_line).
+ */
+function lineClear(index: BarrierIndex | null, ax: number, ay: number, bx: number, by: number): boolean {
+  if (!index) return true;
+  const dx = bx - ax;
+  const dy = by - ay;
+  const length = Math.hypot(dx, dy);
+  if (length < SAME_POINT) return true;
+  const { x: X, y: Y, edges, owner, area } = index;
+  const startsOrEndsIn = new Map<number, boolean>();
+  const blocked = index.grid.search(Math.min(ax, bx), Math.min(ay, by), Math.max(ax, bx), Math.max(ay, by), (e) => {
+    const p = edges[2 * e];
+    const q = edges[2 * e + 1];
+    const ex = X[q] - X[p];
+    const ey = Y[q] - Y[p];
+    const across = dx * ey - dy * ex;
+    // Along a wall, not across it.
+    if (Math.abs(across) < 1e-12) return false;
+    const wx = X[p] - ax;
+    const wy = Y[p] - ay;
+    const u = (wx * dy - wy * dx) / across;
+    if (u < 0 || u > 1) return false;
+    const along = ((wx * ey - wy * ex) / across) * length;
+    if (along <= TOUCH || along >= length - TOUCH) return false;
+    const o = owner[e];
+    if (!area[o]) return true;
+    let inside = startsOrEndsIn.get(o);
+    if (inside === undefined) {
+      inside = inArea(index, o, ax, ay) || inArea(index, o, bx, by);
+      startsOrEndsIn.set(o, inside);
+    }
+    return !inside;
+  });
+  return !blocked;
+}
+
+/* ------------------------------------------------------------ one network */
+
+/** How close the end of a path must come to another path to join it (metres), as on the server. */
+export const JOIN_DISTANCE = 10;
+
+/**
+ * One network from the shared campus map's paths and OpenStreetMap's ways, so one route can use
+ * both. They're joined wherever a shared-map path crosses an OpenStreetMap way, and wherever the
+ * end of one comes within 10 m of the other with no wall, fence, water or building in between;
+ * never at a bridge or a tunnel, which pass over or under (a shared-map bridge, or an
+ * OpenStreetMap way in `layered`). OpenStreetMap's own ways stay joined only where OpenStreetMap
+ * joins them, and the shared map's paths where the server joined them.
+ */
+export function joinNetworks(osm: PathNetwork | null | undefined, shared: PathNetwork | null | undefined, barriers: RouteBarrier[] = []): PathNetwork {
+  const a = shared?.ways.length ? shared : null;
+  const b = osm?.ways.length ? osm : null;
+  if (!a || !b) return a ?? b ?? EMPTY_NETWORK;
+  const offset = a.coords.length / 2;
+  const firstOsm = a.ways.length;
+  const coords = [...a.coords, ...b.coords];
+  const ways = [...a.ways, ...b.ways.map((way) => way.map((n) => n + offset))];
+  const info: WayInfo[] = [...a.ways.map((_, w) => a.info?.[w] ?? {}), ...b.ways.map(() => ({}))];
+  const overOrUnder = new Set((b.layered ?? []).map((w) => w + firstOsm));
+
+  const frame = frameOf(coords);
+  const x: number[] = [];
+  const y: number[] = [];
+  for (let i = 0; i < coords.length / 2; i++) {
+    y.push((coords[2 * i] - frame.lat0) * frame.ky);
+    x.push((coords[2 * i + 1] - frame.lon0) * frame.kx);
+  }
+  const walls = indexBarriers(barriers, frame);
+
+  /** Every stretch of some ways, filed in a grid: its way, and where in the way it starts. */
+  const fileStretches = (from: number, to: number) => {
+    const way: number[] = [];
+    const at: number[] = [];
+    for (let w = from; w < to; w++) {
+      if (overOrUnder.has(w)) continue;
+      for (let k = 1; k < ways[w].length; k++) {
+        way.push(w);
+        at.push(k - 1);
+      }
+    }
+    const grid = new Grid(way.length);
+    way.forEach((w, s) => {
+      const p = ways[w][at[s]];
+      const q = ways[w][at[s] + 1];
+      grid.add(s, x[p], y[p], x[q], y[q]);
+    });
+    return { grid, way, at };
+  };
+  const sharedStretches = fileStretches(0, firstOsm);
+  const osmStretches = fileStretches(firstOsm, ways.length);
+
+  /** Nodes to add inside stretches: for each way, by where the stretch starts in it, how far along (0 to 1). */
+  const cuts = new Map<number, Map<number, { t: number; node: number }[]>>();
+  const cut = (w: number, k: number, t: number, node: number) => {
+    let inWay = cuts.get(w);
+    if (!inWay) {
+      inWay = new Map();
+      cuts.set(w, inWay);
+    }
+    const list = inWay.get(k);
+    if (list) list.push({ t, node });
+    else inWay.set(k, [{ t, node }]);
+  };
+  const links: number[][] = [];
+  const linked = new Set<string>();
+  const link = (p: number, q: number) => {
+    const key = p < q ? `${p}:${q}` : `${q}:${p}`;
+    if (p === q || linked.has(key)) return;
+    linked.add(key);
+    links.push([p, q]);
+  };
+  const addNode = (px: number, py: number) => {
+    const i = x.length;
+    coords.push(round6(frame.lat0 + py / frame.ky), round6(frame.lon0 + px / frame.kx));
+    x.push(px);
+    y.push(py);
+    return i;
+  };
+  /** A stretch's own end at a point, when it's that close; else -1. */
+  const endAt = (w: number, k: number, px: number, py: number) => {
+    const p = ways[w][k];
+    const q = ways[w][k + 1];
+    if (Math.hypot(x[p] - px, y[p] - py) < SAME_POINT) return p;
+    if (Math.hypot(x[q] - px, y[q] - py) < SAME_POINT) return q;
+    return -1;
+  };
+  /** Makes two stretches pass through one junction at a point on both. */
+  const meet = (wa: number, ka: number, ta: number, wb: number, kb: number, tb: number, px: number, py: number) => {
+    const na = endAt(wa, ka, px, py);
+    const nb = endAt(wb, kb, px, py);
+    if (na >= 0 && nb >= 0) link(na, nb);
+    else if (na >= 0) cut(wb, kb, tb, na);
+    else if (nb >= 0) cut(wa, ka, ta, nb);
+    else {
+      const node = addNode(px, py);
+      cut(wa, ka, ta, node);
+      cut(wb, kb, tb, node);
+    }
+  };
+
+  // Where a shared-map path crosses an OpenStreetMap way: one junction on both (a bridge passes over).
+  const crossings = new Map<string, Flat[]>();
+  for (let w = 0; w < firstOsm; w++) {
+    if (info[w].type === 'bridge') continue;
+    const way = ways[w];
+    for (let k = 1; k < way.length; k++) {
+      const p = way[k - 1];
+      const q = way[k];
+      osmStretches.grid.search(Math.min(x[p], x[q]), Math.min(y[p], y[q]), Math.max(x[p], x[q]), Math.max(y[p], y[q]), (s) => {
+        const wb = osmStretches.way[s];
+        const kb = osmStretches.at[s];
+        const r = ways[wb][kb];
+        const u = ways[wb][kb + 1];
+        const hit = intersect(x[p], y[p], x[q], y[q], x[r], y[r], x[u], y[u]);
+        if (!hit) return;
+        // The same crossing, found again at a bend of either path.
+        const key = `${w}:${wb}`;
+        const seen = crossings.get(key);
+        if (seen?.some((c) => Math.hypot(c.x - hit.x, c.y - hit.y) < 1)) return;
+        if (seen) seen.push(hit);
+        else crossings.set(key, [hit]);
+        meet(w, k - 1, hit.t, wb, kb, hit.u, hit.x, hit.y);
+      });
+    }
+  }
+
+  /** Joins a path's end to the nearest stretch on the other side within 10 m that it can walk straight to. */
+  const joinEnd = (node: number, other: typeof osmStretches) => {
+    const px = x[node];
+    const py = y[node];
+    const near: { w: number; k: number; t: number; x: number; y: number; d: number }[] = [];
+    other.grid.search(px - JOIN_DISTANCE, py - JOIN_DISTANCE, px + JOIN_DISTANCE, py + JOIN_DISTANCE, (s) => {
+      const w = other.way[s];
+      const k = other.at[s];
+      const p = ways[w][k];
+      const q = ways[w][k + 1];
+      const dx = x[q] - x[p];
+      const dy = y[q] - y[p];
+      const len2 = dx * dx + dy * dy;
+      let t = len2 ? ((px - x[p]) * dx + (py - y[p]) * dy) / len2 : 0;
+      t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const qx = x[p] + t * dx;
+      const qy = y[p] + t * dy;
+      const d = Math.hypot(px - qx, py - qy);
+      if (d <= JOIN_DISTANCE) near.push({ w, k, t, x: qx, y: qy, d });
+    });
+    near.sort((m, n) => m.d - n.d);
+    for (const spot of near) {
+      if (spot.d >= SAME_POINT && !lineClear(walls, px, py, spot.x, spot.y)) continue;
+      const end = endAt(spot.w, spot.k, spot.x, spot.y);
+      if (end >= 0) link(node, end);
+      else if (spot.d < SAME_POINT) cut(spot.w, spot.k, spot.t, node);
+      else {
+        const onIt = addNode(spot.x, spot.y);
+        cut(spot.w, spot.k, spot.t, onIt);
+        link(node, onIt);
+      }
+      return;
+    }
+  };
+
+  // The ends of the shared map's paths, near an OpenStreetMap way.
+  const sharedEnds = new Set<number>();
+  for (let w = 0; w < firstOsm; w++) {
+    sharedEnds.add(ways[w][0]);
+    sharedEnds.add(ways[w][ways[w].length - 1]);
+  }
+  for (const node of sharedEnds) joinEnd(node, osmStretches);
+
+  // OpenStreetMap's dead ends (a way's end no other way shares), near a shared-map path.
+  const degree = new Map<number, number>();
+  for (let w = firstOsm; w < ways.length; w++) {
+    const way = ways[w];
+    way.forEach((n, k) => degree.set(n, (degree.get(n) ?? 0) + (k === 0 || k === way.length - 1 ? 1 : 2)));
+  }
+  for (let w = firstOsm; w < ways.length; w++) {
+    if (overOrUnder.has(w)) continue;
+    const way = ways[w];
+    for (const n of [way[0], way[way.length - 1]]) if (degree.get(n) === 1) joinEnd(n, sharedStretches);
+  }
+
+  const joined = ways.map((way, w) => {
+    const inWay = cuts.get(w);
+    if (!inWay) return way;
+    const out = [way[0]];
+    for (let k = 1; k < way.length; k++) {
+      const here = inWay.get(k - 1);
+      if (here) {
+        here.sort((m, n) => m.t - n.t);
+        for (const c of here) if (out[out.length - 1] !== c.node) out.push(c.node);
+      }
+      if (out[out.length - 1] !== way[k]) out.push(way[k]);
+    }
+    return out;
+  });
+  return { coords, ways: [...joined, ...links], info: [...info, ...links.map(() => ({ link: true }))] };
+}
+
+/* ------------------------------------------------------------ the graph */
 
 export type WalkGraph = {
   count: number;
@@ -142,22 +707,16 @@ export type WalkGraph = {
   /** The way each stretch belongs to. */
   segmentWay: Int32Array;
   info: WayInfo[];
+  /** The walls, fences, water, buildings and private areas the walk to a path mustn't cross. */
+  barriers: BarrierIndex | null;
 };
 
-/** The network as a graph to search, or null when it has no paths. */
-export function buildGraph(network: PathNetwork): WalkGraph | null {
+/** The network as a graph to search, or null when it has no paths. `barriers` are what the walk to a path mustn't cross. */
+export function buildGraph(network: PathNetwork, barriers: RouteBarrier[] = []): WalkGraph | null {
   const count = Math.floor(network.coords.length / 2);
   if (count < 2 || !network.ways.length) return null;
-  let latSum = 0;
-  let lonSum = 0;
-  for (let i = 0; i < count; i++) {
-    latSum += network.coords[2 * i];
-    lonSum += network.coords[2 * i + 1];
-  }
-  const lat0 = latSum / count;
-  const lon0 = lonSum / count;
-  const ky = EARTH_RADIUS * RAD;
-  const kx = ky * Math.cos(lat0 * RAD);
+  const frame = frameOf(network.coords);
+  const { lat0, lon0, kx, ky } = frame;
   const x = new Float64Array(count);
   const y = new Float64Array(count);
   for (let i = 0; i < count; i++) {
@@ -180,7 +739,20 @@ export function buildGraph(network: PathNetwork): WalkGraph | null {
     }
   });
   if (!segments.length) return null;
-  return { count, x, y, lat0, lon0, ky, kx, adjacency, segments: Int32Array.from(segments), segmentWay: Int32Array.from(segmentWay), info: network.info ?? [] };
+  return {
+    count,
+    x,
+    y,
+    lat0,
+    lon0,
+    ky,
+    kx,
+    adjacency,
+    segments: Int32Array.from(segments),
+    segmentWay: Int32Array.from(segmentWay),
+    info: network.info ?? [],
+    barriers: indexBarriers(barriers, frame),
+  };
 }
 
 type Flat = { x: number; y: number };
@@ -188,13 +760,14 @@ type Flat = { x: number; y: number };
 const project = (graph: WalkGraph, point: GeoPoint): Flat => ({ x: (point.lon - graph.lon0) * graph.kx, y: (point.lat - graph.lat0) * graph.ky });
 const unproject = (graph: WalkGraph, point: Flat): GeoPoint => ({ lat: round6(graph.lat0 + point.y / graph.ky), lon: round6(graph.lon0 + point.x / graph.kx) });
 
-/** The nearest point on any path: which stretch (from node a to b, on `way`), how far along it (t), and how far away (d, metres). */
+/** The nearest point on a stretch of path: which stretch (from node a to b, on `way`), how far along it (t), and how far away (d, metres). */
 type Snap = Flat & { segment: number; way: number; a: number; b: number; t: number; d: number };
 
-function snap(graph: WalkGraph, point: Flat): Snap | null {
+/** The nearest point on each stretch of path within `within` metres of a point, nearest first. */
+function candidates(graph: WalkGraph, point: Flat, within: number): Snap[] {
   const { x: X, y: Y, segments, segmentWay } = graph;
-  let best: Snap | null = null;
-  let bestD2 = Infinity;
+  const limit = within * within;
+  const found: Snap[] = [];
   for (let s = 0; s < segments.length; s += 2) {
     const a = segments[s];
     const b = segments[s + 1];
@@ -208,13 +781,23 @@ function snap(graph: WalkGraph, point: Flat): Snap | null {
     const px = ax + t * dx;
     const py = ay + t * dy;
     const d2 = (point.x - px) ** 2 + (point.y - py) ** 2;
-    if (d2 < bestD2) {
-      bestD2 = d2;
-      best = { x: px, y: py, segment: s, way: segmentWay[s / 2], a, b, t, d: 0 };
-    }
+    if (d2 <= limit) found.push({ x: px, y: py, segment: s, way: segmentWay[s / 2], a, b, t, d: Math.sqrt(d2) });
   }
-  if (best) best.d = Math.sqrt(bestD2);
-  return best;
+  return found.sort((p, q) => p.d - q.d);
+}
+
+/**
+ * Where a point joins the network: the nearest stretch of path it can walk straight to (within
+ * `slack` metres a wall in between doesn't count); 'far' when no path is within 75 m, 'blocked'
+ * when every one is across a wall, a fence, water or a building.
+ */
+function reach(graph: WalkGraph, point: Flat, slack: number): Snap | 'far' | 'blocked' {
+  const near = candidates(graph, point, MAX_GAP);
+  if (!near.length) return 'far';
+  for (const spot of near) {
+    if (spot.d <= slack || lineClear(graph.barriers, point.x, point.y, spot.x, spot.y)) return spot;
+  }
+  return 'blocked';
 }
 
 /** A small binary heap of (priority, node). */
@@ -333,11 +916,16 @@ function shortest(graph: WalkGraph, from: Snap, to: Snap): { nodes: number[]; wa
 
 /** How far the start or the place can be from the nearest mapped path for the paths to be used (metres), as on the server. */
 export const MAX_GAP = 75;
-/** Closer than this, the place is just there: no route needed. */
+/** Closer than this, the place is just there: no route needed (unless a wall or water is in between). */
 export const NEAR_ENOUGH = 40;
+/**
+ * The walk from the student to a path this short isn't checked for walls and water (metres), as
+ * on the server: GPS can put someone a few metres on the wrong side of a wall.
+ */
+export const START_SLACK = 15;
 
-/** Where a route came from: paths students recorded for the shared campus map, or OpenStreetMap's. */
-export type RouteSource = 'community' | 'osm';
+/** Where a route came from: the shared campus map's paths, OpenStreetMap's, or both. */
+export type RouteSource = 'community' | 'osm' | 'mixed';
 
 /** One stretch of a route along one path, in walking order. */
 export type RouteLeg = {
@@ -382,8 +970,13 @@ export type WalkRoute = {
   detour: boolean;
 };
 
-/** Why there's no route: nothing mapped; the start or the place is too far from the paths; the paths don't join. */
-export type NoRouteReason = 'no_paths' | 'start_far' | 'end_far' | 'not_connected';
+/**
+ * Why there's no route: nothing mapped; the start or the place is too far from the paths; the
+ * paths near it are all across a wall, a fence, water or a building; the paths don't join.
+ */
+export type NoRouteReason = 'no_paths' | 'start_far' | 'end_far' | 'start_blocked' | 'end_blocked' | 'not_connected';
+
+export const NO_ROUTE_REASONS: NoRouteReason[] = ['no_paths', 'start_far', 'end_far', 'start_blocked', 'end_blocked', 'not_connected'];
 
 export type RoutePlan =
   /** The place is just there. */
@@ -518,42 +1111,132 @@ export function makeRoute(source: RouteSource, legs: RouteLeg[], gaps: { startGa
   };
 }
 
+export type PlanOptions = {
+  /**
+   * How near the place may be to a path for a wall or water between them not to count (metres):
+   * 0 for a fixed place (the default), more for a friend's live location, which GPS can put a
+   * few metres on the wrong side.
+   */
+  endSlack?: number;
+};
+
+/** Whether a straight walk between two points crosses no wall, fence or water, and goes into no building or private area (unless it starts or ends inside one). */
+export function clearBetween(graph: WalkGraph | null, from: GeoPoint, to: GeoPoint) {
+  if (!graph?.barriers) return true;
+  const a = project(graph, from);
+  const b = project(graph, to);
+  return lineClear(graph.barriers, a.x, a.y, b.x, b.y);
+}
+
+/** Whether the place is just there: under 40 m away, with no wall, fence or water in between (or nearer than GPS can tell). */
+export function justThere(graph: WalkGraph | null, from: GeoPoint, to: GeoPoint) {
+  const straight = distanceMeters(from, to);
+  if (straight >= NEAR_ENOUGH) return false;
+  return straight <= START_SLACK || clearBetween(graph, from, to);
+}
+
+/**
+ * Whether a route's walk to its first path, and from its last path to the place, are clear of
+ * the walls and water the phone knows: for a route from the server, which knows only the ones
+ * School Vault admins drew, not OpenStreetMap's.
+ */
+export function endsClear(graph: WalkGraph | null, route: WalkRoute, from: GeoPoint, to: GeoPoint, endSlack = 0) {
+  const first = route.points[0];
+  const last = route.points[route.points.length - 1];
+  if (!first || !last) return true;
+  return (route.startGap <= START_SLACK || clearBetween(graph, from, first)) && (route.endGap <= endSlack || clearBetween(graph, last, to));
+}
+
 /**
  * The way to walk from one point to another along the network's paths, or why there is none.
- * `meters` on a route is along the paths only; the gaps to and from them are kept apart.
+ * `meters` on a route is along the paths only; the gaps to and from them are kept apart. Each
+ * end joins the nearest path it can walk straight to without crossing a wall, a fence or water
+ * or going into a building (within 15 m of the start, where GPS can be that far off, it isn't
+ * checked).
  */
-export function planWalk(graph: WalkGraph | null, from: GeoPoint, to: GeoPoint, source: RouteSource): RoutePlan {
+export function planWalk(graph: WalkGraph | null, from: GeoPoint, to: GeoPoint, options: PlanOptions = {}): RoutePlan {
   const straight = distanceMeters(from, to);
-  if (straight < NEAR_ENOUGH) return { kind: 'here', meters: straight };
+  if (justThere(graph, from, to)) return { kind: 'here', meters: straight };
   if (!graph) return { kind: 'none', reason: 'no_paths', meters: straight };
-  const start = snap(graph, project(graph, from));
-  const end = snap(graph, project(graph, to));
-  if (!start || !end) return { kind: 'none', reason: 'no_paths', meters: straight };
-  if (start.d > MAX_GAP) return { kind: 'none', reason: 'start_far', meters: straight };
-  if (end.d > MAX_GAP) return { kind: 'none', reason: 'end_far', meters: straight };
+  const start = reach(graph, project(graph, from), START_SLACK);
+  if (start === 'far' || start === 'blocked') return { kind: 'none', reason: start === 'far' ? 'start_far' : 'start_blocked', meters: straight };
+  const end = reach(graph, project(graph, to), Math.max(0, options.endSlack ?? 0));
+  if (end === 'far' || end === 'blocked') return { kind: 'none', reason: end === 'far' ? 'end_far' : 'end_blocked', meters: straight };
   const found = shortest(graph, start, end);
   if (!found) return { kind: 'none', reason: 'not_connected', meters: straight };
 
-  // The points along the way, each stretch between them on one way; stretches on the same way make one leg.
+  // The points along the way, each stretch between them on one way; stretches on the same way make
+  // one leg. A link between a shared-map path and an OpenStreetMap way is part of the leg next to it.
   const flat: Flat[] = [start, ...found.nodes.map((n) => ({ x: graph.x[n], y: graph.y[n] })), end];
   const legs: RouteLeg[] = [];
   let lastWay = -1;
+  let lead: { points: GeoPoint[]; meters: number } | null = null;
   for (let i = 1; i < flat.length; i++) {
     const way = found.ways[i - 1];
     const meters = Math.hypot(flat[i].x - flat[i - 1].x, flat[i].y - flat[i - 1].y);
     if (meters < 0.01) continue;
     const point = unproject(graph, flat[i]);
     const last = legs[legs.length - 1];
+    const info = graph.info[way];
+    if (info?.link) {
+      if (last) {
+        last.points.push(point);
+        last.meters += meters;
+      } else if (lead) {
+        lead.points.push(point);
+        lead.meters += meters;
+      } else {
+        lead = { points: [unproject(graph, flat[i - 1]), point], meters };
+      }
+      continue;
+    }
     if (last && way === lastWay) {
       last.points.push(point);
       last.meters += meters;
       continue;
     }
-    const info = graph.info[way];
-    legs.push({ pathId: info?.pathId, type: info?.type, flagged: info?.flagged || undefined, meters, points: [unproject(graph, flat[i - 1]), point] });
+    legs.push({
+      pathId: info?.pathId,
+      type: info?.type,
+      flagged: info?.flagged || undefined,
+      meters: meters + (lead?.meters ?? 0),
+      points: [...(lead?.points ?? [unproject(graph, flat[i - 1])]), point],
+    });
+    lead = null;
     lastWay = way;
   }
+  if (lead) legs.push({ meters: lead.meters, points: lead.points });
+  const shared = legs.some((leg) => leg.pathId !== undefined);
+  const osm = legs.some((leg) => leg.pathId === undefined);
+  const source: RouteSource = shared && osm ? 'mixed' : shared ? 'community' : 'osm';
   return { kind: 'route', route: makeRoute(source, legs, { startGap: start.d, endGap: end.d, straight }) };
+}
+
+/** All of a route, the walks to and from its paths included (metres). */
+const totalOf = (route: WalkRoute) => route.meters + route.startGap + route.endGap;
+
+/**
+ * The way to show, from the phone's plan (over both maps joined) and the server's (over the shared
+ * map, asked from `serverFrom`): the shorter route, where the phone's must be more than a metre
+ * shorter to win. The server knows only the walls School Vault admins drew, not OpenStreetMap's,
+ * so its route is used only when the walk to and from its paths is clear of the ones the phone
+ * knows. With no route, the phone's reason comes first: it knows both maps.
+ */
+export function pickPlan(
+  graph: WalkGraph | null,
+  onPhone: RoutePlan,
+  fromServer: RoutePlan | null,
+  serverFrom: GeoPoint | null,
+  to: GeoPoint,
+  endSlack = 0,
+): RoutePlan {
+  if (onPhone.kind === 'here') return onPhone;
+  const server = fromServer?.kind === 'route' && serverFrom && endsClear(graph, fromServer.route, serverFrom, to, endSlack) ? fromServer : null;
+  if (server && onPhone.kind === 'route') return totalOf(onPhone.route) < totalOf(server.route) - 1 ? onPhone : server;
+  if (server) return server;
+  if (onPhone.kind === 'route') return onPhone;
+  const reason: NoRouteReason = graph ? onPhone.reason : fromServer?.kind === 'none' ? fromServer.reason : 'no_paths';
+  return { kind: 'none', reason, meters: onPhone.meters };
 }
 
 /* ------------------------------------------------------------ following a route */
@@ -704,6 +1387,10 @@ export function noRouteText(reason: NoRouteReason) {
       return 'You’re more than 75 m from any mapped walking path.';
     case 'end_far':
       return 'No mapped walking path passes within 75 m of this place.';
+    case 'start_blocked':
+      return 'The mapped paths near you are on the other side of a wall, a fence, water or a building.';
+    case 'end_blocked':
+      return 'The mapped paths near this place are on the other side of a wall, a fence, water or a building.';
     default:
       return 'The mapped walking paths don’t join up between you and this place yet.';
   }
@@ -711,5 +1398,44 @@ export function noRouteText(reason: NoRouteReason) {
 
 /** Where a route came from, in a few words. */
 export function routeSourceText(route: WalkRoute) {
-  return route.source === 'community' ? 'Along paths students walked and mapped' : 'Along OpenStreetMap paths and roads';
+  switch (route.source) {
+    case 'community':
+      return 'Along mapped campus paths';
+    case 'mixed':
+      return 'Along mapped campus paths and OpenStreetMap roads';
+    default:
+      return 'Along OpenStreetMap paths and roads';
+  }
+}
+
+/** Whether a route uses OpenStreetMap's data, which must then be credited. */
+export const routeUsesOsm = (route: WalkRoute) => route.source !== 'community';
+
+/** Where a route came from, in two or three words, for the tag over the directions. */
+export function routeSourceLabel(route: WalkRoute) {
+  switch (route.source) {
+    case 'community':
+      return 'Mapped campus paths';
+    case 'mixed':
+      return 'Campus paths and OpenStreetMap';
+    default:
+      return 'OpenStreetMap paths';
+  }
+}
+
+/** Shorter than this (metres), the walk to or from a path isn't drawn: it hides under the blue dot or the pin. */
+const LINK_MIN = 3;
+
+/**
+ * The parts of the walk a route leaves off, as [from, to] pairs to draw thin and dotted, because
+ * they aren't mapped paths: from where the student is to the first path (until they're on their
+ * way along it), and from the last path to the place.
+ */
+export function walkLinks(route: WalkRoute, from: GeoPoint | null, to: GeoPoint, progress: RouteProgress | null): [GeoPoint, GeoPoint][] {
+  const links: [GeoPoint, GeoPoint][] = [];
+  const first = route.points[0];
+  const last = route.points[route.points.length - 1];
+  if (from && first && (progress?.along ?? 0) < LINK_MIN && distanceMeters(from, first) >= LINK_MIN) links.push([{ lat: from.lat, lon: from.lon }, first]);
+  if (last && distanceMeters(last, to) >= LINK_MIN) links.push([last, { lat: to.lat, lon: to.lon }]);
+  return links;
 }

@@ -1,9 +1,11 @@
 import { useState, type ReactNode } from 'react';
-import { Platform, View } from 'react-native';
+import { Linking, Platform, View } from 'react-native';
 
+import { OsmCredit } from '@/components/campus/search';
 import { Icon, type IconName } from '@/components/icon';
 import { AppText } from '@/components/text';
 import type { LiveFix, LocationAccess } from '@/hooks/use-live-location';
+import { mapsUrl } from '@/services/share/live';
 import { createStyles, useTokens } from '@/theme';
 import { alpha, moduleAccent, radius, softShadow, space } from '@/theme/tokens';
 import { StatusPill } from '@/ui/badges';
@@ -12,7 +14,19 @@ import { Chip } from '@/ui/chip';
 import { PressableScale } from '@/ui/pressable-scale';
 import { categoryInfo } from '@/utils/campus';
 import type { Destination } from '@/utils/campus-places';
-import { aimOf, noRouteText, routeSourceText, stepText, turnAngle, type RoutePlan, type RouteProgress, type RouteStep, type WalkRoute } from '@/utils/campus-route';
+import {
+  aimOf,
+  noRouteText,
+  routeSourceLabel,
+  routeSourceText,
+  routeUsesOsm,
+  stepText,
+  turnAngle,
+  type RoutePlan,
+  type RouteProgress,
+  type RouteStep,
+  type WalkRoute,
+} from '@/utils/campus-route';
 import { bearingDegrees, compassWord, formatDistance, relativeAngle, turnHint, type GeoPoint } from '@/utils/geo';
 
 /** Where the student is going, and how: worked out afresh with each GPS fix. */
@@ -120,7 +134,7 @@ export function DirectionsCard({
         </AppText>
       ) : null}
       {noPath && plan?.kind === 'none' ? (
-        <NoPathCard place={destination.name} reason={plan.reason} meters={plan.meters} onRecord={onRecordPath} onReport={onReport} />
+        <NoPathCard place={destination.name} reason={plan.reason} meters={plan.meters} to={destination} onRecord={onRecordPath} onReport={onReport} />
       ) : (
         <Guidance trip={trip} fix={fix} heading={heading} access={access} onAllow={onAllow} />
       )}
@@ -159,12 +173,14 @@ export function DirectionsCard({
 
 /**
  * No mapped path joins the student to the place: say so plainly, with how far it is as the crow
- * flies for a sense of distance (no line is drawn), and ways to fix it.
+ * flies for a sense of distance (no line is drawn), and ways to fix it. With `to`, it also offers
+ * walking directions in the phone's maps app, which knows the roads off campus.
  */
 export function NoPathCard({
   place,
   reason,
   meters,
+  to,
   onRecord,
   onReport,
   compact,
@@ -172,12 +188,15 @@ export function NoPathCard({
   place: string;
   reason: Parameters<typeof noRouteText>[0];
   meters: number;
+  to?: GeoPoint;
   onRecord?(): void;
   onReport?(): void;
   compact?: boolean;
 }) {
   const { color } = useTokens();
   const styles = useStyles();
+  const blocked = reason === 'start_blocked' || reason === 'end_blocked';
+  const external = to ? mapsUrl(to) : null;
   return (
     <View style={styles.noPath}>
       <View style={styles.row}>
@@ -193,11 +212,22 @@ export function NoPathCard({
       </View>
       {compact ? null : (
         <AppText variant="caption" color={color.textMuted}>
-          {place} is about {formatDistance(meters)} away as the crow flies. Walk there by the paths you know, then record the way so classmates get directions.
+          {place} is about {formatDistance(meters)} away as the crow flies.{' '}
+          {blocked ? 'Go round through a gate or over a bridge' : 'Walk there by the paths you know'}, then record the way so classmates get directions.
         </AppText>
       )}
       <View style={styles.wrap}>
         {onRecord && compact ? <Chip accent={moduleAccent.map} label="Record this path" icon="record" onPress={onRecord} /> : null}
+        {external ? (
+          <Chip
+            accent={moduleAccent.map}
+            label={`Directions in ${external.app}`}
+            icon="directions"
+            onPress={() => {
+              Linking.openURL(external.url).catch(() => {});
+            }}
+          />
+        ) : null}
         {onReport ? <Chip accent={moduleAccent.map} label="Report in Suggestions room" icon="megaphone" onPress={onReport} /> : null}
       </View>
     </View>
@@ -212,8 +242,9 @@ function RouteNotes({ route }: { route: WalkRoute }) {
     <View style={{ gap: space.xxs }}>
       <AppText variant="caption" color={color.textFaint}>
         {routeSourceText(route)}.
-        {route.startGap > 15 ? ` Walk about ${formatDistance(route.startGap)} to the nearest mapped path first.` : ''}
+        {route.startGap > 15 ? ` Walk about ${formatDistance(route.startGap)} to the nearest mapped path first (the dotted line).` : ''}
       </AppText>
+      {routeUsesOsm(route) ? <OsmCredit /> : null}
       {route.detour ? (
         <AppText variant="caption" color={color.warning}>
           This goes a long way round: a shorter path may not be mapped yet. If you know one, record it.
@@ -345,7 +376,7 @@ export function DirectionsBar({
             <StatusPill label={info.one} tone="neutral" dot={false} />
             {route && fix && !arrived ? (
               <AppText variant="caption" color={color.textMuted}>
-                {route.source === 'community' ? 'Student-mapped paths' : 'OpenStreetMap paths'}
+                {routeSourceLabel(route)}
               </AppText>
             ) : null}
           </View>

@@ -43,7 +43,7 @@ import { PressableScale } from '@/ui/pressable-scale';
 import { CAMPUS_CATEGORIES, COMMON_PLACES, MAX_NAME, MAX_NOTE, campusFile, categoryInfo, newPlaces, parseCampusFile } from '@/utils/campus';
 import { allDestinations, bestDestination, type Destination, type SearchResult } from '@/utils/campus-places';
 import { smartSearch, suggestPlaces, topSearched, wantsAi } from '@/utils/campus-search';
-import type { WalkRoute } from '@/utils/campus-route';
+import { walkLinks, type WalkRoute } from '@/utils/campus-route';
 import { confirmAction } from '@/utils/confirm';
 import { NIGERIA_REGION, distanceMeters, hasArrived, isValidPoint, regionAround, regionFor, type GeoPoint } from '@/utils/geo';
 import { haptic } from '@/utils/haptics';
@@ -232,12 +232,15 @@ function CampusMapScreen({ school }: { school: Institution }) {
     destination: selected ?? null,
     fix,
     osm: campusData?.network ?? null,
+    osmBarriers: campusData?.barriers ?? null,
     community,
     server: communityState.status !== 'off',
   });
   const arrived = !!selected && !!fix && hasArrived(distanceMeters(fix, selected), fix.accuracy);
   const trip: Trip | null = selected ? { destination: selected, plan: directions.plan, progress: directions.progress, asking: directions.asking, arrived } : null;
   const route = routeOf(trip);
+  // The walk to the first path and from the last one, drawn thin and dotted.
+  const routeLinks = route && selected && !arrived ? walkLinks(route, fix, selected, directions.progress) : null;
   const isWalking = walking && !!trip;
   const [report, setReport] = useState<ReportDraft | null>(null);
   const [reportBusy, setReportBusy] = useState(false);
@@ -245,8 +248,8 @@ function CampusMapScreen({ school }: { school: Institution }) {
   const mappingOn = communityState.status !== 'off';
 
   // The shared-map paths the way there used, kept for the trip: rated together on arrival (when the
-  // route itself is gone because the place is just there).
-  const routePathKey = route?.source === 'community' ? route.legs.map((leg) => leg.pathId ?? '').join(',') : '';
+  // route itself is gone because the place is just there). A route along OpenStreetMap alone has none.
+  const routePathKey = route && route.source !== 'osm' ? route.legs.map((leg) => leg.pathId ?? '').join(',') : '';
   const [tripPaths, setTripPaths] = useState<{ id: string; key: string; paths: number[] } | null>(null);
   if (selected && routePathKey && (tripPaths?.id !== selected.id || tripPaths.key !== routePathKey)) {
     const ids = routePathKey
@@ -720,7 +723,7 @@ function CampusMapScreen({ school }: { school: Institution }) {
     return { kind: 'missing_path', name, note: '', point: fix ? { lat: fix.lat, lon: fix.lon } : null, to: place, about: fix ? `From where you are to ${name}` : undefined };
   };
   const reportKinds: MapRequestKind[] = selected
-    ? ['missing_path', ...(selected.community ? (['wrong_place'] as const) : []), ...(route?.source === 'community' ? (['blocked_path', 'wrong_path'] as const) : [])]
+    ? ['missing_path', ...(selected.community ? (['wrong_place'] as const) : []), ...(route && route.source !== 'osm' ? (['blocked_path', 'wrong_path'] as const) : [])]
     : [];
   const openReport = () => {
     haptic.tap();
@@ -863,6 +866,7 @@ function CampusMapScreen({ school }: { school: Institution }) {
             selectedId={selectedId}
             user={fix}
             route={route && !arrived ? route.points : null}
+            links={routeLinks ?? undefined}
             paths={mapPaths}
             initialRegion={initialRegion}
             satellite={satellite}

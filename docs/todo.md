@@ -5,7 +5,9 @@ against `main` on 26 December 2026, after pull requests #31 and #25 were merged,
 same day with your decisions and with the chat photos, review screens and Help Center pull
 request. Updated on 27 December 2026 with the Course & subjects picker, then with the Share sheet,
 keyboard and Home "For you" fixes. Updated on 28 December 2026 with the Admission tab, Question
-packs and Pre-degree packs clean-up, and what the WAEC and NECO package check found.
+packs and Pre-degree packs clean-up, and what the WAEC and NECO package check found. Updated again
+on 28 December 2026 with the campus routing pull request (Phase 1: directions along real roads and
+paths, walls and water, the GPS dropout fix and the admins' drawing tools).
 
 How the list works:
 
@@ -133,6 +135,13 @@ Skip any you've already done:
    **Review school photos**. To send them to that screen, it needs the `SUPABASE_SERVICE_ROLE_KEY`
    GitHub secret. Sources that need a key of their own (Flickr, Mapillary and Openverse) are
    skipped without it. Details: `scripts/school-images/README.md`.
+5. **Campus routing deploy (after the Step 3 deploy, once the campus routing pull request is
+   merged).** Actions → **Supabase deploy** from `main`, Apply off, then on. It runs
+   `20261230120000_campus_routing_barriers.sql`. Until it has run, directions still follow real
+   roads and paths on the phone and go around OpenStreetMap's walls and water, but the admins'
+   **Draw a path** and **Draw a wall or area** buttons say they arrive with the server's campus
+   routing update, and the server doesn't check walls on the way to and from its paths (the
+   phone still does).
 
 ## Decided
 
@@ -188,6 +197,29 @@ in [school-vault-website-spec.md](school-vault-website-spec.md).
 4. **Clearing files left behind.** Deleting a photo or video share deletes its file. A file whose
    message never sent stays in the `chat-media` storage bucket. A weekly clean-up of files that no
    share points to would keep Supabase's free 1 GB from filling.
+
+## Campus map and directions
+
+Phase 1 of the routing plan is built: one network of OpenStreetMap roads, students' paths and
+admins' paths; walls, fences and water checked on the phone and the server; walks split where the
+GPS lost the student; and the admins' drawing tools. Still to do:
+
+1. **A monthly OpenStreetMap download for each campus**, kept in Supabase Storage, so phones
+   don't each ask OpenStreetMap, and so the server knows OpenStreetMap's walls and water too.
+   Today the server only knows the walls admins draw, so its route is used only when the phone
+   finds the walk to and from its paths clear.
+2. **OpenStreetMap's buildings as barriers.** Directions go around buildings an admin draws, and
+   OpenStreetMap's walls, fences and water, but not OpenStreetMap's buildings yet.
+3. **Lakes drawn as several pieces in OpenStreetMap** (multipolygons) aren't read yet: only water
+   drawn as one closed line, and rivers, streams and canals.
+4. **Drains and hedges** as barriers an admin can turn on for a campus.
+5. **Showing walls and areas to students.** Only admins see them now; students' directions just go
+   around them.
+6. **Editing a drawn path, wall or area.** An admin removes it and draws it again.
+7. Roads drawn in OpenStreetMap with few points show as straight stretches between those points:
+   directions follow OpenStreetMap as it is. Admins can draw the real path where it matters.
+8. **Parked: a routing server (Valhalla)**, only if campuses outgrow the phone and pgRouting. It
+   costs a server; Phase 1 costs nothing.
 
 ## Other workspaces
 
@@ -267,3 +299,12 @@ These couldn't be tested here:
   one card and the dots follow
 - The + button in the middle of the tab bar (a note, a task or a question for the AI): its box
   sits just above the keyboard, with no gap
+- Campus map directions on your real campus (OpenStreetMap couldn't be reached from here): the
+  route follows the roads and paths, a thin grey dotted line joins you to the first path and the
+  last path to the place, routes along OpenStreetMap say © OpenStreetMap contributors, and a
+  place with no mapped path offers **Directions in Google Maps**
+- Recording a path where the GPS drops (walk through a covered walkway or a building): the
+  stretch shows dotted, and the button says **Add 2 paths to the map**
+- After the campus routing deploy, with your admin account: Map your campus → **Admin tools** →
+  **Draw a path** and **Draw a wall or area** on the satellite map, then directions to a place
+  behind the wall go round it, and tapping the wall → **Remove** takes it away
