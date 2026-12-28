@@ -17,6 +17,7 @@ import { Icon, type IconName } from '@/components/icon';
 import { Backdrop } from '@/components/screen';
 import { AppText } from '@/components/text';
 import { NoPathCard } from '@/components/campus/directions';
+import { OsmCredit } from '@/components/campus/search';
 import { useActiveSchool } from '@/hooks/use-active-school';
 import { useLiveLocation } from '@/hooks/use-live-location';
 import { useNow } from '@/hooks/use-now';
@@ -34,7 +35,7 @@ import { Button, IconButton } from '@/ui/button';
 import { IconTile } from '@/ui/icon-tile';
 import { SkeletonCard } from '@/ui/skeleton';
 import type { Destination } from '@/utils/campus-places';
-import { routeSourceText, type RoutePlan, type WalkRoute } from '@/utils/campus-route';
+import { START_SLACK, routeSourceText, routeUsesOsm, walkLinks, type RoutePlan, type WalkRoute } from '@/utils/campus-route';
 import { NIGERIA_REGION, formatDistance, regionAround, regionFor, type GeoPoint } from '@/utils/geo';
 const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
@@ -112,11 +113,16 @@ export default function TraceRoute() {
     destination: target ? { id: `trace-${id}`, lat: target.lat, lon: target.lon } : null,
     fix: me,
     osm: campus.status === 'idle' ? null : (campus.data?.network ?? null),
+    osmBarriers: campus.status === 'idle' ? null : (campus.data?.barriers ?? null),
     community: mapOf(communityState),
     server: !live && communityState.status !== 'off',
+    // A friend's GPS can put them a few metres on the wrong side of a wall.
+    endSlack: live ? START_SLACK : 0,
   });
   const plan = directions.plan;
   const route = plan?.kind === 'route' ? plan.route : null;
+  // The walk to the first path and from the last one, drawn thin and dotted.
+  const links = route && target ? walkLinks(route, me, target, directions.progress) : null;
 
   // Both positions in view once both are known.
   const map = useRef<CampusMapHandle>(null);
@@ -198,6 +204,7 @@ export default function TraceRoute() {
               destination={destination}
               me={me}
               route={route}
+              links={links}
               showsUser={location.access === 'granted'}
               padding={{ top: insets.top + 64, right: 0, bottom: panel, left: 0 }}
             />
@@ -225,6 +232,7 @@ function TraceMap({
   destination,
   me,
   route,
+  links,
   showsUser,
   padding,
 }: {
@@ -232,6 +240,7 @@ function TraceMap({
   destination: Destination | null;
   me: (GeoPoint & { accuracy?: number; at: number }) | null;
   route: WalkRoute | null;
+  links: [GeoPoint, GeoPoint][] | null;
   showsUser: boolean;
   padding: { top: number; right: number; bottom: number; left: number };
 }) {
@@ -247,6 +256,7 @@ function TraceMap({
       selectedId={destination?.id}
       user={me}
       route={route ? route.points : null}
+      links={links ?? undefined}
       initialRegion={initialRegion}
       satellite={false}
       showsUser={showsUser}
@@ -326,9 +336,10 @@ function Panel({
           </View>
           <AppText variant="caption" color={color.textMuted}>
             {routeSourceText(plan.route)}.
-            {plan.route.startGap > 15 ? ` Walk ${formatDistance(plan.route.startGap)} to the nearest mapped path first.` : ''}
+            {plan.route.startGap > 15 ? ` Walk ${formatDistance(plan.route.startGap)} to the nearest mapped path first (the dotted line).` : ''}
             {live ? ' Their spot moves as they walk.' : ''} Walking time assumes an easy pace.
           </AppText>
+          {routeUsesOsm(plan.route) ? <OsmCredit /> : null}
         </>
       ) : plan?.kind === 'here' ? (
         <View style={styles.allow}>

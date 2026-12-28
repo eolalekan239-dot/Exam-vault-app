@@ -1,6 +1,7 @@
 /**
  * Recording a path for the shared campus map: the live panel while the student walks, and the
- * form to describe the path and send it once they stop.
+ * form to describe the path and send it once they stop. Where the GPS lost the student, the walk
+ * goes in as separate paths and the stretch it missed is left for them to walk again.
  */
 import { ScrollView, View } from 'react-native';
 
@@ -14,7 +15,17 @@ import { Button } from '@/ui/button';
 import { Chip } from '@/ui/chip';
 import { PATH_TYPES, type PathType } from '@/utils/campus-route';
 import { formatDistance } from '@/utils/geo';
-import { MAX_WALK_ACCURACY, SNAP_DISTANCE, WALK_PROBLEMS, type EndJoin, type Walk, type WalkProblem } from '@/utils/path-recorder';
+import {
+  MAX_WALK_ACCURACY,
+  SNAP_DISTANCE,
+  WALK_PROBLEMS,
+  walkMeters,
+  type EndJoin,
+  type LeftPart,
+  type RecordedWalk,
+  type WalkCheck,
+  type WalkProblem,
+} from '@/utils/path-recorder';
 
 const clock = (seconds: number) => {
   const m = Math.floor(seconds / 60);
@@ -69,7 +80,7 @@ export function RecorderPanel({ recorder, target, onFinish, onCancel }: { record
       <View style={styles.stats}>
         <Stat value={formatDistance(recorder.meters)} label="walked" />
         <Stat value={clock(recorder.seconds)} label="time" />
-        <Stat value={String(recorder.points.length)} label="GPS points" />
+        <Stat value={String(recorder.kept)} label="GPS points" />
       </View>
       {recorder.rough + recorder.jumps > 0 ? (
         <AppText variant="caption" color={color.textFaint}>
@@ -78,6 +89,7 @@ export function RecorderPanel({ recorder, target, onFinish, onCancel }: { record
         </AppText>
       ) : null}
       {rough && !paused && accuracy !== null ? <Problem text="The GPS is rough here. Keep to open ground; rough points are left out." tone="info" /> : null}
+      {recorder.gaps.length ? <Problem text={gapText(recorder.gaps.length)} /> : null}
       {away !== null ? (
         <Problem text={`You’re ${away} m from where you paused. Walk back there to carry on, or finish the path where you paused.`} />
       ) : null}
@@ -99,6 +111,27 @@ export function RecorderPanel({ recorder, target, onFinish, onCancel }: { record
       </View>
     </View>
   );
+}
+
+/** Said while recording, once the GPS has lost the student: what happens to that stretch. */
+const gapText = (gaps: number) =>
+  `The GPS lost you ${gaps === 1 ? 'once' : `${gaps} times`} (dotted on the map). That stretch won’t be saved: keep walking, and walk it again later so the parts join.`;
+
+/** Why a part of the walk was left out, in a few words. */
+const LEFT_WORDS: Record<WalkProblem, string> = {
+  too_short: 'too short',
+  too_long: 'over 5 km',
+  not_walked: 'didn’t look walked',
+  gps_rough: 'GPS too rough',
+  gps_gap: 'GPS gap',
+  too_many: 'too many points',
+};
+
+/** The parts left out of a walk that are worth a word (a lone GPS point isn't). */
+function leftText(left: LeftPart[]) {
+  const worth = left.filter((l) => l.walk.meters >= 1);
+  if (!worth.length) return null;
+  return `Left out: ${worth.map((l) => `a ${formatDistance(l.walk.meters)} part (${LEFT_WORDS[l.problem]})`).join(', ')}.`;
 }
 
 function Stat({ value, label }: { value: string; label: string }) {
@@ -132,10 +165,13 @@ function Problem({ text, tone = 'warning' }: { text: string; tone?: 'warning' | 
 
 export type PathDraft = { type: PathType; restricted: boolean; note: string };
 
-/** Describing a recorded path and sending it: what kind of path, whether it's open to everyone, and where it joins the map. */
+/**
+ * Describing a recorded walk and sending it: what kind of path, whether it's open to everyone, and
+ * where it joins the map. A walk the GPS lost part of the way goes in as one path per part.
+ */
 export function PathForm({
   walk,
-  problem,
+  check,
   joins,
   draft,
   busy,
@@ -145,9 +181,10 @@ export function PathForm({
   onRetry,
   onDiscard,
 }: {
-  walk: Walk;
-  problem: WalkProblem | null;
-  joins: { start: EndJoin; end: EndJoin };
+  walk: RecordedWalk;
+  check: WalkCheck;
+  /** Where each part that can be sent joins the mapped paths, in order. */
+  joins: { start: EndJoin; end: EndJoin }[];
   draft: PathDraft;
   busy: boolean;
   error: string | null;
@@ -159,18 +196,36 @@ export function PathForm({
   const { color } = useTokens();
   const styles = useStyles();
   const set = (patch: Partial<PathDraft>) => onChange({ ...draft, ...patch });
+  const { problem, send } = check;
+  const several = send.length > 1;
   const joinText = (end: EndJoin, which: 'Start' | 'End') =>
     end.joins
       ? `${which}: joins a mapped path (${Math.max(1, Math.round(end.meters))} m away)`
       : `${which}: a new junction${Number.isFinite(end.meters) ? ` (nearest mapped path ${formatDistance(end.meters)} away)` : ''}`;
+  const partText = (join: { start: EndJoin; end: EndJoin }, i: number) => {
+    const ends = Number(join.start.joins) + Number(join.end.joins);
+    const how = ends === 2 ? 'both ends join mapped paths' : ends === 1 ? 'one end joins a mapped path' : 'doesn’t touch the mapped paths yet';
+    return `Part ${i + 1} · ${formatDistance(send[i]?.meters ?? 0)}: ${how}`;
+  };
+  const gaps = walk.gaps.length;
+  const left = leftText(check.left);
   return (
     <>
       <ScrollView style={styles.form} contentContainerStyle={styles.formContent} keyboardShouldPersistTaps="handled">
         <View style={styles.stats}>
-          <Stat value={formatDistance(walk.meters)} label="long" />
+          <Stat value={formatDistance(walkMeters(walk))} label="long" />
           <Stat value={clock(walk.seconds)} label="walked" />
           <Stat value={walk.accuracy === null ? '–' : `±${Math.round(walk.accuracy)} m`} label="GPS" />
         </View>
+        {gaps && !problem ? (
+          <Problem
+            text={
+              several
+                ? `The GPS lost you ${gaps === 1 ? 'once' : `${gaps} times`} (dotted on the map), so this walk goes in as ${send.length} separate paths. The dotted stretch isn’t saved: walk it again later to join them.`
+                : 'The GPS lost you part of the way (dotted on the map). Only the part it followed goes in: walk the dotted stretch again later.'
+            }
+          />
+        ) : null}
         {problem ? (
           <>
             <Problem text={WALK_PROBLEMS[problem]} />
@@ -205,13 +260,28 @@ export function PathForm({
               {draft.restricted ? 'Restricted paths show on the map, but directions never send anyone along them.' : 'Directions can use it as soon as it joins the mapped paths.'}
             </AppText>
             <View style={styles.joins}>
-              <AppText variant="caption" color={joins.start.joins ? color.success : color.textMuted}>
-                {joinText(joins.start, 'Start')}
-              </AppText>
-              <AppText variant="caption" color={joins.end.joins ? color.success : color.textMuted}>
-                {joinText(joins.end, 'End')}
-              </AppText>
+              {several ? (
+                joins.map((join, i) => (
+                  <AppText key={i} variant="caption" color={join.start.joins || join.end.joins ? color.success : color.textMuted}>
+                    {partText(join, i)}
+                  </AppText>
+                ))
+              ) : joins[0] ? (
+                <>
+                  <AppText variant="caption" color={joins[0].start.joins ? color.success : color.textMuted}>
+                    {joinText(joins[0].start, 'Start')}
+                  </AppText>
+                  <AppText variant="caption" color={joins[0].end.joins ? color.success : color.textMuted}>
+                    {joinText(joins[0].end, 'End')}
+                  </AppText>
+                </>
+              ) : null}
             </View>
+            {left ? (
+              <AppText variant="caption" color={color.textMuted}>
+                {left}
+              </AppText>
+            ) : null}
             <AppText variant="caption" color={color.textFaint}>
               Everyone at your school sees it. Classmates rate it to verify it, and an admin checks paths rated wrong.
             </AppText>
@@ -226,7 +296,7 @@ export function PathForm({
       {problem ? null : (
         <View style={styles.row}>
           <Button label="Discard" variant="secondary" onPress={onDiscard} style={styles.flex} />
-          <Button label="Add path to the map" icon="check" loading={busy} onPress={onSubmit} style={styles.grow} />
+          <Button label={several ? `Add ${send.length} paths to the map` : 'Add path to the map'} icon="check" loading={busy} onPress={onSubmit} style={styles.grow} />
         </View>
       )}
     </>

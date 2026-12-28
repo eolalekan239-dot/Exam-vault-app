@@ -2,11 +2,13 @@ import { isRunningInExpoGo } from 'expo';
 import Constants from 'expo-constants';
 import { useImperativeHandle, useRef } from 'react';
 import { Platform, StyleSheet } from 'react-native';
-import MapView, { Marker, Polyline, type Region } from 'react-native-maps';
+import MapView, { Circle, Marker, Polygon, Polyline, type Region } from 'react-native-maps';
 
 import { CampusPlot } from '@/components/campus/plot';
+import { barrierColor } from '@/components/campus/barrier-color';
 import type { CampusMapProps } from '@/components/campus/types';
 import { useTokens } from '@/theme';
+import { alpha } from '@/theme/tokens';
 import { categoryInfo } from '@/utils/campus';
 import { CAMPUS_DELTA, type GeoPoint } from '@/utils/geo';
 
@@ -39,10 +41,13 @@ function NativeMap({
   destinationColor,
   selectedId,
   route,
+  links,
   paths,
   selectedPathId,
   recording,
   marks,
+  barriers,
+  drawing,
   initialRegion,
   satellite,
   showsUser,
@@ -50,6 +55,8 @@ function NativeMap({
   onSelect,
   onPathPress,
   onLongPress,
+  onBarrierPress,
+  onMapPress,
   onPan,
 }: CampusMapProps) {
   const { mapColor } = useTokens();
@@ -108,6 +115,7 @@ function NativeMap({
       onPress={(e) => {
         if (e.nativeEvent.action === 'marker-press' || Date.now() - markerTapAt.current < 500) return;
         onSelect(undefined);
+        onMapPress?.({ lat: e.nativeEvent.coordinate.latitude, lon: e.nativeEvent.coordinate.longitude });
       }}
       onLongPress={(e) => onLongPress({ lat: e.nativeEvent.coordinate.latitude, lon: e.nativeEvent.coordinate.longitude })}>
       {(paths ?? []).map((path) => (
@@ -131,6 +139,48 @@ function NativeMap({
           }
         />
       ))}
+      {(barriers ?? []).map((barrier) => {
+        const tint = barrierColor(barrier.kind, mapColor);
+        const tappable = barrier.removable && !!onBarrierPress;
+        return barrier.area && barrier.points.length > 2 ? (
+          <Polygon
+            key={`barrier-${barrier.id}`}
+            coordinates={barrier.points.map(toLatLng)}
+            strokeColor={tint}
+            fillColor={alpha(tint, barrier.kind === 'water' ? 0.3 : 0.18)}
+            strokeWidth={barrier.removable ? 2 : 1}
+            zIndex={1}
+            tappable={tappable}
+            onPress={
+              tappable
+                ? () => {
+                    markerTapAt.current = Date.now();
+                    onBarrierPress?.(barrier.id);
+                  }
+                : undefined
+            }
+          />
+        ) : (
+          <Polyline
+            key={`barrier-${barrier.id}`}
+            coordinates={barrier.points.map(toLatLng)}
+            strokeColor={tint}
+            strokeWidth={barrier.removable ? 4 : 2}
+            lineDashPattern={barrier.kind === 'fence' ? [5, 5] : undefined}
+            lineCap="round"
+            zIndex={1}
+            tappable={tappable}
+            onPress={
+              tappable
+                ? () => {
+                    markerTapAt.current = Date.now();
+                    onBarrierPress?.(barrier.id);
+                  }
+                : undefined
+            }
+          />
+        );
+      })}
       {pins.map((pin) => (
         <Marker
           key={pin.id}
@@ -193,12 +243,53 @@ function NativeMap({
           }}
         />
       ))}
+      {/* The few metres to and from the paths: thin, grey and dotted, because they aren't mapped paths. */}
+      {(links ?? []).map(([from, to], i) => (
+        <Polyline
+          key={`link-${i}`}
+          coordinates={[toLatLng(from), toLatLng(to)]}
+          strokeColor={mapColor.link}
+          strokeWidth={3}
+          lineDashPattern={[2, 6]}
+          lineCap="round"
+          zIndex={4}
+        />
+      ))}
       {route && route.length > 1 ? (
         <Polyline coordinates={route.map(toLatLng)} strokeColor={mapColor.routeOnTiles} strokeWidth={6} lineCap="round" lineJoin="round" zIndex={5} />
       ) : null}
-      {recording && recording.length > 1 ? (
-        <Polyline coordinates={recording.map(toLatLng)} strokeColor={mapColor.recording} strokeWidth={5} lineCap="round" lineJoin="round" zIndex={6} />
+      {drawing && drawing.area && drawing.points.length > 2 ? (
+        <Polygon coordinates={drawing.points.map(toLatLng)} strokeColor={mapColor.drawing} fillColor={alpha(mapColor.drawing, 0.18)} strokeWidth={3} zIndex={7} />
+      ) : drawing && drawing.points.length > 1 ? (
+        <Polyline coordinates={drawing.points.map(toLatLng)} strokeColor={mapColor.drawing} strokeWidth={4} lineCap="round" lineJoin="round" zIndex={7} />
       ) : null}
+      {(drawing?.points ?? []).map((point, i) => (
+        <Circle
+          key={`draw-${i}`}
+          center={toLatLng(point)}
+          radius={i === 0 || i === (drawing?.points.length ?? 0) - 1 ? 2.5 : 1.6}
+          strokeColor={mapColor.drawing}
+          strokeWidth={2}
+          fillColor={i === 0 ? mapColor.drawing : alpha(mapColor.drawing, 0.4)}
+          zIndex={8}
+        />
+      ))}
+      {(recording?.lines ?? []).map((line, i) =>
+        line.length > 1 ? (
+          <Polyline key={`walk-${i}`} coordinates={line.map(toLatLng)} strokeColor={mapColor.recording} strokeWidth={5} lineCap="round" lineJoin="round" zIndex={6} />
+        ) : null,
+      )}
+      {(recording?.gaps ?? []).map(([from, to], i) => (
+        <Polyline
+          key={`walk-gap-${i}`}
+          coordinates={[toLatLng(from), toLatLng(to)]}
+          strokeColor={mapColor.recording}
+          strokeWidth={3}
+          lineDashPattern={[2, 8]}
+          lineCap="round"
+          zIndex={6}
+        />
+      ))}
     </MapView>
   );
 }

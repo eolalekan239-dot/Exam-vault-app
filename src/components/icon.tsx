@@ -48,6 +48,13 @@ import ExternalLinkGlyph from 'lucide-react-native/icons/external-link';
 import EyeGlyph from 'lucide-react-native/icons/eye';
 import EyeOffGlyph from 'lucide-react-native/icons/eye-off';
 import FileDownGlyph from 'lucide-react-native/icons/file-down';
+import BrickWallGlyph from 'lucide-react-native/icons/brick-wall';
+import CrosshairGlyph from 'lucide-react-native/icons/crosshair';
+import FenceGlyph from 'lucide-react-native/icons/fence';
+import PenLineGlyph from 'lucide-react-native/icons/pen-line';
+import Undo2Glyph from 'lucide-react-native/icons/undo-2';
+import VectorSquareGlyph from 'lucide-react-native/icons/vector-square';
+import WavesGlyph from 'lucide-react-native/icons/waves';
 import FileGlyph from 'lucide-react-native/icons/file';
 import FileTextGlyph from 'lucide-react-native/icons/file-text';
 import FilesGlyph from 'lucide-react-native/icons/files';
@@ -347,6 +354,14 @@ const ICONS = {
   history: HistoryGlyph,
   eraser: EraserGlyph,
   fileDown: FileDownGlyph,
+  // Drawing on the campus map (admins).
+  draw: PenLineGlyph,
+  undo: Undo2Glyph,
+  crosshair: CrosshairGlyph,
+  wall: BrickWallGlyph,
+  fence: FenceGlyph,
+  water: WavesGlyph,
+  area: VectorSquareGlyph,
 } satisfies Record<string, Entry>;
 
 export type IconName = keyof typeof ICONS;

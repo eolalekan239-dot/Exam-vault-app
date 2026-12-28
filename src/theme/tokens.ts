@@ -332,6 +332,16 @@ function mapColorFor(c: ColorTokens, scheme: Scheme) {
     pathFlagged: '#D97706',
     /** The walk being recorded. */
     recording: '#F43F5E',
+    /** Walls, fences, water, buildings and private areas that directions never cross (shown to admins in Map your campus). */
+    barrierWall: '#9A3412',
+    barrierFence: '#A16207',
+    barrierWater: '#0284C7',
+    barrierBuilding: dark ? '#94A3B8' : '#475569',
+    barrierPrivate: '#B91C1C',
+    /** A path, wall or area an admin is drawing. */
+    drawing: '#D946EF',
+    /** The walk from where you are to the nearest mapped path (and from the path to the place): dotted grey. */
+    link: dark ? '#94A3B8' : '#64748B',
     pin: c.primary,
     pinText: c.white,
     you: c.accent,
