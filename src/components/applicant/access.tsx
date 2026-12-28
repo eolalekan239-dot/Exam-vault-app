@@ -79,7 +79,14 @@ export function useFreeDrill() {
 const openSimulator = () => router.push('/cbt');
 
 /** The line above a practice screen: the pass or packages, or today's free drill, or signing in for one. */
-export function DrillAccess({ free }: { free: ReturnType<typeof useFreeDrill> }) {
+export function DrillAccess({
+  free,
+  showUnlock = true,
+}: {
+  free: ReturnType<typeof useFreeDrill>;
+  /** False when the screen has its own Unlock unlimited CBT button just below, so it isn't said twice. */
+  showUnlock?: boolean;
+}) {
   const passes = useEntitlements();
   const access = useApplicantAccess();
   const styles = useStyles();
@@ -131,8 +138,8 @@ export function DrillAccess({ free }: { free: ReturnType<typeof useFreeDrill> })
       tone="neutral"
       icon="clock"
       label={`Today's free drill is done. The next one opens at ${timeOf(nextFreeDrillAt(free.status?.resetsAt ?? null))}.`}
-      detail="Unlock unlimited CBT"
-      onPress={() => openUnlock('cbt')}
+      detail={showUnlock ? 'Unlock unlimited CBT' : undefined}
+      onPress={showUnlock ? () => openUnlock('cbt') : undefined}
     />
   );
 }

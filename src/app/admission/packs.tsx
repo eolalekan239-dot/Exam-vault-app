@@ -18,9 +18,7 @@ import { EXAM_LABEL, EXAM_OF_PREDEGREE } from '@/services/applicant/exams';
 import { subjectName, SUBJECTS } from '@/services/questionBank';
 import { createStyles, useTokens } from '@/theme';
 import { moduleAccent, space } from '@/theme/tokens';
-import { StatusPill } from '@/ui/badges';
 import { Button } from '@/ui/button';
-import { Card } from '@/ui/card';
 import { Chip, ChipBar, ChipWrap } from '@/ui/chip';
 import { StatusBanner } from '@/ui/status-banner';
 import { STORE_BUILD } from '@/utils/storeBuild';
@@ -216,19 +214,6 @@ export default function PredegreePacksScreen() {
         <DrillProblemBanner problem={problem} onAi={() => router.push('/ai-settings')} />
       )}
 
-      <Card style={styles.card}>
-        <View style={styles.head}>
-          <AppText variant="bodyStrong" style={styles.flex}>
-            How sets are made
-          </AppText>
-          <StatusPill label="AI Practice Drill" tone="info" icon="sparkles" />
-        </View>
-        <AppText variant="small" color={color.textMuted}>
-          Each set comes from SchoolVault&apos;s question bank first: past questions, questions lecturers add, and practice questions other students drilled. When the bank
-          is short, SchoolVault AI writes the rest at {label} level. Those are labelled AI Practice Drill: original practice, not past questions.
-        </AppText>
-      </Card>
-
       <ListRow icon="calculator" accent={ACCENT} title="Direct Entry & Foundation points" subtitle="Turn IJMB, JUPEB, NCE, ND or A-Level grades into points" onPress={() => router.push('/admission/points')} />
       <ListRow icon="checklist" accent={ACCENT} title="Direct Entry checker" subtitle="Will your grades take you into 200 level?" onPress={() => router.push('/admission/direct-entry')} />
     </Screen>
@@ -236,8 +221,5 @@ export default function PredegreePacksScreen() {
 }
 
 const useStyles = createStyles(() => ({
-  flex: { flex: 1 },
-  card: { gap: space.sm },
-  head: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
 }));

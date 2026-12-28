@@ -1,10 +1,11 @@
 import { useRef, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, TextInput, View, type TextInputInstance } from 'react-native';
+import { Modal, Pressable, StyleSheet, TextInput, View, type TextInputInstance } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/icon';
 import { AppText } from '@/components/text';
+import { useModalKeyboard } from '@/hooks/use-keyboard-inset';
 import { createStyles, useMotion, useScheme, useTokens } from '@/theme';
 import { enterAnimation, fadeIn } from '@/theme/motion';
 import { alpha, type as t, noFocusRing, radius, size, softShadow, space } from '@/theme/tokens';
@@ -49,16 +50,18 @@ export function FloatingComposer<T extends string>({
   const styles = useStyles();
   const level = useMotion();
   const insets = useSafeAreaInsets();
+  const keyboard = useModalKeyboard();
   const input = useRef<TextInputInstance>(null);
   const ready = value.trim().length > 0;
 
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
-      <KeyboardAvoidingView behavior="padding" style={styles.root}>
+      <View style={styles.root} onLayout={keyboard.onLayout}>
         <Animated.View entering={fadeIn(level)} style={[StyleSheet.absoluteFill, styles.scrim]}>
           <Pressable style={styles.flex} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
         </Animated.View>
-        <View style={[styles.stack, { paddingBottom: Math.max(insets.bottom, space.md) }]}>
+        {/* Just above the keyboard, which also covers the navigation bar. */}
+        <View style={[styles.stack, { paddingBottom: keyboard.open ? space.md : Math.max(insets.bottom, space.md), marginBottom: keyboard.lift }]}>
           <Animated.View entering={enterAnimation(level, 0)} style={styles.card}>
             <TextInput
               ref={input}
@@ -124,7 +127,7 @@ export function FloatingComposer<T extends string>({
             </Animated.View>
           ) : null}
         </View>
-      </KeyboardAvoidingView>
+      </View>
     </Modal>
   );
 }

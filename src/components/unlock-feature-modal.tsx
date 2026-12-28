@@ -8,7 +8,7 @@
  */
 import { router } from 'expo-router';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { AppText } from '@/components/text';
@@ -397,7 +397,10 @@ function PackageSheet({
 
   return (
     <BottomSheet visible={visible} onClose={close} title={info.title} subtitle={info.detail} footer={footer} snapPoints={[0.88]}>
-      {body}
+      {/* Scrolls when the keyboard (the code box) or a long list leaves the sheet too little room. */}
+      <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        {body}
+      </ScrollView>
     </BottomSheet>
   );
 }
@@ -625,7 +628,10 @@ function PassSheet({ visible, feature, onClose, onUnlocked }: { visible: boolean
 
   return (
     <BottomSheet visible={visible} onClose={close} title={info.title} subtitle={info.detail} footer={footer} snapPoints={[0.88]}>
-      {body}
+      {/* Scrolls when the keyboard (the code box) or a long list leaves the sheet too little room. */}
+      <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        {body}
+      </ScrollView>
     </BottomSheet>
   );
 }

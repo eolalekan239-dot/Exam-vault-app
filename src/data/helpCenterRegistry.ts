@@ -104,6 +104,28 @@ const ALL_ARTICLES: HelpArticle[] = [
     related: ['switch-role', 'campus-account', 'choose-school'],
   },
   {
+    id: 'home-for-you',
+    title: 'The For you cards on Home',
+    role: 'universal',
+    category: 'getting-started',
+    keywords: ['home', 'for you', 'cards', 'card', 'swipe', 'dots', 'reading streak', 'streak', 'daily goal', 'school news', 'unread news', 'shortcut', 'carousel', 'cut off'],
+    summary: 'Under For you on Home, one card at a time shows your reading streak, your school’s newest story and a shortcut for your workspace. Swipe to see the next one.',
+    steps: [
+      'On Home, scroll down to For you.',
+      'Swipe left on the card to see the next one. The dots under the cards show which one you are on.',
+      'The Reading card shows your reading streak and the minutes left for today’s goal. Tap Start reading to open the Reading timer, or See my week once today’s goal is done.',
+      'When your school has a story you haven’t opened, its news card (like FUL news) shows the title. Tap Read.',
+      `The last card is for your workspace: Sit a full UTME simulation (Start practising) for applicants, Scholarships and fellowships (See what to apply for) for postgraduates and Track your promotion points (Open the calculator) for lecturers.${STORE_BUILD ? '' : ' Undergraduates get Unlock a paper pack (See plans).'}`,
+    ],
+    notes: [
+      'On a tablet, two cards show side by side. With only one card there is nothing to swipe, so there are no dots.',
+      'The news card shows stories already saved on your phone. Open News on the Feed to check for new ones.',
+    ],
+    relatedScreenRoute: '/',
+    relatedScreenLabel: 'Open Home',
+    related: ['reading-timer', 'school-news', 'switch-role'],
+  },
+  {
     id: 'switch-role',
     title: 'Switch between Applicant, Undergraduate, Postgraduate and Lecturer',
     role: 'universal',
@@ -373,7 +395,7 @@ const ALL_ARTICLES: HelpArticle[] = [
     ],
     relatedScreenRoute: { pathname: '/feed', params: { tab: 'news' } },
     relatedScreenLabel: 'Open school news',
-    related: ['choose-school', 'notifications', 'portal-reading-mode'],
+    related: ['choose-school', 'notifications', 'portal-reading-mode', 'home-for-you'],
   },
   {
     id: 'suggest-school-photo',
@@ -971,8 +993,8 @@ const ALL_ARTICLES: HelpArticle[] = [
     summary: 'A package opens the past papers you choose, with full worked solutions, for a year. The Complete Applicant Package (₦2,500) takes up to 3 years a subject in several exams, with timed CBT, the 180-question UTME mock, the Mistake Vault and the Points Calculator. An exam package, like the JAMB/UTME Exam Package (₦1,150), takes up to 4 years a subject in one exam.',
     steps: [
       'Open Settings, then Packages & access codes. Under Buy a package, tap Complete Applicant Package or an exam package. From a locked feature: pick the package under Buy a package and tap Choose exams and subjects (or Choose subjects).',
-      'JAMB: tap Choose your course and pick it. Use of English is already in: add the three subjects that fit your course. Course not listed? Pick Another course for Use of English and any three subjects.',
-      'WAEC or NECO: pick Science, Arts or Commercial, then up to 9 subjects from that list.',
+      'JAMB: your course and subjects from Course & subjects are filled in, keeping only subjects with verified past papers. To change the course, tap it and search the list. Use of English is already in: the three subjects must fit your course. Course not listed? Pick Another course for Use of English and any three subjects.',
+      'WAEC or NECO: your class and its subjects from Course & subjects are filled in the same way. Or pick Science, Arts or Commercial, then up to 9 subjects from that list.',
       'Under each subject, tap the years you want: up to 3 with the Complete package, up to 4 with an exam package. The newest verified years are picked for you.',
       'With the Complete package, tap another exam under Exams to add it too.',
       'Sort out anything listed under Before you pay, then tap Pay ₦… with Paystack and pay by card, bank transfer or USSD.',
@@ -981,6 +1003,7 @@ const ALL_ARTICLES: HelpArticle[] = [
     notes: [
       'Your subjects and years are fixed once you pay. Need more? Buy another package: everything you buy adds up.',
       "Only years with verified past papers can be picked. A subject marked with a clock has none yet, so it can't be added.",
+      'Changing the course here takes out any subject that doesn’t fit it and says so. Choosing your course in Course & subjects first fills this in for you.',
       'An exam package opens its subjects and years in Exam practice, with full solutions. Timed CBT, the UTME mock, the Mistake Vault and the Points Calculator come with the Complete package.',
       "Post-UTME, IJMB, JUPEB and Direct Entry show Not available yet: their past papers haven't been verified.",
       'No Buy a package section? Packages aren’t on sale yet. Until then, the older passes are sold under Older passes.',
@@ -989,7 +1012,7 @@ const ALL_ARTICLES: HelpArticle[] = [
     ],
     relatedScreenRoute: '/billing',
     relatedScreenLabel: 'Open Packages & access codes',
-    related: ['package-papers', 'redeem-code', 'bulk-codes', 'restore-passes'],
+    related: ['package-papers', 'admission-course-subjects', 'redeem-code', 'bulk-codes', 'restore-passes'],
   },
   {
     id: 'package-papers',
@@ -1029,7 +1052,7 @@ const ALL_ARTICLES: HelpArticle[] = [
       'Sign in to your School Vault account.',
       'Open Settings, then Packages & access codes.',
       'Under Redeem a code, type the code, like SV-AB12-CD34 (capitals and dashes are added for you), and tap Redeem code.',
-      'A package code opens Redeem a package code: choose your exams, subjects and years, as when buying one, then tap Redeem code.',
+      'A package code opens Redeem a package code: choose your exams, subjects and years, as when buying one (your course and class from Course & subjects are filled in), then tap Redeem code.',
       'It says Your package is on and starts getting your papers ready. An older pass code switches on at once.',
       'At a locked feature instead? Tap it, choose Have a code? and redeem it there.',
     ],
@@ -1171,15 +1194,44 @@ const ALL_ARTICLES: HelpArticle[] = [
     related: ['exam-practice', 'mistake-vault', 'buy-package'],
   },
   {
+    id: 'admission-course-subjects',
+    title: 'Choose your course and subjects once: UTME, Post-UTME, WAEC and NECO',
+    role: 'applicant',
+    category: 'workspaces',
+    keywords: ['course', 'my course', 'choose course', 'change course', 'subjects', 'my subjects', 'which subjects', 'subject combination', 'utme subjects', 'jamb subjects', 'post-utme subjects', 'swap', 'stream', 'class', 'science', 'arts', 'commercial', 'business', 'waec subjects', 'neco subjects', 'ssce', "o'level", 'olevel', 'department', 'nursing', 'law', 'medicine', 'pharmacy', 'engineering', 'course and subjects'],
+    summary: `Pick the course you want to study and your WAEC and NECO class once. Exam practice, the UTME simulator, ${STORE_BUILD ? '' : 'packages, '}the Direct Entry checker and the calculators then fill in your subjects for you.`,
+    steps: [
+      'Open the Admission tab and tap Choose your course & subjects. Once you have chosen, the row shows your course and class: tap it to change them.',
+      'Under UTME & Post-UTME: your course, search for it, like Law or Nursing, and tap its card. Use of English and its usual three subjects are filled in.',
+      'To change a subject, tap one under Other subjects your course accepts: it swaps in for one the course allows. Tap a picked subject to take it out.',
+      'Course not on the list? Tap Another course and choose any three subjects, then check them in the JAMB brochure.',
+      'Under WAEC & NECO: your class, tap Science, Arts or Commercial. Its usual subjects are filled in: tap others to add them, up to 9, or tap one to take it out.',
+      'Tap Done.',
+    ],
+    notes: [
+      'It is saved on this phone, so it works offline. It isn’t on your School Vault account yet, so a new phone starts without it.',
+      `Exam practice lists your course’s or class’s subjects first, with the rest under Other subjects. The UTME simulator picks your three subjects${STORE_BUILD ? '' : ', and packages start with your course or class filled in'}.`,
+      'The Direct Entry checker, the Points calculator and the Aggregate calculator label their grade rows with the subjects your course usually needs.',
+      'Changed your class’s subjects? Tap Back to the usual Science subjects (or Arts, or Commercial) to put its usual list back. Clear my course and subjects, at the bottom, starts again.',
+      'In Subject combination, tap Save as my course & subjects to keep the subjects you checked there.',
+      'These are the subjects most schools ask for. Some differ for the same course, so confirm yours in the JAMB e-brochure, and check your school’s screening brief for Post-UTME.',
+      'SchoolVault AI is told your course and class when you chat, so its tips fit them.',
+    ],
+    relatedScreenRoute: '/admission/subjects',
+    relatedScreenLabel: 'Open Course & subjects',
+    related: ['exam-practice', 'utme-simulator', 'buy-package', 'direct-entry-checker', 'points-calculator'],
+  },
+  {
     id: 'exam-practice',
     title: 'Practise JAMB, WAEC, NECO and Post-UTME past questions',
     role: 'applicant',
     category: 'workspaces',
-    keywords: ['past questions', 'jamb', 'utme', 'waec', 'neco', 'post-utme', 'practice', 'cbt', 'mock', 'year', 'subject', 'timed', 'aloc'],
+    keywords: ['past questions', 'jamb', 'utme', 'waec', 'neco', 'post-utme', 'practice', 'cbt', 'mock', 'year', 'subject', 'timed', 'aloc', 'course', 'class', 'science', 'arts', 'commercial', 'other subjects'],
     summary: 'Real past questions by exam, subject and year, in practice mode or timed, with the 180-question UTME mock in the Complete package.',
     steps: [
       'Open the Admission tab, then Exam practice.',
-      'Choose the exam, then a subject. With the Complete package (or an older Exam & CBT Pack or Complete Pass) you can mix up to 4 subjects in one set.',
+      'Choose the exam. For JAMB (UTME) or Post-UTME, tap the row under Your course to choose or change your course. For WAEC or NECO, tap Science, Arts or Commercial under Your class.',
+      'Under Subject, your course’s or class’s subjects come first, and Other subjects opens the rest. Tap one. With the Complete package (or an older Exam & CBT Pack or Complete Pass) you can mix up to 4 subjects in one set.',
       'Pick a year, or leave All my years (Any year with an older pass), then how many questions: 10, 20, 40 or 60.',
       'Choose Practice (answers as you go) or Timed, then tap Start.',
       'With the Complete package (with JAMB in it) or an older Exam & CBT Pack, pick JAMB (UTME) and turn on UTME mock: English and 3 subjects, 180 questions in 2 hours.',
@@ -1189,10 +1241,11 @@ const ALL_ARTICLES: HelpArticle[] = [
       'A package opens only the subjects and years chosen for it. Timed mode and the UTME mock come with the Complete package, not an exam package.',
       'No package? You still get the free daily drill.',
       'If Exam practice says Past-question drills are still being set up, tap it to practise in the free UTME simulator meanwhile.',
+      'Your subjects are filled in from Course & subjects. A subject with no practice questions yet, like Civic Education, is named under the list.',
     ],
     relatedScreenRoute: '/admission/practice',
     relatedScreenLabel: 'Open Exam practice',
-    related: ['free-daily-drill', 'package-papers', 'mistake-vault'],
+    related: ['admission-course-subjects', 'free-daily-drill', 'package-papers', 'mistake-vault'],
   },
   {
     id: 'pre-degree-packs',
@@ -1248,17 +1301,19 @@ const ALL_ARTICLES: HelpArticle[] = [
       'Open the Admission tab, then Points calculator.',
       'Direct Entry points: pick your route (IJMB, JUPEB, A-Level, NCE, ND or HND).',
       'For IJMB, JUPEB and A-Level, pick each subject grade. For NCE, ND and HND, type your CGPA or pick your class.',
-      'Add the course and your target. The result shows your points, the two-pass minimum, your target and your margin.',
+      'Under The course you want (optional), tap Choose a course and pick it (your saved course is filled in), add the school if you like, then your target. The result shows your points, the two-pass minimum, your target and your margin.',
       "UTME + Post-UTME: switch to the second tab, pick your school's weighting or Custom, then enter your scores, O'Level grades and the cut-off.",
       'Tap Save this comparison to line courses up; the best chance goes to the top.',
     ],
     notes: [
       'Points are estimates: always confirm requirements with JAMB and your target school.',
       'The Points Calculator comes with the Complete package (or an older Mistake Vault & Direct Entry Points Pack or Complete Pass). The Direct Entry checker and the Aggregate calculator stay free.',
+      'Picking a course here doesn’t change your saved course, so you can compare several. Tap the × beside it to clear it.',
+      'Grade rows are labelled with the subjects the course usually needs.',
     ],
     relatedScreenRoute: '/admission/points',
     relatedScreenLabel: 'Open the Points calculator',
-    related: ['direct-entry-checker', 'pre-degree-packs'],
+    related: ['direct-entry-checker', 'admission-course-subjects', 'pre-degree-packs'],
   },
   {
     id: 'offline-packs',
@@ -1288,35 +1343,70 @@ const ALL_ARTICLES: HelpArticle[] = [
     title: 'UTME simulator and CBT practice',
     role: 'applicant',
     category: 'workspaces',
-    keywords: ['cbt', 'simulator', 'mock', 'jamb', 'utme', 'timed', 'exam', 'bookmarks', 'results', 'starter pack'],
+    keywords: ['cbt', 'simulator', 'mock', 'jamb', 'utme', 'timed', 'exam', 'bookmarks', 'results', 'starter pack', 'course', 'three subjects'],
     summary: "A JAMB-style CBT on your phone with the free starter pack, plus practice by subject and topic.",
     steps: [
       'Open CBT practice: tap UTME simulator in the side panel, or the CBT tile on Home.',
+      'Your course’s three subjects are picked under Your three subjects. Tap Choose (or Change) beside your course to pick it, or tap subjects to swap them.',
       'Tap Start simulator for a timed, JAMB-style session.',
       'Or pick subjects and topics and start a shorter practice set.',
       'Check Your results for scores by subject, and Bookmarked questions to revisit.',
     ],
-    notes: ['The starter pack works offline. Full past papers by exam and year are in Exam practice.'],
+    notes: [
+      'The starter pack works offline. Full past papers by exam and year are in Exam practice.',
+      'A subject with no questions in the simulator yet is named above the list: pick another subject to practise with.',
+      'Check these subjects for your course opens Subject combination with your three subjects.',
+    ],
     relatedScreenRoute: '/cbt',
     relatedScreenLabel: 'Open CBT practice',
-    related: ['exam-practice', 'free-daily-drill'],
+    related: ['exam-practice', 'admission-course-subjects', 'free-daily-drill'],
+  },
+  {
+    id: 'question-packs',
+    title: 'Question packs: add questions from a link or a file',
+    role: 'universal',
+    category: 'tools',
+    keywords: ['question packs', 'question pack', 'packs', 'add questions', 'import questions', 'json', 'from a link', 'from a file', 'share file', 'share pack', 'publish', 'starter pack', 'delete pack', 'lecturer questions', 'study group'],
+    summary: 'Add practice questions your lecturer or study group published, as a link or a file, then practise, share or publish them.',
+    steps: [
+      'Open CBT practice and tap Packs. On the Admission tab, tap Question packs under More for applicants.',
+      'From a link: under Add questions, paste an https link to a JSON file of questions, then tap Import from link.',
+      'From a file: tap Choose a file and pick the pack a classmate shared with you, or any JSON file of questions.',
+      'Your packs show under On this phone, with how many questions each has and its subjects. Tap Practise for a practice set of up to 40 questions from it.',
+      'Tap Share file to send a pack to a classmate, or Publish to put it in Course storefront.',
+      'To remove a pack, tap the bin beside it, then Delete.',
+    ],
+    notes: [
+      'The starter pack that comes with School Vault isn’t listed here. Practise it in CBT practice (the UTME simulator), or tap UTME simulator (starter pack) in Exam practice. It stays on your phone and works offline.',
+      'Packs are saved on this phone. Packs from ALOC or the School Vault question bank can’t be shared as files or published: practise those in Exam practice.',
+      'Picked notes or a PDF instead of a question file? Tap Add to notebook to study it in your Study Notebook, where SchoolVault AI can make practice questions from it.',
+      'Making your own pack, at the bottom, shows how to write a question file.',
+    ],
+    relatedScreenRoute: '/cbt/packs',
+    relatedScreenLabel: 'Open Question packs',
+    related: ['utme-simulator', 'exam-practice', 'course-storefront'],
   },
   {
     id: 'direct-entry-checker',
     title: 'Direct Entry checker and aggregate calculator (free)',
     role: 'applicant',
     category: 'workspaces',
-    keywords: ['direct entry', 'de', 'eligibility', 'subject combination', 'aggregate', 'cut-off', 'utme score', 'post-utme score'],
+    keywords: ['direct entry', 'de', 'eligibility', 'subject combination', 'aggregate', 'cut-off', 'utme score', 'post-utme score', 'course', "o'level", 'a-level subjects', 'save as my course'],
     summary: "Free checks: whether your results meet JAMB's Direct Entry minimum, your UTME subject combination, and your admission aggregate.",
     steps: [
-      'Open the Admission tab, then Direct Entry checker, and enter your A-Level, IJMB, JUPEB, NCE, ND or HND results.',
-      'For UTME + Post-UTME, tap Aggregate calculator on the Cut-off marks card.',
-      'Tap Subject combination to see the UTME subjects a course needs.',
+      'Open the Admission tab, then Direct Entry checker.',
+      'Under What you have, pick A-Level, IJMB, JUPEB, NCE, ND or HND and enter your results.',
+      'Under Subjects your course needs, tap Choose your course (or your course’s row) to pick it. Your grade rows are then labelled with the subjects it usually needs, and the O’Level subjects it asks for are named.',
+      'For UTME + Post-UTME, tap Aggregate calculator on the Cut-off marks card. Its O’Level rows follow your course too: tap Change beside it to pick another.',
+      'Tap Subject combination to check UTME subjects against a course, then Save as my course & subjects to keep them.',
     ],
-    notes: ["Cut-off marks change every year: check your school's news and admission pages."],
+    notes: [
+      "Cut-off marks change every year: check your school's news and admission pages.",
+      'Grade the subjects you passed in any order: the labels are a guide, not a rule.',
+    ],
     relatedScreenRoute: '/admission/direct-entry',
     relatedScreenLabel: 'Open the Direct Entry checker',
-    related: ['points-calculator'],
+    related: ['admission-course-subjects', 'points-calculator'],
   },
 
   /* ------------------------------------------------------------ undergraduate */
@@ -1877,6 +1967,8 @@ const ALL_ARTICLES: HelpArticle[] = [
       'Only you and the people in that chat can open what you send. Deleting it removes the file too.',
       'The campus feed takes photos from the Photo button in New post. Videos can’t be posted on the feed.',
       'Photos and videos are paused with the rest of chat in Study Mode.',
+      'If the Share sheet says Photos can’t be sent to chats yet (or Videos), the School Vault server is waiting for an update. Text chats and everything else work as usual, and Other apps still sends it to WhatsApp, Telegram and more.',
+      'If the server isn’t ready for it when you tap Send, the Share sheet says Not sent and offers Other apps. If it is turned down after it has left the Share sheet, it stays in the chat with the reason under it: tap Try again, or Remove to take it out.',
     ],
     relatedScreenRoute: '/social/rooms',
     relatedScreenLabel: 'Open chat rooms',
@@ -1899,6 +1991,7 @@ const ALL_ARTICLES: HelpArticle[] = [
     notes: [
       'With no title, the card shows the site’s name.',
       'School-fee, Remita and portal links are fine. Payment checkout and shortened links can’t be sent.',
+      'If the Share sheet says Link cards can’t be sent to chats or the feed yet, the School Vault server is waiting for an update. Paste the link into a chat message instead, or send it with Other apps.',
     ],
     relatedScreenRoute: '/social/rooms',
     relatedScreenLabel: 'Open chat rooms',
@@ -1922,6 +2015,8 @@ const ALL_ARTICLES: HelpArticle[] = [
       'A PDF can be up to 10 MB, and its link works for 7 days.',
       'A live location runs for 15 minutes, 1 hour or 8 hours. Stop it from the chat or the bar at the top.',
       'Delete share, under ⋯ on a card you sent, takes it back.',
+      'While you type a message, the Share sheet sits just above the keyboard: the box you are typing in stays in view, the chats scroll under it and Send stays at the bottom.',
+      'With no connection, Send saves it on your phone and it goes when you’re back online. A photo, video or PDF needs a connection, as it is uploaded first. If it then can’t be sent, it stays in the chat with the reason under it, with Try again and Remove.',
     ],
     relatedScreenRoute: '/social/rooms',
     relatedScreenLabel: 'Open chat rooms',
@@ -2193,7 +2288,7 @@ const ALL_ARTICLES: HelpArticle[] = [
     notes: ['To pause the feed, chats and friend requests while you read, tap Study Mode on the Reading timer.'],
     relatedScreenRoute: '/reading',
     relatedScreenLabel: 'Open the Reading timer',
-    related: ['timetable', 'study-mode-start'],
+    related: ['timetable', 'study-mode-start', 'home-for-you'],
   },
   {
     id: 'study-mode-start',
@@ -2708,8 +2803,17 @@ const ALL_ARTICLES: HelpArticle[] = [
   },
 ];
 
-/** The guides this build shows: a store build leaves out the ones about buying and redeeming. */
-export const HELP_ARTICLES: HelpArticle[] = STORE_BUILD ? ALL_ARTICLES.filter((a) => !a.storeHidden) : ALL_ARTICLES;
+const STORE_HIDDEN = new Set(ALL_ARTICLES.filter((a) => a.storeHidden).map((a) => a.id));
+
+/**
+ * The guides this build shows: a store build leaves out the ones about buying and redeeming, and
+ * the links to them from other guides (which SchoolVault AI is also given).
+ */
+export const HELP_ARTICLES: HelpArticle[] = STORE_BUILD
+  ? ALL_ARTICLES.filter((a) => !a.storeHidden).map((a) =>
+      a.related?.some((id) => STORE_HIDDEN.has(id)) ? { ...a, related: a.related.filter((id) => !STORE_HIDDEN.has(id)) } : a,
+    )
+  : ALL_ARTICLES;
 
 const BY_ID = new Map(HELP_ARTICLES.map((a) => [a.id, a]));
 

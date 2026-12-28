@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
+import { CourseLine } from '@/components/applicant/course-picker';
 import { Icon } from '@/components/icon';
 import { Reveal } from '@/components/motion';
 import { Screen, StackHeader } from '@/components/screen';
@@ -8,6 +9,7 @@ import { Segmented } from '@/components/segmented';
 import { AppText } from '@/components/text';
 import { Card, Chip, TextField } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
+import { useAdmissionChoice } from '@/services/admissionChoice';
 import { createStyles, useColors } from '@/theme';
 import {
   aggregateScore,
@@ -21,6 +23,7 @@ import {
   type Weights,
 } from '@/utils/utme';
 import { moduleAccent, space } from '@/theme/tokens';
+import { courseById, olevelSubjects, subjectLabel } from '@/utils/admissionChoice';
 
 const OLEVEL_ROWS = ['English Language', 'Mathematics', 'Subject 3', 'Subject 4', 'Subject 5'];
 
@@ -29,7 +32,10 @@ function num(text: string) {
   return Number.isFinite(n) ? n : 0;
 }
 
-/** Aggregate score from UTME, Post-UTME and O'Level, checked against a cut-off. */
+/**
+ * Aggregate score from UTME, Post-UTME and O'Level, checked against a cut-off. The student's course
+ * (Course & subjects) labels the O'Level rows with the subjects it usually needs.
+ */
 export default function AggregateScreen() {
   const styles = useStyles();
   const colors = useColors();
@@ -41,6 +47,9 @@ export default function AggregateScreen() {
   const [preset, setPreset] = useState<string>(WEIGHT_PRESETS[0].id);
   const [weights, setWeights] = useState<Weights>(WEIGHT_PRESETS[0].weights);
   const [cutoff, setCutoff] = useState('');
+  const { choice } = useAdmissionChoice();
+  const course = courseById(choice.courseId);
+  const usual = olevelSubjects(choice);
 
   const input = { utme: num(utme), post: num(post), postMax: num(postMax) || 100, olevel: grades, scale, weights };
   const score = aggregateScore(input);
@@ -133,14 +142,15 @@ export default function AggregateScreen() {
             <AppText variant="caption" color={colors.textMuted}>
               O&apos;Level grades (five subjects for your course)
             </AppText>
+            <CourseLine choice={choice} accent={moduleAccent.cbt} prompt="Choose your course to label these with its usual subjects" />
             <Segmented
               options={(Object.keys(OLEVEL_SCALES) as OlevelScale[]).map((key) => ({ value: key, label: OLEVEL_SCALES[key].label }))}
               value={scale}
               onChange={setScale}
             />
             {OLEVEL_ROWS.map((label, row) => (
-              <View key={label} style={styles.gradeRow}>
-                <AppText variant="smallStrong">{label}</AppText>
+              <View key={row} style={styles.gradeRow}>
+                <AppText variant="smallStrong">{usual[row] ? subjectLabel(usual[row], 'ssce') : label}</AppText>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
                   {OLEVEL_GRADES.map((grade) => (
                     <Chip
@@ -174,7 +184,7 @@ export default function AggregateScreen() {
             {weights.olevel > 0 ? ` + O'Level ${score.olevel.toFixed(2)}` : ''}
           </AppText>
           <AppText variant="caption" color={colors.textMuted}>
-            Cut-off for your course (optional)
+            Cut-off for {course ? course.name : 'your course'} (optional)
           </AppText>
           <TextField icon="flag" placeholder="e.g. 65" value={cutoff} onChangeText={setCutoff} keyboardType="decimal-pad" maxLength={6} accessibilityLabel="Cut-off mark" />
           {hasCutoff ? (
@@ -183,6 +193,7 @@ export default function AggregateScreen() {
               <View style={styles.flex}>
                 <AppText variant="bodyStrong" color={above >= 0 ? colors.success : colors.danger}>
                   {above >= 0 ? `${above.toFixed(2)} above the cut-off` : `${Math.abs(above).toFixed(2)} below the cut-off`}
+                  {course ? ` for ${course.name}` : ''}
                 </AppText>
                 {weights.post > 0 ? (
                   <AppText variant="small">

@@ -10,6 +10,7 @@ import { SocialGate } from '@/components/social';
 import { AppText } from '@/components/text';
 import { SectionHeader, TextField } from '@/components/ui';
 import { useOrderCheckout, type OrderDraft } from '@/hooks/use-order-checkout';
+import { useAdmissionChoice } from '@/services/admissionChoice';
 import { preparePack, type PackProgress } from '@/services/applicant/bank';
 import {
   loadCatalogue,
@@ -154,14 +155,17 @@ function PackageFlow({ mode, exam }: { mode: Mode; exam?: string }) {
     };
   }, [examsKey]);
 
-  // The starting choice: the package's one exam, or the exam the student came from.
+  // The starting choice: the package's one exam, or the exam the student came from, filled in from the
+  // student's saved course or class once the verified papers are known (until the student changes it).
+  const { choice: admission } = useAdmissionChoice();
   const start = useMemo<Scope | null>(() => {
     if (!offer) return null;
+    const prefill = catalogue ? { choice: admission, papers, maxYears: offer.product.maxYears ?? 1, tracks: catalogue.tracks } : undefined;
     const usable = offer.rules.filter((r) => offer.product.exams.includes(r.exam) && r.available);
-    if (offer.product.exams.length === 1) return { exams: usable.slice(0, 1).map(freshExam) };
+    if (offer.product.exams.length === 1) return { exams: usable.slice(0, 1).map((rule) => freshExam(rule, prefill)) };
     const first = usable.find((r) => r.exam === exam);
-    return { exams: first ? [freshExam(first)] : [] };
-  }, [offer, exam]);
+    return { exams: first ? [freshExam(first, prefill)] : [] };
+  }, [offer, exam, catalogue, admission, papers]);
   const choice = useMemo<Scope>(() => scope ?? start ?? { exams: [] }, [scope, start]);
 
   const problems = useMemo(

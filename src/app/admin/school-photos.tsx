@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { Screen, StackHeader } from '@/components/screen';
 import { SocialGate } from '@/components/social';
@@ -273,14 +273,17 @@ function PermissionSheet({
       title="Approve with permission"
       subtitle={candidate ? getInstitution(candidate.school_id)?.name : undefined}
       footer={<Button label="Approve" icon="check" disabled={!ready} onPress={() => onApprove({ grantedBy: grantedBy.trim(), date: date.trim(), note: note.trim() || undefined })} />}>
-      <AppText variant="small" color={color.textMuted}>
-        Photos from a school&apos;s website are copyrighted. Approve one only once the school has said yes, and note who said it and when.
-      </AppText>
-      <View style={styles.form}>
-        <TextField value={grantedBy} onChangeText={setGrantedBy} placeholder="Who gave permission (name and role)" accessibilityLabel="Who gave permission" />
-        <TextField value={date} onChangeText={setDate} placeholder="Date, as 2026-12-14" accessibilityLabel="Date permission was given" autoCapitalize="none" />
-        <TextField value={note} onChangeText={setNote} placeholder="Reference, like their email's subject (optional)" accessibilityLabel="Reference" />
-      </View>
+      {/* Scrolls when the keyboard leaves the sheet less room than its fields need. */}
+      <ScrollView contentContainerStyle={styles.permission} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <AppText variant="small" color={color.textMuted}>
+          Photos from a school&apos;s website are copyrighted. Approve one only once the school has said yes, and note who said it and when.
+        </AppText>
+        <View style={styles.form}>
+          <TextField value={grantedBy} onChangeText={setGrantedBy} placeholder="Who gave permission (name and role)" accessibilityLabel="Who gave permission" />
+          <TextField value={date} onChangeText={setDate} placeholder="Date, as 2026-12-14" accessibilityLabel="Date permission was given" autoCapitalize="none" />
+          <TextField value={note} onChangeText={setNote} placeholder="Reference, like their email's subject (optional)" accessibilityLabel="Reference" />
+        </View>
+      </ScrollView>
     </BottomSheet>
   );
 }
@@ -294,5 +297,7 @@ const useStyles = createStyles((_c, _scheme, { color }) => ({
   cardBody: { gap: space.xs, padding: space.md },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.xs },
+  // The sheet's own spacing, kept inside the scrolling part.
+  permission: { gap: space.md },
   form: { gap: space.sm, marginTop: space.sm, borderRadius: radius.card },
 }));

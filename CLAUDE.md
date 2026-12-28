@@ -24,3 +24,12 @@ The in-app Help Center (`src/app/help`) and SchoolVault AI both read this one fi
 - When the user asks for something you don't build straight away, or you find a fix you don't make, add it.
 - Put anything for applicants (the Applicant workspace's **Admission** tab) under the **Admission tab** heading at the top, never mixed in with the other sections.
 - Help Center guides that are still missing go under "Help Center: guides still missing" until they're written.
+
+## Two review passes before every report
+
+Before the final report on a pull request (this one and every later one), trace the change end to end and run at least two review passes. Say in the report what each pass checked, what it found and fixed, and which tests actually ran.
+
+- **Pass 1, on the screens:** keyboard avoidance (no text box, list or Send button behind the keyboard, and no blank gap above it, in screens and in bottom sheets), clipping in scroll views and flex layouts (cards, shadows and buttons cut off), safe-area insets, the loading, error and empty states, and store-build gating (with `EXPO_PUBLIC_STORE_BUILD=true` there are no prices, checkout or code redemption).
+- **Pass 2, on the whole diff:** regressions, missed exports and migrations, and that `docs/todo.md` and this file are followed (the Help Center guide, the to-do list).
+
+End the report with the exact steps to merge, deploy and test on the phone. Items marked Parked in `docs/todo.md` (such as the IJMB, JUPEB and DE packs, extra question sources and the heavy paid workspaces) stay parked until the user says to build them.

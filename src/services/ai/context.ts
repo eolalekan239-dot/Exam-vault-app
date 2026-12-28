@@ -21,6 +21,7 @@ import { STORE_BUILD } from '@/utils/storeBuild';
 import { voiceClock } from '@/utils/time';
 import { SHOW_PARTNER_WEBSITE } from '@/utils/website';
 import { workspaceLine, workspaceOf } from '@/services/roles';
+import { admissionChoiceLine, type AdmissionChoice } from '@/utils/admissionChoice';
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E'];
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -59,6 +60,14 @@ const SCREENS: [RegExp, string][] = [
   [/^\/article/, 'A school news story'],
   [/^\/course\/.+/, 'A course page'],
   [/^\/quiz\/.+/, 'A course practice quiz'],
+  [/^\/admission\/subjects/, 'Course & subjects'],
+  [/^\/admission\/practice/, 'Exam practice'],
+  [/^\/admission\/drill/, 'A practice drill'],
+  [/^\/admission\/direct-entry/, 'Direct Entry checker'],
+  [/^\/admission\/points/, 'Points calculator'],
+  [/^\/admission\/mistakes/, 'Mistake Vault'],
+  [/^\/admission\/packs/, 'Pre-degree packs'],
+  [/^\/admission/, 'Admission Hub'],
   [/^\/pg/, 'PG and research tools'],
   [/^\/study-mode/, 'Study Mode'],
   [/^\/settings/, 'Settings'],
@@ -120,7 +129,13 @@ export function studyModeLine(view: Pick<StudyModeView, 'status' | 'breakLeft' |
 }
 
 /** The <app_context> block the app adds to each of the student's messages. Only app facts. */
-export function contextMessage(data: AppData, now: Date, screen: string, study?: Pick<StudyModeView, 'status' | 'breakLeft' | 'sessionLeft'>) {
+export function contextMessage(
+  data: AppData,
+  now: Date,
+  screen: string,
+  study?: Pick<StudyModeView, 'status' | 'breakLeft' | 'sessionLeft'>,
+  admission?: AdmissionChoice,
+) {
   const { profile } = data;
   const lines = [`- Now: ${describeTime(now)}`, `- Opened from: ${screen}`];
   const who = [clip(profile.name, 60) || 'name not set', profile.role === 'lecturer' ? 'lecturer' : 'student'];
@@ -143,6 +158,9 @@ export function contextMessage(data: AppData, now: Date, screen: string, study?:
   ];
   lines.push(`- On the phone: ${counts.join(', ')}`);
   if (study) lines.push(`- Study Mode: ${studyModeLine(study)}`);
+  // The course and class from Course & subjects, saved on the phone.
+  const admissionLine = admission ? admissionChoiceLine(admission) : null;
+  if (admissionLine) lines.push(`- Admission choice: ${admissionLine}`);
   return lines.join('\n');
 }
 

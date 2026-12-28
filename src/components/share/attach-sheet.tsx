@@ -379,7 +379,7 @@ function LinkForm({ place, onNext }: { place: 'chat' | 'posts'; onNext: (link: {
     onNext({ url, title: title.trim() || undefined });
   };
   return (
-    <View style={styles.link}>
+    <ScrollView contentContainerStyle={styles.link} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
       <TextField
         value={address}
         onChangeText={setAddress}
@@ -403,7 +403,7 @@ function LinkForm({ place, onNext }: { place: 'chat' | 'posts'; onNext: (link: {
         </AppText>
       )}
       <Button label="Next" icon="forward" onPress={next} disabled={!!address.trim() && !!problem} />
-    </View>
+    </ScrollView>
   );
 }
 

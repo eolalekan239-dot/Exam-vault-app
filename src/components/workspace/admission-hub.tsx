@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { View } from 'react-native';
 
 import { DrillAccess, MistakeVaultBadge, useFreeDrill } from '@/components/applicant/access';
+import { MyChoiceRow } from '@/components/applicant/course-picker';
 import { Reveal } from '@/components/motion';
 import { AppText } from '@/components/text';
 import { ListRow, SectionHeader } from '@/components/ui';
@@ -9,6 +10,7 @@ import { openUnlock } from '@/components/unlock-feature-modal';
 import { HubHero, HubScreen, ShortcutRows, Steps } from '@/components/workspace/hub';
 import { getInstitution } from '@/data/institutions';
 import { useActiveSchool } from '@/hooks/use-active-school';
+import { useAdmissionChoice } from '@/services/admissionChoice';
 import { useStore } from '@/store/app-store';
 import { createStyles, useTokens } from '@/theme';
 import { moduleAccent, space } from '@/theme/tokens';
@@ -42,7 +44,10 @@ export function AdmissionHub({ tab }: { tab?: boolean }) {
   const school = getInstitution(data.profile.schoolId) ?? active;
   const name = school ? school.acronym || school.name : null;
   const free = useFreeDrill();
-  const practiceLabel = free.paid || free.settingUp ? 'Exam practice' : free.left === 0 ? (STORE_BUILD ? 'Exam practice' : 'Unlock unlimited CBT') : "Start today's free drill";
+  const { choice } = useAdmissionChoice();
+  // Practice today's own button: start today's free drill, or Unlock unlimited CBT once it's used.
+  // Otherwise it would only say Exam practice, which the Exam practice row below already opens.
+  const drillAction = free.paid || free.settingUp ? null : free.left === 0 ? (STORE_BUILD ? null : 'unlock') : 'start';
 
   return (
     <HubScreen workspace="applicant" tab={tab} subtitle={name ? `Target: ${name}` : 'UTME · Post-UTME · Direct Entry'}>
@@ -66,18 +71,22 @@ export function AdmissionHub({ tab }: { tab?: boolean }) {
       </HubHero>
 
       <Reveal index={1}>
+        <MyChoiceRow choice={choice} />
+      </Reveal>
+      <Reveal index={1}>
         <Card style={styles.card}>
           <AppText variant="bodyStrong">Practice today</AppText>
-          <DrillAccess free={free} />
-          <View style={styles.actions}>
-            <Button
-              label={practiceLabel}
-              icon={!free.paid && free.left === 0 && !STORE_BUILD ? 'lockOpen' : 'play'}
-              compact
-              onPress={() => (!free.paid && free.left === 0 && !STORE_BUILD ? openUnlock('cbt') : router.push('/admission/practice'))}
-            />
-            <Button label="Pre-degree packs" icon="layers" variant="secondary" compact onPress={() => router.push('/admission/packs')} />
-          </View>
+          <DrillAccess free={free} showUnlock={drillAction !== 'unlock'} />
+          {drillAction ? (
+            <View style={styles.actions}>
+              <Button
+                label={drillAction === 'unlock' ? 'Unlock unlimited CBT' : "Start today's free drill"}
+                icon={drillAction === 'unlock' ? 'lockOpen' : 'play'}
+                compact
+                onPress={() => (drillAction === 'unlock' ? openUnlock('cbt') : router.push('/admission/practice'))}
+              />
+            </View>
+          ) : null}
         </Card>
       </Reveal>
       <MistakeVaultBadge />
@@ -110,7 +119,6 @@ export function AdmissionHub({ tab }: { tab?: boolean }) {
           <View style={styles.actions}>
             <Button label="Aggregate calculator" icon="calculator" compact onPress={() => router.push('/cbt/aggregate')} />
             <Button label="Subject combination" icon="checklist" variant="secondary" compact onPress={() => router.push('/cbt/combination')} />
-            <Button label="Points calculator" icon="target" variant="ghost" compact onPress={() => router.push('/admission/points')} />
           </View>
         </Card>
       </Reveal>

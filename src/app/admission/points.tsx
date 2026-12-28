@@ -2,6 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
+import { CoursePickRow } from '@/components/applicant/course-picker';
 import { Icon } from '@/components/icon';
 import { Reveal } from '@/components/motion';
 import { Screen, StackHeader } from '@/components/screen';
@@ -9,6 +10,7 @@ import { Segmented } from '@/components/segmented';
 import { AppText } from '@/components/text';
 import { IconButton, ListRow, SectionHeader, TextField } from '@/components/ui';
 import { openUnlock } from '@/components/unlock-feature-modal';
+import { useAdmissionChoice } from '@/services/admissionChoice';
 import { useApplicantAccess } from '@/services/applicant/packs';
 import { createStyles, useTokens } from '@/theme';
 import { moduleAccent, space } from '@/theme/tokens';
@@ -17,6 +19,7 @@ import { Button } from '@/ui/button';
 import { Card } from '@/ui/card';
 import { Chip, ChipBar, ChipWrap } from '@/ui/chip';
 import { StatusBanner } from '@/ui/status-banner';
+import { aLevelSubjects, courseById, EMPTY_CHOICE, olevelSubjects, subjectLabel, withCourse } from '@/utils/admissionChoice';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 import {
@@ -42,6 +45,24 @@ import { aggregateScore, OLEVEL_GRADES, OLEVEL_SCALES, postUtmeNeeded, WEIGHT_PR
 const ACCENT = moduleAccent.admission;
 const OLEVEL_ROWS = ['English Language', 'Mathematics', 'Subject 3', 'Subject 4', 'Subject 5'];
 type Tab = 'de' | 'utme';
+
+/**
+ * The course a result is checked against, picked here so several can be compared: it starts as
+ * the student's course from Course & subjects. Its usual subjects label the grade rows.
+ */
+function useCourseTarget() {
+  const { choice, loaded } = useAdmissionChoice();
+  const [courseId, setCourseId] = useState<string | null>(null);
+  const [school, setSchool] = useState('');
+  const [started, setStarted] = useState(false);
+  if (loaded && !started) {
+    setStarted(true);
+    if (courseId === null) setCourseId(choice.courseId);
+  }
+  const course = courseById(courseId);
+  const subjects = course && course.id === choice.courseId ? choice : course ? withCourse(EMPTY_CHOICE, course.id).choice : EMPTY_CHOICE;
+  return { courseId, setCourseId, course, school, setSchool, subjects, label: [course?.name, school.trim()].filter(Boolean).join(', ') };
+}
 
 function num(text: string) {
   const n = parseFloat(text.replace(',', '.'));
@@ -174,7 +195,9 @@ function DirectEntry({ onSave }: { onSave: (entry: Omit<Comparison, 'id' | 'save
   const [cgpa, setCgpa] = useState('');
   const [rank, setRank] = useState<number | null>(null);
   const [olevel, setOlevel] = useState<boolean | null>(null);
-  const [course, setCourse] = useState('');
+  const target = useCourseTarget();
+  const course = target.label;
+  const usual = aLevelSubjects(target.subjects);
   const [targetPoints, setTargetPoints] = useState('');
   const [targetRank, setTargetRank] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
@@ -266,7 +289,7 @@ function DirectEntry({ onSave }: { onSave: (entry: Omit<Comparison, 'id' | 'save
           {grades.map((grade, row) => (
             <View key={row} style={styles.gradeRow}>
               <View style={styles.rowHead}>
-                <AppText variant="small">Subject {row + 1}</AppText>
+                <AppText variant="small">{usual[row] ? subjectLabel(usual[row]) : `Subject ${row + 1}`}</AppText>
                 {row >= 3 ? (
                   <IconButton icon="close" label={`Remove subject ${row + 1}`} size={30} onPress={() => setGrades(grades.filter((_, i) => i !== row))} />
                 ) : null}
@@ -295,7 +318,8 @@ function DirectEntry({ onSave }: { onSave: (entry: Omit<Comparison, 'id' | 'save
 
       <Card style={styles.card}>
         <AppText variant="smallStrong">The course you want (optional)</AppText>
-        <TextField icon="school" placeholder="e.g. Law, your school" value={course} onChangeText={setCourse} maxLength={60} accessibilityLabel="Course and school" />
+        <CoursePickRow inline courseId={target.courseId} onPick={(c) => target.setCourseId(c.id)} onClear={() => target.setCourseId(null)} />
+        <TextField icon="location" placeholder="School (optional), e.g. UNILAG" value={target.school} onChangeText={target.setSchool} maxLength={60} accessibilityLabel="School" />
         {diploma ? (
           <>
             <AppText variant="small">Class it asks for</AppText>
@@ -397,7 +421,9 @@ function Aggregate({ onSave }: { onSave: (entry: Omit<Comparison, 'id' | 'savedA
   const [scale, setScale] = useState<OlevelScale>('four');
   const [preset, setPreset] = useState(WEIGHT_PRESETS[0].id);
   const [weights, setWeights] = useState<Weights>(WEIGHT_PRESETS[0].weights);
-  const [course, setCourse] = useState('');
+  const goal = useCourseTarget();
+  const course = goal.label;
+  const usual = olevelSubjects(goal.subjects);
   const [cutoff, setCutoff] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -499,9 +525,14 @@ function Aggregate({ onSave }: { onSave: (entry: Omit<Comparison, 'id' | 'savedA
         <Card style={styles.card}>
           <AppText variant="smallStrong">O&apos;Level grades (five subjects for the course)</AppText>
           <Segmented options={(Object.keys(OLEVEL_SCALES) as OlevelScale[]).map((key) => ({ value: key, label: OLEVEL_SCALES[key].label }))} value={scale} onChange={setScale} />
+          {goal.course && usual.length > 2 ? (
+            <AppText variant="caption" color={color.textMuted}>
+              Labelled with the subjects {goal.course.name} usually needs. Use the five your school counts.
+            </AppText>
+          ) : null}
           {OLEVEL_ROWS.map((label, row) => (
-            <View key={label} style={styles.gradeRow}>
-              <AppText variant="small">{label}</AppText>
+            <View key={row} style={styles.gradeRow}>
+              <AppText variant="small">{usual[row] ? subjectLabel(usual[row], 'ssce') : label}</AppText>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
                 {OLEVEL_GRADES.map((grade) => (
                   <Chip
@@ -520,7 +551,8 @@ function Aggregate({ onSave }: { onSave: (entry: Omit<Comparison, 'id' | 'savedA
 
       <Card style={styles.card}>
         <AppText variant="smallStrong">The course you want (optional)</AppText>
-        <TextField icon="school" placeholder="e.g. Medicine, your school" value={course} onChangeText={setCourse} maxLength={60} accessibilityLabel="Course and school" />
+        <CoursePickRow inline courseId={goal.courseId} onPick={(c) => goal.setCourseId(c.id)} onClear={() => goal.setCourseId(null)} />
+        <TextField icon="location" placeholder="School (optional), e.g. UNILAG" value={goal.school} onChangeText={goal.setSchool} maxLength={60} accessibilityLabel="School" />
         <AppText variant="small">Its cut-off mark (out of 100)</AppText>
         <TextField icon="flag" placeholder="e.g. 70" value={cutoff} onChangeText={setCutoff} keyboardType="decimal-pad" maxLength={5} accessibilityLabel="Cut-off mark" />
       </Card>

@@ -3,7 +3,9 @@
 Everything we've talked about that isn't built or finished yet, in one place. Last checked
 against `main` on 26 December 2026, after pull requests #31 and #25 were merged, and updated the
 same day with your decisions and with the chat photos, review screens and Help Center pull
-request.
+request. Updated on 27 December 2026 with the Course & subjects picker, then with the Share sheet,
+keyboard and Home "For you" fixes. Updated on 28 December 2026 with the Admission tab, Question
+packs and Pre-degree packs clean-up, and what the WAEC and NECO package check found.
 
 How the list works:
 
@@ -24,14 +26,22 @@ How the list works:
 These are built and working, so you can find them:
 
 - At the top: **Admission portal** and **Change school**, or **Pick a target school**.
-- **Practice today**: the free 10-question drill, and practice for JAMB UTME, WAEC, NECO and
-  Post-UTME. **Pre-degree packs** opens the IJMB, JUPEB, NCE and Pre-Degree packs.
+- **Course & subjects**, the row under the top card: your course, with its UTME subjects and the
+  swaps it allows, and your WAEC and NECO class (Science, Arts or Commercial) with its subjects.
+  Exam practice, the UTME simulator, packages, the Direct Entry checker and the calculators fill
+  in your subjects from it. It's saved on the phone for now.
+- **Practice today**: today's free 10-question drill and when the next one opens, with
+  **Start today's free drill**, or **Unlock unlimited CBT** once it's used (store builds show no
+  Unlock button). Paid students see what their package covers. Exam practice and the IJMB,
+  JUPEB, NCE and Pre-Degree packs are in the rows below, so the card doesn't repeat them.
 - **Practise and check**: Exam practice, the IJMB, JUPEB, NCE and Pre-Degree packs, Mistake Vault,
   Points calculator, UTME simulator and Direct Entry checker.
 - **Getting into (your school)**: the admission steps, with **School news** and **JAMB**.
-- **Cut-off marks**: Aggregate calculator, Subject combination and Points calculator.
-- **More for applicants**: Search past questions, Question packs, Study Notebook, and Packages &
-  access codes (called My packages in store builds).
+- **Cut-off marks**: Aggregate calculator and Subject combination (the Points calculator is in
+  Practise and check).
+- **More for applicants**: Search past questions, Question packs (the packs you added from a link
+  or a file; the starter pack is in the UTME simulator), Study Notebook, and Packages & access
+  codes (called My packages in store builds).
 
 ### Still to build
 
@@ -48,6 +58,26 @@ These are built and working, so you can find them:
 5. **Each school's cut-off marks and Post-UTME dates.** Not shown, because there's no source we
    can check for every school and course. The tab sends students to the school's news and
    admission pages instead.
+6. **Unlock sheet on the parked exams (needs your decision).** From a JUPEB (or IJMB, NCE,
+   Pre-Degree) drill, the Unlock full solutions sheet offers only the JAMB, WAEC and NECO
+   packages, and Unlock unlimited CBT on Pre-degree packs offers the Complete package. None of
+   them covers those exams yet, so a student could pay and still not get them. Decide what the
+   sheet should say there instead, for example "Not available yet".
+7. **Exam practice and Pre-degree packs say "Unlock unlimited CBT" twice** once the free drill is
+   used: in the status box and on the button. The Admission tab was fixed on 28 December 2026;
+   the same one-line fix can go on these two screens.
+8. **Store builds: the status box still says "Unlock unlimited CBT"** once the free drill is used
+   (it opens the "can't be bought in this version" note), while the buttons say "Today's free
+   drill is done". It should say the same as the buttons.
+9. **WAEC and NECO packages: 9 subjects × 4 years (36 papers) for ₦1,150.** The app and the
+   server already allow it. Follow-ups, each only with your go-ahead: say the subject limit on
+   the package card; make sure a first buyer's 36 papers are all copied from ALOC (nothing
+   retries on a schedule yet); and decide what "full worked solutions" promises when a question
+   has no saved solution and the student hasn't set up SchoolVault AI.
+10. **Small wording fixes.** CBT practice still counts the starter pack in "N packs", while
+    Question packs now lists only the packs you added. The drill says an AI worked solution is
+    "shared with other students", but it's shared only after an admin approves it in Question
+    review.
 
 ### On the School Vault website (Step 4, waits for your go-ahead)
 
@@ -58,6 +88,11 @@ These are built and working, so you can find them:
   unused codes and see who redeemed them.
 - Admin tools: which papers the bank has, switching each package on or off, and reported
   question errors.
+- **The Subject, Course & Stream Picker on the website**, in sign-up and on the student
+  dashboard, matching the app's Course & subjects screen. The choice is saved on the School Vault
+  account, so a pick on the website shows in the app's Admission tab and calculators, and the
+  other way round. Until then the app keeps it on the phone. The plan is section 14 of
+  [school-vault-website-spec.md](school-vault-website-spec.md).
 
 ### Your side, to start selling packages
 
@@ -72,16 +107,21 @@ Skip any you've already done:
 5. For real sales: put your live key (`sk_live_…`) in Supabase → Edge Functions → Secrets, and
    set the webhook URL in Paystack's **Live mode** too.
 
+### Check on your phone
+
+- **Course & subjects:** pick a course, swap a subject and pick a class. Then check that Exam
+  practice, the UTME simulator and a package's course start from them, and that the course list
+  in a package scrolls to the last course.
+
 ## Your side (other things only you can do)
 
-1. **Step 3 deploy (Study Mode and relationship status).** Actions → **Supabase deploy** from
-   `main`, with **Apply the changes** off, then again with it on. Before the chat photos pull
-   request is merged, it runs exactly two files: `20261228130000_study_mode.sql` and
-   `20261228140000_relationship_status.sql`. Once that pull request is merged, the same deploy
-   also runs `20261229120000_question_review.sql` (the review screens) and
-   `20261229130000_chat_media.sql` (photos, videos and link cards in chats). Until those two
-   have run, **Review questions** says it needs the latest database update, and sending a photo,
-   video or link card says that part is still being set up. Everything else keeps working.
+1. **Step 3 deploy (Study Mode, relationship status, review screens and chat photos).** Actions →
+   **Supabase deploy** from `main`, with **Apply the changes** off, then again with it on. It runs
+   four files: `20261228130000_study_mode.sql`, `20261228140000_relationship_status.sql`,
+   `20261229120000_question_review.sql` (the review screens) and `20261229130000_chat_media.sql`
+   (photos, videos and link cards in chats). Until they have run, **Review questions** says it
+   needs the latest database update, and the Share sheet says photos, videos and link cards
+   can't be sent to chats yet, with Other apps still working. Everything else keeps working.
 2. **Turn on the weekly backup.** It runs every Sunday and shows green, but it hasn't saved
    anything yet. It skips the backup because two GitHub secrets are missing: `SUPABASE_DB_URL` and
    `BACKUP_PASSPHRASE`. The steps are in [backups.md](backups.md), "Turn it on (once)".
@@ -216,3 +256,14 @@ These couldn't be tested here:
   chat and in a private chat
 - After the deploy: Settings → **Review questions**, approving one drill question and one
   lecturer question, and the lecturer seeing the reviewer's note
+- The Share sheet with the keyboard up: in a room, tap +, pick A place and a place, then type in
+  **Add a message (optional)**. The sheet should sit just above the keyboard with no blank gap,
+  the message box in view and Send at the bottom. The same for the other sheets with a text box:
+  Report, Send a link, Keep for a student, and the Access code box in a package or pass sheet
+- Before the deploy, + → Photo in a room (or Link, then type a web address and tap Next): the
+  Share sheet says it can't be sent to chats yet and offers Other apps, without showing the rooms
+  first. After the deploy, the rooms and Send show and it sends
+- Home → **For you**: each card whole (none cut off at the edge or the bottom), a swipe moves
+  one card and the dots follow
+- The + button in the middle of the tab bar (a note, a task or a question for the AI): its box
+  sits just above the keyboard, with no gap

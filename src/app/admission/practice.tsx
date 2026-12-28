@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Switch, View } from 'react-native';
 
 import { DrillAccess, DrillProblemBanner, MistakeVaultBadge } from '@/components/applicant/access';
+import { MyClassRow, MyCourseRow } from '@/components/applicant/course-picker';
 import { subjectShort } from '@/components/cbt';
 import { Reveal } from '@/components/motion';
 import { Screen, StackHeader } from '@/components/screen';
@@ -10,6 +11,7 @@ import { AppText } from '@/components/text';
 import { IconButton, ListRow, SectionHeader } from '@/components/ui';
 import { openUnlock } from '@/components/unlock-feature-modal';
 import { useStartDrill } from '@/hooks/use-start-drill';
+import { useAdmissionChoice } from '@/services/admissionChoice';
 import { bankSubjects, verifiedPapers } from '@/services/applicant/bank';
 import { EXAM_LABEL, EXAM_SHORT, type ApplicantExam } from '@/services/applicant/exams';
 import { deleteOfflinePack, listOfflinePacks, OfflineLocked, openOfflinePack, type OfflinePack } from '@/services/applicant/offline';
@@ -21,7 +23,9 @@ import { moduleAccent, space } from '@/theme/tokens';
 import { Button } from '@/ui/button';
 import { Card } from '@/ui/card';
 import { Chip, ChipBar, ChipWrap } from '@/ui/chip';
+import { SegmentedPills } from '@/ui/segmented-pills';
 import { StatusBanner } from '@/ui/status-banner';
+import { courseById, namesList, practiceSubjects, ssceSubjectsOf, streamLabel, STREAMS, utmeSubjectsOf, withStream } from '@/utils/admissionChoice';
 import { confirmAction } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 import { STORE_BUILD } from '@/utils/storeBuild';
@@ -35,6 +39,8 @@ const UTME_MINUTES = 120;
 
 type Mode = 'practice' | 'timed';
 
+const inBank = (slug: string) => SUBJECTS.some((s) => s.slug === slug);
+
 /**
  * JAMB (UTME), WAEC, NECO and Post-UTME past questions from SchoolVault's question bank, read
  * through the server, which checks what the student holds and copies a paper from ALOC the first
@@ -43,6 +49,8 @@ type Mode = 'practice' | 'timed';
  *   - An exam package: sets of up to 100 from the subjects and years it covers, with solutions.
  *   - The Complete package (or an older pass): several subjects, timed, and the UTME mock.
  *   - Older passes also keep their encrypted offline packs.
+ * The student's course (JAMB, Post-UTME) or class (WAEC, NECO), from Course & subjects, fills in
+ * the subjects; any other subject is still a tap away.
  */
 export default function ExamPracticeScreen() {
   const { color } = useTokens();
@@ -60,6 +68,8 @@ export default function ExamPracticeScreen() {
   const [knownYears, setKnownYears] = useState<{ exam: ApplicantExam; bySubject: Record<string, number[]> } | null>(null);
   const [offline, setOffline] = useState<OfflinePack[]>([]);
   const [opening, setOpening] = useState<string | null>(null);
+  const [showOthers, setShowOthers] = useState(false);
+  const { choice, loaded: choiceLoaded, update: updateChoice } = useAdmissionChoice();
 
   const subject = subjects[0];
   const single = subjects.length === 1 && !mock;
@@ -71,6 +81,38 @@ export default function ExamPracticeScreen() {
   const owned = access.subjects(exam);
   const mine = access.years(exam, subject);
   const freeDone = !covered && free.doneFor(exam, subject);
+
+  // The course (JAMB, Post-UTME) or the class (WAEC, NECO) picks the subjects.
+  const usesCourse = exam === 'JAMB' || exam === 'POST_UTME';
+  const usesClass = exam === 'WAEC' || exam === 'NECO';
+  const course = usesCourse ? courseById(choice.courseId) : undefined;
+  const forYou = (usesCourse && course) || (usesClass && choice.stream) ? practiceSubjects(choice, exam, inBank) : [];
+  const noQuestions = (usesCourse && course ? ['english', ...utmeSubjectsOf(choice)] : usesClass ? ssceSubjectsOf(choice) : []).filter((s) => !inBank(s));
+  const others = SUBJECTS.filter((s) => !forYou.includes(s.slug));
+  /** A subject outside the course's or class's is picked, so the other subjects stay open. */
+  const outside = subjects.some((s) => !forYou.includes(s));
+  const othersShown = !forYou.length || showOthers || outside;
+  const fillKey = forYou.length ? `${exam}:${forYou.join(',')}:${cbt ? 'cbt' : 'one'}:${owned === 'any' ? 'any' : owned.join(',')}` : '';
+  // Filled in once for each course, class, exam or package change (while rendering, as React
+  // advises for state that follows other state): picks made by hand after that stay.
+  const [filled, setFilled] = useState('');
+  if (choiceLoaded && fillKey && filled !== fillKey) {
+    setFilled(fillKey);
+    setYear('any');
+    setProblem(null);
+    const own = (slug: string) => owned === 'any' || owned.includes(slug);
+    if (cbt) {
+      // Several subjects at once are read from the student's own packages only.
+      const usable = forYou.filter(own).slice(0, MAX_SUBJECTS);
+      if (usable.length) setSubjects(usable);
+    } else {
+      // One subject: the picked one if it's still on the list, else the first the student's packages cover.
+      const paid = owned === 'any' ? [] : forYou.filter((s) => owned.includes(s));
+      const current = subjects[0];
+      if (!(forYou.includes(current) && (owned === 'any' || !paid.length || owned.includes(current)))) setSubjects([paid[0] ?? forYou[0]]);
+      else if (subjects.length > 1) setSubjects([current]);
+    }
+  }
 
   // The years with checked past papers: verified papers and the bank's checked questions.
   useEffect(() => {
@@ -143,7 +185,12 @@ export default function ExamPracticeScreen() {
     }
     const next = !mock;
     setMock(next);
-    if (next) setSubjects((current) => ['english', ...current.filter((s) => s !== 'english' && ownsSubject(s))].slice(0, MAX_SUBJECTS));
+    // The course's English + three when the student has one, else the subjects already picked.
+    const fromCourse = usesCourse ? forYou.filter((s) => s === 'english' || ownsSubject(s)) : [];
+    if (next)
+      setSubjects((current) =>
+        (fromCourse.length === MAX_SUBJECTS ? fromCourse : ['english', ...current.filter((s) => s !== 'english' && ownsSubject(s))]).slice(0, MAX_SUBJECTS),
+      );
   };
 
   const chooseMode = (next: Mode) => {
@@ -209,6 +256,20 @@ export default function ExamPracticeScreen() {
     setOffline(await listOfflinePacks(passes.uid));
   };
 
+  const subjectChip = (slug: string) => {
+    const info = SUBJECTS.find((s) => s.slug === slug);
+    return (
+      <Chip
+        key={slug}
+        label={info?.short ?? slug}
+        icon={owned !== 'any' && owned.includes(slug) ? 'check' : undefined}
+        selected={subjects.includes(slug)}
+        accent={ACCENT}
+        onPress={() => toggleSubject(slug)}
+      />
+    );
+  };
+
   const startLabel = busy
     ? busy
     : mock
@@ -230,7 +291,8 @@ export default function ExamPracticeScreen() {
           </AppText>
           <AppText variant="title">Practise real papers</AppText>
           <AppText variant="small" color={color.textMuted}>
-            Pick the exam and subject. Past papers are checked and kept in SchoolVault&apos;s question bank, so they open quickly.
+            Pick the exam, then your course or class: your subjects are filled in. Past papers are checked and kept in SchoolVault&apos;s question bank,
+            so they open quickly.
           </AppText>
         </Card>
       </Reveal>
@@ -245,19 +307,64 @@ export default function ExamPracticeScreen() {
         ))}
       </ChipWrap>
 
-      <SectionHeader title={cbt ? `Subjects · up to ${MAX_SUBJECTS}` : 'Subject'} />
-      <ChipWrap>
-        {SUBJECTS.map((s) => (
-          <Chip
-            key={s.slug}
-            label={s.short}
-            icon={owned !== 'any' && owned.includes(s.slug) ? 'check' : undefined}
-            selected={subjects.includes(s.slug)}
-            accent={ACCENT}
-            onPress={() => toggleSubject(s.slug)}
+      {usesCourse ? (
+        <>
+          <SectionHeader title="Your course" />
+          <MyCourseRow choice={choice} hint="Pick it once: Use of English and your three UTME subjects are filled in" />
+          {exam === 'POST_UTME' ? (
+            <AppText variant="caption" color={color.textMuted}>
+              Most Post-UTME tests cover your UTME subjects. Check your school&apos;s screening brief.
+            </AppText>
+          ) : null}
+        </>
+      ) : null}
+      {usesClass ? (
+        <>
+          <SectionHeader title="Your class" />
+          <SegmentedPills
+            options={STREAMS.map((s) => ({ value: s.value, label: s.label }))}
+            value={choice.stream}
+            onChange={(stream) => updateChoice((current) => withStream(current, stream))}
+            stretch
+            accessibilityLabel={`${EXAM_LABEL[exam]} class`}
           />
-        ))}
-      </ChipWrap>
+          {choice.stream ? (
+            <MyClassRow choice={choice} />
+          ) : (
+            <AppText variant="caption" color={color.textMuted}>
+              Choose Science, Arts or Commercial: its usual subjects are filled in.
+            </AppText>
+          )}
+        </>
+      ) : null}
+
+      <SectionHeader title={cbt ? `Subjects · up to ${MAX_SUBJECTS}` : 'Subject'} />
+      {forYou.length ? (
+        <>
+          <AppText variant="caption" color={color.textMuted}>
+            {course ? `For ${course.name}` : choice.stream ? `For your ${streamLabel(choice.stream)} class` : ''}
+          </AppText>
+          <ChipWrap>{forYou.map((slug) => subjectChip(slug))}</ChipWrap>
+          {noQuestions.length ? (
+            <AppText variant="caption" color={color.textMuted}>
+              {namesList(noQuestions, usesClass ? 'ssce' : 'utme')} {noQuestions.length === 1 ? 'has' : 'have'} no practice questions here yet.
+            </AppText>
+          ) : null}
+          {others.length && !outside ? (
+            <Chip
+              label={`Other subjects · ${others.length}`}
+              icon={showOthers ? 'chevronDown' : 'chevronRight'}
+              selected={showOthers}
+              accent={ACCENT}
+              onPress={() => setShowOthers(!showOthers)}
+              style={styles.self}
+            />
+          ) : null}
+          {othersShown ? <ChipWrap>{others.map((s) => subjectChip(s.slug))}</ChipWrap> : null}
+        </>
+      ) : (
+        <ChipWrap>{SUBJECTS.map((s) => subjectChip(s.slug))}</ChipWrap>
+      )}
       {owned !== 'any' && owned.length ? (
         <AppText variant="caption" color={color.textMuted}>
           ✓ Your packages cover these subjects. Other subjects use today&apos;s free drill.
@@ -394,4 +501,5 @@ export default function ExamPracticeScreen() {
 const useStyles = createStyles(() => ({
   card: { gap: space.md },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  self: { alignSelf: 'flex-start' },
 }));

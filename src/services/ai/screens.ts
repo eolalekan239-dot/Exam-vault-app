@@ -49,6 +49,7 @@ export const SCREENS: Record<AppScreen, ScreenInfo> = {
   course: { title: 'Course', icon: 'syllabus', route: '/course/[id]' },
   pg_research: { title: 'Research Hub', icon: 'graduation', route: '/pg' },
   admission_hub: { title: 'Admission Hub', icon: 'ticket', route: '/admission' },
+  admission_subjects: { title: 'Course & subjects', icon: 'school', route: '/admission/subjects' },
   entry_practice: { title: 'Exam practice: JAMB, WAEC, NECO and Post-UTME', icon: 'quiz', route: '/admission/practice' },
   direct_entry_checker: { title: 'Direct Entry checker', icon: 'checklist', route: '/admission/direct-entry' },
   entry_packs: { title: 'IJMB, JUPEB, NCE and Pre-Degree packs', icon: 'layers', route: '/admission/packs' },

@@ -54,6 +54,7 @@ export const APP_SCREENS = [
   'course',
   'pg_research',
   'admission_hub',
+  'admission_subjects',
   'entry_practice',
   'direct_entry_checker',
   'entry_packs',

@@ -9,13 +9,18 @@ import { Screen, StackHeader } from '@/components/screen';
 import { AppText } from '@/components/text';
 import { Badge, Card, Chip, GhostButton, PrimaryButton, SectionHeader, TextField } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
+import { useAdmissionChoice } from '@/services/admissionChoice';
 import { SUBJECTS } from '@/services/questionBank';
 import { createStyles, useColors, useTokens } from '@/theme';
+import { utmeSubjectsOf } from '@/utils/admissionChoice';
 import { haptic } from '@/utils/haptics';
 import { checkCombination, COURSES, coursesFor, describeRule, UTME_SUBJECTS } from '@/utils/utme';
 import { moduleAccent, softShadow, space } from '@/theme/tokens';
 
-/** Whether three UTME subjects fit a course, and which courses they fit. */
+/**
+ * Whether three UTME subjects fit a course, and which courses they fit. With nothing passed in it
+ * starts from the student's saved course and subjects, and can save a new pick as theirs.
+ */
 export default function CombinationScreen() {
   const { accents } = useTokens();
   const CBT = accents[moduleAccent.cbt];
@@ -31,6 +36,15 @@ export default function CombinationScreen() {
   const [courseId, setCourseId] = useState<string | undefined>(params.course);
   const [query, setQuery] = useState('');
   const scrollRef = useRef<ScrollViewInstance>(null);
+  const { choice, loaded, update } = useAdmissionChoice();
+  // With nothing passed in, it starts from the saved course and subjects once they have loaded.
+  const [started, setStarted] = useState(Boolean(params.subjects || params.course));
+  if (loaded && !started) {
+    setStarted(true);
+    if (choice.courseId && COURSES.some((c) => c.id === choice.courseId)) setCourseId(choice.courseId);
+    const saved = utmeSubjectsOf(choice);
+    if (saved.length) setPicked(saved);
+  }
 
   const course = COURSES.find((c) => c.id === courseId);
   const check = course ? checkCombination(course, picked) : null;
@@ -38,6 +52,13 @@ export default function CombinationScreen() {
   const q = query.trim().toLowerCase();
   const courses = q ? COURSES.filter((c) => `${c.name} ${c.field}`.toLowerCase().includes(q)) : COURSES;
   const inBank = picked.filter((s) => SUBJECTS.some((x) => x.slug === s));
+
+  const isSaved = Boolean(course) && choice.courseId === course?.id && choice.utme.length === picked.length && picked.every((s) => choice.utme.includes(s));
+  const save = () => {
+    if (!course) return;
+    haptic.success();
+    update((current) => ({ ...current, courseId: course.id, utme: picked }));
+  };
 
   const toggle = (slug: string) => {
     if (picked.includes(slug)) setPicked(picked.filter((s) => s !== slug));
@@ -91,6 +112,16 @@ export default function CombinationScreen() {
                   </AppText>
                 </View>
               ))
+            )}
+            {isSaved ? (
+              <View style={styles.row}>
+                <Icon name="check" size={16} color={CBT.fg} />
+                <AppText variant="small" style={styles.flex}>
+                  Saved as your course: practice, the UTME simulator and the calculators use it.
+                </AppText>
+              </View>
+            ) : (
+              <GhostButton label="Save as my course & subjects" icon="bookmark" onPress={save} />
             )}
           </Card>
         </Reveal>
